@@ -23,6 +23,7 @@ import {
   auditExogenousInjection,
   auditBilingualSegmentFidelity,
   applyContentReclassificationStrategy,
+  normalizeOutlineLines,
   classifyOutlineHierarchy,
   UNIVERSAL_CONTENT_ROLES,
   getRoleDisplayZh,
@@ -887,11 +888,31 @@ export function buildStructuredContext2(context1, options = {}) {
         s2Lines[i] = s2Lines[i].replace(/^(2\.\d+\s*(?:其他危害|其他危险))\s+([^：:].+)$/, '$1：$2');
       }
 
-      const reclassStrategy = options?.reclassificationStrategy || userGov?.policy?.contentReclassification || null;
-      const effectiveS2Lines = applyContentReclassificationStrategy(s2Lines, reclassStrategy, { isEnglish: false });
-      const outlineClassified = classifyOutlineHierarchy(effectiveS2Lines, {
-        roleOverrides: options?.outlineRoleOverrides || null
-      });
+      const agentClassification = Array.isArray(options?.classification?.[2]) || Array.isArray(options?.classification?.['2'])
+        ? (options.classification[2] || options.classification['2'])
+        : null;
+      let effectiveS2Lines;
+      let outlineClassified;
+      if (agentClassification && agentClassification.length > 0) {
+        effectiveS2Lines = agentClassification.map(c => String(c.textCn || c.text || '').trim()).filter(Boolean);
+        outlineClassified = agentClassification.map((c, idx) => ({
+          lineIndex: idx + 1,
+          text: String(c.textCn || c.text || '').trim(),
+          hierarchyLevel: Number.isFinite(Number(c.hierarchyLevel)) ? Number(c.hierarchyLevel) : 1,
+          outlineRole: c.outlineRole || (Number(c.hierarchyLevel) === 0 ? 'PARENT_HEADER' : (c.boldLabel ? 'KV_INLINE' : 'VALUE_LINE')),
+          roleParamsKey: c.roleParamsKey || (Number(c.hierarchyLevel) === 0 ? 'SEQUENCED_LABEL' : (c.boldLabel ? 'SUB_LABEL' : 'VALUE_LINE')),
+          boldLabel: Boolean(c.boldLabel),
+          boldValue: Boolean(c.boldValue)
+        }));
+      } else {
+        const reclassStrategy = options?.reclassificationStrategy || userGov?.policy?.contentReclassification || null;
+        const reclassifiedS2 = applyContentReclassificationStrategy(s2Lines, reclassStrategy, { isEnglish: false });
+        const outlinePolicy = options?.outlinePolicy || userGov?.policy?.outlineAlignment || {};
+        effectiveS2Lines = normalizeOutlineLines(reclassifiedS2, outlinePolicy);
+        outlineClassified = classifyOutlineHierarchy(effectiveS2Lines, {
+          roleOverrides: options?.outlineRoleOverrides || null
+        });
+      }
       const cnAnnotated = effectiveS2Lines.map((l, idx) => {
         const meta = outlineClassified[idx] || { hierarchyLevel: 1, outlineRole: 'VALUE_LINE', roleParamsKey: 'VALUE_LINE', boldLabel: false, boldValue: false };
         const legacyRole = meta.outlineRole === 'PARENT_HEADER'

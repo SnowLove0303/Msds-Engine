@@ -551,6 +551,9 @@ export async function produceStandardDeliverables({
   const governed = governContext(context1, govOptions);
   const ctx2Structured = buildStructuredContext2(context1, {
     translations: cleanTranslations,
+    classification: facts?.classification || null,
+    reclassificationStrategy: facts?.reclassificationStrategy || null,
+    outlineRoleOverrides: facts?.outlineRoleOverrides || null,
     presetId: activePresetId,
     templateId: activeTemplateId,
     targetLang: activeTargetLang
@@ -621,8 +624,30 @@ export async function produceStandardDeliverables({
       },
       ...translationsMap
     };
+    const classificationJsonPath = path.join(effectiveTargetDir, `${effectiveModel}_context2_classification.json`);
+    const classificationSections = {};
+    for (const s of Object.keys(ctx2Structured.sections || {})) {
+      const fw = (ctx2Structured.sections?.[s]?.items || []).find(i => i.role === 'FULL_WIDTH_STRUCTURED');
+      if (fw && Array.isArray(fw.lines)) {
+        classificationSections[s] = fw.lines.map(l => ({
+          lineIndex: l.lineIndex,
+          textCn: l.textCn,
+          roleParamsKey: l.roleParamsKey || l.role,
+          hierarchyLevel: l.hierarchyLevel ?? 0,
+          boldLabel: Boolean(l.boldLabel),
+          boldValue: Boolean(l.boldValue)
+        }));
+      }
+    }
     fs.writeFileSync(reviewMdPath, serializeContext2ToMarkdown(ctx2Structured), 'utf8');
     fs.writeFileSync(translationsJsonPath, JSON.stringify(outJson, null, 2), 'utf8');
+    fs.writeFileSync(classificationJsonPath, JSON.stringify({
+      __review_meta__: {
+        note: 'Agent 可直接修改各行 hierarchyLevel / roleParamsKey / boldLabel / boldValue / textCn，Stage B 将直接采纳该分类结果',
+        reviewedByAgent: false
+      },
+      sections: classificationSections
+    }, null, 2), 'utf8');
     return {
       success: true,
       status: 'AWAITING_AGENT_PROOFREAD',
@@ -632,6 +657,7 @@ export async function produceStandardDeliverables({
       context1MdPath,
       reviewMdPath,
       translationsJsonPath,
+      classificationJsonPath,
       requiresAgentTranslation: confirmedReq.languages.includes('en'),
       untranslatedCount: ctx2Structured.validation?.untranslatedCount || 0,
       factFingerprintOk: Boolean(ctx2Structured.validation?.factFingerprintOk),

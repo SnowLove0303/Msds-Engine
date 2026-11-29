@@ -634,16 +634,14 @@ export function applyContentReclassificationStrategy(lines = [], strategy = null
 
   let activeBucket = null;
   for (const line of list) {
-    const isLabelOrHeader = /^\d+(?:\.\d+)+\s+/.test(line) || /^[^：:]{1,45}[：:]/.test(line);
     const hit = buckets.find((b) => b.regexes.some((re) => re.test(line)));
     if (hit) {
       activeBucket = hit;
       hit.items.push(line);
-    } else if (!isLabelOrHeader && activeBucket) {
-      // 无冒号的值行紧随其所属分组
+    } else if (activeBucket) {
+      // 未命中其他组时保留在当前已打开分组的相对位置，避免子条目被踢至末尾
       activeBucket.items.push(line);
     } else {
-      activeBucket = null;
       unmatched.push(line);
     }
   }
@@ -654,12 +652,95 @@ export function applyContentReclassificationStrategy(lines = [], strategy = null
     const title = isEn ? (b.group.titleEn || b.group.titleCn || '') : (b.group.titleCn || b.group.titleEn || '');
     const headerLine = b.group.seq ? `${b.group.seq}\t${title}`.trim() : title;
     if (headerLine) out.push(headerLine);
-    out.push(...b.items);
+    const bareTitleRe = title ? new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[：:]?$`, 'i') : null;
+    for (const item of b.items) {
+      if (bareTitleRe && bareTitleRe.test(item)) continue;
+      out.push(item);
+    }
   }
   if (unmatched.length > 0) {
     out.push(...unmatched);
   }
   return out;
+}
+
+/**
+ * 通用大纲折叠与枚举拆行算子 (Zero-Hardcoding Outline Normalization)
+ * 1. 父子同名标签折叠 (2.2 标签要素 + 标签要素：无 -> 2.2 标签要素：无)
+ * 2. 单值悬空标签折叠 (短标签：+ 单一短值 -> 标签：值)
+ * 3. 分号并列枚举拆行 (标签：A；B；C -> 标签： + 独立值行 A / B / C，与后续同级值对齐)
+ */
+export function normalizeOutlineLines(lines = [], policy = {}) {
+  const list = Array.isArray(lines) ? lines.map(l => String(l || '').trim()).filter(Boolean) : [];
+  if (list.length === 0) return [];
+
+  const foldRedundant = policy?.foldRedundantChildLabel !== false;
+  const foldSingle = policy?.foldSingleValueGroup !== false;
+  const maxFoldChars = Number(policy?.maxSingleValueFoldChars ?? 60);
+  const splitThreshold = Number(policy?.splitSemicolonEnumThreshold ?? 2);
+
+  const normLbl = (s) => String(s || '').replace(/[：:\s]/g, '').toLowerCase();
+  const isSeqHeader = (s) => /^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(s);
+  const parseKv = (s) => {
+    const m = s.match(/^([^：:]{1,45}?)([：:])\s*(.*)$/);
+    if (!m) return null;
+    if (/[。；！？!?]/.test(m[1]) || /^(?:https?|ftp)$/i.test(m[1].trim()) || /^\d{1,2}$/.test(m[1].trim())) return null;
+    return { label: m[1].trim(), colon: m[2], value: (m[3] || '').trim() };
+  };
+
+  // Pass 1: 父子同名标签折叠
+  let step1 = [];
+  for (let i = 0; i < list.length; i++) {
+    const cur = list[i];
+    if (foldRedundant && isSeqHeader(cur) && i + 1 < list.length) {
+      const seqM = cur.match(/^(\d+(?:\.\d+)+)[\s\t]*(.+)$/);
+      const nextKv = parseKv(list[i + 1]);
+      if (seqM && nextKv && nextKv.value && normLbl(seqM[2]) === normLbl(nextKv.label)) {
+        step1.push(`${seqM[1]}\t${nextKv.label}${nextKv.colon}${nextKv.value}`);
+        i++;
+        continue;
+      }
+    }
+    step1.push(cur);
+  }
+
+  // Pass 2: 单值悬空标签折叠
+  let step2 = [];
+  for (let i = 0; i < step1.length; i++) {
+    const cur = step1[i];
+    const curKv = !isSeqHeader(cur) ? parseKv(cur) : null;
+    if (foldSingle && curKv && !curKv.value && i + 1 < step1.length) {
+      const nxt = step1[i + 1];
+      const nxtIsPlainVal = !isSeqHeader(nxt) && !parseKv(nxt);
+      const afterNxt = i + 2 < step1.length ? step1[i + 2] : '';
+      const afterIsPlainVal = Boolean(afterNxt && !isSeqHeader(afterNxt) && !parseKv(afterNxt));
+      const hasMultiEnum = splitThreshold >= 2 && nxt.split(/[；;]/).map(x => x.trim()).filter(Boolean).length >= splitThreshold;
+      if (nxtIsPlainVal && !afterIsPlainVal && !hasMultiEnum && nxt.length <= maxFoldChars) {
+        step2.push(`${curKv.label}${curKv.colon}${nxt}`);
+        i++;
+        continue;
+      }
+    }
+    step2.push(cur);
+  }
+
+  // Pass 3: 分号并列枚举拆行
+  const step3 = [];
+  for (const cur of step2) {
+    if (splitThreshold >= 2 && !isSeqHeader(cur)) {
+      const kv = parseKv(cur);
+      if (kv && kv.value) {
+        const parts = kv.value.split(/[；;]/).map(x => x.trim()).filter(Boolean);
+        if (parts.length >= splitThreshold) {
+          step3.push(`${kv.label}${kv.colon}`);
+          step3.push(...parts);
+          continue;
+        }
+      }
+    }
+    step3.push(cur);
+  }
+  return step3;
 }
 
 /**
@@ -674,6 +755,7 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
   let currentGroupLevel = 0;
   let lastWasHangingGroup = false;
   let lastWasValueLine = false;
+  let groupHasKvChildren = false;
   let lastLineLevel = 0;
 
   return list.map((rawLine, idx) => {
@@ -683,6 +765,7 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
       if (override.hierarchyLevel === 0) {
         currentGroupLevel = 0;
         lastWasHangingGroup = false;
+        groupHasKvChildren = false;
       }
       lastWasValueLine = false;
       lastLineLevel = override.hierarchyLevel ?? currentGroupLevel;
@@ -697,12 +780,14 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
       };
     }
 
-    // 1. 序号父标题信号 (如 "2.1 物质或混合物的分类" / "2.4 Precautions:")
+    // 1. 序号父标题信号 (如 "2.1 物质或混合物的分类" / "2.2 标签要素：无")
     if (/^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(line)) {
       currentGroupLevel = 0;
       lastWasHangingGroup = false;
       lastWasValueLine = false;
+      groupHasKvChildren = false;
       lastLineLevel = 0;
+      const hasInlineVal = /^[^：:]{1,45}[：:]\s*\S+/.test(line);
       return {
         lineIndex: idx + 1,
         text: line,
@@ -710,7 +795,7 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
         outlineRole: 'PARENT_HEADER',
         roleParamsKey: 'SEQUENCED_LABEL',
         boldLabel: true,
-        boldValue: true
+        boldValue: !hasInlineVal
       };
     }
 
@@ -729,6 +814,7 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
         currentGroupLevel = nextLevel;
         lastWasHangingGroup = true;
         lastWasValueLine = false;
+        groupHasKvChildren = false;
         lastLineLevel = nextLevel;
         return {
           lineIndex: idx + 1,
@@ -740,11 +826,18 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
           boldValue: false
         };
       }
-      // 行内键值：无序号源文且上行已是纯值行或未在悬空组下时，回到顶级 level 0 (PARENT_LABEL)；否则挂在当前分组下
-      const kvLevel = !hasSequencedParents
-        ? (lastWasValueLine || (!lastWasHangingGroup && currentGroupLevel === 0) ? 0 : currentGroupLevel + 1)
-        : (currentGroupLevel === 0 ? 1 : currentGroupLevel);
-      if (kvLevel === 0) currentGroupLevel = 0;
+      // 行内键值：在任意分组头 (currentGroupLevel >= 1) 下，无论是否有序号父级，均缩进至 currentGroupLevel + 1
+      const shouldResetToTop = !hasSequencedParents && (
+        (!lastWasHangingGroup && currentGroupLevel === 0)
+        || (lastWasValueLine && !groupHasKvChildren)
+      );
+      const kvLevel = shouldResetToTop ? 0 : (currentGroupLevel + 1);
+      if (kvLevel === 0) {
+        currentGroupLevel = 0;
+        groupHasKvChildren = false;
+      } else if (currentGroupLevel > 0) {
+        groupHasKvChildren = true;
+      }
       lastWasHangingGroup = false;
       lastWasValueLine = false;
       lastLineLevel = kvLevel;

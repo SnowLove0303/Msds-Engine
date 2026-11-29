@@ -1485,8 +1485,8 @@ export function applyAdaptiveRuler(session, secNum) {
   const ruler = session.templateProfile?.typographyProfile?.tabStops || { tierA: 0, tierB: 0 };
   const alignPolicy = session.templateProfile?.typographyProfile?.outlineAlignmentPolicy || session.topology?.typographyProfile?.outlineAlignmentPolicy || null;
   const fallbackTierA = alignPolicy?.indentTiersDxa?.[1] || (session.isEnglish ? 317 : 480);
-  const effTierA = ruler.tierA > 0 ? ruler.tierA : fallbackTierA;
-  const effTierB = ruler.tierB > 0 ? ruler.tierB : effTierA + 120;
+  const effTierA = ruler.tierA >= 240 ? ruler.tierA : fallbackTierA;
+  const effTierB = ruler.tierB >= 240 ? ruler.tierB : effTierA + 120;
   const targetIndent = String(maxDigits >= 4 ? effTierB : effTierA);
   const alignSubWithParent = alignPolicy?.subLabelAlignWithParentTextStart !== false;
 
@@ -1522,7 +1522,7 @@ export function applyAdaptiveRuler(session, secNum) {
           pPr.appendChild(ind);
         }
         const curLeft = Number(ind.getAttributeNS(W_NS, 'w:left') || ind.getAttribute('w:left') || 0);
-        if (curLeft === 0) {
+        if (curLeft < 240) {
           ind.setAttributeNS(W_NS, 'w:left', targetIndent);
           ind.setAttributeNS(W_NS, 'w:hanging', '0');
         }

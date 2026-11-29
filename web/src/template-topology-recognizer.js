@@ -548,10 +548,11 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
   const isEnDoc = /Times|Arial|Calibri|Segoe/i.test(String(refProto?.asciiFont || refProto?.font || ''));
   const fallbackTier1 = Math.round((isEnDoc ? 317 : 480) * scaleFactor);
   const fallbackStep = Math.round(360 * scaleFactor);
-  const hasTemplateTiers = sortedIndents.length >= 2;
+  const hasTemplateTiers = sortedIndents.filter(v => v >= 240).length >= 2;
   const effectiveTiers = hasTemplateTiers
-    ? [0, ...sortedIndents]
+    ? [0, ...sortedIndents.filter(v => v >= 240)]
     : [0, fallbackTier1, fallbackTier1 + fallbackStep, fallbackTier1 + fallbackStep * 2];
+  const validTabIndents = sortedIndents.filter(v => v >= 240);
 
   return {
     fontFamily: refProto?.font || docDefaults?.font || null,
@@ -561,14 +562,18 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
     headerFontFamily: hdrProto?.font || docDefaults?.font || null,
     headerFontSize: hdrProto?.sz || docDefaults?.sz || null,
     tiers: sortedIndents,
-    tabStops: sortedIndents.length > 0
-      ? { tierA: sortedIndents[0], tierB: sortedIndents.find(v => v > sortedIndents[0]) || sortedIndents[0] }
+    tabStops: validTabIndents.length > 0
+      ? { tierA: validTabIndents[0], tierB: validTabIndents.find(v => v > validTabIndents[0]) || validTabIndents[0] }
       : { tierA: fallbackTier1, tierB: fallbackTier1 + 120 },
     outlineAlignmentPolicy: {
       source: hasTemplateTiers ? 'template' : 'topology_fallback',
       seqSeparator: '\t',
       subLabelAlignWithParentTextStart: true,
       fullWidthAlign: 'left',
+      foldRedundantChildLabel: true,
+      foldSingleValueGroup: true,
+      maxSingleValueFoldChars: 60,
+      splitSemicolonEnumThreshold: 2,
       indentStepDxa: fallbackStep,
       indentTiersDxa: effectiveTiers,
       roleMappings: {

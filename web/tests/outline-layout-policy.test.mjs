@@ -35,6 +35,6 @@ test('classifyOutlineHierarchy derives tree levels and bold flags purely from fo
   assert.equal(res[5].outlineRole, 'VALUE_LINE');
   assert.equal(res[5].boldLabel, false);
 
-  assert.equal(res[6].hierarchyLevel, 2);
+  assert.equal(res[6].hierarchyLevel, 3);
   assert.equal(res[6].outlineRole, 'KV_INLINE');
 });

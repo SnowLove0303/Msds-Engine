@@ -72,6 +72,7 @@ function parseArgs() {
     else if (arg.startsWith('--userSyncDir=')) options.userSyncDir = arg.slice(14).replace(/^["']|["']$/g, '');
     else if (arg.startsWith('--facts=')) options.facts = arg.slice(8).replace(/^["']|["']$/g, '');
     else if (arg.startsWith('--translations=')) options.translations = arg.slice(15).replace(/^["']|["']$/g, '');
+    else if (arg.startsWith('--classification=')) options.classification = arg.slice(17).replace(/^["']|["']$/g, '');
     else if (arg.startsWith('--template=')) options.template = arg.slice(11).replace(/^["']|["']$/g, '');
     else if (arg.startsWith('--topology=')) options.topology = arg.slice(11).replace(/^["']|["']$/g, '');
     else if (arg.startsWith('--presets=')) options.presets = arg.slice(10).replace(/^["']|["']$/g, '').split(',').map(s => s.trim()).filter(Boolean);
@@ -212,6 +213,15 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
       ? JSON.parse(fs.readFileSync(options.translations, 'utf8'))
       : JSON.parse(options.translations);
     customFacts.translations = { ...(customFacts.translations || {}), ...tObj };
+  }
+
+  const autoClsPath = path.join(targetDir, `${modelCode}_context2_classification.json`);
+  const clsPath = options.classification || (!options.prepareOnly && fs.existsSync(autoClsPath) ? autoClsPath : null);
+  if (clsPath) {
+    const clsObj = fs.existsSync(clsPath)
+      ? JSON.parse(fs.readFileSync(clsPath, 'utf8'))
+      : JSON.parse(clsPath);
+    customFacts.classification = clsObj.sections || clsObj;
   }
 
   console.log(`============================================================`);
