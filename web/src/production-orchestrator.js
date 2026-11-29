@@ -6,7 +6,7 @@ import { recognizeSourceDocx } from './msds-source-semantic-adapter.js';
 import { recognizeDocumentUniversal, serializeUniversalToMarkdown } from './recognition-engine.js';
 import { recognizeTemplateTopology } from './template-topology-recognizer.js';
 import { listPresets as listDbPresets, listNamingPatterns as listDbNamingPatterns, getNamingPatternById as getDbNamingPatternById } from './msds-db.js';
-import { listUserPresets as listCfgUserPresets, listUserNamingPatterns as listCfgNamingPatterns, getUserNamingPatternById as getCfgNamingPatternById } from './user-config-db.js';
+import { listUserPresets as listCfgUserPresets, listUserNamingPatterns as listCfgNamingPatterns, getUserNamingPatternById as getCfgNamingPatternById, getDefaultUserTemplate } from './user-config-db.js';
 import { governContext, buildStructuredContext2, serializeContext2ToMarkdown } from './context-governor.js';
 import { inspectTemplateSchema } from './template-editor.js';
 import { resolveDefaultTemplate } from './editor-writer.js';
@@ -17,6 +17,12 @@ import { runMasterMsdsAudit } from '../scripts/run_master_msds_audit.mjs';
 import { runBipolarBilayerAudit } from '../scripts/audit_bipolar_bilayer.mjs';
 import { audit16SectionsBilingualFidelity } from '../scripts/audit_16_sections_bilingual_fidelity.mjs';
 import { auditPhase5DocxFiles, auditPhase6PdfFiles } from './staged-mechanical-audit.js';
+import {
+  auditWorkflowStageCompliance,
+  auditTopologyParameterConformance,
+  auditDeliverableFingerprintsAndRoles,
+  generateUniversalAuditReport
+} from './universal-mechanical-audit.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -243,7 +249,7 @@ export function validateWorkflowRequirements({
   if (!confirmRequirements || normPresets.length === 0 || normFormats.length === 0 || normLanguages.length === 0) {
     const presetSummary = availablePresets.map((p) => `${p.id} (${p.name})`).join(', ') || '暂无预设，请在 Web 预设管理录入';
     throw new Error(
-      `[WORKFLOW_REQUIREMENTS_CONFIRMATION_REQUIRED] 启动标准工作流前，必须先向用户确认产出需求并传入 confirmRequirements=true：\n` +
+      `[WORKFLOW_REQUIREMENTS_CONFIRMATION_REQUIRED] 启动标准工作流前，必须先向用户确认产出需求并传入 --confirmRequirements（API 传入 confirmRequirements: true）：\n` +
       `1. 选用预设 (presets，支持多选，或传 none 仅用模板): 可选 [${presetSummary}]\n` +
       `2. 产出格式 (formats): 支持 docx、pdf 或两者都要 (docx,pdf；选择 pdf 时强制先生成 docx 再调用 pdf-converter.js)\n` +
       `3. 目标语言 (languages): 支持任意语言组合（如 zh、en、zh,en 等；含非源语言时在 Context 2 由 Agent 结合映射库翻译）`
@@ -296,11 +302,27 @@ export function formatDeliverableBaseName({
 export async function runUniversalDeliverableAudit({
   generatedDocxPaths = [],
   deliverables = [],
-  pdfConverterUsed = false
+  pdfConverterUsed = false,
+  stages = null,
+  approveContext2 = true,
+  context1 = null,
+  context2 = null,
+  ctx2Structured = null,
+  governed = null,
+  targetTopology = null,
+  outputDir = null,
+  modelCode = 'DOCUMENT'
 } = {}) {
   const docxAudit = [];
   const pdfAudit = [];
   const failures = [];
+
+  const stageAudit = stages
+    ? auditWorkflowStageCompliance({ stages, approveContext2 })
+    : null;
+  if (stageAudit && !stageAudit.ok) {
+    for (const f of stageAudit.findings) failures.push(`${f.ruleId}:${f.message}`);
+  }
 
   for (const docxPath of generatedDocxPaths) {
     if (!fs.existsSync(docxPath)) {
@@ -312,15 +334,27 @@ export async function runUniversalDeliverableAudit({
     const topo = await recognizeTemplateTopology(buf, { templateName: path.basename(docxPath) });
     const uniOk = Boolean(uni.coverage?.tableCountMatches && uni.coverage?.normalizedCellCount > 0);
     const topoOk = Boolean(topo.completenessCheck?.ok);
+    const paramAudit = targetTopology ? auditTopologyParameterConformance(topo, targetTopology) : { ok: true, findings: [] };
+    const plainText = uni.tables
+      .flatMap((t) => (t.rows || []).flatMap((r) => (r.cells || []).map((c) => c.text || '')))
+      .join('\n');
+    const fpAudit = auditDeliverableFingerprintsAndRoles({ outputPlainText: plainText, context1, context2: ctx2Structured || context2, governed });
+
     if (!uniOk) failures.push(`UNIVERSAL_CONTENT_MISMATCH:${path.basename(docxPath)}`);
     if (!topoOk) failures.push(`TOPOLOGY_INCOMPLETE:${path.basename(docxPath)}:${(topo.completenessCheck?.missingItems || []).map(m => m.id).join(',')}`);
+    if (!paramAudit.ok) failures.push(...paramAudit.findings.filter(f => f.severity === 'ERROR').map(f => `${f.ruleId}:${f.message}`));
+    if (!fpAudit.ok) failures.push(...fpAudit.findings.map(f => `${f.ruleId}:${f.message}`));
+
     docxAudit.push({
       file: path.basename(docxPath),
       tables: uni.tables.length,
       cells: uni.coverage.normalizedCellCount,
       topologySections: topo.sectionsCount,
       completeness: `${topo.completenessCheck?.passedCount}/${topo.completenessCheck?.totalChecks}`,
-      ok: uniOk && topoOk
+      topologyParamOk: paramAudit.ok,
+      fingerprintOk: fpAudit.ok,
+      findings: [...(paramAudit.findings || []), ...(fpAudit.findings || [])],
+      ok: uniOk && topoOk && paramAudit.ok && fpAudit.ok
     });
   }
 
@@ -342,7 +376,17 @@ export async function runUniversalDeliverableAudit({
     });
   }
 
-  return { ok: failures.length === 0, failures, docxAudit, pdfAudit };
+  const report = generateUniversalAuditReport({
+    modelCode,
+    stageAudit,
+    docxAudits: docxAudit,
+    pdfAudits: pdfAudit,
+    bilingualReviewLedger: ctx2Structured?.validation?.bilingualReviewLedger || [],
+    deliverables,
+    outputDir
+  });
+
+  return { ok: failures.length === 0, failures, docxAudit, pdfAudit, stageAudit, report };
 }
 
 export async function produceStandardDeliverables({
@@ -386,6 +430,20 @@ export async function produceStandardDeliverables({
       '[CONTEXT2_AGENT_APPROVAL_REQUIRED] 禁止机械程序直接完成 Context1->Context2->产出！请先运行 --prepareOnly 生成 Context 1 (JSON+MD) 与 Context 2 校对包，由 Agent 结合映射库完成逐句校对翻译后，再传入 --approveContext2（及可选 --translations=<json>）放行编辑器写入与产出。'
     );
   }
+  const rawTranslations = facts?.translations && typeof facts.translations === 'object' ? facts.translations : null;
+  const reviewMeta = rawTranslations?.__review_meta__ || null;
+  if (!prepareOnly && approveContext2 && confirmedReq.languages.includes('en') && reviewMeta?.requireFullSegmentReview && reviewMeta.allSegmentsReviewed !== true) {
+    throw new Error(
+      `[CONTEXT2_FULL_REVIEW_REQUIRED] 禁止强依赖映射库免检跳过！尚有 ${reviewMeta.tmDraftCount ?? '?'} 条映射库草稿与 ${reviewMeta.untranslatedCount ?? '?'} 条待译项需逐段核验（防漏翻/多翻/错翻）。请在完成逐句审校后，将 translations JSON 中的 __review_meta__.allSegmentsReviewed 置为 true 再执行 Stage B。`
+    );
+  }
+  const cleanTranslations = rawTranslations
+    ? Object.fromEntries(
+        Object.entries(rawTranslations)
+          .filter(([k]) => k !== '__review_meta__')
+          .map(([k, v]) => [String(k).replace(/\r\n/g, '\n'), v])
+      )
+    : null;
   const globalStartTime = Date.now();
   const stages = {
     stage0: {
@@ -472,9 +530,30 @@ export async function produceStandardDeliverables({
   // 阶段 3: 事实标准化治理与 Context2 资产化 (Content Governance to Context2)
   // =========================================================================
   const s3Start = Date.now();
-  const governed = governContext(context1, facts);
+  const activePresetId = confirmedReq.presets[0] && confirmedReq.presets[0] !== 'none'
+    ? confirmedReq.presets[0]
+    : null;
+  const activePresetObj = activePresetId
+    ? availablePresets.find((p) => p.id === activePresetId)
+    : null;
+  const activeTemplateId = templatePath
+    || activePresetObj?.targetTemplateId
+    || activePresetObj?.targetTemplate
+    || null;
+  const activeTargetLang = confirmedReq.languages.some((l) => /en/i.test(l)) ? 'en' : 'zh';
+  const govOptions = {
+    ...(facts || {}),
+    translations: cleanTranslations || facts?.translations || null,
+    presetId: activePresetId,
+    templateId: activeTemplateId,
+    targetLang: activeTargetLang
+  };
+  const governed = governContext(context1, govOptions);
   const ctx2Structured = buildStructuredContext2(context1, {
-    translations: facts?.translations || null
+    translations: cleanTranslations,
+    presetId: activePresetId,
+    templateId: activeTemplateId,
+    targetLang: activeTargetLang
   });
   const context2 = {
     ...context1,
@@ -528,8 +607,22 @@ export async function produceStandardDeliverables({
         }
       }
     }
+    const ledger = ctx2Structured.validation?.bilingualReviewLedger || [];
+    const tmDraftCount = ledger.filter((r) => r.sourceTag === 'TM_DRAFT').length;
+    const untranslatedCount = ctx2Structured.validation?.untranslatedCount || 0;
+    const outJson = {
+      __review_meta__: {
+        requireFullSegmentReview: true,
+        allSegmentsReviewed: false,
+        totalSegments: ledger.length,
+        tmDraftCount,
+        untranslatedCount,
+        reviewerNote: ''
+      },
+      ...translationsMap
+    };
     fs.writeFileSync(reviewMdPath, serializeContext2ToMarkdown(ctx2Structured), 'utf8');
-    fs.writeFileSync(translationsJsonPath, JSON.stringify(translationsMap, null, 2), 'utf8');
+    fs.writeFileSync(translationsJsonPath, JSON.stringify(outJson, null, 2), 'utf8');
     return {
       success: true,
       status: 'AWAITING_AGENT_PROOFREAD',
@@ -571,7 +664,8 @@ export async function produceStandardDeliverables({
       : (availablePresets.find((p) => p.id === presetId || p.name === presetId) || { id: presetId, name: presetId, entity: presetId });
     const langPair = {};
     for (const lang of confirmedReq.languages) {
-      const tplKey = templatePath || matchedPreset.targetTemplate || resolveDefaultTemplate(lang);
+      const defaultUserTpl = getDefaultUserTemplate(lang)?.id || null;
+      const tplKey = templatePath || matchedPreset.targetTemplateId || matchedPreset.targetTemplate || defaultUserTpl || resolveDefaultTemplate(lang);
       const baseName = formatDeliverableBaseName({
         docId: effectiveModel,
         lang,
@@ -635,7 +729,15 @@ export async function produceStandardDeliverables({
     const univAuditRes = await runUniversalDeliverableAudit({
       generatedDocxPaths,
       deliverables,
-      pdfConverterUsed
+      pdfConverterUsed,
+      stages,
+      approveContext2,
+      context1,
+      context2,
+      ctx2Structured,
+      governed,
+      outputDir: effectiveTargetDir,
+      modelCode: effectiveModel
     });
     if (!univAuditRes.ok) {
       throw new Error(`[STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过: ${univAuditRes.failures.join(' | ')}`);

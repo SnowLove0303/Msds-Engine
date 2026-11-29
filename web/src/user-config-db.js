@@ -75,6 +75,46 @@ export function initUserConfigSchema(db) {
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS user_translation_memory (
+      id TEXT PRIMARY KEY,
+      scope_type TEXT DEFAULT 'global',
+      scope_id TEXT DEFAULT '',
+      target_lang TEXT DEFAULT 'en',
+      source_text TEXT NOT NULL,
+      target_text TEXT NOT NULL,
+      origin TEXT DEFAULT 'user',
+      priority INTEGER DEFAULT 100,
+      enabled INTEGER DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_utm_scope ON user_translation_memory(scope_type, scope_id, target_lang, enabled);
+
+    CREATE TABLE IF NOT EXISTS user_field_mappings (
+      id TEXT PRIMARY KEY,
+      scope_type TEXT DEFAULT 'global',
+      scope_id TEXT DEFAULT '',
+      section_hint TEXT DEFAULT '',
+      slot_key TEXT NOT NULL,
+      alias_keys_json TEXT DEFAULT '[]',
+      transform_rule_json TEXT DEFAULT '{}',
+      enabled INTEGER DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ufm_scope ON user_field_mappings(scope_type, scope_id, slot_key, enabled);
+
+    CREATE TABLE IF NOT EXISTS user_governance_policies (
+      id TEXT PRIMARY KEY,
+      scope_type TEXT DEFAULT 'global',
+      scope_id TEXT DEFAULT '',
+      policy_json TEXT DEFAULT '{}',
+      is_default INTEGER DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ugp_scope ON user_governance_policies(scope_type, scope_id, is_default);
   `);
 
   const npCount = db.prepare('SELECT COUNT(*) AS cnt FROM user_naming_patterns').get();
@@ -340,4 +380,240 @@ export function deleteUserNamingPattern(id, customDbPath = null) {
   if (id === 'default_standard') throw new Error('系统通用默认命名预设不可删除');
   db.prepare('DELETE FROM user_naming_patterns WHERE id = ?').run(id);
   return { deleted: true, id };
+}
+
+// =========================================================================
+// 4. Context2 User Governance Layer (TM / Field Mappings / Policies)
+// =========================================================================
+
+function mapTmRow(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    scopeType: r.scope_type || 'global',
+    scopeId: r.scope_id || '',
+    targetLang: r.target_lang || 'en',
+    sourceText: r.source_text,
+    targetText: r.target_text,
+    origin: r.origin || 'user',
+    priority: Number(r.priority ?? 100),
+    enabled: Boolean(r.enabled),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+export function listUserTranslationMemory({ scopeType = null, scopeId = null, targetLang = null, enabledOnly = false } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const clauses = [];
+  const params = [];
+  if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
+  if (scopeId !== null && scopeId !== undefined) { clauses.push('scope_id = ?'); params.push(String(scopeId)); }
+  if (targetLang) { clauses.push('LOWER(target_lang) = LOWER(?)'); params.push(String(targetLang)); }
+  if (enabledOnly) { clauses.push('enabled = 1'); }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  return db.prepare(`SELECT * FROM user_translation_memory ${where} ORDER BY priority DESC, updated_at DESC`).all(...params).map(mapTmRow);
+}
+
+export function saveUserTranslationMemory({
+  id = null,
+  scopeType = 'global',
+  scopeId = '',
+  targetLang = 'en',
+  sourceText,
+  targetText,
+  origin = 'user',
+  priority = 100,
+  enabled = true
+} = {}, customDbPath = null) {
+  if (!sourceText || !targetText) throw new Error('sourceText 与 targetText 不能为空');
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const normSource = String(sourceText).replace(/\r\n/g, '\n').trim();
+  const normTarget = String(targetText).replace(/\r\n/g, '\n').trim();
+  const targetId = id || `utm_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  const existing = db.prepare('SELECT id FROM user_translation_memory WHERE id = ?').get(targetId);
+  if (existing) {
+    db.prepare(`
+      UPDATE user_translation_memory
+      SET scope_type = ?, scope_id = ?, target_lang = ?, source_text = ?, target_text = ?,
+          origin = ?, priority = ?, enabled = ?, updated_at = ?
+      WHERE id = ?
+    `).run(String(scopeType), String(scopeId || ''), String(targetLang || 'en'), normSource, normTarget, String(origin), Number(priority), enabled ? 1 : 0, now, targetId);
+  } else {
+    db.prepare(`
+      INSERT INTO user_translation_memory (
+        id, scope_type, scope_id, target_lang, source_text, target_text,
+        origin, priority, enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(targetId, String(scopeType), String(scopeId || ''), String(targetLang || 'en'), normSource, normTarget, String(origin), Number(priority), enabled ? 1 : 0, now, now);
+  }
+  return mapTmRow(db.prepare('SELECT * FROM user_translation_memory WHERE id = ?').get(targetId));
+}
+
+export function deleteUserTranslationMemory(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const res = db.prepare('DELETE FROM user_translation_memory WHERE id = ?').run(id);
+  return { deleted: res.changes > 0, id };
+}
+
+function mapFieldMappingRow(r) {
+  if (!r) return null;
+  let aliasKeys = [];
+  let transformRule = {};
+  try { aliasKeys = JSON.parse(r.alias_keys_json || '[]'); } catch {}
+  try { transformRule = JSON.parse(r.transform_rule_json || '{}'); } catch {}
+  return {
+    id: r.id,
+    scopeType: r.scope_type || 'global',
+    scopeId: r.scope_id || '',
+    sectionHint: r.section_hint || '',
+    slotKey: r.slot_key,
+    aliasKeys: Array.isArray(aliasKeys) ? aliasKeys : [],
+    transformRule,
+    enabled: Boolean(r.enabled),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+export function listUserFieldMappings({ scopeType = null, scopeId = null, enabledOnly = false } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const clauses = [];
+  const params = [];
+  if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
+  if (scopeId !== null && scopeId !== undefined) { clauses.push('scope_id = ?'); params.push(String(scopeId)); }
+  if (enabledOnly) { clauses.push('enabled = 1'); }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  return db.prepare(`SELECT * FROM user_field_mappings ${where} ORDER BY updated_at DESC`).all(...params).map(mapFieldMappingRow);
+}
+
+export function saveUserFieldMapping({
+  id = null,
+  scopeType = 'global',
+  scopeId = '',
+  sectionHint = '',
+  slotKey,
+  aliasKeys = [],
+  transformRule = {},
+  enabled = true
+} = {}, customDbPath = null) {
+  if (!slotKey) throw new Error('slotKey 不能为空');
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const targetId = id || `ufm_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  const existing = db.prepare('SELECT id FROM user_field_mappings WHERE id = ?').get(targetId);
+  if (existing) {
+    db.prepare(`
+      UPDATE user_field_mappings
+      SET scope_type = ?, scope_id = ?, section_hint = ?, slot_key = ?,
+          alias_keys_json = ?, transform_rule_json = ?, enabled = ?, updated_at = ?
+      WHERE id = ?
+    `).run(String(scopeType), String(scopeId || ''), String(sectionHint || ''), String(slotKey), JSON.stringify(aliasKeys || []), JSON.stringify(transformRule || {}), enabled ? 1 : 0, now, targetId);
+  } else {
+    db.prepare(`
+      INSERT INTO user_field_mappings (
+        id, scope_type, scope_id, section_hint, slot_key,
+        alias_keys_json, transform_rule_json, enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(targetId, String(scopeType), String(scopeId || ''), String(sectionHint || ''), String(slotKey), JSON.stringify(aliasKeys || []), JSON.stringify(transformRule || {}), enabled ? 1 : 0, now, now);
+  }
+  return mapFieldMappingRow(db.prepare('SELECT * FROM user_field_mappings WHERE id = ?').get(targetId));
+}
+
+export function deleteUserFieldMapping(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const res = db.prepare('DELETE FROM user_field_mappings WHERE id = ?').run(id);
+  return { deleted: res.changes > 0, id };
+}
+
+function mapPolicyRow(r) {
+  if (!r) return null;
+  let policy = {};
+  try { policy = JSON.parse(r.policy_json || '{}'); } catch {}
+  return {
+    id: r.id,
+    scopeType: r.scope_type || 'global',
+    scopeId: r.scope_id || '',
+    policy,
+    isDefault: Boolean(r.is_default),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+export function listUserGovernancePolicies({ scopeType = null, scopeId = null } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const clauses = [];
+  const params = [];
+  if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
+  if (scopeId !== null && scopeId !== undefined) { clauses.push('scope_id = ?'); params.push(String(scopeId)); }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  return db.prepare(`SELECT * FROM user_governance_policies ${where} ORDER BY is_default DESC, updated_at DESC`).all(...params).map(mapPolicyRow);
+}
+
+export function saveUserGovernancePolicy({
+  id = null,
+  scopeType = 'global',
+  scopeId = '',
+  policy = {},
+  isDefault = false
+} = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const targetId = id || `ugp_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  if (isDefault) db.prepare('UPDATE user_governance_policies SET is_default = 0').run();
+  const existing = db.prepare('SELECT id FROM user_governance_policies WHERE id = ?').get(targetId);
+  if (existing) {
+    db.prepare(`
+      UPDATE user_governance_policies
+      SET scope_type = ?, scope_id = ?, policy_json = ?, is_default = ?, updated_at = ?
+      WHERE id = ?
+    `).run(String(scopeType), String(scopeId || ''), JSON.stringify(policy || {}), isDefault ? 1 : 0, now, targetId);
+  } else {
+    db.prepare(`
+      INSERT INTO user_governance_policies (
+        id, scope_type, scope_id, policy_json, is_default, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(targetId, String(scopeType), String(scopeId || ''), JSON.stringify(policy || {}), isDefault ? 1 : 0, now, now);
+  }
+  return mapPolicyRow(db.prepare('SELECT * FROM user_governance_policies WHERE id = ?').get(targetId));
+}
+
+export function deleteUserGovernancePolicy(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const res = db.prepare('DELETE FROM user_governance_policies WHERE id = ?').run(id);
+  return { deleted: res.changes > 0, id };
+}
+
+/**
+ * 按作用域优先级 (global < template < preset) 合并用户治理资产
+ */
+export function resolveUserGovernanceContext({ presetId = null, templateId = null, targetLang = 'en' } = {}, customDbPath = null) {
+  const tmRows = listUserTranslationMemory({ targetLang, enabledOnly: true }, customDbPath);
+  const mappingRows = listUserFieldMappings({ enabledOnly: true }, customDbPath);
+  const policyRows = listUserGovernancePolicies({}, customDbPath);
+
+  const scopeRank = (row) => {
+    if (row.scopeType === 'preset' && presetId && row.scopeId === presetId) return 3;
+    if (row.scopeType === 'template' && templateId && row.scopeId === templateId) return 2;
+    if (row.scopeType === 'global') return 1;
+    return 0;
+  };
+
+  const tmMap = {};
+  for (const row of tmRows.filter((r) => scopeRank(r) > 0).sort((a, b) => scopeRank(a) - scopeRank(b) || a.priority - b.priority)) {
+    tmMap[row.sourceText] = row.targetText;
+  }
+
+  const fieldMappings = mappingRows
+    .filter((r) => scopeRank(r) > 0)
+    .sort((a, b) => scopeRank(b) - scopeRank(a));
+
+  let mergedPolicy = {};
+  for (const row of policyRows.filter((r) => scopeRank(r) > 0).sort((a, b) => scopeRank(a) - scopeRank(b))) {
+    mergedPolicy = { ...mergedPolicy, ...(row.policy || {}) };
+  }
+
+  return { tmMap, fieldMappings, policy: mergedPolicy };
 }

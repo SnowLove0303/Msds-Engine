@@ -18,6 +18,7 @@ import { loadDocx } from './docx-engine.js';
 import {
   createWorkSession,
   saveSession,
+  executeFiveStepEditorPipeline,
   clearTemplateValues,
   clearSectionValuesInSession,
   restoreSectionInSession,
@@ -689,99 +690,12 @@ export async function handleToolCall(name, args) {
     await createCheckpoint(session, initialCheckpointId);
 
     try {
-      for (const op of args.operations || []) {
-        if (op.op === 'clearTemplate') {
-          clearTemplateValues(session);
-        } else if (op.op === 'clearSectionValues') {
-          clearSectionValuesInSession(session, { sectionNumber: op.sectionNumber });
-        } else if (op.op === 'restoreSection') {
-          await restoreSectionInSession(session, { sectionNumber: op.sectionNumber });
-        } else if (op.op === 'applyPreset') {
-          applyCompanyPreset(session, op.presetKey, { modelCode: op.modelCode });
-        } else if (op.op === 'writeCell') {
-          writeCellValueToSession(session, {
-            sectionNumber: op.sectionNumber,
-            rowIndex: op.rowIndex,
-            cellIndex: op.cellIndex,
-            text: op.text || ''
-          });
-        } else if (op.op === 'writeRichText') {
-          writeRichTextToSession(session, {
-            sectionNumber: op.sectionNumber,
-            rowIndex: op.rowIndex,
-            cellIndex: op.cellIndex,
-            runs: op.runs,
-            chemicalFormula: op.chemicalFormula
-          });
-        } else if (op.op === 'writeFullWidth') {
-          writeFullWidthSection(session, {
-            sectionNumber: op.sectionNumber,
-            content: op.content || op.text || '',
-            options: op.options || {}
-          });
-        } else if (op.op === 'formatLaserTabs') {
-          formatSection9LaserTabs(session);
-        } else if (op.op === 'deleteRow') {
-          deleteRowFromSession(session, {
-            sectionNumber: op.sectionNumber,
-            rowIndex: op.rowIndex
-          });
-        } else if (op.op === 'deleteColumn') {
-          deleteColumnFromSession(session, {
-            sectionNumber: op.sectionNumber,
-            colIndex: op.colIndex
-          });
-        } else if (op.op === 'mergeCells') {
-          mergeCellsInSession(session, {
-            sectionNumber: op.sectionNumber,
-            rowIndex: op.rowIndex,
-            colStart: op.colStart,
-            colSpan: op.colSpan
-          });
-        } else if (op.op === 'insertRow') {
-          insertRowIntoSession(session, {
-            sectionNumber: op.sectionNumber,
-            targetRowIndex: op.targetRowIndex || op.rowIndex,
-            cloneFromRowIndex: op.cloneFromRowIndex
-          });
-        } else if (op.op === 'checkpoint') {
-          await createCheckpoint(session, op.checkpointId || 'default');
-        } else if (op.op === 'rollback') {
-          await rollbackSession(session, op.checkpointId || 'default');
-        } else if (op.op === 'insertRowAfter') {
-          insertRowAfter(session, op.sectionNumber, op.rowIndex !== undefined ? op.rowIndex : (op.rowIdx || 0), op.cloneFromRowIndex);
-        } else if (op.op === 'reshapeRows') {
-          reshapeTableRows(session, op.sectionNumber, op.targetRowCount || op.rowCount || 2);
-        } else if (op.op === 'morphToFullWidth') {
-          morphToFullWidth(session, op.sectionNumber, op.rowIndex !== undefined ? op.rowIndex : (op.rowIdx || 0), op.content || op.text || '', op.options || {});
-        } else if (op.op === 'morphToMultiColumn') {
-          morphToMultiColumn(session, op.sectionNumber, op.rowIndex !== undefined ? op.rowIndex : (op.rowIdx || 0), op.colWidths || null, op.options || {});
-        } else if (op.op === 'applyAdaptiveRuler') {
-          applyAdaptiveRuler(session, op.sectionNumber);
-        } else if (op.op === 'enforceFlushLeftValues') {
-          enforceFlushLeftValues(session, op.sectionNumber);
-        } else if (op.op === 'formatSection3Grid') {
-          formatSection3GridCenter(session);
-        } else if (op.op === 'pruneSafely') {
-          pruneRowsSafely(session, op.sectionNumber, op.rowIndices || []);
-        } else if (op.op === 'applyTopologyLock') {
-          applyTopologyTypographyLock(session, op.typographyProfile || null);
-        } else if (op.op === 'validateInvariants') {
-          const invRes = validateTopologicalInvariants(session, op.sectionNumber);
-          if (!invRes.valid) {
-            const errs = (invRes.violations || []).map(v => v.message).join('; ');
-            throw new Error(`拓扑不变量校验失败: ${errs}`);
-          }
-        }
-      }
-
-      const saveRes = await saveSession(session, args.outputPath);
-      return {
-        success: true,
-        outputPath: saveRes.outputPath,
-        sizeBytes: saveRes.sizeBytes,
-        operationsApplied: args.operations?.length || 0
-      };
+      return await executeFiveStepEditorPipeline(session, {
+        operations: args.operations || [],
+        context2: args.context2 || null,
+        outputPath: args.outputPath,
+        typographyProfile: args.typographyProfile || null
+      });
     } catch (err) {
       // 事务自动回滚，恢复初始干净母版
       await rollbackSession(session, initialCheckpointId);

@@ -97,7 +97,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
   if (!context2?.validation?.isValid) {
     const v = context2?.validation || {};
     throw new Error(
-      `[TOPOLOGY_COMPILE_BLOCKED] Context 2 未通过前置校验 (untranslated=${v.untranslatedCount ?? '?'}, numericMismatch=${v.numericMismatchCount ?? '?'})，严禁进入拓扑编译！`
+      `[TOPOLOGY_COMPILE_BLOCKED] Context 2 未通过前置校验 (untranslated=${v.untranslatedCount ?? '?'}, numericMismatch=${v.numericMismatchCount ?? '?'}, fidelityIssues=${v.fidelityIssues?.length ?? 0})，严禁进入拓扑编译！`
     );
   }
   if (!templateSchema?.sections || typeof templateSchema.sections !== 'object') {

@@ -46,6 +46,15 @@ import {
   saveUserNamingPattern,
   setDefaultUserNamingPattern,
   deleteUserNamingPattern,
+  listUserTranslationMemory,
+  saveUserTranslationMemory,
+  deleteUserTranslationMemory,
+  listUserFieldMappings,
+  saveUserFieldMapping,
+  deleteUserFieldMapping,
+  listUserGovernancePolicies,
+  saveUserGovernancePolicy,
+  deleteUserGovernancePolicy,
 } from './user-config-db.js';
 import {
   applyPresetPriorityOverlay,
@@ -791,6 +800,75 @@ export async function handleApiRequest(req, res) {
     if (utDetailMatch && req.method === 'DELETE') {
       deleteUserTemplate(decodeURIComponent(utDetailMatch[1]));
       sendJson(res, 200, { success: true, id: decodeURIComponent(utDetailMatch[1]) });
+      return true;
+    }
+
+    // 0.5.5d Context2 用户治理数据层 CRUD (/api/msds/user-tm, /api/msds/user-mappings, /api/msds/user-policies)
+    if (pathname === '/api/msds/user-tm' && req.method === 'GET') {
+      const scopeType = searchParams.get('scopeType') || null;
+      const scopeId = searchParams.get('scopeId');
+      const targetLang = searchParams.get('targetLang') || null;
+      const enabledOnly = searchParams.get('enabledOnly') === 'true';
+      sendJson(res, 200, { success: true, data: listUserTranslationMemory({ scopeType, scopeId, targetLang, enabledOnly }) });
+      return true;
+    }
+    if (pathname === '/api/msds/user-tm' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.sourceText || !body.targetText) {
+        sendJson(res, 400, { success: false, error: { message: 'sourceText 与 targetText 为必填字段' } });
+        return true;
+      }
+      const saved = saveUserTranslationMemory(body);
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const utmDetailMatch = pathname.match(/^\/api\/msds\/user-tm\/([^/]+)$/);
+    if (utmDetailMatch && req.method === 'DELETE') {
+      const resDel = deleteUserTranslationMemory(decodeURIComponent(utmDetailMatch[1]));
+      sendJson(res, 200, { success: true, ...resDel });
+      return true;
+    }
+
+    if (pathname === '/api/msds/user-mappings' && req.method === 'GET') {
+      const scopeType = searchParams.get('scopeType') || null;
+      const scopeId = searchParams.get('scopeId');
+      const enabledOnly = searchParams.get('enabledOnly') === 'true';
+      sendJson(res, 200, { success: true, data: listUserFieldMappings({ scopeType, scopeId, enabledOnly }) });
+      return true;
+    }
+    if (pathname === '/api/msds/user-mappings' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.slotKey) {
+        sendJson(res, 400, { success: false, error: { message: 'slotKey 为必填字段' } });
+        return true;
+      }
+      const saved = saveUserFieldMapping(body);
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const ufmDetailMatch = pathname.match(/^\/api\/msds\/user-mappings\/([^/]+)$/);
+    if (ufmDetailMatch && req.method === 'DELETE') {
+      const resDel = deleteUserFieldMapping(decodeURIComponent(ufmDetailMatch[1]));
+      sendJson(res, 200, { success: true, ...resDel });
+      return true;
+    }
+
+    if (pathname === '/api/msds/user-policies' && req.method === 'GET') {
+      const scopeType = searchParams.get('scopeType') || null;
+      const scopeId = searchParams.get('scopeId');
+      sendJson(res, 200, { success: true, data: listUserGovernancePolicies({ scopeType, scopeId }) });
+      return true;
+    }
+    if (pathname === '/api/msds/user-policies' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const saved = saveUserGovernancePolicy(body);
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const ugpDetailMatch = pathname.match(/^\/api\/msds\/user-policies\/([^/]+)$/);
+    if (ugpDetailMatch && req.method === 'DELETE') {
+      const resDel = deleteUserGovernancePolicy(decodeURIComponent(ugpDetailMatch[1]));
+      sendJson(res, 200, { success: true, ...resDel });
       return true;
     }
 

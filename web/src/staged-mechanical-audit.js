@@ -18,6 +18,7 @@ import { JSDOM } from 'jsdom';
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { loadDocx } from './docx-engine.js';
 import { validateCasChecksum } from './cas-validator.js';
+import { listUserPresets } from './user-config-db.js';
 
 if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>');
@@ -43,18 +44,23 @@ function resolveOriginHint(ruleId = '') {
 
 function loadCompanyPresetsRegistry(customPresets = null) {
   if (customPresets && typeof customPresets === 'object') return customPresets;
-  const candidatePaths = [
-    path.resolve(__dirname, '../../体系交接文档/MSDS_Studio_Agent_Test_Kit/presets/company_presets.json'),
-    path.resolve(__dirname, '../presets/company_presets.json')
-  ];
-  for (const p of candidatePaths) {
-    if (fs.existsSync(p)) {
-      try {
-        return JSON.parse(fs.readFileSync(p, 'utf8'));
-      } catch {
-        // ignore parse fallback
+  try {
+    const rows = listUserPresets({ enabledOnly: true }) || [];
+    if (rows.length > 0) {
+      const reg = {};
+      for (const r of rows) {
+        reg[r.id] = {
+          id: r.id,
+          name: r.headerFooter?.company || r.name,
+          shortName: r.entity || r.name,
+          language: r.language || 'zh',
+          tel: r.fieldOverrides?.tel || r.fieldOverrides?.['1_tel'] || null
+        };
       }
+      return reg;
     }
+  } catch {
+    // ignore DB fallback
   }
   return {};
 }
@@ -330,12 +336,16 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
 
   const specs = Array.isArray(expectedDeliverables) && expectedDeliverables.length > 0
     ? expectedDeliverables.filter(d => String(d.file || '').toLowerCase().endsWith('.docx'))
-    : [
-        { key: 'CN_Guanzhi', lang: 'zh', company: 'guanzhi', file: `${modelCode} msds_CN 冠志.docx` },
-        { key: 'CN_Guocai', lang: 'zh', company: 'guocai', file: `${modelCode} msds_CN 国彩.docx` },
-        { key: 'EN_Guanzhi', lang: 'en', company: 'guanzhi', file: `${modelCode} msds_EN Guanzhi.docx` },
-        { key: 'EN_Guocai', lang: 'en', company: 'guocai', file: `${modelCode} msds_EN Guocai.docx` }
-      ];
+    : (fs.existsSync(targetDir)
+        ? fs.readdirSync(targetDir)
+            .filter(f => f.toLowerCase().endsWith('.docx'))
+            .map(f => ({
+              key: path.basename(f, '.docx'),
+              lang: /_EN\b/i.test(f) ? 'en' : 'zh',
+              company: '',
+              file: f
+            }))
+        : []);
 
   const loaded = {};
   for (const sp of specs) {
@@ -395,23 +405,22 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
       });
     }
 
-    const activePresetKey = `${sp.company === 'guanzhi' ? 'Guanzhi' : 'Guocai'}_${sp.lang === 'en' ? 'en' : 'zh'}`;
-    const activePreset = presetsRegistry[activePresetKey] || null;
-    const otherPresets = Object.entries(presetsRegistry)
-      .filter(([k]) => !k.toLowerCase().startsWith(sp.company))
-      .map(([, v]) => v)
-      .filter(Boolean);
+    const activePreset = (sp.presetId && presetsRegistry[sp.presetId])
+      || Object.values(presetsRegistry).find(p => p && ((p.shortName && sp.key.includes(p.shortName)) || (p.name && plainAllText.includes(p.name))))
+      || null;
+    const otherPresets = Object.values(presetsRegistry)
+      .filter(p => p && (!activePreset || p.id !== activePreset.id));
     const dynamicForbiddenTerms = [];
     for (const op of otherPresets) {
-      if (op.name) dynamicForbiddenTerms.push(op.name);
-      if (op.shortName) dynamicForbiddenTerms.push(op.shortName);
-      if (op.tel) {
+      if (op.name && op.name !== activePreset?.name) dynamicForbiddenTerms.push(op.name);
+      if (op.shortName && op.shortName !== activePreset?.shortName) dynamicForbiddenTerms.push(op.shortName);
+      if (op.tel && op.tel !== activePreset?.tel) {
         dynamicForbiddenTerms.push(op.tel);
       }
     }
     const leakHits = dynamicForbiddenTerms.length > 0
       ? dynamicForbiddenTerms.filter(term => plainAllText.toLowerCase().includes(String(term).toLowerCase()))
-      : ((sp.company === 'guanzhi' ? /国彩|Guocai|0763/i : /冠志|Guanzhi|020-8256/i).test(plainAllText) ? ['legacy_leak'] : []);
+      : [];
     const leakInDoc = leakHits.length > 0;
     const hasOwnBrand = !activePreset || [activePreset.name, activePreset.shortName, activePreset.tel]
       .filter(Boolean)
@@ -602,13 +611,24 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
     }
   }
 
+  // 动态配对已加载的同主体中英文文档（不写死 CN_Guanzhi / EN_Guanzhi / CN_Guocai / EN_Guocai）
+  const zhDocs = Object.entries(loaded).filter(([, v]) => v?.sp?.lang === 'zh');
+  const enDocs = Object.entries(loaded).filter(([, v]) => v?.sp?.lang === 'en');
+  const bilingualPairs = [];
+  for (const [zhKey, zhVal] of zhDocs) {
+    const zhCompany = String(zhVal.sp?.company || '').toLowerCase();
+    const matchEn = enDocs.find(([, ev]) => zhCompany && String(ev.sp?.company || '').toLowerCase() === zhCompany) || enDocs[0];
+    if (matchEn) bilingualPairs.push([zhKey, matchEn[0]]);
+  }
+
   // 7. 中英文 16 章节表格行数 1:1 严格对称
-  if (loaded.CN_Guanzhi && loaded.EN_Guanzhi) {
+  if (bilingualPairs.length > 0) {
+    const [firstZhKey, firstEnKey] = bilingualPairs[0];
     const diffs = [];
     const expectedSections = resolveExpectedSectionNumbers(templateProfile);
-  for (const s of expectedSections) {
-      const cnRec = loaded.CN_Guanzhi.engine.records.find(r => r.sectionNumber === s);
-      const enRec = loaded.EN_Guanzhi.engine.records.find(r => r.sectionNumber === s);
+    for (const s of expectedSections) {
+      const cnRec = loaded[firstZhKey].engine.records.find(r => r.sectionNumber === s);
+      const enRec = loaded[firstEnKey].engine.records.find(r => r.sectionNumber === s);
       const cnLen = cnRec?.rows?.length || 0;
       const enLen = enRec?.rows?.length || 0;
       const cnHasProdCnName = s === 1 && Boolean(cnRec?.rows?.some(r => /^(?:产品)?中文名称[：:]?$/i.test((r.cells?.[0]?.text || '').trim())));
@@ -873,7 +893,7 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
   }
 
   // 16. 中英文标签温度单位 (/℃ -> /°C) 守恒校验
-  for (const [cnKey, enKey] of [['CN_Guanzhi', 'EN_Guanzhi'], ['CN_Guocai', 'EN_Guocai']]) {
+  for (const [cnKey, enKey] of bilingualPairs) {
     if (!loaded[cnKey] || !loaded[enKey]) continue;
     const cnS9 = (loaded[cnKey].engine.records || []).find(r => r.sectionNumber === 9);
     const enS9 = (loaded[enKey].engine.records || []).find(r => r.sectionNumber === 9);
@@ -896,8 +916,8 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
     });
   }
 
-  // @FIX_TAG(2026-11-23/staged-mechanical-audit/FIX-BILINGUAL-SEQ-SYMMETRY): 12. 中英文双语子序号 1:1 对称校验 (防止如 S7 7.1/7.2 或 S8 8.1/8.2 在 CN 丢失而 EN 存在)
-  for (const [cnKey, enKey] of [['CN_Guanzhi', 'EN_Guanzhi'], ['CN_Guocai', 'EN_Guocai']]) {
+  // @FIX_TAG(2026-11-23/staged-mechanical-audit/FIX-BILINGUAL-SEQ-SYMMETRY): 12. 中英文双语子序号 1:1 对称校验
+  for (const [cnKey, enKey] of bilingualPairs) {
     const cnEng = loaded[cnKey]?.engine;
     const enEng = loaded[enKey]?.engine;
     if (!cnEng || !enEng) continue;
@@ -1523,8 +1543,9 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
       const enFullText = eng.records.flatMap(r => (r.rows || []).flatMap(rw => (rw.cells || []).map(c => c.text || ''))).join('\n');
       const transFails = [];
       if (/10\.2\s*Hazardous decomposition[:：\s]*$/im.test(enFullText)) transFails.push('S10.2缺products');
-      if (loaded.CN_Guanzhi) {
-        const cnFullText = loaded.CN_Guanzhi.engine.records.flatMap(r => (r.rows || []).flatMap(rw => (rw.cells || []).map(c => c.text || ''))).join('\n');
+      const firstZhDoc = zhDocs[0]?.[1];
+      if (firstZhDoc) {
+        const cnFullText = firstZhDoc.engine.records.flatMap(r => (r.rows || []).flatMap(rw => (rw.cells || []).map(c => c.text || ''))).join('\n');
         if (/国标/.test(cnFullText) && !/national standards/i.test(enFullText)) transFails.push('S13漏译national standards');
         if (/可根据化学工业/.test(cnFullText) && !/\bMay be disposed of\b/i.test(enFullText)) transFails.push('S13漏译may');
         if (/其它制程/.test(cnFullText) && (!/other process/i.test(enFullText) || !/otherwise specified/i.test(enFullText))) transFails.push('S16漏译other/otherwise');
@@ -1565,16 +1586,9 @@ export function auditPhase6PdfFiles({ targetDir, modelCode, expectedDeliverables
 
   const expected = Array.isArray(expectedDeliverables) && expectedDeliverables.length > 0
     ? expectedDeliverables.map(d => (typeof d === 'string' ? d : d.file)).filter(Boolean)
-    : [
-        `${modelCode} msds_CN 冠志.docx`,
-        `${modelCode} msds_CN 冠志.pdf`,
-        `${modelCode} msds_CN 国彩.docx`,
-        `${modelCode} msds_CN 国彩.pdf`,
-        `${modelCode} msds_EN Guanzhi.docx`,
-        `${modelCode} msds_EN Guanzhi.pdf`,
-        `${modelCode} msds_EN Guocai.docx`,
-        `${modelCode} msds_EN Guocai.pdf`
-      ];
+    : (fs.existsSync(targetDir)
+        ? fs.readdirSync(targetDir).filter(f => /\.(docx|pdf)$/i.test(f))
+        : []);
 
   const mtimes = [];
   const pdfPaths = [];

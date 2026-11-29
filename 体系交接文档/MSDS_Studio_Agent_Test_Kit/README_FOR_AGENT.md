@@ -19,6 +19,7 @@
 | 资产路径 | 角色说明 |
 | :--- | :--- |
 | `skill/SKILL.md` | **完整工业级生产与审计总纲**（与全局 `SKILL.md` 100% 同步） |
+| `../../.agents/skills/context2-content-classification/SKILL.md` | **[强制] Context2 内容分类策略与通用治理 Skill**（标准七流程处理 `Context 1 -> Context 2` 时必须先读取并严格遵循） |
 | `run_standard_production.mjs` | **唯一受控两段式覆写生产 Runner**（支持 `--prepareOnly` / `--approveContext2` / `--translations`） |
 | `run_three_task_audit_prep.mjs` | **Agent 审计任务 1 前置采集器**（生成单文件合并版 `<MODEL>_context3.md`） |
 | `presets/company_presets.json` | **企业多主体外置预设真源**（广州冠志黄埔区 / 英德国彩，同步驱动渲染与动态主体隔离审计） |
@@ -29,6 +30,8 @@
 ## 二、 标准执行三步走（两段式产出 → 全量三任务审计 → 验收同步 Notion）
 
 ### 第一步：两段式 Agent-in-the-Loop 标准化覆写产出（严禁跳过校对直通）
+> **强制前置 Skill**：在标准七步流水线中处理 `Context 1 -> Context 2` 内容分类、拆包、角色对齐与校对时，**必须先读取并严格执行 [`context2-content-classification/SKILL.md`](../../.agents/skills/context2-content-classification/SKILL.md)**，严禁按单一样本硬编码或瞎猜补译。
+
 ```powershell
 # 1. 阶段 A：运行 Context 1 -> Context 2 并导出校对包（不写入编辑器）
 node run_standard_production.mjs --source="<SOURCE_DOCX>" --model=<MODEL> --targetDir="./output/<MODEL>" --prepareOnly

@@ -1,0 +1,920 @@
+/**
+ * L2 纯通用 Context2 内容治理内核 (context-universal-governor.js)
+ *
+ * 最高架构铁律（User-Data-Only Mutation & Generality Proof Gate）：
+ * 1. 本模块严禁包含任何具体企业名、产品型号、静态业务词典或单模板特判；
+ * 2. 真实任务执行中的映射、词库、字段改写与策略变动，一律写入 L1 user_config.db；
+ * 3. 未经过跨源无关性与多样本通用性证明，禁止直接修改本模块（受 LINT-CTX2-PURE-01 守卫）。
+ */
+
+import { verifySentenceCountFidelity } from './sentence-translator.js';
+
+export function cloneFactImmutable(fact) {
+  if (!fact || typeof fact !== 'object') {
+    throw new Error('[UNIVERSAL GOVERNOR] 输入的源事实对象为空或非法');
+  }
+  return JSON.parse(JSON.stringify(fact));
+}
+
+export const DEFAULT_PHYSICAL_UNIT_TOKENS = Object.freeze([
+  'mm', 'cm', 'm', 'min', 'h', 's',
+  'mg/kg', 'g/kg', 'mPa·s', 'kPa', 'MPa', 'ppm', 'ppb', 'g/cm³', 'g/cm3'
+]);
+
+function buildUnitSpacingRegex(unitTokens = null) {
+  const list = Array.isArray(unitTokens) && unitTokens.length > 0 ? unitTokens : DEFAULT_PHYSICAL_UNIT_TOKENS;
+  const escaped = list.map((u) => String(u).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  return new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(${escaped})\\b\\.?`, 'gi');
+}
+
+export function sanitizeDegreeAndPunctuation(text, { unitTokens = null } = {}) {
+  if (text === null || text === undefined) return '';
+  let out = String(text);
+  out = out.replace(/(\d+)\s*[°º]\s*C\b/gi, '$1 °C');
+  out = out.replace(/(\d+)\s*℃/g, '$1 °C');
+  out = out.replace(/℃/g, '°C');
+  out = out.replace(/≧/g, '≥').replace(/≦/g, '≤');
+  out = out.replace(/(\d)\s*mPa\.\s*s\b/gi, '$1 mPa·s').replace(/mPa\.\s*s\b/gi, 'mPa·s');
+  out = out.replace(buildUnitSpacingRegex(unitTokens), '$1 $2');
+  out = out.replace(/^(\d+\.\d+)([^\s\d.])/gm, '$1 $2');
+  out = out.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+  out = out.replace(/[ \t]{2,}/g, ' ');
+  return out.trim();
+}
+
+export function healTargetSpacing(str, { unitTokens = null } = {}) {
+  return String(str ?? '')
+    .replace(/℃/g, '°C')
+    .replace(/＜/g, '<')
+    .replace(/＞/g, '>')
+    .replace(/≧/g, '≥')
+    .replace(/≦/g, '≤')
+    .replace(/\(\s*e\.\s*g\.,/gi, '(e.g.,')
+    .replace(/(\d)\s*mPa\.\s*s\b/gi, '$1 mPa·s')
+    .replace(/mPa\.\s*s\b/gi, 'mPa·s')
+    .replace(buildUnitSpacingRegex(unitTokens), '$1 $2')
+    .replace(/^(\d+\.\d+)([A-Za-z\u4e00-\u9fa5])/gm, '$1 $2')
+    .replace(/([a-z][.!?])([A-Za-z])/g, '$1 $2')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+export function createPendingGapCollector() {
+  const gaps = [];
+  const seen = new Set();
+  return {
+    record(sourceText, { section = null, slotKey = null, targetLang = 'en' } = {}) {
+      const clean = String(sourceText || '').trim();
+      if (!clean) return;
+      const dedupKey = `${targetLang}::${section || ''}::${slotKey || ''}::${clean}`;
+      if (seen.has(dedupKey)) return;
+      seen.add(dedupKey);
+      gaps.push({ sourceText: clean, section, slotKey, targetLang, status: 'PENDING_TRANSLATION' });
+    },
+    list() {
+      return [...gaps];
+    }
+  };
+}
+
+/**
+ * 4 级优先级翻译解析器：
+ * 1. runtimeOverrides (byKey / exact / noColon)
+ * 2. userTmMap (来自 SQLite user_config.db)
+ * 3. domainPackMap (可选行业/标准词库包)
+ * 4. fallbackText 或记录 PENDING_TRANSLATION 缺口
+ */
+export function resolveTranslationWithPriority({
+  sourceText,
+  keyHint = null,
+  targetLang = 'en',
+  runtimeTranslations = null,
+  userTmMap = null,
+  domainPackMap = null,
+  fallbackText = null,
+  pendingCollector = null,
+  section = null,
+  slotKey = null
+} = {}) {
+  const raw = String(sourceText ?? '').replace(/\r\n/g, '\n').trim();
+  const rt = runtimeTranslations && typeof runtimeTranslations === 'object' ? runtimeTranslations : {};
+  const rtByKey = rt.byKey && typeof rt.byKey === 'object' ? rt.byKey : {};
+  const utm = userTmMap && typeof userTmMap === 'object' ? userTmMap : {};
+  const dpk = domainPackMap && typeof domainPackMap === 'object' ? domainPackMap : {};
+
+  if (keyHint && rtByKey[keyHint]) {
+    return { text: healTargetSpacing(rtByKey[keyHint]), source: 'runtime_key', status: 'RESOLVED' };
+  }
+  if (!raw) {
+    return { text: healTargetSpacing(fallbackText ?? ''), source: 'empty', status: 'RESOLVED' };
+  }
+
+  const noColon = raw.replace(/[：:]$/, '').trim();
+  const candidates = [raw, noColon];
+
+  for (const key of candidates) {
+    if (rt[key]) return { text: healTargetSpacing(rt[key]), source: 'runtime', status: 'RESOLVED' };
+  }
+  for (const key of candidates) {
+    if (utm[key]) return { text: healTargetSpacing(utm[key]), source: 'user_db', status: 'RESOLVED' };
+  }
+  for (const key of candidates) {
+    if (dpk[key]) return { text: healTargetSpacing(dpk[key]), source: 'domain_pack', status: 'RESOLVED' };
+  }
+
+  if (fallbackText !== null && fallbackText !== undefined && String(fallbackText).trim() !== '') {
+    return { text: healTargetSpacing(fallbackText), source: 'fallback', status: 'RESOLVED' };
+  }
+
+  if (pendingCollector) {
+    pendingCollector.record(raw, { section, slotKey, targetLang });
+  }
+  return { text: '', source: 'none', status: 'PENDING_TRANSLATION' };
+}
+
+/**
+ * 应用来自 user_config.db 的字段级映射与转换规则
+ */
+export function applyUserFieldMappings({ slotKey, sectionHint = null, value, userFieldMappings = [] } = {}) {
+  if (!Array.isArray(userFieldMappings) || userFieldMappings.length === 0) {
+    return { value, appliedRuleId: null };
+  }
+  for (const rule of userFieldMappings) {
+    if (!rule || rule.enabled === false) continue;
+    const slotMatch = rule.slotKey === slotKey || (Array.isArray(rule.aliasKeys) && rule.aliasKeys.includes(slotKey));
+    const secMatch = !rule.sectionHint || !sectionHint || String(rule.sectionHint) === String(sectionHint);
+    if (!slotMatch || !secMatch) continue;
+    const tr = rule.transformRule || {};
+    if (tr.overrideValue !== undefined && tr.overrideValue !== null) {
+      return { value: String(tr.overrideValue), appliedRuleId: rule.id };
+    }
+    if (tr.replaceFrom && tr.replaceTo !== undefined) {
+      const updated = String(value ?? '').split(String(tr.replaceFrom)).join(String(tr.replaceTo));
+      return { value: updated, appliedRuleId: rule.id };
+    }
+  }
+  return { value, appliedRuleId: null };
+}
+
+/**
+ * 通用零外生虚增不变量校验
+ */
+export function auditExogenousInjection(context1, governedOutput) {
+  const issues = [];
+  const srcHazardous = Boolean(context1?.ghs?.isHazardous);
+  const outHasPic = Boolean(governedOutput?.ghs?.hasPictograms);
+  if (!srcHazardous && outHasPic) {
+    issues.push({
+      code: 'INV-ZERO-EXOGENOUS',
+      message: '非危险品源事实被下游注入了象形图标记'
+    });
+  }
+  return { ok: issues.length === 0, issues };
+}
+
+export function verifyBilingualSentenceFidelity(cnText, enText, contextName = '') {
+  return verifySentenceCountFidelity(cnText, enText, contextName);
+}
+
+// =========================================================================
+// 通用内容分类与策略矩阵 (Universal Content-Role Policy Engine)
+// =========================================================================
+
+export const UNIVERSAL_CONTENT_ROLES = Object.freeze({
+  SECTION_HEADER: 'SECTION_HEADER',
+  PARENT_HEADER: 'PARENT_HEADER',
+  SEQ_LABEL: 'SEQ_LABEL',
+  SUB_LABEL: 'SUB_LABEL',
+  KV_PAIR: 'KV_PAIR',
+  SUB_LABEL_KV: 'SUB_LABEL_KV',
+  VALUE_LINE: 'VALUE_LINE',
+  EXPLANATION: 'EXPLANATION',
+  TABLE_HEADER: 'TABLE_HEADER',
+  COMPONENT_ROW: 'COMPONENT_ROW',
+  OEL_ROW: 'OEL_ROW',
+  FULL_WIDTH_STRUCTURED: 'FULL_WIDTH_STRUCTURED',
+  REGULATION_ITEM: 'REGULATION_ITEM',
+  MIGRATED_TO_S2: 'MIGRATED_TO_S2',
+  CONCEPT_HIERARCHY: 'CONCEPT_HIERARCHY',
+  PACKED_MULTI_RECORD: 'PACKED_MULTI_RECORD',
+  PROSE_SENTENCE_BLOCK: 'PROSE_SENTENCE_BLOCK',
+  NOTE_ROW: 'NOTE_ROW',
+  PREAMBLE_ROW: 'PREAMBLE_ROW',
+  MULTI_COL_TABLE_ROW: 'MULTI_COL_TABLE_ROW',
+  PRUNABLE_EMPTY_VALUE: 'PRUNABLE_EMPTY_VALUE'
+});
+
+export const UNIVERSAL_ROLE_DISPLAY_ZH = Object.freeze({
+  SECTION_HEADER: '章节主标题',
+  PARENT_HEADER: '父级分组标题',
+  SEQ_LABEL: '序号键值对',
+  SUB_LABEL: '无序号键值对',
+  KV_PAIR: '双列键值对',
+  SUB_LABEL_KV: '通栏子标签键值',
+  VALUE_LINE: '通栏纯值延续行',
+  EXPLANATION: '通栏说明行',
+  TABLE_HEADER: '多列表格表头',
+  COMPONENT_ROW: '组分数据行',
+  OEL_ROW: '接触限值行',
+  FULL_WIDTH_STRUCTURED: '通栏结构化大块',
+  REGULATION_ITEM: '法规条款行',
+  MIGRATED_TO_S2: '跨节迁移项',
+  CONCEPT_HIERARCHY: '父子级概念标签',
+  PACKED_MULTI_RECORD: '打包多记录格',
+  PROSE_SENTENCE_BLOCK: '叙述性多句块',
+  NOTE_ROW: '说明附注行',
+  PREAMBLE_ROW: '前言引导行',
+  MULTI_COL_TABLE_ROW: '多列数据行',
+  PRUNABLE_EMPTY_VALUE: '可剪枝空值项'
+});
+
+export function getRoleDisplayZh(role) {
+  return UNIVERSAL_ROLE_DISPLAY_ZH[role] || String(role || '未知角色');
+}
+
+/**
+ * 纯结构信号驱动的通用内容角色判别器（零业务词典/零章节号硬编码）
+ * 仅依据：列数、合并跨度、序号前缀、冒号键值边界、CAS/数值密度、是否含多句折叠
+ */
+export function classifyContentRoleUniversal({
+  cells = [],
+  colSpan = 1,
+  tableCols = 2,
+  isFirstRow = false,
+  isHeaderRow = false,
+  text = ''
+} = {}) {
+  const arr = Array.isArray(cells)
+    ? cells.map((c) => (typeof c === 'string' ? c : String(c?.text ?? '')).trim())
+    : [];
+  const c0 = arr[0] || String(text || '').trim();
+  const c1 = arr[1] || '';
+  const nonEmptyCount = arr.filter(Boolean).length;
+  const isMergedFull = arr.length <= 1 || colSpan >= tableCols;
+
+  if (isFirstRow && /^\d+[.、\s]+\S+/.test(c0)) {
+    return UNIVERSAL_CONTENT_ROLES.SECTION_HEADER;
+  }
+  if (!isMergedFull && arr.length >= 3) {
+    if (isHeaderRow) return UNIVERSAL_CONTENT_ROLES.TABLE_HEADER;
+    const joined = arr.join(' ');
+    if (/\b\d{2,7}-\d{2}-\d\b/.test(joined)) return UNIVERSAL_CONTENT_ROLES.COMPONENT_ROW;
+    return UNIVERSAL_CONTENT_ROLES.MULTI_COL_TABLE_ROW;
+  }
+  if (!isMergedFull && arr.length === 2) {
+    if (!c1 && /[：:]$/.test(c0)) return UNIVERSAL_CONTENT_ROLES.PARENT_HEADER;
+    if (/^\d+\.\d+/.test(c0)) return UNIVERSAL_CONTENT_ROLES.SEQ_LABEL;
+    if (/[（(][^()（）]+[）)]/.test(c0) && /[：:]?$/.test(c0)) return UNIVERSAL_CONTENT_ROLES.CONCEPT_HIERARCHY;
+    if (c0 && c1) return UNIVERSAL_CONTENT_ROLES.SUB_LABEL;
+  }
+  if (isMergedFull) {
+    if (/^\d+\.\d+\s*\S+/.test(c0) && c0.length < 40 && !/[。；]/.test(c0)) {
+      return UNIVERSAL_CONTENT_ROLES.PARENT_HEADER;
+    }
+    const lineCount = c0.split(/\r?\n/).filter((l) => l.trim()).length;
+    const colonCount = (c0.match(/[：:]/g) || []).length;
+    if (lineCount >= 3 || colonCount >= 3) {
+      return UNIVERSAL_CONTENT_ROLES.FULL_WIDTH_STRUCTURED;
+    }
+    if (/[：:]$/.test(c0) && nonEmptyCount === 1 && c0.length < 30) {
+      return UNIVERSAL_CONTENT_ROLES.PARENT_HEADER;
+    }
+    return UNIVERSAL_CONTENT_ROLES.EXPLANATION;
+  }
+  return UNIVERSAL_CONTENT_ROLES.KV_PAIR;
+}
+
+export const UNIVERSAL_ROLE_POLICIES = Object.freeze({
+  [UNIVERSAL_CONTENT_ROLES.SECTION_HEADER]: {
+    stripSeqPrefix: false,
+    dedupConsecutive: true,
+    fingerprintScope: 'none'
+  },
+  [UNIVERSAL_CONTENT_ROLES.PARENT_HEADER]: {
+    stripSeqPrefix: true,
+    dedupConsecutive: true,
+    fingerprintScope: 'label'
+  },
+  [UNIVERSAL_CONTENT_ROLES.SEQ_LABEL]: {
+    cleanLabelColon: true,
+    normalizeUnits: true,
+    detectEmptyCandidate: true,
+    fingerprintScope: 'both'
+  },
+  [UNIVERSAL_CONTENT_ROLES.SUB_LABEL]: {
+    cleanLabelColon: true,
+    normalizeUnits: true,
+    detectEmptyCandidate: true,
+    fingerprintScope: 'both'
+  },
+  [UNIVERSAL_CONTENT_ROLES.KV_PAIR]: {
+    cleanLabelColon: true,
+    normalizeUnits: true,
+    detectEmptyCandidate: true,
+    fingerprintScope: 'both'
+  },
+  [UNIVERSAL_CONTENT_ROLES.SUB_LABEL_KV]: {
+    cleanLabelColon: true,
+    normalizeUnits: true,
+    detectEmptyCandidate: true,
+    fingerprintScope: 'both'
+  },
+  [UNIVERSAL_CONTENT_ROLES.VALUE_LINE]: {
+    closeTerminalPunctuation: true,
+    normalizeUnits: true,
+    fingerprintScope: 'value'
+  },
+  [UNIVERSAL_CONTENT_ROLES.EXPLANATION]: {
+    closeTerminalPunctuation: true,
+    preserveVerbatim: true,
+    fingerprintScope: 'value'
+  },
+  [UNIVERSAL_CONTENT_ROLES.TABLE_HEADER]: {
+    alignToTopologyColumns: true,
+    fingerprintScope: 'none'
+  },
+  [UNIVERSAL_CONTENT_ROLES.COMPONENT_ROW]: {
+    alignToTopologyColumns: true,
+    fingerprintScope: 'cells'
+  },
+  [UNIVERSAL_CONTENT_ROLES.OEL_ROW]: {
+    alignToTopologyColumns: true,
+    normalizeUnits: true,
+    fingerprintScope: 'cells'
+  },
+  [UNIVERSAL_CONTENT_ROLES.FULL_WIDTH_STRUCTURED]: {
+    splitPackedRecords: true,
+    normalizeUnits: true,
+    fingerprintScope: 'value'
+  },
+  [UNIVERSAL_CONTENT_ROLES.REGULATION_ITEM]: {
+    preserveVerbatim: true,
+    fingerprintScope: 'value'
+  },
+  [UNIVERSAL_CONTENT_ROLES.MIGRATED_TO_S2]: {
+    preserveVerbatim: true,
+    fingerprintScope: 'none'
+  },
+  [UNIVERSAL_CONTENT_ROLES.CONCEPT_HIERARCHY]: {
+    normalizeParentChild: true,
+    cleanLabelColon: true,
+    fingerprintScope: 'label'
+  },
+  [UNIVERSAL_CONTENT_ROLES.PACKED_MULTI_RECORD]: {
+    splitPackedRecords: true,
+    normalizeUnits: true,
+    fingerprintScope: 'both'
+  },
+  [UNIVERSAL_CONTENT_ROLES.PROSE_SENTENCE_BLOCK]: {
+    closeTerminalPunctuation: true,
+    enforceSentenceFidelity: true,
+    normalizeUnits: true,
+    fingerprintScope: 'value'
+  },
+  [UNIVERSAL_CONTENT_ROLES.NOTE_ROW]: {
+    isolateIntoNotes: true,
+    preserveVerbatim: true,
+    fingerprintScope: 'value'
+  },
+  [UNIVERSAL_CONTENT_ROLES.PREAMBLE_ROW]: {
+    preserveVerbatim: true,
+    fingerprintScope: 'value'
+  },
+  [UNIVERSAL_CONTENT_ROLES.MULTI_COL_TABLE_ROW]: {
+    alignToTopologyColumns: true,
+    normalizeUnits: true,
+    fingerprintScope: 'cells'
+  },
+  [UNIVERSAL_CONTENT_ROLES.PRUNABLE_EMPTY_VALUE]: {
+    markPrunableDecision: true,
+    fingerprintScope: 'none'
+  }
+});
+
+const DEFAULT_EMPTY_VALUE_PATTERNS = [
+  /^(?:无|无数据|无资料|无可用数据|未测定|未测试|不适用|无意义|暂无|N\/?A|None|No\s+data(?:\s+available)?|Not\s+applicable|Not\s+determined)\.?$/i
+];
+
+export function governByContentRole({
+  role = UNIVERSAL_CONTENT_ROLES.KV_PAIR,
+  label = '',
+  value = '',
+  cells = null,
+  emptyMarkers = null
+} = {}) {
+  const policy = UNIVERSAL_ROLE_POLICIES[role] || UNIVERSAL_ROLE_POLICIES[UNIVERSAL_CONTENT_ROLES.KV_PAIR];
+  let cleanLabel = sanitizeDegreeAndPunctuation(label);
+  let cleanValue = sanitizeDegreeAndPunctuation(value);
+  let cleanCells = Array.isArray(cells) ? cells.map((c) => sanitizeDegreeAndPunctuation(c)) : null;
+
+  if (policy.cleanLabelColon && cleanLabel) {
+    cleanLabel = cleanLabel.replace(/：+/g, ':').replace(/:\s*$/, '').trim();
+  }
+
+  if (policy.normalizeParentChild && cleanLabel) {
+    const m = cleanLabel.match(/^([^（(]+?)\s*[（(/\-–—]\s*([^）)]+?)\s*[）)]?$/);
+    if (m) {
+      cleanLabel = `${m[1].trim()}（${m[2].trim()}）`;
+    }
+  }
+
+  if (policy.closeTerminalPunctuation && cleanValue) {
+    cleanValue = cleanValue
+      .split(/\r?\n/)
+      .map((seg) => {
+        const st = seg.trim();
+        return /[\u4e00-\u9fa5]{6,}$/.test(st) && !/[。！？.!?:：]$/.test(st) ? `${st}。` : st;
+      })
+      .join('\n');
+  }
+
+  let packedRecords = null;
+  if (policy.splitPackedRecords && cleanValue) {
+    packedRecords = cleanValue
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  let isPrunableEmpty = false;
+  if (policy.detectEmptyCandidate || policy.markPrunableDecision) {
+    const markers = Array.isArray(emptyMarkers) && emptyMarkers.length > 0
+      ? emptyMarkers.map((m) => (m instanceof RegExp ? m : new RegExp(`^${String(m).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')))
+      : DEFAULT_EMPTY_VALUE_PATTERNS;
+    isPrunableEmpty = !cleanValue || markers.some((re) => re.test(cleanValue));
+  }
+
+  return {
+    role,
+    policy,
+    label: cleanLabel,
+    value: cleanValue,
+    cells: cleanCells,
+    packedRecords,
+    isPrunableEmpty,
+    fingerprints: extractNumericAndCasFingerprints(`${cleanLabel} ${cleanValue} ${(cleanCells || []).join(' ')}`)
+  };
+}
+
+const FINGERPRINT_SKIP_KEYS = new Set([
+  'rawXml', 'xml', 'xmlContent', 'docxBuffer', 'zip', 'styles',
+  'geometryProfile', 'typographyProfile', 'gridWidths', 'indentTiersDxa',
+  'tableWidthDxa', 'translationsDigest', 'recognizedAt', 'context1JsonPath',
+  'context1MdPath', 'schemaVersion', 'partName', 'raw', 'rawTables',
+  'font', 'fontSizePt', 'indentDxa', 'rowIndex', 'cellIndex', 'cellsCount',
+  'widthTwips', 'colWidths', 'seq', 'id', 'uid', 'bold', 'boldLabel',
+  'isPrunableEmpty', 'role', 'placement', 'gridType', 'validation'
+]);
+
+function collectSemanticTextForFingerprints(node, out = [], seen = new Set()) {
+  if (node === null || node === undefined) return out;
+  if (typeof node === 'string' || typeof node === 'number') {
+    out.push(String(node));
+    return out;
+  }
+  if (typeof node !== 'object') return out;
+  if (seen.has(node)) return out;
+  seen.add(node);
+
+  if (Array.isArray(node)) {
+    for (const item of node) collectSemanticTextForFingerprints(item, out, seen);
+    return out;
+  }
+
+  // 结构化 Context2（sections[*].items）：仅提取业务正文槽位，跳过内部元数据与译文冗余
+  if (node.sections && typeof node.sections === 'object') {
+    const secVals = Array.isArray(node.sections) ? node.sections : Object.values(node.sections);
+    const hasStructuredItems = secVals.some((s) => Array.isArray(s?.items));
+    if (hasStructuredItems) {
+      for (const sec of secVals) {
+        for (const item of (sec?.items || [])) {
+          if (item?.role === 'SECTION_HEADER' || item?.role === 'MIGRATED_TO_S2') continue;
+          if (item?.valueCn) out.push(String(item.valueCn));
+          else if (item?.textCn) out.push(String(item.textCn));
+          if (Array.isArray(item?.cellsCn)) {
+            for (const c of item.cellsCn) {
+              if (c) out.push(String(c));
+            }
+          }
+          for (const sub of (item?.lines || [])) {
+            if (sub?.textCn) out.push(String(sub.textCn));
+            else if (sub?.valueCn) out.push(String(sub.valueCn));
+          }
+        }
+      }
+      return out;
+    }
+  }
+
+  for (const [k, v] of Object.entries(node)) {
+    if (FINGERPRINT_SKIP_KEYS.has(k)) continue;
+    collectSemanticTextForFingerprints(v, out, seen);
+  }
+  return out;
+}
+
+export function extractNumericAndCasFingerprints(input) {
+  const text = typeof input === 'string'
+    ? input
+    : collectSemanticTextForFingerprints(input).join('\n');
+  const casSet = new Set();
+  const numSet = new Set();
+  const casMatches = text.match(/\b\d{2,7}-\d{2}-\d\b/g) || [];
+  for (const c of casMatches) casSet.add(c);
+
+  const withoutCas = text.replace(/\b\d{2,7}-\d{2}-\d\b/g, ' ');
+  // 连字符紧邻数字后（如 2025-12-25、PA-4902、86-20-32214789）视作分隔符，不将后续数字误切为负数
+  const numMatches = withoutCas.match(/(?<![A-Za-z0-9_])(?:(?<!\d)-)?\d+(?:\.\d+)?/g) || [];
+  for (const n of numMatches) {
+    const clean = n.replace(/^\+/, '');
+    if (/^0{6,}$/.test(clean)) continue;
+    numSet.add(clean);
+  }
+  return {
+    cas: Array.from(casSet).sort(),
+    numbers: Array.from(numSet).sort()
+  };
+}
+
+export function verifyFactFingerprints(srcInput, dstInput) {
+  const srcFp = extractNumericAndCasFingerprints(srcInput);
+  const dstText = typeof dstInput === 'string' ? dstInput : JSON.stringify(dstInput || '');
+  const dstFp = extractNumericAndCasFingerprints(dstText);
+
+  const missingCas = srcFp.cas.filter((c) => !dstFp.cas.includes(c));
+  const missingNumbers = srcFp.numbers.filter((n) => !dstFp.numbers.includes(n) && !dstText.includes(n));
+  return {
+    ok: missingCas.length === 0 && missingNumbers.length === 0,
+    missingCas,
+    missingNumbers,
+    srcCounts: { cas: srcFp.cas.length, numbers: srcFp.numbers.length }
+  };
+}
+
+/**
+ * 双向逐句保真校验器：机械拦截漏翻、多翻（外生编码/数值）与错翻（否定极性丢失）
+ */
+export function auditBilingualSegmentFidelity(cnText = '', enText = '') {
+  const cn = String(cnText || '').trim();
+  const normCn = cn.replace(/[－−–]/g, '-').replace(/³/g, '3').replace(/²/g, '2').replace(/¹/g, '1');
+  const en = String(enText || '').trim();
+  const issues = [];
+  if (!cn || !en) return { ok: true, issues };
+
+  if (/[\u4e00-\u9fff]/.test(en)) {
+    issues.push({ ruleId: 'OMISSION_CHINESE_RESIDUE', message: `英文译文残留中文字符: "${en.slice(0, 80)}"` });
+  }
+
+  const cnFp = extractNumericAndCasFingerprints(normCn);
+  const normEn = en.replace(/[－−–]/g, '-').replace(/³/g, '3').replace(/²/g, '2').replace(/¹/g, '1');
+  const enFp = extractNumericAndCasFingerprints(normEn);
+
+  // 1. 漏翻检查 (CN -> EN 事实指纹守恒)
+  for (const cas of cnFp.cas) {
+    if (!enFp.cas.includes(cas)) {
+      issues.push({ ruleId: 'OMISSION_FACT_LOSS', message: `漏翻 CAS 号: ${cas}` });
+    }
+  }
+  const strippedCnHead = normCn.replace(/^\s*\d+(?:\.\d+)*\s*/, '');
+  const cnBodyFp = extractNumericAndCasFingerprints(strippedCnHead);
+  for (const num of cnBodyFp.numbers) {
+    if (!enFp.numbers.includes(num) && !normEn.includes(num)) {
+      issues.push({ ruleId: 'OMISSION_FACT_LOSS', message: `漏翻数值指纹: ${num}` });
+    }
+  }
+
+  // 2. 多翻检查 (EN -> CN 逆向数值/CAS/GHS 编码外生注入)
+  const strippedEnHead = normEn.replace(/^\s*\d+(?:\.\d+)*\s*/, '');
+  const enBodyFp = extractNumericAndCasFingerprints(strippedEnHead);
+  for (const cas of enBodyFp.cas) {
+    if (!cnFp.cas.includes(cas)) {
+      issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `多翻外生 CAS 号: ${cas}` });
+    }
+  }
+  for (const num of enBodyFp.numbers) {
+    if (!cnBodyFp.numbers.includes(num) && !cn.includes(num)) {
+      issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `多翻外生数值: ${num}` });
+    }
+  }
+  const enGhsCodes = strippedEnHead.match(/\b[HP]\d{3}(?:\+[HP]\d{3})*\b/g) || [];
+  for (const code of enGhsCodes) {
+    if (!cn.includes(code)) {
+      issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `多翻外生 GHS 编码: ${code}` });
+    }
+  }
+  if (/^(?:无|无资料|无适用资料|不适用|未分类)[。.:：]?$/.test(cn) && en.length > 80) {
+    issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `源文为纯否定/无资料("${cn}")，译文却出现长篇外生描述(${en.length} chars)` });
+  }
+
+  // 3. 错翻检查 (强否定/禁用极性词守恒)
+  if (/(?:禁止|严禁|切勿|不得|不可)/.test(cn) && !/\b(?:no|none|not|never|do\s+not|don't|prohibit|forbid|avoid|must\s+not|shall\s+not|cannot)\b/i.test(en)) {
+    issues.push({ ruleId: 'MISTRANSLATION_POLARITY_LOSS', message: `源文含禁用/否定词("${cn.slice(0, 40)}")，译文丢失对应否定极性` });
+  }
+
+  return { ok: issues.length === 0, issues };
+}
+
+/**
+ * L1 可插拔内容重分类算子 (Pluggable Content Reclassification Operator)
+ * 纯机制函数：不写死任何行业分组，完全按用户传入的声明式 strategy 将源文无序号条目重归类到目标序号父级下。
+ */
+export function applyContentReclassificationStrategy(lines = [], strategy = null, options = {}) {
+  const list = Array.isArray(lines) ? lines.map(l => String(l || '').trim()).filter(Boolean) : [];
+  if (!strategy || strategy.enabled === false || !Array.isArray(strategy.groups) || strategy.groups.length === 0) {
+    return list;
+  }
+
+  const isEn = Boolean(options?.isEnglish);
+  const buckets = strategy.groups.map((g) => ({
+    group: g,
+    regexes: (g.matchPatterns || []).map((p) => (p instanceof RegExp ? p : new RegExp(String(p), 'i'))),
+    items: []
+  }));
+  const unmatched = [];
+
+  let activeBucket = null;
+  for (const line of list) {
+    const isLabelOrHeader = /^\d+(?:\.\d+)+\s+/.test(line) || /^[^：:]{1,45}[：:]/.test(line);
+    const hit = buckets.find((b) => b.regexes.some((re) => re.test(line)));
+    if (hit) {
+      activeBucket = hit;
+      hit.items.push(line);
+    } else if (!isLabelOrHeader && activeBucket) {
+      // 无冒号的值行紧随其所属分组
+      activeBucket.items.push(line);
+    } else {
+      activeBucket = null;
+      unmatched.push(line);
+    }
+  }
+
+  const out = [];
+  for (const b of buckets) {
+    if (b.items.length === 0) continue;
+    const title = isEn ? (b.group.titleEn || b.group.titleCn || '') : (b.group.titleCn || b.group.titleEn || '');
+    const headerLine = b.group.seq ? `${b.group.seq}\t${title}`.trim() : title;
+    if (headerLine) out.push(headerLine);
+    out.push(...b.items);
+  }
+  if (unmatched.length > 0) {
+    out.push(...unmatched);
+  }
+  return out;
+}
+
+/**
+ * 纯形式通栏大纲结构分类器 (Zero-Hardcoding Outline Hierarchy Classifier)
+ * 仅依据序号前缀、有效冒号边界与悬空分组栈推导层级深度与加粗策略，不硬编码行业词表。
+ * 自动适配“含序号父级（如 2.X）”与“无序号源文（顶级标签顶格 0）”两种构型。
+ */
+export function classifyOutlineHierarchy(lines = [], options = {}) {
+  const overrides = (options?.roleOverrides && typeof options.roleOverrides === 'object') ? options.roleOverrides : {};
+  const list = Array.isArray(lines) ? lines : [];
+  const hasSequencedParents = list.some((raw) => /^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(String(raw || '').trim()));
+  let currentGroupLevel = 0;
+  let lastWasHangingGroup = false;
+  let lastWasValueLine = false;
+  let lastLineLevel = 0;
+
+  return list.map((rawLine, idx) => {
+    const line = String(rawLine || '').trim();
+    const override = overrides[line] || null;
+    if (override) {
+      if (override.hierarchyLevel === 0) {
+        currentGroupLevel = 0;
+        lastWasHangingGroup = false;
+      }
+      lastWasValueLine = false;
+      lastLineLevel = override.hierarchyLevel ?? currentGroupLevel;
+      return {
+        lineIndex: idx + 1,
+        text: line,
+        hierarchyLevel: lastLineLevel,
+        outlineRole: override.outlineRole || 'KV_INLINE',
+        roleParamsKey: override.roleParamsKey || (lastLineLevel === 0 ? 'PARENT_LABEL' : 'SUB_LABEL'),
+        boldLabel: Boolean(override.boldLabel),
+        boldValue: Boolean(override.boldValue)
+      };
+    }
+
+    // 1. 序号父标题信号 (如 "2.1 物质或混合物的分类" / "2.4 Precautions:")
+    if (/^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(line)) {
+      currentGroupLevel = 0;
+      lastWasHangingGroup = false;
+      lastWasValueLine = false;
+      lastLineLevel = 0;
+      return {
+        lineIndex: idx + 1,
+        text: line,
+        hierarchyLevel: 0,
+        outlineRole: 'PARENT_HEADER',
+        roleParamsKey: 'SEQUENCED_LABEL',
+        boldLabel: true,
+        boldValue: true
+      };
+    }
+
+    // 2. 有效冒号边界信号 (冒号前 <= 45 字符且不含句末标点、非时间/URL)
+    const kv = line.match(/^([^：:]{1,45}?)([：:])\s*(.*)$/);
+    const isRealColon = kv && !/[。；！？!?]/.test(kv[1]) && !/^(?:https?|ftp)$/i.test(kv[1].trim()) && !/^\d{1,2}$/.test(kv[1].trim());
+    if (isRealColon) {
+      const val = (kv[3] || '').trim();
+      if (!val) {
+        // 悬空分组题头：无序号源文下首个悬空组为 level 0 (PARENT_LABEL)，嵌套组为 level 1；有序号源文下首个悬空组为 level 1 (SUB_LABEL)，嵌套组为 level 2
+        const maxGroup = hasSequencedParents ? 2 : 1;
+        const baseGroup = hasSequencedParents ? 1 : 0;
+        const nextLevel = lastWasHangingGroup
+          ? Math.min(currentGroupLevel + 1, maxGroup)
+          : (currentGroupLevel === 0 && !hasSequencedParents ? 0 : (currentGroupLevel === 0 ? baseGroup : currentGroupLevel));
+        currentGroupLevel = nextLevel;
+        lastWasHangingGroup = true;
+        lastWasValueLine = false;
+        lastLineLevel = nextLevel;
+        return {
+          lineIndex: idx + 1,
+          text: line,
+          hierarchyLevel: nextLevel,
+          outlineRole: 'GROUP_HEADER',
+          roleParamsKey: nextLevel === 0 ? 'PARENT_LABEL' : 'SUB_LABEL',
+          boldLabel: true,
+          boldValue: false
+        };
+      }
+      // 行内键值：无序号源文且上行已是纯值行或未在悬空组下时，回到顶级 level 0 (PARENT_LABEL)；否则挂在当前分组下
+      const kvLevel = !hasSequencedParents
+        ? (lastWasValueLine || (!lastWasHangingGroup && currentGroupLevel === 0) ? 0 : currentGroupLevel + 1)
+        : (currentGroupLevel === 0 ? 1 : currentGroupLevel);
+      if (kvLevel === 0) currentGroupLevel = 0;
+      lastWasHangingGroup = false;
+      lastWasValueLine = false;
+      lastLineLevel = kvLevel;
+      return {
+        lineIndex: idx + 1,
+        text: line,
+        hierarchyLevel: kvLevel,
+        outlineRole: 'KV_INLINE',
+        roleParamsKey: kvLevel === 0 ? 'PARENT_LABEL' : 'SUB_LABEL',
+        boldLabel: true,
+        boldValue: false
+      };
+    }
+
+    // 3. 无冒号纯值行：挂在当前父标题/悬空组/上行 KV 的下一级
+    const valLevel = lastWasHangingGroup
+      ? currentGroupLevel + 1
+      : (lastLineLevel === 0 ? 1 : (currentGroupLevel > 0 ? currentGroupLevel + 1 : Math.max(hasSequencedParents ? 2 : 1, lastLineLevel)));
+    lastWasHangingGroup = false;
+    lastWasValueLine = true;
+    lastLineLevel = valLevel;
+    return {
+      lineIndex: idx + 1,
+      text: line,
+      hierarchyLevel: valLevel,
+      outlineRole: 'VALUE_LINE',
+      roleParamsKey: 'VALUE_LINE',
+      boldLabel: false,
+      boldValue: false
+    };
+  });
+}
+
+/**
+ * 零用户库冷启动《人机协同治理清单 (Governance Action Ledger)》
+ * 即使没有任何用户数据库或领域词库，人 + Agent 也能直接依据本清单完成 Context2 治理
+ */
+export function buildGovernanceActionLedger({
+  context1 = null,
+  governed = null,
+  pendingGaps = [],
+  emptyDecisions = [],
+  conflicts = [],
+  userConfigEntriesCount = 0,
+  domainPackLoaded = false
+} = {}) {
+  const mode = userConfigEntriesCount > 0
+    ? 'USER_CONFIGURED'
+    : (domainPackLoaded ? 'PACK_ASSISTED' : 'COLD_START');
+
+  const detectedConflicts = [...conflicts];
+  const exo = auditExogenousInjection(context1, governed?.cn || governed);
+  for (const iss of exo.issues) {
+    detectedConflicts.push({ type: iss.code, message: iss.message });
+  }
+
+  const fingerprints = extractNumericAndCasFingerprints(context1);
+
+  return {
+    mode,
+    canExecuteDirectly: pendingGaps.length === 0 && detectedConflicts.length === 0,
+    summary: {
+      gapsCount: pendingGaps.length,
+      decisionsCount: emptyDecisions.length,
+      conflictsCount: detectedConflicts.length,
+      casFingerprintsCount: fingerprints.cas.length,
+      numericFingerprintsCount: fingerprints.numbers.length
+    },
+    gaps: pendingGaps.map((g, idx) => ({
+      id: `GAP-TM-${idx + 1}`,
+      action: 'PROVIDE_TARGET_TRANSLATION',
+      ...g
+    })),
+    decisions: emptyDecisions.map((d, idx) => ({
+      id: `DECISION-${idx + 1}`,
+      action: 'CHOOSE_PRUNE_OR_KEEP',
+      options: ['PRUNE_ROW', 'KEEP_WITH_EMPTY_LABEL'],
+      ...d
+    })),
+    conflicts: detectedConflicts.map((c, idx) => ({
+      id: `CONFLICT-${idx + 1}`,
+      action: 'CONFIRM_SOURCE_FACT',
+      ...c
+    })),
+    fingerprints
+  };
+}
+
+// =========================================================================
+// 纯结构信号拆包与拓扑投影原语 (Structure-Driven Unpack & Topology Projection)
+// =========================================================================
+
+/**
+ * 多序号打包双列 KV 通用拆分器：
+ * 当左侧单元格包含 >=2 个 `\d+\.\d+` 序号标签，且右侧存在对应数量的换行/空白分段时，
+ * 按 1:1 顺序拆分为多条独立 KV 记录（零章节/字段硬编码）。
+ */
+export function unpackMultiSeqKvRow(labelCell, valueCell) {
+  const lblRaw = String(labelCell || '').trim();
+  const valRaw = String(valueCell || '').trim();
+  if (!lblRaw) return [];
+
+  const seqMatches = [...lblRaw.matchAll(/(?:^|\s)(\d+\.\d+[\s\S]*?)(?=\s+\d+\.\d+|$)/g)];
+  if (seqMatches.length < 2) {
+    return [{ label: sanitizeDegreeAndPunctuation(lblRaw), value: sanitizeDegreeAndPunctuation(valRaw) }];
+  }
+
+  const labels = seqMatches.map((m) => sanitizeDegreeAndPunctuation(m[1].trim()));
+  let values = valRaw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  if (values.length < labels.length) {
+    const spaceSplit = valRaw.split(/\s{2,}/).map((s) => s.trim()).filter(Boolean);
+    if (spaceSplit.length === labels.length) {
+      values = spaceSplit;
+    } else if (values.length === 1 && labels.length === 2) {
+      const twoTokenSplit = valRaw.match(/^(\S+)\s+([＜<>≥≤]?\s*\d+.*)$/);
+      if (twoTokenSplit) values = [twoTokenSplit[1], twoTokenSplit[2]];
+    }
+  }
+
+  return labels.map((lbl, idx) => ({
+    label: lbl,
+    value: sanitizeDegreeAndPunctuation(values[idx] ?? (idx === 0 ? valRaw : ''))
+  }));
+}
+
+/**
+ * 多列粘连数据行通用拆分器：
+ * 依据存在换行或多 Token 的锚点列（优先 CAS 校验列），将单行粘连记录无损拆分为 N 行。
+ */
+export function unpackMultiColPackedRow(cells = []) {
+  const arr = (cells || []).map((c) => String(typeof c === 'string' ? c : (c?.text ?? '')).trim());
+  if (arr.length === 0) return [];
+
+  const splitCellLines = arr.map((text) => {
+    const byNewline = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (byNewline.length > 1) return byNewline;
+    const byMultiSpace = text.split(/\s{2,}/).map((s) => s.trim()).filter(Boolean);
+    if (byMultiSpace.length > 1) return byMultiSpace;
+    const casTokens = text.match(/\b\d{2,7}-\d{2}-\d\b/g);
+    if (casTokens && casTokens.length > 1) {
+      return text.split(/\s+/).map((s) => s.trim()).filter(Boolean);
+    }
+    return [text];
+  });
+
+  const maxRecords = Math.max(...splitCellLines.map((x) => x.length));
+  if (maxRecords <= 1) return [arr];
+
+  const rows = [];
+  for (let i = 0; i < maxRecords; i++) {
+    rows.push(splitCellLines.map((colItems) => sanitizeDegreeAndPunctuation(colItems[i] ?? '')));
+  }
+  return rows;
+}
+
+/**
+ * 单格 K:V 文本向目标拓扑投影器：
+ * 当目标模板槽位为 2_COL_KV 而源文是单格通栏 `Label: Value` 时，按首个冒号边界自动拆成两列。
+ */
+export function projectColonTextToTopologyRow(text, targetGridType = '2_COL_KV') {
+  const clean = sanitizeDegreeAndPunctuation(text);
+  if (targetGridType !== '2_COL_KV') return [clean];
+  const idxCn = clean.indexOf('：');
+  const idxEn = clean.indexOf(':');
+  let splitIdx = -1;
+  if (idxCn > 0 && idxEn > 0) splitIdx = Math.min(idxCn, idxEn);
+  else splitIdx = Math.max(idxCn, idxEn);
+
+  if (splitIdx <= 0 || splitIdx >= clean.length - 1) return [clean, ''];
+  const left = clean.slice(0, splitIdx + 1).trim();
+  const right = clean.slice(splitIdx + 1).trim();
+  return [left, right];
+}

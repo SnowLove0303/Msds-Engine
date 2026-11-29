@@ -2,7 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { JSDOM } from 'jsdom';
-import { getUserTemplateById } from './user-config-db.js';
+import { getUserTemplateById, getDefaultUserTemplate, getUserPresetById, listUserPresets } from './user-config-db.js';
+import { verifyFactFingerprints } from './context-universal-governor.js';
 
 const __teFilename = fileURLToPath(import.meta.url);
 const __teDirname = path.dirname(__teFilename);
@@ -319,32 +320,70 @@ function resolveUserTemplateRecord(templateKey) {
   }
 }
 
-export async function inspectTemplateSchema(templateKey = 'CN_Guanzhi') {
-  const userRec = resolveUserTemplateRecord(templateKey);
-  let tplInfo;
-  let buf;
-  let engine;
+function resolveDefaultTemplateKeyOrFirst() {
+  try {
+    const def = getDefaultUserTemplate();
+    if (def?.id) return def.id;
+  } catch {
+    // ignore DB fallback
+  }
+  const keys = Object.keys(TEMPLATE_LIBRARY);
+  return keys[0] || null;
+}
 
+function resolveTemplateSource(templateKey, options = {}) {
+  const effectiveKey = templateKey || resolveDefaultTemplateKeyOrFirst();
+  const userRec = resolveUserTemplateRecord(effectiveKey);
   if (userRec) {
     const fileName = userRec.fileName || `${userRec.name || userRec.id}.docx`;
-    const isEn = userRec.language === 'en' || /_EN|English/i.test(fileName);
-    tplInfo = {
-      key: userRec.id,
-      name: userRec.name || path.basename(fileName, '.docx'),
-      language: userRec.language || (isEn ? 'en' : 'zh'),
-      company: userRec.company || null,
-      templatePath: null
+    const isEn = userRec.language ? userRec.language === 'en' : /_EN|English/i.test(fileName);
+    return {
+      userRec,
+      tplInfo: {
+        key: userRec.id,
+        name: userRec.name || path.basename(fileName, '.docx'),
+        language: isEn ? 'en' : 'zh',
+        company: options.company || userRec.company || null,
+        templatePath: null
+      },
+      buf: Buffer.isBuffer(userRec.docxBuffer) ? userRec.docxBuffer : Buffer.from(userRec.docxBuffer),
+      fileName
     };
-    buf = userRec.docxBuffer;
-    engine = await loadDocx(buf, fileName);
-  } else {
-    tplInfo = TEMPLATE_LIBRARY[templateKey] || TEMPLATE_LIBRARY.CN_Guanzhi;
-    if (!fs.existsSync(tplInfo.templatePath)) {
-      throw new Error(`Template not found at ${tplInfo.templatePath}`);
-    }
-    buf = fs.readFileSync(tplInfo.templatePath);
-    engine = await loadDocx(buf, path.basename(tplInfo.templatePath));
   }
+
+  if (typeof effectiveKey === 'string' && fs.existsSync(effectiveKey)) {
+    const absPath = path.resolve(effectiveKey);
+    const isEn = /_EN|English/i.test(absPath);
+    const fileName = path.basename(absPath);
+    return {
+      userRec: null,
+      tplInfo: {
+        key: 'custom_path',
+        name: path.basename(absPath, '.docx'),
+        language: isEn ? 'en' : 'zh',
+        company: options.company || null,
+        templatePath: absPath
+      },
+      buf: fs.readFileSync(absPath),
+      fileName
+    };
+  }
+
+  const libInfo = TEMPLATE_LIBRARY[effectiveKey];
+  if (!libInfo || !fs.existsSync(libInfo.templatePath)) {
+    throw new Error(`Template not found for key: ${effectiveKey}`);
+  }
+  return {
+    userRec: null,
+    tplInfo: libInfo,
+    buf: fs.readFileSync(libInfo.templatePath),
+    fileName: path.basename(libInfo.templatePath)
+  };
+}
+
+export async function inspectTemplateSchema(templateKey = null) {
+  const { tplInfo, buf, fileName } = resolveTemplateSource(templateKey);
+  const engine = await loadDocx(buf, fileName);
 
   const sectionsSchema = {};
   for (const record of engine.records || []) {
@@ -506,15 +545,15 @@ export function buildEditorProfileFromTopology(topologyBundle) {
  * 创建独立工作会话 (Create Isolated Work Session)
  * 支持传入 templateKey/路径，或直接传入 topologyBundle / topologySlot / docxBuffer 驱动纯动态拓扑编辑
  */
-export async function createWorkSession(templateKeyOrOptions = 'CN_Guanzhi', workingDir = null) {
-  let templateKey = templateKeyOrOptions;
+export async function createWorkSession(templateKeyOrOptions = null, workingDir = null) {
+  let templateKey = templateKeyOrOptions || resolveDefaultTemplateKeyOrFirst();
   let modelCode = null;
   let topologyBundle = null;
   let docxBuffer = null;
   let legacyCompat = null;
 
   if (typeof templateKeyOrOptions === 'object' && templateKeyOrOptions !== null) {
-    templateKey = templateKeyOrOptions.templateKey || 'CN_Guanzhi';
+    templateKey = templateKeyOrOptions.templateKey || resolveDefaultTemplateKeyOrFirst();
     workingDir = templateKeyOrOptions.workingDir || workingDir;
     modelCode = templateKeyOrOptions.modelCode || null;
     docxBuffer = templateKeyOrOptions.docxBuffer || null;
@@ -528,44 +567,29 @@ export async function createWorkSession(templateKeyOrOptions = 'CN_Guanzhi', wor
     }
   }
 
-  let userRec = null;
-  if (!docxBuffer && typeof templateKey === 'string') {
-    userRec = resolveUserTemplateRecord(templateKey);
-    if (userRec) {
-      docxBuffer = userRec.docxBuffer;
-      if (!topologyBundle && userRec.topology) {
-        topologyBundle = userRec.topology;
-      }
-    }
-  }
-
   let tplInfo;
+  let resolvedBuf = null;
   if (docxBuffer) {
     const rawName = (typeof templateKeyOrOptions === 'object' && templateKeyOrOptions?.templateName)
-      || userRec?.fileName
-      || userRec?.name
       || 'uploaded_template.docx';
-    const isEn = userRec?.language
-      ? userRec.language === 'en'
-      : /_EN|English/i.test(rawName);
+    const isEn = /_EN|English/i.test(rawName);
     tplInfo = {
-      key: userRec?.id || topologyBundle?.templateKey || 'CUSTOM_TEMPLATE',
-      name: userRec?.name || path.basename(rawName, '.docx'),
+      key: topologyBundle?.templateKey || 'CUSTOM_TEMPLATE',
+      name: path.basename(rawName, '.docx'),
       language: isEn ? 'en' : 'zh',
-      company: (typeof templateKeyOrOptions === 'object' ? templateKeyOrOptions?.company : null) || userRec?.company || null,
+      company: (typeof templateKeyOrOptions === 'object' ? templateKeyOrOptions?.company : null) || null,
       templatePath: null
     };
-  } else if (typeof templateKey === 'string' && fs.existsSync(templateKey)) {
-    const isEn = /_EN|English/i.test(templateKey);
-    tplInfo = {
-      key: 'custom_path',
-      name: path.basename(templateKey, '.docx'),
-      language: isEn ? 'en' : 'zh',
-      company: templateKeyOrOptions?.company || null,
-      templatePath: path.resolve(templateKey)
-    };
+    resolvedBuf = Buffer.isBuffer(docxBuffer) ? docxBuffer : Buffer.from(docxBuffer);
   } else {
-    tplInfo = TEMPLATE_LIBRARY[templateKey] || TEMPLATE_LIBRARY.CN_Guanzhi;
+    const resolved = resolveTemplateSource(templateKey, {
+      company: typeof templateKeyOrOptions === 'object' ? templateKeyOrOptions?.company : null
+    });
+    tplInfo = resolved.tplInfo;
+    resolvedBuf = resolved.buf;
+    if (!topologyBundle && resolved.userRec?.topology) {
+      topologyBundle = resolved.userRec.topology;
+    }
   }
 
   const dir = workingDir || path.join(process.cwd(), 'temp_sessions');
@@ -574,17 +598,8 @@ export async function createWorkSession(templateKeyOrOptions = 'CN_Guanzhi', wor
   const sessionId = `session_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
   const workingFile = path.join(dir, `${sessionId}_${tplInfo.name}.docx`);
 
-  let buf;
-  if (docxBuffer) {
-    buf = Buffer.isBuffer(docxBuffer) ? docxBuffer : Buffer.from(docxBuffer);
-    fs.writeFileSync(workingFile, buf);
-  } else {
-    if (!fs.existsSync(tplInfo.templatePath)) {
-      throw new Error(`Template file not found: ${tplInfo.templatePath}`);
-    }
-    fs.copyFileSync(tplInfo.templatePath, workingFile);
-    buf = fs.readFileSync(workingFile);
-  }
+  fs.writeFileSync(workingFile, resolvedBuf);
+  const buf = resolvedBuf;
 
   const engine = await loadDocx(buf, path.basename(workingFile));
   const isDynamicTopology = Boolean(topologyBundle);
@@ -593,6 +608,7 @@ export async function createWorkSession(templateKeyOrOptions = 'CN_Guanzhi', wor
   const session = {
     sessionId,
     templateKey: tplInfo.key,
+    templatePath: tplInfo.templatePath || null,
     isEnglish: topologyBundle?.typographyProfile?.isEnglish ?? (tplInfo.language === 'en'),
     company: tplInfo.company,
     workingPath: workingFile,
@@ -801,12 +817,8 @@ export function clearSectionValuesInSession(session, { sectionNumber }) {
  * 从基准模板中单节还原，绝不破坏或污染其他已编辑章节
  */
 export async function restoreSectionInSession(session, { sectionNumber }) {
-  const tplInfo = TEMPLATE_LIBRARY[session.templateKey] || TEMPLATE_LIBRARY.CN_Guanzhi;
-  if (!fs.existsSync(tplInfo.templatePath)) {
-    throw new Error(`Template file not found: ${tplInfo.templatePath}`);
-  }
-  const baselineBuf = fs.readFileSync(tplInfo.templatePath);
-  const baselineEngine = await loadDocx(baselineBuf, path.basename(tplInfo.templatePath));
+  const { buf, fileName } = resolveTemplateSource(session.templatePath || session.templateKey);
+  const baselineEngine = await loadDocx(buf, fileName);
   restoreSectionToTemplate(session.engine, baselineEngine, sectionNumber);
   session.modifiedSections.delete(sectionNumber);
   return { success: true, sectionNumber };
@@ -899,6 +911,10 @@ export function writeFullWidthSection(session, { sectionNumber, content, options
   renderFullWidthRow(record, 1, effectiveContent, {
     isEnglish: session.isEnglish,
     targetEngine: session.engine,
+    outlinePolicy: {
+      indentTiersDxa: session.topology?.typographyProfile?.indentTiersDxa || null,
+      ...(options.outlinePolicy || {})
+    },
     ...options
   });
 
@@ -946,23 +962,22 @@ export function applyCompanyPreset(session, presetKey, options = {}) {
   if (typeof presetKey === 'object' && presetKey !== null) {
     preset = presetKey;
   } else if (typeof presetKey === 'string') {
-    // 优先从 SQLite 预设库中根据 id 检索
-    preset = getPresetById(presetKey);
+    // 优先从专用用户配置库 user_config.db (user_presets) 检索
+    preset = getUserPresetById(presetKey);
+    if (!preset) {
+      const userPresets = listUserPresets();
+      preset = userPresets.find(p => p.id === presetKey || p.name === presetKey || p.entity === presetKey) || null;
+    }
+    // 向后兼容回退 legacy msds-db.js
+    if (!preset) {
+      preset = getPresetById(presetKey);
+    }
     if (!preset) {
       const allPresets = listPresets();
       preset = allPresets.find(p => p.id === presetKey || p.name === presetKey || p.entity === presetKey);
     }
-    if (!preset) {
-      const isEn = session.templateKey?.includes('EN') || session.templateKey?.includes('en') || session.isEnglish;
-      const langSuffix = isEn ? '_en' : '_zh';
-      const cleanKey = presetKey.toLowerCase();
-      if (cleanKey.includes('guanzhi')) {
-        preset = COMPANY_PRESETS[`Guanzhi${langSuffix}`];
-      } else if (cleanKey.includes('guocai')) {
-        preset = COMPANY_PRESETS[`Guocai${langSuffix}`];
-      } else if (COMPANY_PRESETS[presetKey]) {
-        preset = COMPANY_PRESETS[presetKey];
-      }
+    if (!preset && COMPANY_PRESETS[presetKey]) {
+      preset = COMPANY_PRESETS[presetKey];
     }
   }
 
@@ -1468,20 +1483,29 @@ export function applyAdaptiveRuler(session, secNum) {
   }
 
   const ruler = session.templateProfile?.typographyProfile?.tabStops || { tierA: 0, tierB: 0 };
-  const targetIndent = String(maxDigits >= 4 ? ruler.tierB : ruler.tierA);
+  const alignPolicy = session.templateProfile?.typographyProfile?.outlineAlignmentPolicy || session.topology?.typographyProfile?.outlineAlignmentPolicy || null;
+  const fallbackTierA = alignPolicy?.indentTiersDxa?.[1] || (session.isEnglish ? 317 : 480);
+  const effTierA = ruler.tierA > 0 ? ruler.tierA : fallbackTierA;
+  const effTierB = ruler.tierB > 0 ? ruler.tierB : effTierA + 120;
+  const targetIndent = String(maxDigits >= 4 ? effTierB : effTierA);
+  const alignSubWithParent = alignPolicy?.subLabelAlignWithParentTextStart !== false;
 
+  let seenSequencedParent = false;
   for (let rIdx = 1; rIdx < (record.rows || []).length; rIdx++) {
     const row = record.rows[rIdx];
     const c0 = row.cells?.[0];
     if (!c0?.node) continue;
+    const c0Txt = (c0.text || '').trim();
+    const hasSeqPrefix = /^\d+(?:\.\d+)+/.test(c0Txt);
+    if (hasSeqPrefix) seenSequencedParent = true;
 
     const ps = Array.from(c0.node.getElementsByTagNameNS(W_NS, 'p'));
     for (const p of ps) {
-      const pPr = p.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
+      let pPr = p.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
       if (!pPr) continue;
 
-      const ind = pPr.getElementsByTagNameNS(W_NS, 'ind')?.[0];
-      if (ind) {
+      let ind = pPr.getElementsByTagNameNS(W_NS, 'ind')?.[0];
+      if (hasSeqPrefix && ind) {
         ind.setAttributeNS(W_NS, 'w:left', targetIndent);
         ind.setAttributeNS(W_NS, 'w:hanging', targetIndent);
         ind.removeAttributeNS(W_NS, 'leftChars');
@@ -1490,6 +1514,18 @@ export function applyAdaptiveRuler(session, secNum) {
         ind.removeAttribute('w:hangingChars');
         ind.removeAttributeNS(W_NS, 'firstLineChars');
         ind.removeAttribute('w:firstLineChars');
+      } else if (!hasSeqPrefix && seenSequencedParent && alignSubWithParent && c0Txt && (row.cells?.length || 0) >= 2) {
+        // 无序号子标签（如 中文名称：）与上级序号标签（1.1\t产品名称：）正文首字垂直对齐
+        const doc = c0.node.ownerDocument || session.engine.documentXml;
+        if (!ind) {
+          ind = doc.createElementNS(W_NS, 'w:ind');
+          pPr.appendChild(ind);
+        }
+        const curLeft = Number(ind.getAttributeNS(W_NS, 'w:left') || ind.getAttribute('w:left') || 0);
+        if (curLeft === 0) {
+          ind.setAttributeNS(W_NS, 'w:left', targetIndent);
+          ind.setAttributeNS(W_NS, 'w:hanging', '0');
+        }
       }
 
       const tabsNodes = Array.from(pPr.getElementsByTagNameNS(W_NS, 'tabs'));
@@ -1869,8 +1905,9 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
 
     const tblNode = record.tableNode || record.node || record.rows?.[0]?.node?.parentNode;
 
-    // Section 11 模板残留 3 列行（仅兼容模式启用，纯动态拓扑模式按模板原样保留）
-    if (session.legacyCompat !== false && secNum === 11 && tblNode) {
+    // 通用结构清理：若两列 KV 表存在空首格的冗余 3 列行（非多列数据表），移除空占位列
+    const isMostlyTwoColKv = record.rows.filter(r => (r.cells || []).length <= 2).length > record.rows.length / 2;
+    if (session.legacyCompat !== false && isMostlyTwoColKv && tblNode) {
       const trNodes = Array.from(tblNode.getElementsByTagNameNS(W_NS, 'tr'));
       for (let rIdx = 1; rIdx < trNodes.length; rIdx++) {
         const tr = trNodes[rIdx];
@@ -2382,4 +2419,135 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
   }
 
   return { success: true, profile };
+}
+
+/**
+ * 编辑器五步标准执行流水线 (Standard Five-Step Editor Pipeline):
+ *   1. 清零示范值 (clearTemplateValues)
+ *   2. 注入事实与预设 (write / applyPreset)
+ *   3. 行列重塑 (insertRow / deleteRow / reshape / merge / prune)
+ *   4. 排版投影 (applyTopologyTypographyLock)
+ *   5. 保存与数字/CAS指纹回读核销 (verifyFactFingerprints + saveSession)
+ */
+export async function executeFiveStepEditorPipeline(session, {
+  operations = [],
+  context2 = null,
+  outputPath = null,
+  typographyProfile = null,
+  autoClear = true,
+  autoProject = true
+} = {}) {
+  const ops = Array.isArray(operations) ? operations : [];
+  const hasExplicitClear = ops.some((o) => o?.op === 'clearTemplate' || o?.op === 'clearSectionValues');
+  if (autoClear && !hasExplicitClear) {
+    clearTemplateValues(session);
+  }
+
+  let hasExplicitProject = false;
+  for (const op of ops) {
+    if (op.op === 'clearTemplate') {
+      clearTemplateValues(session);
+    } else if (op.op === 'clearSectionValues') {
+      clearSectionValuesInSession(session, { sectionNumber: op.sectionNumber });
+    } else if (op.op === 'restoreSection') {
+      await restoreSectionInSession(session, { sectionNumber: op.sectionNumber });
+    } else if (op.op === 'applyPreset') {
+      applyCompanyPreset(session, op.presetKey, { modelCode: op.modelCode });
+    } else if (op.op === 'writeCell') {
+      writeCellValueToSession(session, {
+        sectionNumber: op.sectionNumber,
+        rowIndex: op.rowIndex,
+        cellIndex: op.cellIndex,
+        text: op.text || ''
+      });
+    } else if (op.op === 'writeRichText') {
+      writeRichTextToSession(session, {
+        sectionNumber: op.sectionNumber,
+        rowIndex: op.rowIndex,
+        cellIndex: op.cellIndex,
+        runs: op.runs,
+        chemicalFormula: op.chemicalFormula
+      });
+    } else if (op.op === 'writeFullWidth') {
+      writeFullWidthSection(session, {
+        sectionNumber: op.sectionNumber,
+        content: op.content || op.text || '',
+        options: op.options || {}
+      });
+    } else if (op.op === 'formatLaserTabs') {
+      formatSection9LaserTabs(session);
+    } else if (op.op === 'deleteRow') {
+      deleteRowFromSession(session, { sectionNumber: op.sectionNumber, rowIndex: op.rowIndex });
+    } else if (op.op === 'deleteColumn') {
+      deleteColumnFromSession(session, { sectionNumber: op.sectionNumber, colIndex: op.colIndex });
+    } else if (op.op === 'mergeCells') {
+      mergeCellsInSession(session, {
+        sectionNumber: op.sectionNumber,
+        rowIndex: op.rowIndex,
+        colStart: op.colStart,
+        colSpan: op.colSpan
+      });
+    } else if (op.op === 'insertRow') {
+      insertRowIntoSession(session, {
+        sectionNumber: op.sectionNumber,
+        targetRowIndex: op.targetRowIndex || op.rowIndex,
+        cloneFromRowIndex: op.cloneFromRowIndex
+      });
+    } else if (op.op === 'checkpoint') {
+      await createCheckpoint(session, op.checkpointId || 'default');
+    } else if (op.op === 'rollback') {
+      await rollbackSession(session, op.checkpointId || 'default');
+    } else if (op.op === 'insertRowAfter') {
+      insertRowAfter(session, op.sectionNumber, op.rowIndex !== undefined ? op.rowIndex : (op.rowIdx || 0), op.cloneFromRowIndex);
+    } else if (op.op === 'reshapeRows') {
+      reshapeTableRows(session, op.sectionNumber, op.targetRowCount || op.rowCount || 2);
+    } else if (op.op === 'morphToFullWidth') {
+      morphToFullWidth(session, op.sectionNumber, op.rowIndex !== undefined ? op.rowIndex : (op.rowIdx || 0), op.content || op.text || '', op.options || {});
+    } else if (op.op === 'morphToMultiColumn') {
+      morphToMultiColumn(session, op.sectionNumber, op.rowIndex !== undefined ? op.rowIndex : (op.rowIdx || 0), op.colWidths || null, op.options || {});
+    } else if (op.op === 'applyAdaptiveRuler') {
+      applyAdaptiveRuler(session, op.sectionNumber);
+    } else if (op.op === 'enforceFlushLeftValues') {
+      enforceFlushLeftValues(session, op.sectionNumber);
+    } else if (op.op === 'formatSection3Grid') {
+      formatSection3GridCenter(session);
+    } else if (op.op === 'pruneSafely') {
+      pruneRowsSafely(session, op.sectionNumber, op.rowIndices || []);
+    } else if (op.op === 'applyTopologyLock') {
+      hasExplicitProject = true;
+      applyTopologyTypographyLock(session, op.typographyProfile || typographyProfile || null);
+    } else if (op.op === 'validateInvariants') {
+      const invRes = validateTopologicalInvariants(session, op.sectionNumber);
+      if (!invRes.valid) {
+        const errs = (invRes.violations || []).map((v) => v.message).join('; ');
+        throw new Error(`拓扑不变量校验失败: ${errs}`);
+      }
+    }
+  }
+
+  if (autoProject && !hasExplicitProject) {
+    applyTopologyTypographyLock(session, typographyProfile || session.topology?.typographyProfile || null);
+  }
+
+  let fingerprintCheck = null;
+  if (context2) {
+    const sessionText = (session.engine?.records || [])
+      .flatMap((r) => (r.rows || []).flatMap((row) => (row.cells || []).map((c) => c.text || '')))
+      .join('\n');
+    fingerprintCheck = verifyFactFingerprints(context2, sessionText);
+  }
+
+  let saveRes = { outputPath: null, sizeBytes: 0 };
+  if (outputPath) {
+    saveRes = await saveSession(session, outputPath);
+  }
+
+  return {
+    success: true,
+    stepsCompleted: 5,
+    outputPath: saveRes.outputPath,
+    sizeBytes: saveRes.sizeBytes,
+    operationsApplied: ops.length,
+    fingerprintCheck
+  };
 }

@@ -3744,24 +3744,42 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
     }
   }
 
-  // 3. 填充段落内容 (严格对齐全局规范与 handcraft-typography 5 级缩进及加粗状态机)
+  // 3. 填充段落内容 (支持通用 OutlineLayoutPolicy 与拓扑驱动缩进阶梯)
   if (content !== undefined && content !== null) {
     const rawParagraphs = Array.isArray(content) ? content : String(content).split(/\r?\n/);
+    const outlinePolicy = options.outlinePolicy || {};
+    const alignMode = outlinePolicy.alignMode || 'hang_with_parent_prefix';
+    const fullWidthAlign = outlinePolicy.fullWidthAlign || 'left';
+    const indentStepDxa = Number(outlinePolicy.indentStepDxa || 360);
+    const spaceBeforeDxa = String(outlinePolicy.spaceBeforeDxa ?? 160);
+
     let currentS2Level = 1;
     const s2BaseIndent = options.isEnglish ? '317' : '480';
     const s2SubValueIndent = options.isEnglish ? '677' : '840';
     const s2DeepValueIndent = options.isEnglish ? '1037' : '1200';
+    const resolvePolicyIndent = (level) => {
+      if (alignMode === 'flat' || level <= 0) return null;
+      const topoTiers = Array.isArray(outlinePolicy.indentTiersDxa) && outlinePolicy.indentTiersDxa.length > 0
+        ? outlinePolicy.indentTiersDxa.map(Number).filter(n => Number.isFinite(n) && n >= 0)
+        : null;
+      if (alignMode === 'topology_tiers' && topoTiers && topoTiers.length > 1) {
+        return String(topoTiers[Math.min(level, topoTiers.length - 1)]);
+      }
+      const tier1 = (topoTiers && topoTiers[1] > 0) ? topoTiers[1] : Number(s2BaseIndent);
+      return String(tier1 + (level - 1) * indentStepDxa);
+    };
+
     for (let pIdx = 0; pIdx < rawParagraphs.length; pIdx++) {
       const pItem = rawParagraphs[pIdx];
       if (pItem && typeof pItem === 'object' && pItem.isDrawing) {
         const pNode = doc.createElementNS(W_NS, 'w:p');
         const pPr = doc.createElementNS(W_NS, 'w:pPr');
         const jc = doc.createElementNS(W_NS, 'w:jc');
-        jc.setAttributeNS(W_NS, 'w:val', 'left');
+        jc.setAttributeNS(W_NS, 'w:val', fullWidthAlign === 'inherit' ? 'left' : fullWidthAlign);
         pPr.appendChild(jc);
         if (options.isSection2) {
           const ind = doc.createElementNS(W_NS, 'w:ind');
-          ind.setAttributeNS(W_NS, 'w:left', s2SubValueIndent);
+          ind.setAttributeNS(W_NS, 'w:left', resolvePolicyIndent(2) || s2SubValueIndent);
           pPr.appendChild(ind);
         }
         pNode.appendChild(pPr);
@@ -3774,56 +3792,47 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
       const pPr = doc.createElementNS(W_NS, 'w:pPr');
       const trimmed = pText.trim();
 
-      // 对齐手做版段落对齐：
-      // Section 2: GHS危险性类别、羟基丙烯酸酯聚合物GHS危险性分类、环境危害需显式注入 jc="left"
-      // Section 11: 全行显式注入 jc="left"
-      if (options.isSection2) {
-        if (/^(?:GHS危险性类别|GHS hazard classification|羟基丙烯酸酯聚合物GHS危险性分类|Hydroxy acrylic polymer GHS classification|环境危害|Environmental hazards)/i.test(trimmed)) {
-          const jc = doc.createElementNS(W_NS, 'w:jc');
-          jc.setAttributeNS(W_NS, 'w:val', 'left');
-          pPr.appendChild(jc);
-        }
-      } else if (options.isSection11) {
+      if (fullWidthAlign !== 'inherit') {
         const jc = doc.createElementNS(W_NS, 'w:jc');
-        jc.setAttributeNS(W_NS, 'w:val', 'left');
-        pPr.appendChild(jc);
-      } else {
-        // @FIX_TAG(2026-11-23/docx-engine/FIX-JC-LEFT): 通用通栏行显式注入 jc=left，杜绝继承样式表 both 两端对齐导致的词间大空白
-        const jc = doc.createElementNS(W_NS, 'w:jc');
-        jc.setAttributeNS(W_NS, 'w:val', 'left');
+        jc.setAttributeNS(W_NS, 'w:val', fullWidthAlign);
         pPr.appendChild(jc);
       }
+
+      const lineMeta = (Array.isArray(options.lineMetas))
+        ? options.lineMetas.find(m => String(m.textCn || '').trim() === trimmed || String(m.textEn || '').trim() === trimmed)
+        : null;
 
       const spacing = doc.createElementNS(W_NS, 'w:spacing');
       spacing.setAttributeNS(W_NS, 'w:line', '300');
       spacing.setAttributeNS(W_NS, 'w:lineRule', 'auto');
-      // Section 11 组分间距公理：组件与组件之间严格且唯美地空一行 (before="240"=12pt)，杜绝软回车双重叠加空两行
+      // Section 11 组分间距公理：组件与组件之间严格且唯美地空一行 (before="240"=12pt)
       const isSecondComponentOrLater = (rawParagraphs.length === 2 && pIdx === 1) || pIdx >= 2;
       if (options.isSection11 && isSecondComponentOrLater) {
         spacing.setAttributeNS(W_NS, 'w:before', '240');
       }
-      // Section 2 模块间保留一个空行间隔公理 (before="160"=8pt)：在各主要节标题（2.2、2.3、2.4、2.5）起始段落前注入
-      if (options.isSection2) {
-        if (/^(?:2\.[2-9]|2\.\d+\s*(?:(?:GHS\s*)?标签要素|Label elements|GHS Label Elements|危险性说明|危害性说明|Hazard statements?|防范说明|Precautionary statements?|其他危害|其他危险|Other\s*Hazards?))/i.test(trimmed)) {
-          spacing.setAttributeNS(W_NS, 'w:before', '160');
+      if (options.isSection2 || lineMeta?.hierarchyLevel !== undefined) {
+        const isTopParent = lineMeta?.hierarchyLevel === 0
+          || (!lineMeta && /^(?:2\.[2-9]|2\.\d+\s*(?:(?:GHS\s*)?标签要素|Label elements|GHS Label Elements|危险性说明|危害性说明|Hazard statements?|防范说明|Precautionary statements?|其他危害|其他危险|Other\s*Hazards?))/i.test(trimmed));
+        if (isTopParent && pIdx > 0) {
+          spacing.setAttributeNS(W_NS, 'w:before', spaceBeforeDxa);
         }
       }
       pPr.appendChild(spacing);
 
-      // Section 2 专属缩进几何状态机 (完全对齐父子层级统一规范：父级顶格、一级标题文本与二级子标签及直接值首字绝对垂直对齐、二级值文本向右层级缩进)
-      const lineMeta = (options.isSection2 && Array.isArray(options.lineMetas))
-        ? options.lineMetas.find(m => String(m.textCn || '').trim() === trimmed || String(m.textEn || '').trim() === trimmed)
-        : null;
-      if (options.isSection2) {
-        // @FIX_TAG(2026-11-24/docx-engine/FIX-S2-INDENT-HIERARCHY): 优先消费 Context 2 的 lineMeta.role (PARENT_HEADER/SUB_LABEL_KV)，将 2.X 与"物质或混合物分类"归为父标签，无序号的"危害性说明/防范说明"归为子标签
+      if (lineMeta && lineMeta.hierarchyLevel !== undefined) {
+        const targetInd = resolvePolicyIndent(lineMeta.hierarchyLevel);
+        if (targetInd && targetInd !== '0') {
+          const ind = doc.createElementNS(W_NS, 'w:ind');
+          ind.setAttributeNS(W_NS, 'w:left', targetInd);
+          pPr.appendChild(ind);
+        }
+      } else if (options.isSection2) {
         const isParentHeader = lineMeta?.role === 'PARENT_HEADER'
           || (!lineMeta && /^(?:2\.\d+\s*(?:紧急情况概述|Emergency overview|物质或混合物的?分类|Classification of the substance or mixture|标签要素|Label elements|GHS\s*标签要素|GHS Label Elements|危险性说明|危害性说明|Hazard statements?|防范说明|Precautionary statements?|其他危险|其他危害|Other\s*Hazards?)|物质或混合物的?分类|Classification of the substance or mixture|GHS\s*标签要素|其他危险|其他危害|Other\s*Hazards?)/i.test(trimmed));
         if (isParentHeader) {
           currentS2Level = 1;
         } else {
-          // 防范说明下属二级子标签的子标签（预防措施、事故响应、安全储存、废弃处置）：缩进与二级值对齐 (840/677)，其下 P 码再深一层缩进 (1200/1037)
           const isSubSubLabel = /^(?:预防措施|事故响应|安全储存|安全存储|废弃处置|Prevention|Response|Storage|Disposal)(?:[：:]|$)/i.test(trimmed);
-          // 子标签统一集合：GHS危险性类别、GHS分类、GHS象形图/GHS-象形图、信号词、必须列在标签上的有害成份、需要注意的物质、无序号危害性说明/防范说明、物理化学/健康/环境危害 (中英文)
           const isSubLabel = !isSubSubLabel && (lineMeta?.role === 'SUB_LABEL_KV'
             || lineMeta?.role === 'SUB_LABEL'
             || /^(?:(?:GHS[-\s]*)?(?:危险性?类别|危险性?分类|分类|Hazard categories|Hazard classification|象形图|pictograms?)|(?:警告词|信号词|Signal\s*word)|(?:必须列在标签上的有害成[份分]|Hazardous components (?:which must |to )?be listed on the label)|(?:需要注意的物质|Substances?\s*(?:of\s*concern|to\s*be\s*noted))|(?:危险性说明|危害性说明|Hazard\s*statements?|防范说明|Precautionary\s*statements?)(?:[：:]|$))/i.test(trimmed));
@@ -3835,15 +3844,10 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
             pPr.appendChild(ind);
           } else if (isSubLabel) {
             currentS2Level = 2;
-            // 所有一级子标签：统一缩进 s2BaseIndent (中文 480 twips / 英文 317 twips)，首字绝对垂直对齐！
             const ind = doc.createElementNS(W_NS, 'w:ind');
             ind.setAttributeNS(W_NS, 'w:left', s2BaseIndent);
             pPr.appendChild(ind);
           } else {
-            // 正文值行：根据当前层级决定缩进
-            // level 3 (预防措施/事故响应/安全储存/废弃处置下 P 码) -> s2DeepValueIndent (1200 / 1037)
-            // level 2 (一般子标签下 H 码/分类值/象形图值等) -> s2SubValueIndent (840 / 677)
-            // level 1 (父标题直接值) -> s2BaseIndent (480 / 317)
             const ind = doc.createElementNS(W_NS, 'w:ind');
             const targetLeft = currentS2Level === 3 ? s2DeepValueIndent : (currentS2Level === 2 ? s2SubValueIndent : s2BaseIndent);
             ind.setAttributeNS(W_NS, 'w:left', targetLeft);
@@ -3862,9 +3866,26 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
 
       pNode.appendChild(pPr);
 
-      // Section 2 细粒度加粗状态机 (精准分离标签加粗与常规体正文)
+      // 通用细粒度加粗状态机 (优先消费 Context 2 通用分类器结果，无需硬编码词表)
       let runSpecs = [];
-      if (options.isSection2) {
+      if (lineMeta && lineMeta.outlineRole) {
+        if (lineMeta.boldLabel && lineMeta.boldValue) {
+          runSpecs = [{ text: pText, bold: true }];
+        } else if (lineMeta.boldLabel && !lineMeta.boldValue) {
+          const kv = pText.match(/^([^：:]+[：:])\s*(.*)$/);
+          if (kv) {
+            runSpecs = [{ text: kv[1], bold: true }];
+            if (kv[2] && kv[2].trim()) {
+              const separator = options.isEnglish ? ' ' : '';
+              runSpecs.push({ text: separator + kv[2].trim(), bold: false });
+            }
+          } else {
+            runSpecs = [{ text: pText, bold: true }];
+          }
+        } else {
+          runSpecs = [{ text: pText, bold: false }];
+        }
+      } else if (options.isSection2) {
         // @FIX_TAG(2026-11-24/docx-engine/FIX-S2-ROLE-TYPO): 统一 (?:2.\d+\s*)? 包裹中英文节标题，并补全 GHS Hazard Categories / 物质或混合物分类 / GHS分类；同时优先消费 Context 2 透传的 lineMeta.boldLabel 角色分类
         const kvMatch = pText.match(/^(\s*(?:(?:2\.\d+\s*)?(?:紧急情况概述|Emergency overview|GHS[-\s]*(?:危险性类别|分类)|GHS[-\s]*hazard\s*(?:classification|categories)|GHS\s*classification|物质或混合物的?分类|Classification of the substance or mixture|(?:GHS\s*)?标签要素|(?:GHS\s*)?Label elements)|羟基丙烯酸酯聚合物GHS危险性分类|Hydroxy acrylic polymer GHS classification|象形图|GHS[-\s]*象形图|GHS pictograms|警告词|信号词|Signal word|(?:必须列在标签上的有害成[份分]|Hazardous components (?:which must |to )?be listed on the label)|(?:2\.\d+\s*)?(?:危险性说明|Hazard statements?(?:\s*\([a-zA-Z0-9]+\))?)|(?:2\.\d+\s*)?(?:防范说明|Precautionary statements?(?:\s*\([a-zA-Z0-9]+\))?)|物理化学危险|Physical and chemical hazards|健康危害|Health hazards|环境危害|Environmental hazards|(?:2\.\d+\s*)?(?:其他危害|其他危险|Other\s*Hazards?)))([:：]?)\s*(.*)$/i);
         if (kvMatch) {

@@ -79,6 +79,10 @@ function parseArgs() {
     else if (arg.startsWith('--languages=')) options.languages = arg.slice(12).replace(/^["']|["']$/g, '').split(',').map(s => s.trim()).filter(Boolean);
     else if (arg.startsWith('--apiBase=')) options.apiBase = arg.slice(10).replace(/^["']|["']$/g, '');
     else if (arg === '--confirmRequirements') options.confirmRequirements = true;
+    else if (arg.startsWith('--confirmRequirements=')) {
+      const v = arg.slice(22).replace(/^["']|["']$/g, '').trim().toLowerCase();
+      options.confirmRequirements = v === 'true' || v === '1' || v === 'yes';
+    }
     else if (arg === '--listPresets') options.listPresets = true;
     else if (arg === '--recognizeOnly') options.recognizeOnly = true;
     else if (arg === '--buildTopology') options.buildTopology = true;

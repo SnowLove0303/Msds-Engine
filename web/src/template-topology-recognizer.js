@@ -543,6 +543,15 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
 
   const refProto = stylePrototypes?.VALUE || stylePrototypes?.CHILD_LABEL || stylePrototypes?.DATA_ROW || stylePrototypes?.EXPLANATION || null;
   const hdrProto = stylePrototypes?.SECTION_HEADER || stylePrototypes?.TABLE_HEADER || refProto;
+  const baseFontSz = Number(stylePrototypes?.CHILD_LABEL?.sz || refProto?.sz || docDefaults?.sz || 21);
+  const scaleFactor = baseFontSz / 21;
+  const isEnDoc = /Times|Arial|Calibri|Segoe/i.test(String(refProto?.asciiFont || refProto?.font || ''));
+  const fallbackTier1 = Math.round((isEnDoc ? 317 : 480) * scaleFactor);
+  const fallbackStep = Math.round(360 * scaleFactor);
+  const hasTemplateTiers = sortedIndents.length >= 2;
+  const effectiveTiers = hasTemplateTiers
+    ? [0, ...sortedIndents]
+    : [0, fallbackTier1, fallbackTier1 + fallbackStep, fallbackTier1 + fallbackStep * 2];
 
   return {
     fontFamily: refProto?.font || docDefaults?.font || null,
@@ -554,7 +563,21 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
     tiers: sortedIndents,
     tabStops: sortedIndents.length > 0
       ? { tierA: sortedIndents[0], tierB: sortedIndents.find(v => v > sortedIndents[0]) || sortedIndents[0] }
-      : { tierA: 0, tierB: 0 },
+      : { tierA: fallbackTier1, tierB: fallbackTier1 + 120 },
+    outlineAlignmentPolicy: {
+      source: hasTemplateTiers ? 'template' : 'topology_fallback',
+      seqSeparator: '\t',
+      subLabelAlignWithParentTextStart: true,
+      fullWidthAlign: 'left',
+      indentStepDxa: fallbackStep,
+      indentTiersDxa: effectiveTiers,
+      roleMappings: {
+        SEQUENCED_LABEL: { indentTierIndex: 0, boldLabel: true, seqSeparator: '\t', align: 'left' },
+        PARENT_LABEL: { indentTierIndex: 0, boldLabel: true, align: 'left' },
+        SUB_LABEL: { indentTierIndex: 1, boldLabel: true, boldValue: false, align: 'left' },
+        VALUE_LINE: { indentTierIndex: 2, boldLabel: false, boldValue: false, align: 'left' }
+      }
+    },
     roles
   };
 }
