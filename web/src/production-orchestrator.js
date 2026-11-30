@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { recognizeSourceDocx } from './recognition-engine.js';
-import { governContext, buildStructuredContext2, serializeContext2ToMarkdown } from './context-governor.js';
+import { governContext, buildStructuredContext2, serializeContext2ToMarkdown, extractClassificationSnapshot } from './context-governor.js';
 import { inspectTemplateSchema } from './template-editor.js';
 import { compileTopologyOps } from './topology-matcher.js';
 import { handleToolCall } from './mcp-server.js';
@@ -12,6 +12,7 @@ import { runMasterMsdsAudit } from '../scripts/run_master_msds_audit.mjs';
 import { runBipolarBilayerAudit } from '../scripts/audit_bipolar_bilayer.mjs';
 import { audit16SectionsBilingualFidelity } from '../scripts/audit_16_sections_bilingual_fidelity.mjs';
 import { auditPhase5DocxFiles, auditPhase6PdfFiles } from './staged-mechanical-audit.js';
+import { captureStructuredError } from './error-governance.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -170,7 +171,33 @@ export function generateVerificationLedger(syncResults, modelCode, auditSummary)
  * @param {boolean} [params.skipUserSync=false] - 是否跳过用户目录同步
  * @returns {Promise<Object>} 生产全链路指标与执行凭据报告
  */
-export async function produceStandardDeliverables({
+export async function produceStandardDeliverables(params) {
+  try {
+    return await _produceStandardDeliverablesCore(params);
+  } catch (err) {
+    try {
+      const msg = err?.message || String(err);
+      const stageMatch = msg.match(/\[(STAGE-\d{2}[^\]]*|CONTEXT2_AGENT_APPROVAL_REQUIRED)\]/);
+      const phase = stageMatch ? stageMatch[1] : 'PIPELINE_ERROR';
+      const inferredModel = params?.modelCode || extractModelCodeFromPath(params?.sourceFilePath) || 'UNKNOWN';
+      const captured = captureStructuredError({
+        modelCode: inferredModel,
+        sourcePath: params?.sourceFilePath || '',
+        phase,
+        message: msg,
+        stackTrace: err?.stack || ''
+      });
+      if (err && typeof err === 'object') {
+        err._capturedGovernance = captured;
+      }
+    } catch {
+      // 报错入库失败不得掩盖原始主流程异常
+    }
+    throw err;
+  }
+}
+
+async function _produceStandardDeliverablesCore({
   sourceFilePath,
   modelCode = null,
   targetDir = null,
@@ -254,8 +281,42 @@ export async function produceStandardDeliverables({
   // =========================================================================
   const s3Start = Date.now();
   const governed = governContext(context1, facts);
+  const ctx2MechanicalBase = buildStructuredContext2(context1, {
+    translations: null
+  });
+  const mechanicalLines = extractClassificationSnapshot(ctx2MechanicalBase);
+  const mechanicalDigest = crypto
+    .createHash('sha256')
+    .update(JSON.stringify(mechanicalLines))
+    .digest('hex');
+
+  if (!prepareOnly) {
+    const clsGate = facts?.classifications;
+    if (!clsGate || typeof clsGate !== 'object') {
+      throw new Error(
+        '[CONTEXT2_AGENT_CLASSIFICATION_GATE_REQUIRED] 禁止跳过第 2 道 Agent 源文件对照分类校对门禁！必须传入 --classifications="<MODEL>_context2_classifications.json"（且其中 agentVerified=true、agentReviewNotes 非空、mechanicalDigest 匹配）。'
+      );
+    }
+    if (clsGate.agentVerified !== true) {
+      throw new Error(
+        '[CONTEXT2_AGENT_CLASSIFICATION_GATE_REQUIRED] Agent 尚未完成第 2 道分类核验（classifications.agentVerified !== true）！严禁直接放行写入。'
+      );
+    }
+    if (typeof clsGate.agentReviewNotes !== 'string' || clsGate.agentReviewNotes.trim().length < 10) {
+      throw new Error(
+        '[CONTEXT2_AGENT_CLASSIFICATION_GATE_REQUIRED] 缺少 Agent 对照源文件的实质性核验说明（classifications.agentReviewNotes 须不少于 10 字）！'
+      );
+    }
+    if (clsGate.mechanicalDigest !== mechanicalDigest) {
+      throw new Error(
+        `[CONTEXT2_AGENT_CLASSIFICATION_GATE_REQUIRED] classifications.mechanicalDigest 不匹配（预期 ${mechanicalDigest}，实际 ${clsGate.mechanicalDigest || '缺失'}），严禁复用过期或其他型号的分类文件！`
+      );
+    }
+  }
+
   const ctx2Structured = buildStructuredContext2(context1, {
-    translations: facts?.translations || null
+    translations: facts?.translations || null,
+    classifications: facts?.classifications || null
   });
   const context2 = {
     ...context1,
@@ -292,6 +353,7 @@ export async function produceStandardDeliverables({
   if (prepareOnly) {
     const reviewMdPath = path.join(effectiveTargetDir, `${effectiveModel}_context2_review.md`);
     const translationsJsonPath = path.join(effectiveTargetDir, `${effectiveModel}_context2_translations.json`);
+    const classificationsJsonPath = path.join(effectiveTargetDir, `${effectiveModel}_context2_classifications.json`);
     const translationsMap = {};
     for (let s = 1; s <= 16; s++) {
       for (const item of (ctx2Structured.sections?.[s]?.items || [])) {
@@ -309,8 +371,17 @@ export async function produceStandardDeliverables({
         }
       }
     }
+    const classificationsPayload = {
+      modelCode: effectiveModel,
+      stage: 'GATE_1_MECHANICAL_CLASSIFICATION',
+      mechanicalDigest,
+      agentVerified: false,
+      agentReviewNotes: '',
+      lines: mechanicalLines
+    };
     fs.writeFileSync(reviewMdPath, serializeContext2ToMarkdown(ctx2Structured), 'utf8');
     fs.writeFileSync(translationsJsonPath, JSON.stringify(translationsMap, null, 2), 'utf8');
+    fs.writeFileSync(classificationsJsonPath, JSON.stringify(classificationsPayload, null, 2), 'utf8');
     return {
       success: true,
       status: 'AWAITING_AGENT_PROOFREAD',
@@ -318,6 +389,7 @@ export async function produceStandardDeliverables({
       targetDir: effectiveTargetDir,
       reviewMdPath,
       translationsJsonPath,
+      classificationsJsonPath,
       untranslatedCount: ctx2Structured.validation?.untranslatedCount || 0,
       factFingerprintOk: Boolean(ctx2Structured.validation?.factFingerprintOk),
       totalDurationSec: Number(((Date.now() - globalStartTime) / 1000).toFixed(2)),

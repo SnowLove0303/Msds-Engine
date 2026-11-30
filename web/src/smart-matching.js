@@ -1,4 +1,12 @@
-import { getBenchmarkSpecsByCategory } from './msds-db.js';
+/**
+ * Browser-safe benchmark provider registry.
+ * Node.js controllers/pipelines register `getBenchmarkSpecsByCategory` at startup
+ * so browser bundles never import `node:sqlite` / `node:fs` via `msds-db.js`.
+ */
+let benchmarkProvider = null;
+export function registerBenchmarkProvider(fn) {
+  benchmarkProvider = typeof fn === 'function' ? fn : null;
+}
 /**
  * MSDS Studio 智能匹配中间层引擎 (Smart Matching Engine)
  * 职责：
@@ -3109,10 +3117,12 @@ export function cleanSlateTemplateRecord(tRecord, sectionNumber, editorEngine) {
  * 3. 涵盖 Section 8 (手套技术参数), Section 13 (法定处置原则), Section 15 (法规标准列表)；
  * 4. 补充记录显式标记 source: 'BENCHMARK_DB'，提供完全可审计的事实链条。
  */
-export function harmonizeWithBenchmarkDatabase(matchResult, categoryCode = 'default') {
+export function harmonizeWithBenchmarkDatabase(matchResult, categoryCode = 'default', options = {}) {
   if (!matchResult || !matchResult.matchedSections) return matchResult;
 
-  const benchmark = getBenchmarkSpecsByCategory(categoryCode);
+  const benchmark = options.benchmark
+    || (typeof options.getBenchmarkSpecs === 'function' ? options.getBenchmarkSpecs(categoryCode) : null)
+    || (benchmarkProvider ? benchmarkProvider(categoryCode) : null);
   if (!benchmark) return matchResult;
 
   const { ppeHandSpecs, wasteDisposalSpecs, regulatorySpecs } = benchmark;

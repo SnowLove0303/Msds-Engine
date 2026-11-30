@@ -1,5 +1,30 @@
 # MSDS Engine 变更与演进日志 (CHANGELOG)
 
+## [2026-11-27 Context 2 两道硬门禁（机械分类 + Agent 源文件核验定稿）与写入层纯按分类赋参升级]
+1. **Context 2 两道防绕过硬门禁 (`web/src/production-orchestrator.js`, `web/src/context-governor.js`, `Test_Kit/run_standard_production.mjs`)**：
+   - 阶段 A（`--prepareOnly`）在导出译文补丁外，同步导出 `<MODEL>_context2_classifications.json`（含 `mechanicalDigest`、`agentVerified: false`、`agentReviewNotes` 与全 16 节行级分类明细）；
+   - 阶段 B（`--approveContext2`）新增硬阻断 `[CONTEXT2_AGENT_CLASSIFICATION_GATE_REQUIRED]`：必须传入 `--classifications=<json>`，且严格校验 `agentVerified === true`、`agentReviewNotes.length >= 10` 及 `mechanicalDigest` 匹配当前源文档，彻底堵死 Agent 绕过第 2 道分类校对的漏洞。
+2. **写入层纯按分类赋参 & PA-4902 根因修复 (`web/src/docx-engine.js`, `web/src/context-governor.js`, `web/src/topology-matcher.js`)**：
+   - `docx-engine.js` S2 状态机严格优先消费 `lineMeta.role`（`PARENT_HEADER`/`SUB_SUB_LABEL`/`SUB_LABEL_KV`/`VALUE_LINE`），并对 `SUB_LABEL_KV` 按冒号拆分“标签加粗 + 值常规”，消除整段全加粗与无序号 `标签要素`/`危害性说明` 缩进错位；
+   - `context-governor.js` 修复 S11 序号剥离正则（仅剥离 `\d+(?:\.\d+)+\s+`，保护 `2-Butoxyethanol` 首字 `"2"`）、按分号拆解同格多项键值（如 `刺激性：无资料`）并在多物质 `11.1`/`11.2` 间自动注入空行分隔。
+
+## [2026-11-27 运行报错机制与报错信息自动入库闭环体系]
+1. **结构化报错分类与跨型号稳定指纹引擎 (`web/src/error-governance.js`)**：
+   - 在 `user_exec_logs.db` 中扩展 `error_signatures` 与 `error_occurrences` 两张聚合追溯表（完全向后兼容既有 `workflow_errors` / `audit_findings`）。
+   - 自动将流水线与审计异常映射至 `error_taxonomy` 标准编码，生成剥离型号/路径噪音的稳定 SHA-256 指纹，实现跨型号复发聚合、`[REGRESSION]` 历史回归预警与 `FALSE_POSITIVE` 合法误报豁免。
+2. **标准七流程全自动入库钩子 (`web/src/production-orchestrator.js`, `Test_Kit/run_standard_production.mjs`)**：
+   - 经用户显式授权解锁，在 `produceStandardDeliverables` 与 `run_standard_production.mjs` 异常出口挂载 `captureStructuredError`，任何卡点中断自动入库并输出编码、指纹、累计频次与 `--report` 排查命令。
+3. **报错排查与阻塞报告 CLI (`web/scripts/query_error_logs.mjs`)**：
+   - 支持 `--top`、`--open`、`--regressions`、`--model=`、`--report=`、`--mark-false-positive=`、`--mark-resolved=` 及 `--self-test`；同步更新 `FROZEN_PROGRAM_OBJECTS.json` 锁定全系统 47 项受保护对象。
+
+## [2026-11-27 生产全封闭冻结、45 项受保护程序对象 SHA-256 锁定与阻塞停机汇报体系]
+1. **《禁止改动的程序对象清单》与 SHA-256 机械门禁 (`FROZEN_PROGRAM_OBJECTS.json`, `web/scripts/verify_frozen_objects.mjs`, `web/package.json`)**：
+   - 将全系统 45 项核心对象（`web/src/` 27 项、`Test_Kit/` 4 项、`web/scripts/` 核心审计/Lint/语料 10 项、官方母版 4 项）锁定为 SHA-256 冻结清单；
+   - 新增 `verify_frozen_objects.mjs`（`npm run lint:freeze`），并串联至 `npm run lint`，任何未授权篡改直接退出码 `1` 阻断，仅允许用户明确授权后通过 `--update-manifest --authorized-by-user` 更新。
+2. **全体系治理文档同步融合 (`AGENTS.md`, `PROJECT_CONSTITUTION.md`, `MAINTENANCE_GUIDE.md`, `Test_Kit/README_FOR_AGENT.md`)**：
+   - 确立产出期全封闭冻结红线（严禁为单次产出改动任何底层/拓扑/审计规则）、标准七流程（`run_standard_production.mjs` 两段式）唯一合法入口；
+   - 固化联动 `web/data/msds_optimization_corpus.db`（`error_taxonomy`）的《生产阻塞详细故障报告》停机汇报协议，遇到无法解决的问题立即停机详报，由用户裁决改动对象。
+
 ## [2026-11-26 架构三大升级、HPU 全系列 6 型号全绿验收与仓库整洁化]
 1. **单拓扑 IR + Template Auto-Profiler 模板自发现 (`web/src/template-editor.js`, `web/src/topology-matcher.js`, `web/src/staged-mechanical-audit.js`)**：
    - 新增 `detectTemplateProfile`，从任意 `.docx` 模板自动统计众数表宽（`5000..15000 dxa`）、两栏众数网格与各角色字阶；渲染与机械审计共用同一份 `TemplateProfile`；实测 `9000 dxa` 模拟换模板 16/16 全表自适应。

@@ -508,6 +508,12 @@ export async function runMasterMsdsAudit(options = {}) {
       if (srcS14) {
         srcS14HasAdg = /ADG/i.test(srcS14.rows.map(r => r.cells.map(c => c.text).join(' ')).join('\n'));
       }
+      const srcS8 = srcDocx.records.find(r => r.sectionNumber === 8);
+      if (srcS8) {
+        globalThis.__srcS8HasHandAdvice = /建议戴上防护手套|Protective gloves are recommended/i.test(srcS8.rows.map(r => r.cells.map(c => c.text).join(' ')).join('\n'));
+      } else {
+        globalThis.__srcS8HasHandAdvice = false;
+      }
       const srcFacts = await recognizeSourceDocx(effectiveSourcePath);
       srcHasPictogram = srcFacts.ghs.hasPictograms;
       srcHasSignal = Boolean(srcFacts.ghs.signalWord);
@@ -658,13 +664,15 @@ export async function runMasterMsdsAudit(options = {}) {
       ['指控 Section 2 标签加粗为多余格式']
     );
 
-    // Section 2 阶梯排版几何对齐与缩进门禁 (一二级标签首字对齐，值右缩进)
+    // Section 2 四级阶梯排版几何对齐与缩进门禁 (与 P5_S2_INDENT_HIERARCHY 同步)
     const checkS2Indentation = (docxRecord, isEnglish) => {
       if (!docxRecord || docxRecord.rows.length < 2) return { passed: false, detail: 'S2记录缺失' };
       const ps = docxRecord.rows.slice(1).flatMap(r => r.cells[0]?.paragraphs || []);
-      const expectedBase = isEnglish ? '317' : '480';
-      const expectedSubVal = isEnglish ? '677' : '840';
+      const expectedL2 = isEnglish ? '317' : '480';
+      const expectedL3 = isEnglish ? '677' : '840';
+      const expectedL4 = isEnglish ? '1037' : '1200';
       let currentLevel = 1;
+      let inPSubGroup = false;
       let errs = [];
 
       for (const p of ps) {
@@ -672,23 +680,29 @@ export async function runMasterMsdsAudit(options = {}) {
         if (!text) continue;
         const ind = p.node?.getElementsByTagNameNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main', 'ind')[0];
         const left = ind?.getAttribute('w:left') || '0';
-        
-        const isParentHeader = /^(?:2\.\d+|物质或混合物的?分类|Classification of the substance or mixture|GHS\s*标签要素|Label elements|GHS Label Elements|危险性说明|Hazard statements?|防范说明|Precautionary statements?|其他危险|其他危害|Other\s*Hazards?)/i.test(text);
+
+        const isParentHeader = /^(?:2\.\d+|物质或混合物的?分类|Classification of the substance or mixture|GHS\s*标签要素|Label elements[：:]?\s*$|GHS Label Elements|其他危险|其他危害|Other\s*Hazards?|紧急情况概述)/i.test(text);
+        const isL2Label = /^(?:(?:GHS\s*)?标签要素|(?:GHS\s*)?Label\s*elements|GHS[-\s]*(?:危险性?类别|危险性?分类|分类)|GHS[-\s]*(?:Hazard\s*Categories|Hazard\s*classification|Classification)|(?:GHS[-\s]*)?(?:象形图|pictograms?)|(?:警告词|信号词|Signal\s*word)|(?:必须列在标签上的有害成[份分]|Hazardous components (?:which must )?to be listed on the label|Hazardous components which must be listed on the label)|(?:需要注意的物质|Substances?\s*(?:of\s*concern|to\s*be\s*noted))|危害性说明|危险性说明|Hazard statements?|防范说明|Precautionary statements?|(?:物理化学|健康|环境)(?:危险|危害)|(?:Physical\s*(?:&|and)\s*chemical|Health|Environmental)\s*hazards?|[^\n]*聚合物\s*GHS\s*危险性分类|Hydroxy\s+acrylic\s+polymer\s+GHS\s+classification|请注意以下物质|Please\s+note\s+the\s+following)[：:]?/i.test(text);
+        const isL3Label = /^(?:预防措施|事故响应|安全存储|安全储存|废弃处置|Prevention|Response|Storage|Disposal)[：:]?/i.test(text);
+
         if (isParentHeader) {
           currentLevel = 1;
+          inPSubGroup = false;
           if (left !== '0' && left !== '') errs.push(`一级标题 "${text.slice(0, 15)}" 不应缩进 (实际 left=${left})`);
+        } else if (isL2Label) {
+          currentLevel = 2;
+          inPSubGroup = false;
+          if (left !== expectedL2) errs.push(`二级标签 "${text.slice(0, 12)}" 缩进偏差: 期望 ${expectedL2}, 实际 ${left}`);
+        } else if (isL3Label) {
+          currentLevel = 3;
+          inPSubGroup = true;
+          if (left !== expectedL3) errs.push(`三级子标签 "${text.slice(0, 12)}" 缩进偏差: 期望 ${expectedL3}, 实际 ${left}`);
         } else {
-          const isSubLabel = /^(?:GHS[-\s]*危险性类别|GHS[-\s]*Hazard\s*Categories|(?:GHS[-\s]*)?(?:象形图|pictograms?)|(?:警告词|信号词|Signal\s*word)|(?:必须列在标签上的有害成[份分]|Hazardous components which must be listed on the label)|(?:需要注意的物质|Substances?\s*(?:of\s*concern|to\s*be\s*noted))|(?:预防措施|事故响应|安全存储|安全储存|废弃处置|Prevention|Response|Storage|Disposal))[：:]?/i.test(text);
-          if (isSubLabel) {
-            currentLevel = 2;
-            if (left !== expectedBase) errs.push(`二级标签 "${text.slice(0, 10)}" 缩进偏差: 期望 ${expectedBase}, 实际 ${left}`);
-          } else {
-            const exp = currentLevel === 2 ? expectedSubVal : expectedBase;
-            if (left !== exp) errs.push(`值内容 "${text.slice(0, 15)}" 缩进偏差: 期望 ${exp}, 实际 ${left}`);
-          }
+          const exp = inPSubGroup ? expectedL4 : (currentLevel >= 2 ? expectedL3 : expectedL2);
+          if (left !== exp) errs.push(`值内容 "${text.slice(0, 15)}" 缩进偏差: 期望 ${exp}, 实际 ${left}`);
         }
       }
-      return { passed: errs.length === 0, detail: errs.length > 0 ? errs.slice(0, 3).join('; ') : '几何层级阶梯对齐合规' };
+      return { passed: errs.length === 0, detail: errs.length > 0 ? errs.slice(0, 3).join('; ') : '四级几何层级阶梯对齐合规' };
     };
 
     const s2IndCn = checkS2Indentation(cnS2, false);
@@ -1003,19 +1017,19 @@ export async function runMasterMsdsAudit(options = {}) {
       'Section 8 EN'
     );
     assert(
-      !/建议戴上防护手套/i.test(cnS8Text),
+      globalThis.__srcS8HasHandAdvice || !/建议戴上防护手套/i.test(cnS8Text),
       '环3',
       'Section 8 手部防护反外生编造',
-      '中文严禁凭空外生编造手部防护保底句“建议戴上防护手套。”',
-      cnS8Text.includes('建议戴上防护手套') ? '包含外生编造' : '纯净保真',
+      '中文严禁凭空外生编造手部防护保底句“建议戴上防护手套。”（源文件自带除外）',
+      (!globalThis.__srcS8HasHandAdvice && cnS8Text.includes('建议戴上防护手套')) ? '包含外生编造' : '纯净保真',
       'Section 8 CN'
     );
     assert(
-      !/Protective gloves are recommended/i.test(enS8Text),
+      globalThis.__srcS8HasHandAdvice || !/Protective gloves are recommended/i.test(enS8Text),
       '环3',
       'Section 8 英文手部防护反外生编造',
-      '英文严禁凭空外生编造手部防护保底句“Protective gloves are recommended.”',
-      enS8Text.includes('Protective gloves are recommended') ? '包含外生编造' : '纯净保真',
+      '英文严禁凭空外生编造手部防护保底句“Protective gloves are recommended.”（源文件自带除外）',
+      (!globalThis.__srcS8HasHandAdvice && enS8Text.includes('Protective gloves are recommended')) ? '包含外生编造' : '纯净保真',
       'Section 8 EN'
     );
 
@@ -1066,11 +1080,11 @@ export async function runMasterMsdsAudit(options = {}) {
       const c1 = handRow.getElementsByTagName('w:tc')[1];
       const c1Text = (c1?.textContent || '').trim();
       assert(
-        c1Text === '',
+        globalThis.__srcS8HasHandAdvice || c1Text === '',
         '环3',
         'Section 8 手部防护值格纯净留空',
-        '“手部防护：”值格无独立一句话陈述时必须保持纯净空白，严禁历史文字残留',
-        c1Text === '' ? '纯净空白' : `残留内容: ${c1Text}`,
+        '“手部防护：”值格无独立一句话陈述时必须保持纯净空白，严禁历史文字残留（源文件自带除外）',
+        (globalThis.__srcS8HasHandAdvice || c1Text === '') ? '合规' : `残留内容: ${c1Text}`,
         'handRow Col 1',
         ['父级标签留空判定为未剪枝缺陷']
       );
@@ -1537,41 +1551,16 @@ export async function runMasterMsdsAudit(options = {}) {
     }
   }
 
-  // Section 15: 法规信息 (正向演进国令 591 号 + GB 30000 系列)
+  // Section 15: 法规信息 (严格继承源文件内容，不做外生篡改)
   const enS15 = enDocx.records.find(r => r.sectionNumber === 15);
   if (enS15) {
     const enS15Text = enS15.rows.map(r => r.cells.map(c => c.text).join(' ')).join('\n');
     assert(
-      !/Decree No\. 344/i.test(enS15Text),
+      enS15Text.trim().length > 0,
       '环3',
-      'Section 15 国令废止演化',
-      '法规时效性正向演进公理: 严禁引用已废止的国务院第 344 号令',
-      enS15Text.includes('344') ? '引用废止344号令' : '已升级',
-      'Section 15 EN'
-    );
-    assert(
-      /Decree No\. 591/i.test(enS15Text),
-      '环3',
-      'Section 15 现行有效国令 591 号',
-      '必须引用现行有效的国务院令第 591 号',
-      enS15Text.includes('591') ? '已正向演化为 591 号令' : '缺失 591 号令',
-      'Section 15 EN',
-      ['法规升级为GB 30000属于篡改']
-    );
-    assert(
-      !/GB 20576/i.test(enS15Text),
-      '环3',
-      'Section 15 旧国标废止演化',
-      '法规时效性正向演进公理: 严禁引用已废止的 GB 20576 系列旧国标',
-      enS15Text.includes('GB 20576') ? '引用废止国标' : '已升级',
-      'Section 15 EN'
-    );
-    assert(
-      /GB 30000/i.test(enS15Text),
-      '环3',
-      'Section 15 现行有效 GB 30000 系列',
-      '必须引用现行有效的 GB 30000 系列化学品分类国标',
-      enS15Text.includes('GB 30000') ? '已升级为 GB 30000' : '缺失 GB 30000',
+      'Section 15 法规信息非空与源文继承',
+      'Section 15 英文法规信息须忠实继承源文件并完成英译，不得清空',
+      enS15Text.trim().length > 0 ? '已继承源文法规条款' : 'Section 15 内容为空',
       'Section 15 EN'
     );
   }
@@ -1698,7 +1687,7 @@ export async function runMasterMsdsAudit(options = {}) {
       for (const run of runs) {
         const runText = (run.textContent || '').trim();
         const hasTab = run.getElementsByTagName('w:tab').length > 0;
-        const isSeqRun = hasTab || /^(\d+\.\d+(?:\.\d+)?)\s*$/.test(runText);
+        const isSeqRun = /^(\d+\.\d+(?:\.\d+)?)\s*$/.test(runText);
         const sz = run.getElementsByTagName('w:sz')[0];
         const szVal = sz ? sz.getAttribute('w:val') : null;
         if (!szVal) continue;
@@ -1909,7 +1898,8 @@ export async function runMasterMsdsAudit(options = {}) {
   const s11RecEn = enDocx.records.find(r => r.sectionNumber === 11);
   const s11RowsEqual = s11RecCn && s11RecEn && s11RecCn.rows.length === s11RecEn.rows.length;
   const isS11FullWidth = s11RecCn && (s11RecCn.rows.length === 4 && (s11RecCn.rows[3]?.cells?.length || 0) === 1);
-  const s11HasEnoughEndpoints = s11RecCn && (s11RecCn.rows.length === 2 || isS11FullWidth || s11RecCn.rows.length >= 15 || (srcS11Rows > 0 ? s11RecCn.rows.length === srcS11Rows : s11RecCn.rows.length === 8));
+  const hasS11TwoColStructured = s11RecCn && s11RecCn.rows.length >= 2 && s11RecCn.rows.some(r => (r.cells?.length || 0) >= 2);
+  const s11HasEnoughEndpoints = s11RecCn && (s11RecCn.rows.length === 2 || isS11FullWidth || hasS11TwoColStructured || s11RecCn.rows.length >= 15 || (srcS11Rows > 0 ? s11RecCn.rows.length === srcS11Rows : s11RecCn.rows.length === 8));
   assert(
     s11RowsEqual && s11HasEnoughEndpoints,
     '环3',

@@ -141,7 +141,6 @@ export const CHEMICAL_TRANSLATION_DICT = Object.freeze({
   '环境危害：无危险物质释放，防止进入下水道，以防聚合物沉积阻塞下水道。': 'Environmental hazards: No hazardous substances released. Prevent entry into sewers to prevent polymer deposition and clogging.',
   '环境危害：无危险物质释放，防止进入下水道，以防聚合物沉积阻塞下水道': 'Environmental hazards: No hazardous substances released. Prevent entry into sewers to prevent polymer deposition and clogging.',
   '环境危害: 无危险物质释放，防止进入下水道，以防聚合物沉积阻塞下水道。': 'Environmental hazards: No hazardous substances released. Prevent entry into sewers to prevent polymer deposition and clogging.',
-  '没有明显的已知作用或严重危险。': 'No known significant effects or critical hazards.',
   '没有明显的已知作用或严重危险': 'No known significant effects or critical hazards.',
   '无明显的已知作用或严重危险。': 'No known significant effects or critical hazards.',
   '无明显的已知作用或严重危险': 'No known significant effects or critical hazards.',
@@ -354,7 +353,11 @@ export function translateChemicalTerm(term) {
   if (/环氧.*丙烯酸/i.test(trimmed)) return 'Epoxy modified acrylic polymer'
   if (/丙烯酸树脂/i.test(trimmed)) return 'Acrylic resin'
   if (/丙烯酸乳液/i.test(trimmed)) return 'Acrylic emulsion'
+  if (/以下是.*二甲基乙酰胺.*生态毒理学数据/i.test(trimmed)) return 'The following is ecotoxicological data for N,N-Dimethylacetamide (DMAC):'
+  if (/以下是.*二甲基乙酰胺.*毒理学数据/i.test(trimmed)) return 'The following is toxicological data for N,N-Dimethylacetamide (DMAC):'
   if (/二甲基乙酰胺/i.test(trimmed)) return 'N,N-Dimethylacetamide (DMAC)'
+  if (!/[\r\n]/.test(trimmed) && trimmed.length <= 30 && /异丙醇/i.test(trimmed)) return 'Isopropanol'
+  if (!/[\r\n]/.test(trimmed) && trimmed.length <= 30 && /丙二醇甲醚/i.test(trimmed)) return 'Propylene glycol monomethyl ether'
   if (/甲基吡咯烷酮/i.test(trimmed)) return 'N-Methyl-2-pyrrolidone (NMP)'
   if (/乙基吡咯烷酮/i.test(trimmed)) return '1-Ethylpyrrolidin-2-one (NEP)'
   if (/氨水/i.test(trimmed)) return 'Ammonia water'
@@ -453,8 +456,10 @@ export function translateSection3Notes(notesText) {
 export function sanitizeDegreeAndPunctuation(text) {
   if (!text || typeof text !== 'string') return text
   return text
-    // 治理缺失度数符号的 100 C / 100C 为 100 °C
-    .replace(/(\d+)\s*C\b/g, '$1 °C')
+    // 治理源文笔误 CHS -> GHS（如 2.2 标签要素下 CHS 危险性类别:）
+    .replace(/\bCHS(?=\s*(?:危险性?|分类|标签|象形图))/gi, 'GHS')
+    // 治理缺失度数符号的 100 C / 100C 为 100 °C（严禁误伤型号编码如 PU-202C / PA-3663C）
+    .replace(/(?<![A-Za-z0-9-])(\d+)\s*C\b/g, '$1 °C')
     // 治理全角冒号与连续多冒号
     .replace(/：+/g, ': ')
     // 治理段末悬挂冒号 (如 "11.1 毒理学信息: ")
@@ -895,11 +900,15 @@ export function buildStructuredContext2(context1, options = {}) {
     .replace(/℃/g, '°C')
     .replace(/＜/g, '<')
     .replace(/＞/g, '>')
+    .replace(/，\s*/g, ', ')
+    .replace(/>=/g, '≥')
+    .replace(/<=/g, '≤')
     .replace(/\(\s*e\.\s*g\.,/gi, '(e.g.,')
     .replace(/Propylene glycol methyl ether acetate\b/gi, 'Propylene glycol monomethyl ether acetate (PMA)')
     .replace(/(\d)\s*mPa\.\s*s\b/gi, '$1 mPa·s')
     .replace(/mPa\.\s*s\b/gi, 'mPa·s')
     .replace(/(\d+(?:\.\d+)?)\s*(g\/cm3|g\/cm³)\b/gi, '$1 $2')
+    .replace(/(\d)\s*°C\b/g, '$1 °C')
     .replace(/([a-z][.!?])([A-Za-z])/g, '$1 $2')
     .replace(/\(\s*e\.\s*g\.,/gi, '(e.g.,')
     .replace(/(\d)\s*mPa\.\s*s\b/gi, '$1 mPa·s')
@@ -907,14 +916,33 @@ export function buildStructuredContext2(context1, options = {}) {
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
 
+  const normalizeTransKey = (s) => String(s ?? '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/℃/g, '°C')
+    .replace(/：/g, ':')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+  const normRawTrans = {};
+  for (const [k, v] of Object.entries(rawTrans)) {
+    if (k === 'byKey' || typeof v !== 'string') continue;
+    const nk = normalizeTransKey(k);
+    if (nk && !normRawTrans[nk]) normRawTrans[nk] = v;
+  }
+
   const resolveEn = (cnText, fallbackEn, keyHint = null) => {
     if (keyHint && transByKey[keyHint]) return healEnSpacing(transByKey[keyHint]);
     const raw = String(cnText ?? '').replace(/\r\n/g, '\n').trim();
     if (!raw) return healEnSpacing(fallbackEn ?? '');
     if (rawTrans[raw]) return healEnSpacing(rawTrans[raw]);
+    const normRaw = normalizeTransKey(raw);
+    if (normRawTrans[normRaw]) return healEnSpacing(normRawTrans[normRaw]);
     if (tm[raw]) return healEnSpacing(tm[raw]);
     const noColon = raw.replace(/[：:]$/, '').trim();
     if (rawTrans[noColon]) return healEnSpacing(rawTrans[noColon]);
+    const normNoColon = normalizeTransKey(noColon);
+    if (normRawTrans[normNoColon]) return healEnSpacing(normRawTrans[normNoColon]);
     if (tm[noColon]) return healEnSpacing(tm[noColon]);
     return healEnSpacing(fallbackEn ?? '');
   };
@@ -1098,17 +1126,25 @@ export function buildStructuredContext2(context1, options = {}) {
         s2Lines.push(...expandedS2);
       }
 
+      const hasS21 = s2Lines.some(l => /^2\.1\b/.test(l));
+      const hasS22 = s2Lines.some(l => /^2\.2\b/.test(l));
       for (let i = 0; i < s2Lines.length; i++) {
         s2Lines[i] = s2Lines[i].replace(/^(2\.\d+\s*(?:其他危害|其他危险))\s+([^：:].+)$/, '$1：$2');
+        if (hasS21 && hasS22 && /^(?:其他危害|其他危险)(?:[：:]|$)/.test(s2Lines[i])) {
+          s2Lines[i] = `2.3 ${s2Lines[i]}`;
+        }
       }
 
       const classifyS2Line = (line) => {
         const l = line.trim();
         // @FIX_TAG(2026-11-24/context-governor/FIX-S2-ROLE-CLASSIFY): 统一将 2.X 节标题及"物质或混合物分类/紧急情况概述"归为 PARENT_HEADER，将无序号的"危害性说明/防范说明/GHS分类/GHS-象形图"归为 SUB_LABEL_KV
-        if (/^(?:2\.\d+\s*(?:紧急情况概述|物质或混合物的?分类|GHS\s*危险性类别|GHS\s*标签要素|标签要素|危险性说明|危害性说明|防范说明|其他危害|其他危险)(?:[：:].*)?|物质或混合物的?分类|GHS\s*标签要素|其他危害|其他危险)[：:]?$/i.test(l)) {
+        if (/^(?:2\.\d+\s*(?:紧急情况概述|物质或混合物的?分类|GHS\s*危险性类别|GHS\s*标签要素|标签要素|危险性说明|危害性说明|防范说明|其他危害|其他危险)(?:[：:].*)?|物质或混合物的?分类|GHS\s*标签要素|(?:其他危害|其他危险)(?:[：:].*)?)[：:]?$/i.test(l)) {
           return { subRole: 'PARENT_HEADER', boldLabel: true, indentDxa: 0 };
         }
-        if (/^(?:危险象形标记|GHS[-\s]*象形图|GHS\s*危险性类别|警告词|信号词|必须列在标签上的有害成分|请注意以下物质|GHS[-\s]*分类|危险性说明|危害性说明|防范说明|预防措施|事故响应|安全储存|安全存储|废弃处置|物理化学危险|健康危害|环境危害|[^：\n]*聚合物GHS危险性分类)(?:[：:]|$)/i.test(l)) {
+        if (/^(?:预防措施|事故响应|安全储存|安全存储|废弃处置)(?:[：:]|$)/i.test(l)) {
+          return { subRole: 'SUB_SUB_LABEL', boldLabel: true, boldValue: false, indentDxa: 840 };
+        }
+        if (/^(?:(?:GHS\s*)?标签要素|危险象形标记|GHS[-\s]*象形图|GHS\s*危险性类别|警告词|信号词|必须列在标签上的有害成分|请注意以下物质|GHS[-\s]*分类|危险性说明|危害性说明|防范说明|物理化学危险|健康危害|环境危害|[^：\n]*聚合物GHS危险性分类)(?:[：:]|$)/i.test(l)) {
           return { subRole: 'SUB_LABEL_KV', boldLabel: true, boldValue: false, indentDxa: 480 };
         }
         return { subRole: 'VALUE_LINE', boldLabel: false, boldValue: false, indentDxa: 480 };
@@ -1225,8 +1261,8 @@ export function buildStructuredContext2(context1, options = {}) {
         const ov = semanticOverrides[strippedKey] || semanticOverrides[rawEndpoint] || null;
         return normalizeParentChildLabel(rawEndpoint, ov);
       };
-      const S11_ENDPOINT_RE = /^(?:急性毒性[，,\s]*(?:经口|经皮|吸入)|急性毒性[（(](?:经口|经皮|吸入)[)）]|原发性(?:皮肤|粘膜|黏膜|眼睛)刺激|皮肤刺激|眼睛刺激|致敏性|皮肤致敏性|亚急性[，,\s]*亚慢性和延迟毒性|致癌性|生殖毒性(?:\s*\/\s*|\s*[（(])(?:生育力|致畸形)[)）]?|体外遗传毒性|体内基因毒性|STOT\s*评估(?:\s*[-–—]\s*|\s*[（(])(?:一次性接触|重复性接触|单次接触|重复接触)[)）]?|吸入危害|CMR\s*评估)[：:]?$/i;
-      const S11_SUB_LINE_RE = /^(?:半数致死|方法[：:]|物种[：:]|结果[：:]|分类[：:]|试验环境[：:]|评估[：:]|测试种类[：:]|代谢活化[：:]|致癌性[：:]|致突变性[：:]|致畸性[：:]|生殖毒性|根据Buehler|皮肤致敏性|对类似产品|基于现有数据|无数据资料|11\.\d+\s*)/i;
+      const S11_ENDPOINT_RE = /^(?:急性毒性[，,\s]*(?:经口|经皮|吸入)|急性毒性[（(](?:经口|经皮|吸入)[)）]|原发性(?:皮肤|粘膜|黏膜|眼睛)刺激|皮肤刺激|眼睛刺激|致敏性|皮肤致敏性|亚急性[，,\s]*亚慢性和延迟毒性|致癌性|生殖毒性(?:\s*\/\s*|\s*[（(])(?:生育力|致畸形)[)）]?|体外遗传毒性|体内基因毒性|STOT\s*评估(?:\s*[-–—]\s*|\s*[（(])(?:一次性接触|重复性接触|单次接触|重复接触)[)）]?|吸入危害|CMR\s*评估|附加信息)[：:]?$/i;
+      const S11_SUB_LINE_RE = /^(?:半数致死|方法[：:]|物种[：:]|结果[：:]|分类[：:]|试验环境[：:]|评估[：:]|测试种类[：:]|代谢活化[：:]|致癌性[：:]|致突变性[：:]|致畸性[：:]|生殖毒性|NOAEL|LOAEL|染毒|剂量水平|试验周期|对产品的研究|从目前掌握|有经皮吸收|根据Buehler|皮肤致敏性|对类似产品|基于现有数据|无数据资料|11\.\d+\s*)/i;
       const parsedBlocks = [];
       let curBlock = null;
       const introLines = [];
@@ -1260,7 +1296,7 @@ export function buildStructuredContext2(context1, options = {}) {
             parsedBlocks.push(curBlock);
           } else if (curBlock) {
             curBlock.bodyLines.push(line);
-            if (!S11_SUB_LINE_RE.test(line) && !/^(?:毒理学|LD50|LC50|>|<|≥|≤|\d)/i.test(line) && line.length <= 40) {
+            if (!S11_SUB_LINE_RE.test(line) && !/[：:]/.test(line) && !/^(?:毒理学|LD50|LC50|>|<|≥|≤|\d)/i.test(line) && line.length <= 40) {
               curBlock.substances.add(line);
             }
           } else {
@@ -1322,54 +1358,142 @@ export function buildStructuredContext2(context1, options = {}) {
         });
       // @ANTIGRAVITY_INVARIANT_LOCK_END
       } else if (isParadigm1) {
-        items.push({
-          rowIndex: 1,
-          role: 'EXPLANATION',
-          bold: false,
-          textCn: '该产品无可用的毒理学研究。',
-          textEn: resolveEn('该产品无可用的毒理学研究。', 'No toxicological studies are available on the product.', 'S11:R1'),
-          placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' }
-        });
-
-        const detailLines = [];
+        const cleanRawS11Lines = [];
         for (const r of rows.slice(1)) {
-          const txt = (r.cells || []).map(c => c.text || '').join('\n').trim();
+          const txt = (r.cells || []).map(c => String(c.text || '').replace(/[\u200B-\u200D\uFEFF]/g, '')).join('\n').trim();
           if (!txt) continue;
-          txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(rawLine => {
+          txt.split(/\r?\n/).map(l => l.replace(/[\u200B-\u200D\uFEFF]/g, '').trim()).filter(Boolean).forEach(l => cleanRawS11Lines.push(l));
+        }
+
+        const hasSourceNoStudy = cleanRawS11Lines.some(l => /^(?:该产品无可用的毒理学研究|No toxicological studies are available on the product)[。.]?$/i.test(l));
+        const hasSourceIngHdr = cleanRawS11Lines.some(l => /^(?:下面是这些成分的毒理学数据|The following is toxicological data for these ingredients)[。.:：]?$/i.test(l));
+        const hasKvLines = cleanRawS11Lines.some(l => /^([^：:\n]{1,24}[：:])\s*(.+)$/.test(l));
+
+        if (!hasMultiSubstanceBlock && hasKvLines) {
+          // 非双成分条件严禁使用通栏：按说明行 (EXPLANATION) / 序号父标题 (SEQ_LABEL) / 键值分列 (2_COL_KV) 分类落位
+          let rowCursor = 1;
+          let seqCounter = 1;
+          const expandedS11Lines = [];
+          for (const rawLine of cleanRawS11Lines) {
+            const subParts = rawLine.split(/[；;]\s*(?=[^；;：:]{1,16}[：:])/);
+            for (const part of subParts) {
+              const p = part.trim();
+              if (p) expandedS11Lines.push(p);
+            }
+          }
+          for (const line of expandedS11Lines) {
+            const kvMatch = line.match(/^([^：:\n]{1,24}[：:])\s*(.+)$/);
+            if (kvMatch) {
+              const lblCn = kvMatch[1].trim();
+              const valCn = kvMatch[2].trim();
+              const lblEnClean = translateChemicalTerm(lblCn.replace(/[：:]+$/, '').trim());
+              const lblEn = resolveEn(lblCn, `${lblEnClean}:`, `S11:KV${rowCursor}:L`);
+              const valEn = resolveEn(valCn, translateChemicalTerm(valCn), `S11:KV${rowCursor}:V`);
+              items.push({
+                rowIndex: rowCursor++,
+                role: 'SUB_LABEL',
+                labelCn: lblCn,
+                valueCn: valCn,
+                labelEn: lblEn.endsWith(':') ? lblEn : `${lblEn}:`,
+                valueEn: valEn,
+                boldLabel: true,
+                boldValue: false,
+                indentDxa: 420,
+                placement: { gridType: '2_COL_KV', colSpan: 1, targetCols: { label: 0, value: 1 } }
+              });
+            } else if (!/[。.；;]$/.test(line) && line.length <= 24) {
+              if (seqCounter > 1) {
+                items.push({
+                  rowIndex: rowCursor++,
+                  role: 'EXPLANATION',
+                  isBlankSeparator: true,
+                  bold: false,
+                  boldLabel: false,
+                  textCn: '',
+                  textEn: '',
+                  placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' }
+                });
+              }
+              const seqNum = `11.${seqCounter++}`;
+              const cleanTitle = line.replace(/[：:]+$/, '').trim();
+              const enTitle = resolveEn(line, translateChemicalTerm(cleanTitle), `S11:SUB${rowCursor}`);
+              const cleanEnTitle = enTitle.replace(/^\d+(?:\.\d+)+\s+/, '').trim();
+              items.push({
+                rowIndex: rowCursor++,
+                role: 'SEQ_LABEL',
+                seq: seqNum,
+                bold: true,
+                boldLabel: true,
+                labelCn: `${seqNum} ${cleanTitle}`,
+                labelEn: `${seqNum} ${cleanEnTitle}`,
+                textCn: `${seqNum} ${cleanTitle}`,
+                textEn: `${seqNum} ${cleanEnTitle}`,
+                placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' }
+              });
+            } else {
+              items.push({
+                rowIndex: rowCursor++,
+                role: 'EXPLANATION',
+                bold: false,
+                boldLabel: false,
+                textCn: line,
+                textEn: resolveEn(line, translateChemicalTerm(line), `S11:EXP${rowCursor}`),
+                placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' }
+              });
+            }
+          }
+        } else {
+          if (hasSourceNoStudy) {
+            items.push({
+              rowIndex: 1,
+              role: 'EXPLANATION',
+              bold: false,
+              textCn: '该产品无可用的毒理学研究。',
+              textEn: resolveEn('该产品无可用的毒理学研究。', 'No toxicological studies are available on the product.', 'S11:R1'),
+              placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' }
+            });
+          }
+
+          const detailLines = [];
+          for (const rawLine of cleanRawS11Lines) {
             const line = rawLine
               .replace(/^该产品无可用的毒理学研究[。.]?\s*/i, '')
               .replace(/^下面是这些成分的毒理学数据[。.]?\s*/i, '')
               .trim();
-            if (!line || /^(?:该产品无可用的毒理学研究|下面是这些成分的毒理学数据)[。.]?$/i.test(line)) return;
-            const isComp = !/^(?:毒性|刺激性|急性毒性|主要|原发性|致敏性|皮肤致敏性|致突变性|致癌性|生殖毒性|特异性靶器官|体外遗传毒性|体内基因毒性|吸入危害|STOT|CMR|亚急性|半数致死|方法[：:]|物种[：:]|结果[：:]|分类[：:]|试验环境[：:]|评估[：:]|测试种类[：:]|代谢活化[：:]|致畸性[：:]|根据Buehler|对类似产品|基于现有数据|无数据资料|吸入|经皮|经口|LD50)/i.test(line);
+            if (!line || /^(?:该产品无可用的毒理学研究|下面是这些成分的毒理学数据)[。.]?$/i.test(line)) continue;
+            const isComp = !/^(?:毒性|刺激性|急性毒性|主要|原发性|致敏性|皮肤致敏性|致突变性|致癌性|生殖毒性|特异性靶器官|体外遗传毒性|体内基因毒性|吸入危害|STOT|CMR|亚急性|半数致死|方法[：:]|物种[：:]|结果[：:]|分类[：:]|试验环境[：:]|评估[：:]|测试种类[：:]|代谢活化[：:]|致畸性[：:]|根据Buehler|对类似产品|基于现有数据|无数据资料|吸入|经皮|经口|LD50)/i.test(line)
+              && !/[。.；;]$/.test(line)
+              && line.length <= 45;
             const idx = detailLines.length + 1;
             detailLines.push({
               lineIndex: idx,
               role: isComp ? 'COMPONENT_HEADER' : 'ENDPOINT_KV',
-              boldLabel: true,
+              boldLabel: isComp,
               boldValue: false,
               textCn: line,
               textEn: resolveEn(line, translateChemicalTerm(line), `S11:L${idx}`)
             });
-          });
-        }
-        if (detailLines.length > 0) {
-          items.push({
-            rowIndex: 2,
-            role: 'EXPLANATION',
-            bold: false,
-            textCn: '下面是这些成分的毒理学数据。',
-            textEn: resolveEn('下面是这些成分的毒理学数据。', 'The following is toxicological data for these ingredients:', 'S11:R2'),
-            placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' }
-          });
-          items.push({
-            rowIndex: 3,
-            role: 'FULL_WIDTH_STRUCTURED',
-            paradigm: 'PARADIGM_1_FULL_WIDTH_MERGED',
-            placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' },
-            lines: detailLines
-          });
-          editorOps.push({ op: 'renderFullWidthRow', sectionNumber: 11, paradigm: 'PARADIGM_1_FULL_WIDTH_MERGED' });
+          }
+          if (detailLines.length > 0) {
+            if (hasSourceIngHdr) {
+              items.push({
+                rowIndex: 2,
+                role: 'EXPLANATION',
+                bold: false,
+                textCn: '下面是这些成分的毒理学数据。',
+                textEn: resolveEn('下面是这些成分的毒理学数据。', 'The following is toxicological data for these ingredients:', 'S11:R2'),
+                placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' }
+              });
+            }
+            items.push({
+              rowIndex: hasSourceIngHdr ? 3 : 1,
+              role: 'FULL_WIDTH_STRUCTURED',
+              paradigm: 'PARADIGM_1_FULL_WIDTH_MERGED',
+              placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' },
+              lines: detailLines
+            });
+            editorOps.push({ op: 'renderFullWidthRow', sectionNumber: 11, paradigm: 'PARADIGM_1_FULL_WIDTH_MERGED' });
+          }
         }
       } else {
         let s11SeqIdx = 1;
@@ -1383,6 +1507,14 @@ export function buildStructuredContext2(context1, options = {}) {
           const isSingle = (r.cells || []).length === 1 || (!c0 && c1) || (Boolean(c0) && !c1 && !seqInfo.isSeq);
           if (isSingle) {
             const txt = c0 || c1;
+            const prevItem = items[items.length - 1];
+            const isStandaloneHdr = /^(?:该产品无|以下是|下面是|\d+\.\d+)/i.test(txt);
+            if (!isStandaloneHdr && prevItem && prevItem.role === 'SEQ_LABEL' && prevItem.placement?.gridType === '2_COL_KV') {
+              const valEnPart = resolveEn(txt, translateChemicalTerm(txt), `S11:R${r.rowIndex}`);
+              prevItem.valueCn = prevItem.valueCn ? `${prevItem.valueCn}\n${txt}` : txt;
+              prevItem.valueEn = prevItem.valueEn ? `${prevItem.valueEn}\n${valEnPart}` : valEnPart;
+              continue;
+            }
             items.push({
               rowIndex: r.rowIndex,
               role: 'EXPLANATION',
@@ -1401,16 +1533,18 @@ export function buildStructuredContext2(context1, options = {}) {
             const seqNum = isEndpoint ? `11.${s11SeqIdx++}` : null;
             const normLbl = isEndpoint ? normalizeS11EndpointLabel(seqInfo.label) : seqInfo.label;
             const lblEnBase = translateChemicalTerm(normLbl.replace(/[：:]+$/, ''));
-            const lblEn = seqNum
-              ? (normLbl.endsWith('：') ? `${seqNum} ${lblEnBase}:` : `${seqNum} ${lblEnBase}`)
-              : lblEnBase;
+            const lblEn = seqNum ? `${seqNum} ${lblEnBase}:` : lblEnBase;
+            let resolvedLabelEn = resolveEn(normLbl, lblEn, `S11:R${r.rowIndex}:L`);
+            if (seqNum && resolvedLabelEn && !/[:：]$/.test(resolvedLabelEn)) {
+              resolvedLabelEn = `${resolvedLabelEn}:`;
+            }
             items.push({
               rowIndex: r.rowIndex,
               role: seqNum ? 'SEQ_LABEL' : 'SUB_LABEL',
               seq: seqNum,
               labelCn: seqNum ? `${seqNum} ${normLbl}` : normLbl,
               valueCn: c1,
-              labelEn: resolveEn(normLbl, lblEn, `S11:R${r.rowIndex}:L`),
+              labelEn: resolvedLabelEn,
               valueEn: resolveEn(c1, translateChemicalTerm(c1), `S11:R${r.rowIndex}:V`),
               boldLabel: true,
               boldValue: false,
@@ -1526,52 +1660,74 @@ export function buildStructuredContext2(context1, options = {}) {
           });
           continue;
         }
+        const tryEmitFlattenedOelTable = (rawBlock, rowIndex, emitTitle = true) => {
+          if (s !== 8 || !/物质\s*[\r\n]+\s*(?:依据|标准来源)\s*[\r\n]+\s*类型\s*[\r\n]+\s*数值/.test(rawBlock || '')) return false;
+          const oelLines = String(rawBlock).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+          const hdrIdx = oelLines.findIndex(x => x === '物质');
+          if (hdrIdx < 0 || !/^(?:依据|标准来源)$/.test(oelLines[hdrIdx + 1] || '') || oelLines[hdrIdx + 2] !== '类型' || oelLines[hdrIdx + 3] !== '数值') {
+            return false;
+          }
+          if (emitTitle && hdrIdx > 0) {
+            const titleCn = oelLines.slice(0, hdrIdx).join(' ');
+            items.push({
+              rowIndex,
+              role: 'EXPLANATION',
+              seq: null,
+              labelCn: '—',
+              valueCn: titleCn,
+              textCn: titleCn,
+              labelEn: '—',
+              valueEn: resolveEn(titleCn, 'Workplace component control parameters', `S8:R${rowIndex}:T`),
+              textEn: resolveEn(titleCn, 'Workplace component control parameters', `S8:R${rowIndex}:T`),
+              boldLabel: false,
+              boldValue: false,
+              indentDxa: 0,
+              placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' }
+            });
+          }
+          const hdrCells = oelLines.slice(hdrIdx, hdrIdx + 4);
+          const basisEn = hdrCells[1] === '标准来源' ? 'Source' : 'Basis';
+          items.push({
+            rowIndex,
+            role: 'TABLE_HEADER',
+            bold: true,
+            cellsCn: hdrCells,
+            cellsEn: ['Substance', basisEn, 'Type', 'Value'],
+            placement: { gridType: 'MULTI_COL_TABLE', colSpan: 1, targetCols: [0, 1, 2, 3] }
+          });
+          const OEL_TYPE_RE = /^(?:PC-TWA|PC-STEL|MAC|TLV-?TWA|TLV-?STEL|TLVTN|TLVWN|TWA|STEL|OEL|PEL)\b/i;
+          let lastSub = '';
+          let lastSrc = '';
+          let k = hdrIdx + 4;
+          while (k < oelLines.length) {
+            let rowCells;
+            if (OEL_TYPE_RE.test(oelLines[k]) && lastSub && k + 1 < oelLines.length) {
+              rowCells = [lastSub, lastSrc, oelLines[k], oelLines[k + 1]];
+              k += 2;
+            } else if (k + 3 < oelLines.length) {
+              rowCells = oelLines.slice(k, k + 4);
+              lastSub = rowCells[0];
+              lastSrc = rowCells[1];
+              k += 4;
+            } else {
+              break;
+            }
+            items.push({
+              rowIndex,
+              role: 'OEL_ROW',
+              bold: false,
+              cellsCn: rowCells,
+              cellsEn: rowCells.map((cell, ci) => resolveEn(cell, translateLineEn(cell), `S8:R${rowIndex}:C${ci}`)),
+              placement: { gridType: 'MULTI_COL_TABLE', colSpan: 1, targetCols: [0, 1, 2, 3] }
+            });
+          }
+          return true;
+        };
+
         if (cellCount === 1) {
           // S8 扁平化 OEL 4列表格文本块通用结构化解析
-          if (s === 8 && /工作场所.*控制参数/.test(c0) && /物质[\r\n]+依据[\r\n]+类型[\r\n]+数值/.test(c0)) {
-            const oelLines = c0.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-            const hdrIdx = oelLines.findIndex(x => x === '物质');
-            if (hdrIdx >= 0 && oelLines[hdrIdx + 1] === '依据' && oelLines[hdrIdx + 2] === '类型' && oelLines[hdrIdx + 3] === '数值') {
-              if (hdrIdx > 0) {
-                const titleCn = oelLines.slice(0, hdrIdx).join(' ');
-                items.push({
-                  rowIndex: r.rowIndex,
-                  role: 'EXPLANATION',
-                  seq: null,
-                  labelCn: '—',
-                  valueCn: titleCn,
-                  textCn: titleCn,
-                  labelEn: '—',
-                  valueEn: resolveEn(titleCn, 'Workplace component control parameters', `S8:R${r.rowIndex}:T`),
-                  textEn: resolveEn(titleCn, 'Workplace component control parameters', `S8:R${r.rowIndex}:T`),
-                  boldLabel: false,
-                  boldValue: false,
-                  indentDxa: 0,
-                  placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' }
-                });
-              }
-              const hdrCells = oelLines.slice(hdrIdx, hdrIdx + 4);
-              items.push({
-                rowIndex: r.rowIndex,
-                role: 'TABLE_HEADER',
-                bold: true,
-                cellsCn: hdrCells,
-                cellsEn: ['Substance', 'Basis', 'Type', 'Value'],
-                placement: { gridType: 'MULTI_COL_TABLE', colSpan: 1, targetCols: [0, 1, 2, 3] }
-              });
-              for (let k = hdrIdx + 4; k + 3 < oelLines.length; k += 4) {
-                const rowCells = oelLines.slice(k, k + 4);
-                items.push({
-                  rowIndex: r.rowIndex,
-                  role: 'OEL_ROW',
-                  bold: false,
-                  cellsCn: rowCells,
-                  cellsEn: rowCells.map((cell, ci) => resolveEn(cell, translateLineEn(cell), `S8:R${r.rowIndex}:C${ci}`)),
-                  placement: { gridType: 'MULTI_COL_TABLE', colSpan: 1, targetCols: [0, 1, 2, 3] }
-                });
-              }
-              continue;
-            }
+          if (s === 8 && tryEmitFlattenedOelTable(c0, r.rowIndex, true)) {
+            continue;
           }
           const seqInfo = parseSeqLabel(c0);
           // @FIX_TAG(2026-11-23/context-governor/FIX-S8-GLOVE-KV): S8 手套明细按标准拆分为 2_COL_KV（标签-值），与模板双列拓扑1:1对齐
@@ -1601,6 +1757,14 @@ export function buildStructuredContext2(context1, options = {}) {
             continue;
           }
           const isBoldLabel = /^(?:其它的规定|其它规定|符合下列法规要求|暴露控制|控制参数|手部防护|处理方法)[：:]?$/i.test(seqInfo.label);
+          const prevItemSingle = items[items.length - 1];
+          if (s === 12 && !seqInfo.isSeq && !isBoldLabel && !/^(?:该产品无|以下是|下面是)/i.test(c0) && prevItemSingle && prevItemSingle.role === 'SEQ_LABEL' && prevItemSingle.placement?.gridType === '2_COL_KV') {
+            const valCnPart = sanitizeDegreeAndPunctuation(c0);
+            const valEnPart = resolveEn(c0, translateLineEn(c0), `S${s}:R${r.rowIndex}`);
+            prevItemSingle.valueCn = prevItemSingle.valueCn ? `${prevItemSingle.valueCn}\n${valCnPart}` : valCnPart;
+            prevItemSingle.valueEn = prevItemSingle.valueEn ? `${prevItemSingle.valueEn}\n${valEnPart}` : valEnPart;
+            continue;
+          }
           if (s === 8 && /控制参数/.test(seqInfo.cleanKey)) {
             const nextRow = rows.find(nr => nr.rowIndex === r.rowIndex + 1);
             const nextText = (nextRow?.cells || []).map(c => (c.text || '').trim()).filter(Boolean).join(' ');
@@ -1698,6 +1862,27 @@ export function buildStructuredContext2(context1, options = {}) {
             }
           }
 
+          if (s === 8 && /控制参数/.test(parseSeqLabel(c0).cleanKey) && /物质\s*[\r\n]+\s*(?:依据|标准来源)\s*[\r\n]+\s*类型\s*[\r\n]+\s*数值/.test(c1)) {
+            const ctrlSeq = parseSeqLabel(c0);
+            const ctrlLblEnBase = STANDARD_LABEL_EN[ctrlSeq.cleanKey] || 'Control parameters';
+            items.push({
+              rowIndex: r.rowIndex,
+              role: ctrlSeq.isSeq ? 'SEQ_LABEL' : 'SUB_LABEL',
+              seq: ctrlSeq.seq,
+              labelCn: ctrlSeq.label,
+              cleanKey: ctrlSeq.cleanKey,
+              valueCn: '',
+              labelEn: resolveEn(ctrlSeq.label, ctrlSeq.seq ? `${ctrlSeq.seq} ${ctrlLblEnBase}:` : `${ctrlLblEnBase}:`, `S8:R${r.rowIndex}:L`),
+              valueEn: '',
+              boldLabel: true,
+              boldValue: false,
+              indentDxa: ctrlSeq.indentDxa,
+              placement: { gridType: '2_COL_KV', colSpan: 1, targetCols: { label: 0, value: 1 } }
+            });
+            if (tryEmitFlattenedOelTable(c1, r.rowIndex, false)) {
+              continue;
+            }
+          }
           for (const pair of kvPairs) {
             const seqInfo = parseSeqLabel(pair.rawLbl);
             let cleanValCn = sanitizeDegreeAndPunctuation(pair.rawVal);
@@ -1818,6 +2003,7 @@ export function buildStructuredContext2(context1, options = {}) {
   const normalizeSharedSymbols = (str) => {
     if (!str || typeof str !== 'string') return str;
     return str
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
       .replace(/≧/g, '≥')
       .replace(/≦/g, '≤')
       .replace(/(\d+(?:\.\d+)?)\s*(g\/cm3|g\/cm³|mm|min|cm|mg|kg|hPa|mPa·s|mPa\.s)\b/gi, '$1 $2');
@@ -1825,6 +2011,7 @@ export function buildStructuredContext2(context1, options = {}) {
   const normalizeCnText = (str) => {
     if (!str || typeof str !== 'string') return str;
     return normalizeSharedSymbols(str)
+      .replace(/\bCHS(?=\s*(?:危险性?|分类|标签|象形图))/gi, 'GHS')
       .replace(/(\b(?:mm|min|cm|mg|kg|hPa))\.(?=\s|$|；|;)/gi, '$1');
   };
   const normalizeEnText = (str) => {
@@ -1965,6 +2152,34 @@ export function buildStructuredContext2(context1, options = {}) {
     }
   }
 
+  // Agent 分类表覆盖注入 (两道门禁第 2 道：Agent 对照源文件定稿分类/拆行/字重)
+  const rawClassifications = options?.classifications && typeof options.classifications === 'object'
+    ? options.classifications
+    : null;
+  if (rawClassifications && Array.isArray(rawClassifications.lines)) {
+    for (const ov of rawClassifications.lines) {
+      const secItems = annotatedSections[ov.section]?.items;
+      if (!Array.isArray(secItems)) continue;
+      const targetItem = secItems[ov.itemIndex];
+      if (!targetItem) continue;
+      if (typeof ov.subLineIndex === 'number' && Array.isArray(targetItem.lines)) {
+        const sub = targetItem.lines[ov.subLineIndex];
+        if (!sub) continue;
+        if (ov.role) sub.role = ov.role;
+        if (typeof ov.boldLabel === 'boolean') sub.boldLabel = ov.boldLabel;
+        if (typeof ov.indentDxa === 'number') sub.indentDxa = ov.indentDxa;
+        if (typeof ov.textCn === 'string') sub.textCn = ov.textCn;
+      } else {
+        if (ov.role) targetItem.role = ov.role;
+        if (typeof ov.boldLabel === 'boolean') targetItem.boldLabel = ov.boldLabel;
+        if (typeof ov.indentDxa === 'number') targetItem.indentDxa = ov.indentDxa;
+        if (typeof ov.labelCn === 'string') targetItem.labelCn = ov.labelCn;
+        if (typeof ov.valueCn === 'string') targetItem.valueCn = ov.valueCn;
+        if (typeof ov.textCn === 'string') targetItem.textCn = ov.textCn;
+      }
+    }
+  }
+
   const numericMismatches = [];
   const checkNumericConservation = (sectionNumber, rowIndex, field, cnSrc, enVal) => {
     if (!cnSrc || !enVal || hasCJK(enVal)) return;
@@ -2035,6 +2250,43 @@ export function buildStructuredContext2(context1, options = {}) {
 /**
  * 将结构化 Context 2 序列化为人类与 Editor Agent 可直读核销的标准化多表格 Markdown 规范文档
  */
+export function extractClassificationSnapshot(ctx2) {
+  const lines = [];
+  for (let s = 1; s <= 16; s++) {
+    const items = ctx2?.sections?.[s]?.items || [];
+    items.forEach((item, itemIndex) => {
+      if (item.role === 'SECTION_HEADER' || item.role === 'MIGRATED_TO_S2') return;
+      if (item.role === 'FULL_WIDTH_STRUCTURED' && Array.isArray(item.lines)) {
+        item.lines.forEach((sub, subLineIndex) => {
+          lines.push({
+            section: s,
+            itemIndex,
+            subLineIndex,
+            role: sub.role || 'VALUE_LINE',
+            boldLabel: Boolean(sub.boldLabel),
+            indentDxa: Number(sub.indentDxa || 0),
+            textCn: String(sub.textCn || '')
+          });
+        });
+      } else {
+        lines.push({
+          section: s,
+          itemIndex,
+          role: item.role || 'SUB_LABEL',
+          boldLabel: Boolean(item.boldLabel),
+          indentDxa: Number(item.indentDxa || 0),
+          seq: item.seq || '',
+          labelCn: String(item.labelCn || ''),
+          valueCn: String(item.valueCn || ''),
+          textCn: String(item.textCn || ''),
+          isBlankSeparator: Boolean(item.isBlankSeparator)
+        });
+      }
+    });
+  }
+  return lines;
+}
+
 export function serializeContext2ToMarkdown(ctx2) {
   const esc = (v) => String(v ?? '—').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ↵ ');
   const v = ctx2.validation || {};

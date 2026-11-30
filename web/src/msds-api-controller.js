@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { loadDocx } from './docx-engine.js';
-import { runSmartMatching, applyMatchResultToEditor } from './smart-matching.js';
+import { runSmartMatching, applyMatchResultToEditor, registerBenchmarkProvider } from './smart-matching.js';
 import JSZip from 'jszip';
 import {
   createBatch,
@@ -24,7 +24,9 @@ import {
   setDefaultPreset,
   savePreset,
   deletePreset,
+  getBenchmarkSpecsByCategory,
 } from './msds-db.js';
+registerBenchmarkProvider(getBenchmarkSpecsByCategory);
 import {
   applyPresetPriorityOverlay,
   buildExportDocxName,
@@ -54,6 +56,10 @@ import {
   batchExportDeliverables,
   executeEightDeliverablesPipeline
 } from './pipeline-engine.js';
+import {
+  auditPhase5DocxFiles,
+  auditPhase6PdfFiles,
+} from './staged-mechanical-audit.js';
 
 if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>');
@@ -1832,6 +1838,87 @@ export async function handleApiRequest(req, res) {
           durationMs: f.durationMs,
           contentBase64: f.buffer.toString('base64'),
         })),
+      });
+      return true;
+    }
+
+    // ==========================================
+    // 7. 两段式 Context 2 门禁与通用机械审计 (Production Gate & Mechanical Audit)
+    // ==========================================
+    if (pathname === '/api/msds/production/context2' && req.method === 'GET') {
+      const targetDir = searchParams.get('targetDir');
+      if (!targetDir) {
+        sendJson(res, 400, { success: false, error: { message: '缺少 targetDir 参数' } });
+        return true;
+      }
+      const proofreadPath = path.join(targetDir, 'agent_context_2_proofread.json');
+      const approvedPath = path.join(targetDir, 'approved_context_2.json');
+      const hasProofread = fsSync.existsSync(proofreadPath);
+      const hasApproved = fsSync.existsSync(approvedPath);
+      const proofread = hasProofread ? JSON.parse(await fs.readFile(proofreadPath, 'utf8')) : null;
+      const approved = hasApproved ? JSON.parse(await fs.readFile(approvedPath, 'utf8')) : null;
+      sendJson(res, 200, {
+        success: true,
+        targetDir,
+        hasProofread,
+        hasApproved,
+        proofread,
+        approved,
+      });
+      return true;
+    }
+
+    if (pathname === '/api/msds/production/context2' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const targetDir = body.targetDir;
+      if (!targetDir) {
+        sendJson(res, 400, { success: false, error: { message: '缺少 targetDir 参数' } });
+        return true;
+      }
+      const proofreadPath = path.join(targetDir, 'agent_context_2_proofread.json');
+      let payload = body.approvedContext2 || null;
+      if (!payload && fsSync.existsSync(proofreadPath)) {
+        payload = JSON.parse(await fs.readFile(proofreadPath, 'utf8'));
+      }
+      if (!payload) {
+        sendJson(res, 404, { success: false, error: { message: '未找到 agent_context_2_proofread.json，请先运行 Phase A 生成校对上下文' } });
+        return true;
+      }
+      payload.approvedAt = new Date().toISOString();
+      payload.approvedBy = body.approvedBy || 'web-studio';
+      const approvedPath = path.join(targetDir, 'approved_context_2.json');
+      await fs.writeFile(approvedPath, JSON.stringify(payload, null, 2), 'utf8');
+      sendJson(res, 200, {
+        success: true,
+        targetDir,
+        approvedPath,
+        approved: payload,
+      });
+      return true;
+    }
+
+    if (pathname === '/api/msds/audit/mechanical' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const targetDir = body.targetDir;
+      const modelCode = body.modelCode || '';
+      if (!targetDir || !modelCode) {
+        sendJson(res, 400, { success: false, error: { message: 'targetDir 与 modelCode 均为必填字段' } });
+        return true;
+      }
+      const companyPresets = listPresets({ enabledOnly: true });
+      const docxAudit = await auditPhase5DocxFiles({
+        targetDir,
+        modelCode,
+        sourcePath: body.sourcePath || null,
+        companyPresets,
+      });
+      const pdfAudit = auditPhase6PdfFiles({ targetDir, modelCode });
+      sendJson(res, 200, {
+        success: docxAudit.passed && pdfAudit.passed,
+        targetDir,
+        modelCode,
+        docxAudit,
+        pdfAudit,
       });
       return true;
     }

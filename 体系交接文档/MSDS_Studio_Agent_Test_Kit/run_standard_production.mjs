@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { produceStandardDeliverables, extractModelCodeFromPath } from '../../web/src/production-orchestrator.js';
+import { captureStructuredError } from '../../web/src/error-governance.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,6 +30,7 @@ function parseArgs() {
     userSyncDir: null,
     facts: null,
     translations: null,
+    classifications: null,
     prepareOnly: false,
     approveContext2: false,
     skipAudit: false,
@@ -50,6 +52,7 @@ function parseArgs() {
     else if (arg.startsWith('--userSyncDir=')) options.userSyncDir = arg.slice(14).replace(/^["']|["']$/g, '');
     else if (arg.startsWith('--facts=')) options.facts = arg.slice(8).replace(/^["']|["']$/g, '');
     else if (arg.startsWith('--translations=')) options.translations = arg.slice(15).replace(/^["']|["']$/g, '');
+    else if (arg.startsWith('--classifications=')) options.classifications = arg.slice(18).replace(/^["']|["']$/g, '');
     else if (arg === '--prepareOnly') options.prepareOnly = true;
     else if (arg === '--approveContext2') options.approveContext2 = true;
     else if (arg === '--skipAudit') options.skipAudit = true;
@@ -58,6 +61,9 @@ function parseArgs() {
   }
   return options;
 }
+
+let lastActiveModel = 'UNKNOWN';
+let lastActiveSource = '';
 
 async function main() {
   const options = parseArgs();
@@ -94,6 +100,8 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
   }
 
   const modelCode = (options.model || extractModelCodeFromPath(sourcePath)).toUpperCase();
+  lastActiveModel = modelCode;
+  lastActiveSource = sourcePath;
   const targetDir = options.targetDir
     ? path.resolve(options.targetDir)
     : path.resolve(__dirname, 'output', modelCode);
@@ -110,6 +118,13 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
       ? JSON.parse(fs.readFileSync(options.translations, 'utf8'))
       : JSON.parse(options.translations);
     customFacts.translations = { ...(customFacts.translations || {}), ...tObj };
+  }
+
+  if (options.classifications) {
+    const cObj = fs.existsSync(options.classifications)
+      ? JSON.parse(fs.readFileSync(options.classifications, 'utf8'))
+      : JSON.parse(options.classifications);
+    customFacts.classifications = cObj;
   }
 
   console.log(`============================================================`);
@@ -138,8 +153,9 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     console.log(`⏸️  [GATE: AWAITING_AGENT_PROOFREAD] ${result.modelCode} Context 2 校对包已导出！`);
     console.log(`   • 校对视图 (MD): ${result.reviewMdPath}`);
     console.log(`   • 译文补丁 (JSON): ${result.translationsJsonPath}`);
+    console.log(`   • 分类表 (JSON): ${result.classificationsJsonPath}`);
     console.log(`   • 未译项: ${result.untranslatedCount} | 事实指纹守恒: ${result.factFingerprintOk}`);
-    console.log(`   • 下一步（强制）: Agent 逐行校对翻译后，使用 --approveContext2 --translations="${result.translationsJsonPath}" 放行产出！`);
+    console.log(`   • 下一步（强制两道门禁）: Agent 对照源文件核验分类表(agentVerified=true + agentReviewNotes)与译文后，使用 --approveContext2 --translations="${result.translationsJsonPath}" --classifications="${result.classificationsJsonPath}" 放行产出！`);
     console.log(`============================================================\n`);
     return;
   }
@@ -153,6 +169,31 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
 }
 
 main().catch(err => {
-  console.error('\n❌ 流水线执行异常中断:', err.message || err);
+  const msg = err?.message || String(err);
+  let gov = err?._capturedGovernance;
+  if (!gov) {
+    try {
+      gov = captureStructuredError({
+        modelCode: lastActiveModel,
+        sourcePath: lastActiveSource,
+        phase: 'RUNNER_FATAL',
+        message: msg,
+        stackTrace: err?.stack || ''
+      });
+    } catch {
+      gov = null;
+    }
+  }
+  console.error('\n❌ 流水线执行异常中断:', msg);
+  if (gov) {
+    console.error(`📌 [AUTO-ERROR-LOGGED] 编码: ${gov.taxonomyCode} (${gov.taxonomyTitle}) | 指纹: ${gov.errorSignature} | 跨型号累计: ${gov.occurrenceCount} 次 | 状态: ${gov.status}`);
+    if (gov.isRegression) {
+      console.error(`🚨 [REGRESSION / 历史问题复发] 该错误指纹曾标记为 RESOLVED，现再次触发！`);
+    }
+    if (gov.exemptedAsFalsePositive) {
+      console.error(`ℹ️  [FALSE_POSITIVE_EXEMPTED] 该指纹已标记为合法白名单豁免 (${gov.falsePositiveReason || '人工确认'})。`);
+    }
+    console.error(`📋 生成停机故障报告: node web/scripts/query_error_logs.mjs --report=${lastActiveModel}`);
+  }
   process.exit(1);
 });

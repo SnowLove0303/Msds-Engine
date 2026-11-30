@@ -399,7 +399,7 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
 
       // 2.2 列标题行 (如成分表 CAS编号/含量% 或 依据/类型/数值)
       const rowText = cells.map(c => (c.textContent || '').trim()).join(' ');
-      if (/化学品名称.*CAS编号|Chemical\s*name.*CAS|物质.*依据.*类型|Components.*Basis.*Type|Substance.*Basis.*Type|Component.*CAS/i.test(rowText)) {
+      if (/化学品名称.*CAS编号|Chemical\s*name.*CAS|物质.*(?:依据|标准来源).*类型|Components.*Basis.*Type|Substance.*(?:Basis|Source).*Type|Component.*CAS/i.test(rowText)) {
         const tblHeaderToken = tokens.TABLE_HEADER;
         for (const cell of cells) {
           const ps = Array.from(cell.getElementsByTagNameNS(W_NS, 'p'));

@@ -281,6 +281,16 @@ const state = {
     zoomScale: 'fit',
     isWidePreview: false,
   },
+  dynamicTemplates: [],
+  productionGate: {
+    modalOpen: false,
+    targetDir: '',
+    modelCode: '',
+    loading: false,
+    context2State: null,
+    auditReport: null,
+    error: null,
+  },
   pdfCapability: null, // 服务端 PDF 转换能力描述（来自 GET /api/msds/health），用于导出前呈现
   pendingScrollSection: { inspect: null, matching: null, editor: null },
   previewScrollPositions: { inspect: 0, matching: 0, editor: 0 },
@@ -422,7 +432,7 @@ function navMarkup() {
           <span class="nav-icon">✦</span><span>模板编辑器</span><small>03</small>
         </button>
       </nav>
-      <div class="topbar-meta"><button class="nav-version-badge" data-action="open-version-modal" type="button" title="点击查看系统版本与极速更新中心"><span class="version-dot"></span>v${APP_VERSION}</button><span class="topbar-divider"></span><span class="local-dot"></span>浏览器本地处理<span class="topbar-divider"></span><span>16 sections ready</span></div>
+      <div class="topbar-meta"><button class="button button-secondary button-sm" data-action="open-production-gate-modal" type="button" title="两段式 Context 2 门禁与 16 节机械审计">门禁与审计</button><button class="nav-version-badge" data-action="open-version-modal" type="button" title="点击查看系统版本与极速更新中心"><span class="version-dot"></span>v${APP_VERSION}</button><span class="topbar-divider"></span><span class="local-dot"></span>浏览器本地处理<span class="topbar-divider"></span><span>16 sections ready</span></div>
     </header>
   `;
 }
@@ -1257,6 +1267,56 @@ function renderTemplateTopologyModal() {
     </div>
   `;
 }
+function renderProductionGateModal() {
+  const pg = state.productionGate;
+  if (!pg || !pg.modalOpen) return '';
+  const c2 = pg.context2State;
+  const audit = pg.auditReport;
+  return `
+    <div class="modal-backdrop" data-backdrop="true" style="position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:99999;">
+      <div class="modal-card" role="dialog" aria-modal="true" style="background:var(--bg-panel);border:1px solid var(--border-base);border-radius:14px;width:760px;max-width:95vw;box-shadow:var(--shadow-modal);overflow:hidden;color:var(--text-main);">
+        <div class="modal-header" style="padding:16px 22px;border-bottom:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;background:var(--bg-subtle);">
+          <div>
+            <div style="font-weight:700;font-size:16px;">两段式 Context 2 门禁 &amp; 全 16 节机械审计</div>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">对齐后端 Production Orchestrator 与 Staged Mechanical Audit</div>
+          </div>
+          <button class="modal-close" data-action="close-production-gate-modal" type="button" style="background:transparent;border:none;color:var(--text-secondary);font-size:22px;cursor:pointer;">×</button>
+        </div>
+        <div class="modal-body" style="padding:18px 22px;max-height:72vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px;">
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
+              <span>目标交付目录 (targetDir)</span>
+              <input id="pg-target-dir" class="input" type="text" value="${escapeHtml(pg.targetDir)}" placeholder="例如 F:\\App Location\\...\\交付目录" />
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
+              <span>产品型号 (modelCode)</span>
+              <input id="pg-model-code" class="input" type="text" value="${escapeHtml(pg.modelCode)}" placeholder="例如 HPU-8028" />
+            </label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="button button-secondary button-sm" data-action="load-context2-gate" ${pg.loading ? 'disabled' : ''}>读取 Context 2 门禁状态</button>
+            <button type="button" class="button button-primary button-sm" data-action="approve-context2-gate" ${pg.loading ? 'disabled' : ''}>确认校对并放行 (approved_context_2)</button>
+            <button type="button" class="button button-secondary button-sm" data-action="run-mechanical-audit-gate" ${pg.loading ? 'disabled' : ''}>执行全 16 节机械审计</button>
+          </div>
+          ${pg.error ? `<div style="padding:10px 12px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:12px;">${escapeHtml(pg.error)}</div>` : ''}
+          ${c2 ? `
+            <div style="padding:12px;border-radius:10px;border:1px solid var(--border-base);background:var(--bg-subtle);font-size:12px;">
+              <div style="font-weight:600;margin-bottom:6px;">Context 2 状态：${c2.hasApproved ? '<span style="color:var(--green);">已确认放行</span>' : (c2.hasProofread ? '<span style="color:#d97706;">待人工校对确认</span>' : '<span style="color:var(--text-secondary);">未生成 proofread</span>')}</div>
+              ${c2.proofread ? `<pre style="max-height:180px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:10px;border-radius:8px;font-size:11px;">${escapeHtml(JSON.stringify(c2.proofread, null, 2))}</pre>` : ''}
+            </div>
+          ` : ''}
+          ${audit ? `
+            <div style="padding:12px;border-radius:10px;border:1px solid var(--border-base);background:var(--bg-subtle);font-size:12px;">
+              <div style="font-weight:600;margin-bottom:6px;">机械审计结论：${audit.success ? '<span style="color:var(--green);">全部通过 (PASS)</span>' : '<span style="color:#dc2626;">存在阻断项 (FAIL)</span>'}</div>
+              <div>DOCX 审计：${audit.docxAudit?.passed ? 'PASS' : 'FAIL'}（错误 ${audit.docxAudit?.errors?.length || 0} / 警告 ${audit.docxAudit?.warnings?.length || 0}） · PDF 审计：${audit.pdfAudit?.passed ? 'PASS' : 'FAIL'}</div>
+              ${(audit.docxAudit?.errors?.length || 0) > 0 ? `<pre style="margin-top:8px;max-height:160px;overflow:auto;background:#0f172a;color:#fca5a5;padding:10px;border-radius:8px;font-size:11px;">${escapeHtml(JSON.stringify(audit.docxAudit.errors, null, 2))}</pre>` : ''}
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
 function renderVersionModal() {
   if (!state.editor.versionModalOpen) return '';
   return `
@@ -1618,7 +1678,7 @@ function renderApp() {
     `;
   }
 
-  root.innerHTML = `${navMarkup()}<main class="page-shell ${state.view === 'matching' ? 'matching-shell' : ''}">${content}</main>${toastMarkup()}${renderAnnotationDrawer()}${renderAnnotationModal()}${renderUnifiedExportModal()}${renderPresetManagerModal()}${renderVersionModal()}${renderBatchImportModal()}${renderTemplateTopologyModal()}`;
+  root.innerHTML = `${navMarkup()}<main class="page-shell ${state.view === 'matching' ? 'matching-shell' : ''}">${content}</main>${toastMarkup()}${renderAnnotationDrawer()}${renderAnnotationModal()}${renderUnifiedExportModal()}${renderPresetManagerModal()}${renderVersionModal()}${renderBatchImportModal()}${renderTemplateTopologyModal()}${renderProductionGateModal()}`;
   bindEvents();
   if (lastFocusedModalControlSelector) {
     const selToRestore = lastFocusedModalControlSelector;
@@ -3569,6 +3629,38 @@ function bindEvents() {
         return;
       }
 
+      // 8.2b 两段式 Context 2 门禁与机械审计弹窗
+      if (e.target.closest('[data-action="open-production-gate-modal"]')) {
+        e.preventDefault();
+        state.productionGate.modalOpen = true;
+        renderApp();
+        return;
+      }
+      if (e.target.closest('[data-action="close-production-gate-modal"]')) {
+        e.preventDefault();
+        state.productionGate.modalOpen = false;
+        renderApp();
+        return;
+      }
+      if (e.target.closest('[data-action="load-context2-gate"]')) {
+        e.preventDefault();
+        syncProductionGateInputs();
+        loadContext2GateState();
+        return;
+      }
+      if (e.target.closest('[data-action="approve-context2-gate"]')) {
+        e.preventDefault();
+        syncProductionGateInputs();
+        approveContext2Gate();
+        return;
+      }
+      if (e.target.closest('[data-action="run-mechanical-audit-gate"]')) {
+        e.preventDefault();
+        syncProductionGateInputs();
+        runMechanicalAuditGate();
+        return;
+      }
+
       // 8.3 复制 Docker 更新命令
       const copyDockerBtn = e.target.closest('[data-action="copy-docker-cmd"]');
       if (copyDockerBtn) {
@@ -5146,11 +5238,128 @@ async function inspectCurrentTemplateTopology() {
   }
 }
 
+async function fetchAndSyncTemplates() {
+  try {
+    const resp = await fetch('/api/msds/templates');
+    if (!resp.ok) return;
+    const json = await resp.json();
+    if (json && json.success && Array.isArray(json.data)) {
+      state.dynamicTemplates = json.data;
+      for (const tpl of json.data) {
+        if (tpl.name && tpl.path) {
+          const fileName = tpl.path.split(/[\\/]/).pop();
+          if (fileName) {
+            TEMPLATE_OPTIONS[tpl.name] = tpl.isCustom ? `custom/${fileName}` : fileName;
+          }
+        }
+      }
+      renderApp();
+    }
+  } catch {
+    // 离线或静态模式保留默认 TEMPLATE_OPTIONS
+  }
+}
+
+function syncProductionGateInputs() {
+  const dirEl = document.querySelector('#pg-target-dir');
+  const modelEl = document.querySelector('#pg-model-code');
+  if (dirEl) state.productionGate.targetDir = dirEl.value.trim();
+  if (modelEl) state.productionGate.modelCode = modelEl.value.trim();
+}
+
+async function loadContext2GateState() {
+  const { targetDir } = state.productionGate;
+  if (!targetDir) {
+    state.productionGate.error = '请填写目标交付目录 (targetDir)';
+    renderApp();
+    return;
+  }
+  state.productionGate.loading = true;
+  state.productionGate.error = null;
+  renderApp();
+  try {
+    const resp = await fetch(`/api/msds/production/context2?targetDir=${encodeURIComponent(targetDir)}`);
+    const json = await resp.json();
+    if (!resp.ok || !json.success) {
+      state.productionGate.error = json.error?.message || '读取 Context 2 状态失败';
+    } else {
+      state.productionGate.context2State = json;
+    }
+  } catch (err) {
+    state.productionGate.error = err.message;
+  } finally {
+    state.productionGate.loading = false;
+    renderApp();
+  }
+}
+
+async function approveContext2Gate() {
+  const { targetDir } = state.productionGate;
+  if (!targetDir) {
+    state.productionGate.error = '请填写目标交付目录 (targetDir)';
+    renderApp();
+    return;
+  }
+  state.productionGate.loading = true;
+  state.productionGate.error = null;
+  renderApp();
+  try {
+    const resp = await fetch('/api/msds/production/context2', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetDir }),
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) {
+      state.productionGate.error = json.error?.message || '确认放行失败';
+    } else {
+      state.productionGate.context2State = {
+        ...(state.productionGate.context2State || {}),
+        hasApproved: true,
+        approved: json.approved,
+      };
+      showToast('Context 2 已确认并写入 approved_context_2.json', 'success');
+    }
+  } catch (err) {
+    state.productionGate.error = err.message;
+  } finally {
+    state.productionGate.loading = false;
+    renderApp();
+  }
+}
+
+async function runMechanicalAuditGate() {
+  const { targetDir, modelCode } = state.productionGate;
+  if (!targetDir || !modelCode) {
+    state.productionGate.error = '请填写目标交付目录 (targetDir) 与产品型号 (modelCode)';
+    renderApp();
+    return;
+  }
+  state.productionGate.loading = true;
+  state.productionGate.error = null;
+  renderApp();
+  try {
+    const resp = await fetch('/api/msds/audit/mechanical', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetDir, modelCode }),
+    });
+    const json = await resp.json();
+    state.productionGate.auditReport = json;
+  } catch (err) {
+    state.productionGate.error = err.message;
+  } finally {
+    state.productionGate.loading = false;
+    renderApp();
+  }
+}
+
 async function bootstrap() {
   renderApp();
   loadPdfCapability();
   fetchRepoData();
   fetchAndSyncPresets();
+  fetchAndSyncTemplates();
   PresetStore.fetchPresetsFromApi().then((apiPresets) => {
     if (apiPresets && apiPresets.length > 0) {
       state.editor.presets = apiPresets;

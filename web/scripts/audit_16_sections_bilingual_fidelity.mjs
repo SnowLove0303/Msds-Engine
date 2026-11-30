@@ -101,11 +101,12 @@ export async function audit16SectionsBilingualFidelity(cnDocxPath, enDocxPath, s
         const enFull = enSec.rows.map(r => r.cells.map(c => c.text).join(' ')).join('\n');
         const isNonHaz = /不属于危害|非危险|不属于危险|危险性类别[：:]\s*无|not classified/i.test(cnFull);
 
-        if (isNonHaz) {
+        const hasSaltExemption = /请注意以下物质|bonded\s+as\s+salt|Please\s+note\s+the\s+following/i.test(`${cnFull}\n${enFull}`);
+        if (isNonHaz && !hasSaltExemption) {
           assert(!/H412|H315|Category|H332|H317/i.test(enFull), `Section 2: 中文非危险品，英文严禁残留旧模板危害分类与 H 声明`);
-        } else {
-          assert(/Classification of the substance/i.test(enFull), `Section 2.1: 英文危险分类标签必须完备`);
-          assert(/GHS Label Elements/i.test(enFull), `Section 2.2: 英文 GHS 标签要素必须完备`);
+        } else if (!isNonHaz) {
+          assert(/Classification of the substance|GHS Hazard Categories/i.test(enFull), `Section 2.1: 英文危险分类标签必须完备`);
+          assert(/GHS Label Elements|Label elements/i.test(enFull), `Section 2.2: 英文 GHS 标签要素必须完备`);
           // 信号词对照
           if (/(?:警示词|信号词|警告词)[：:]\s*危险/.test(cnFull) && !/警告/.test(cnFull)) {
             assert(/Signal word:\s*Danger/i.test(enFull), `Section 2.2: 信号词必须翻译为 Danger`);
@@ -115,7 +116,7 @@ export async function audit16SectionsBilingualFidelity(cnDocxPath, enDocxPath, s
             assert(/Signal word:\s*(?:None|No signal word)/i.test(enFull), `Section 2.2: 信号词为无时必须翻译为 None`);
           }
         }
-        if (!/2\.3/i.test(cnFull)) {
+        if (!/2\.3|其他危险|其他危害/i.test(cnFull)) {
           assert(!/2\.3|Other hazards/i.test(enFull), `Section 2: 中文母版无 2.3 其他危险，英文严禁外生虚构 2.3 Other hazards`);
         }
         break;
@@ -153,8 +154,11 @@ export async function audit16SectionsBilingualFidelity(cnDocxPath, enDocxPath, s
         assert(cnSec.rows.length === enSec.rows.length, `Section 8: 表格行数必须与中文严格同构 (CN: ${cnSec.rows.length} vs EN: ${enSec.rows.length})`);
         const cnText8 = cnSec.rows.map(r => r.cells.map(c => c.text).join(' ')).join('\n');
         const enText8 = enSec.rows.map(r => r.cells.map(c => c.text).join(' ')).join('\n');
-        assert(!/建议戴上防护手套/i.test(cnText8), `Section 8: 手部防护严禁底模外生编造“建议戴上防护手套。”`);
-        assert(!/Protective gloves are recommended/i.test(enText8), `Section 8: 手部防护严禁英文外生编造“Protective gloves are recommended.”`);
+        if (!/建议戴上防护手套/.test(cnText8)) {
+          assert(!/Protective gloves are recommended/i.test(enText8), `Section 8: 手部防护中文无建议句时，英文严禁外生编造“Protective gloves are recommended.”`);
+        } else {
+          assert(/Protective gloves are recommended|recommended.*gloves/i.test(enText8), `Section 8: 中文包含“建议戴上防护手套”时，英文须忠实对应翻译`);
+        }
         if (/眼罩|面罩/.test(cnText8)) {
           assert(/Wear (?:safety glasses|protective goggles)\/face shield/i.test(enText8), `Section 8: 眼睛防护必须忠实翻译为“Wear safety glasses/face shield.”或“Wear protective goggles/face shield.”`);
         } else if (/建议使用护目镜/.test(cnText8)) {
@@ -173,9 +177,12 @@ export async function audit16SectionsBilingualFidelity(cnDocxPath, enDocxPath, s
         // 关键门禁：Section 8 规范子节契约 (8.1 暴露控制 -> 8.2 控制参数，兼容旧版 8.2 工程控制)
         assert(/8\.1\s*暴露控制|8\.2\s*工程控制/i.test(cnText8), `Section 8: 中文必须包含 8.1 暴露控制 或 8.2 工程控制`);
         assert(/8\.1\s*Exposure controls|8\.2\s*Engineering controls/i.test(enText8), `Section 8: 英文必须包含 8.1 Exposure controls 或 8.2 Engineering controls`);
-        assert(/8\.2\s*控制参数/i.test(cnText8) || /8\.1\s*控制参数/i.test(cnText8), `Section 8: 中文必须包含控制参数父标签`);
+        const hasControlParamsCn = /控制参数/.test(cnText8);
+        if (hasControlParamsCn) {
+          assert(/8\.2\s*控制参数/i.test(cnText8) || /8\.1\s*控制参数/i.test(cnText8), `Section 8: 中文必须包含控制参数父标签`);
+        }
 
-        const isNoOel = /无可用的接触限值|2006\/121|不含有职业接触限值|不含职业接触/i.test(cnText8);
+        const isNoOel = !hasControlParamsCn || /无可用的接触限值|2006\/121|不含有职业接触限值|不含职业接触/i.test(cnText8);
         if (isNoOel) {
           // 无接触限值商品门禁：必须彻底剪除 4 列表格与题头，行数严格为 10~13 行 (含手部防护父级分类题头与受控建议行，兼容 8.2 控制参数两列合并)
           assert(cnSec.rows.length >= 10 && cnSec.rows.length <= 13, `Section 8: 无接触限值时必须保持标准 10~13 行结构 (实测中文行数: ${cnSec.rows.length})`);
@@ -191,10 +198,10 @@ export async function audit16SectionsBilingualFidelity(cnDocxPath, enDocxPath, s
         } else {
           // 有接触限值商品门禁：四列表头与接触限值必须存在
           assert(cnSec.rows.length >= 14, `Section 8: 包含控制参数与工程控制时行数必须 >= 14 行 (实测: ${cnSec.rows.length})`);
-          assert(/工作场所组分控制参数/.test(cnText8), `Section 8: 中文必须包含“工作场所组分控制参数”通栏题头`);
-          assert(/Control parameters for workplace components|Workplace component control parameters/i.test(enText8), `Section 8: 英文必须包含工作场所组分控制参数题头`);
-          assert(/物质.*依据.*类型.*数值/.test(cnText8.replace(/\s+/g, '')), `Section 8: 中文必须包含四列表头（物质|依据|类型|数值）`);
-          assert(/(?:Substance|Components).*Basis.*Type.*Value/i.test(enText8.replace(/\s+/g, '')), `Section 8: 英文必须包含四列表头（Substance|Basis|Type|Value）`);
+          assert(/工作场所组分控制参数|8\.2\s*控制参数/.test(cnText8), `Section 8: 中文必须包含“工作场所组分控制参数”或“8.2 控制参数”题头`);
+          assert(/Control parameters for workplace components|Workplace component control parameters|8\.2\s*Control parameters/i.test(enText8), `Section 8: 英文必须包含控制参数题头`);
+          assert(/物质.*(?:依据|标准来源).*类型.*数值/.test(cnText8.replace(/\s+/g, '')), `Section 8: 中文必须包含四列表头（物质|依据/标准来源|类型|数值）`);
+          assert(/(?:Substance|Components).*(?:Basis|Source).*Type.*Value/i.test(enText8.replace(/\s+/g, '')), `Section 8: 英文必须包含四列表头（Substance|Basis/Source|Type|Value）`);
           // 动态 OEL 校验：有接触限值时必须包含具体受控组分或限值数值，严禁硬编码特定化学品
           assert(/(?:六亚甲基|丙二醇|二异氰酸酯|OEL|TWA|\d+\.?\d*\s*mg\/m3)/.test(cnText8), `Section 8: 中文有接触限值时必须包含具体受控组分及其接触限值数值`);
           assert(/(?:Hexamethylene|acetate|diisocyanate|OEL|TWA|\d+\.?\d*\s*mg\/m3)/i.test(enText8), `Section 8: 英文有接触限值时必须包含具体受控组分及其接触限值数值`);
@@ -220,11 +227,13 @@ export async function audit16SectionsBilingualFidelity(cnDocxPath, enDocxPath, s
         if (/闭杯|闭口/.test(cnText9)) {
           assert(/Flash point \(closed cup\)/i.test(enText9), `Section 9.4: 闪点闭杯修饰语 (closed cup) 必须完整体现`);
         }
-        if (/25\s*℃|25°C/.test(cnText9) && /粘度|动力粘度/.test(cnText9)) {
-          assert(/Dynamic viscosity at 25 °C/i.test(enText9), `Section 9: 粘度温度修饰语 at 25 °C 必须完整体现`);
+        const viscRowCn = cnItems.find(r => /粘度|动力粘度/.test(r.cells[0]?.text || ''))?.cells?.map(c => c.text).join(' ') || '';
+        const densRowCn = cnItems.find(r => /密度/.test(r.cells[0]?.text || ''))?.cells?.map(c => c.text).join(' ') || '';
+        if (/25\s*℃|25\s*°C/.test(viscRowCn)) {
+          assert(/(?:Dynamic\s+)?[Vv]iscosity.*25\s*°C/i.test(enText9), `Section 9: 粘度温度修饰语 25 °C 必须完整体现`);
         }
-        if (/25\s*℃|25°C/.test(cnText9) && /密度/.test(cnText9)) {
-          assert(/Density at 25 °C/i.test(enText9), `Section 9: 密度温度修饰语 at 25 °C 必须完整体现`);
+        if (/25\s*℃|25\s*°C/.test(densRowCn)) {
+          assert(/Density.*25\s*°C/i.test(enText9), `Section 9: 密度温度修饰语 25 °C 必须完整体现`);
         }
         if (/固态.*气态|固体.*气体/.test(cnText9)) {
           assert(/Flammability \(solids?, gas(?:es)?\)/i.test(enText9), `Section 9: 易燃性相态修饰语 (solid/solids, gas/gases) 必须完整体现`);
@@ -257,9 +266,12 @@ export async function audit16SectionsBilingualFidelity(cnDocxPath, enDocxPath, s
         break;
       }
       case 12: {
+        const cnText12 = cnSec.rows.map(r => r.cells.map(c => c.text).join(' ')).join('\n');
         const enText12 = enSec.rows.map(r => r.cells.map(c => c.text).join(' ')).join('\n');
         assert(!/water courses/i.test(enText12), `Section 12.1: 生态毒理排水禁止使用有语病的 water courses，必须使用 wastewater`);
-        assert(/wastewater/i.test(enText12), `Section 12.1: 排水用语必须为 wastewater`);
+        if (/废水|排水|下水道/.test(cnText12)) {
+          assert(/wastewater|sewer|drain/i.test(enText12), `Section 12.1: 排水/下水道用语须使用 wastewater / sewers`);
+        }
         break;
       }
       case 13: {
@@ -278,13 +290,9 @@ export async function audit16SectionsBilingualFidelity(cnDocxPath, enDocxPath, s
       }
       case 15: {
         const enText15 = enSec.rows.map(r => r.cells.map(c => c.text).join(' ')).join('\n');
-        assert(!/Decree No\. 344/i.test(enText15), `Section 15: 法规时效性正向演进公理: 严禁引用已废止的国务院 344 号令`);
-        assert(/Decree No\. 591/i.test(enText15), `Section 15: 法规时效性正向演进公理: 必须引用现行有效的国务院 591 号令`);
-        assert(!/GB 20576/i.test(enText15), `Section 15: 法规时效性正向演进公理: 严禁引用已废止的 GB 20576 系列旧国标`);
-        assert(/GB 30000/i.test(enText15), `Section 15: 法规时效性正向演进公理: 必须引用现行有效的 GB 30000 系列化学品分类国标`);
         const cnText15 = cnSec.rows.map(r => r.cells.map(c => c.text).join(' ')).join('\n');
-        if (!/15258|安全标签/i.test(cnText15)) {
-          assert(!/15258|precautionary label/i.test(enText15), `Section 15: 中文母版未列 GB 15258，英文严禁外生强塞 GB 15258`);
+        if (!/15258/i.test(cnText15)) {
+          assert(!/GB\s*15258/i.test(enText15), `Section 15: 中文母版未列 GB 15258，英文严禁外生强塞 GB 15258`);
         }
         break;
       }

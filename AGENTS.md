@@ -11,6 +11,16 @@
 
 ## Operating Invariants (工程不变量与操作准则)
 
+- 🔒 **【最高法定红线：全封闭生产冻结与《禁止改动的程序对象清单》】**：
+  1. **产出期底层全封闭冻结**：当前 MSDS-Engine 体系已完备且足以支持 MSDS 标准化产出。**严禁为了完成任何单次 MSDS 产出任务而修改任何系统底层**（包含识别、Context 2 治理、拓扑匹配、编辑器原语、审计规则、Lint 门禁及官方母版）；
+  2. **《禁止改动的程序对象清单》（45 项 SHA-256 锁定，权威真源 `FROZEN_PROGRAM_OBJECTS.json`）**：
+     - **核心引擎与协议层（`web/src/`，27 项）**：`recognition-engine.js`、`context-governor.js`、`smart-matching.js`、`topology-matcher.js`、`template-topology-recognizer.js`、`docx-engine.js`、`template-editor.js`、`universal-editor-primitives.js`、`editor-writer.js`、`pipeline-engine.js`、`production-orchestrator.js`、`pdf-converter.js`、`bilingual-mapping-set.js`、`sentence-translator.js`、`cas-validator.js`、`annotation-engine.js`、`audit-planner.js`、`staged-mechanical-audit.js`、`mcp-server.js`、`api-server.mjs`、`msds-api-controller.js`、`msds-db.js`、`msds-handoff.js`、`optimization-corpus-db.js`、`translation-map.json`、`translation-memory.json`、`audit/legal-invariants-oracle.json`；
+     - **标准七流程与交接入口层（`体系交接文档/MSDS_Studio_Agent_Test_Kit/`，4 项）**：`run_standard_production.mjs`、`run_three_task_audit_prep.mjs`、`presets/company_presets.json`、`skill/SKILL.md`；
+     - **机械审计、Lint 与语料脚本层（`web/scripts/`，10 项）**：`lint_code_invariants.mjs`、`check-browser-boundary.mjs`、`lint_source_grounding.mjs`、`lint_audit_false_positives.mjs`、`run_master_msds_audit.mjs`、`audit_bipolar_bilayer.mjs`、`audit_16_sections_bilingual_fidelity.mjs`、`capture_optimization_specimen.mjs`、`run_corpus_regression.mjs`、`query_optimization_corpus.mjs`；
+     - **锁定官方母版层（`templates/`，4 项）**：`web/public/templates/` 与 `Test_Kit/templates/` 下的冠志 CN/EN 官方母版。
+     - 校验命令：`npm run lint:freeze`（已串联进 `npm run lint`），任何未授权改动直接退出码 `1` 阻断。
+  3. **唯一标准七流程铁律**：所有工作流**必须且只能**通过 `体系交接文档/MSDS_Studio_Agent_Test_Kit/run_standard_production.mjs`（两段式 `--prepareOnly` → Agent 校对 `--translations` → `--approveContext2` 调度 7 阶流水线）及 `run_three_task_audit_prep.mjs` 执行，严禁任何绕道直改或私写脚本。
+  4. **阻塞立即停机并详细汇报协议**：产出或审计过程中一旦遇到标准七流程及 Context 2 人工译文校对无法解决的问题，**必须立即停机**，严禁私自改码强行过关；必须按 `MAINTENANCE_GUIDE.md` 中的《生产阻塞详细故障报告》模板（含问题型号、失败阶段、`msds_optimization_corpus.db` `error_taxonomy` 编码、Raw/Context 1/2/3 原位逐行对照与只读根因定位）向用户完整汇报，**由用户根据实际情况判断并明确授权改动对象**。
 - 宪法级四大法定维护支柱: 以后核心维护与开发项严格锁定为 1. 编辑器本身能力；2. MCP与API；3. 全局规范与局部规范（用于审计）；4. Skill。核心维护唯一服务于让 Agent 真正正确真实使用 MSDS Engine 本身的能力并实现稳定产出，过程采用 SOP 操作标准化，赋予 Agent 编辑器的各大编辑能力。
 - 最高防私改与防特判禁令: 任何任务必须严格遵循 `PROJECT_CONSTITUTION.md`。非用户明确允许，严禁直接为了单一目的（如应对特定型号或临时字段）而改造通用底层工具！严禁针对特定型号编写特判 `if (model === 'xxx')` 伪答案；严禁脱离通用几何通道直改 DOCX；必须坚持“ADD 逆向设计前置锁定契约”与“通用编辑器多态操作”。
 - 确认交互式双门禁与 12 阶实时播报范式: 凡处理 MSDS 任务，必须严格遵循 `docs/MSDS_STUDIO_MCP_SKILL_WORKFLOW_SOP.md` 与 `msds-studio` Skill v4.0 规程：

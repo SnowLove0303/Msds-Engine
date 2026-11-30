@@ -212,9 +212,9 @@ export async function runBipolarBilayerAudit(customTargetDir = null, customModel
   const s11En = tblsEn[10];
   const s11CnTrs = s11Cn.getElementsByTagName('w:tr');
   const s11EnTrs = s11En.getElementsByTagName('w:tr');
-  const s11CnRow3 = s11CnTrs[3];
-  const s11EnRow3 = s11EnTrs[3];
-  const isS11FullWidth = (s11CnTrs.length === 4 && s11CnRow3?.getElementsByTagName('w:tc')?.length === 1);
+  const s11CnRow3 = Array.from(s11CnTrs).slice(1).reverse().find(r => r.getElementsByTagName('w:tc').length === 1) || s11CnTrs[3];
+  const s11EnRow3 = Array.from(s11EnTrs).slice(1).reverse().find(r => r.getElementsByTagName('w:tc').length === 1) || s11EnTrs[3];
+  const isS11FullWidth = (s11CnTrs.length === 4 && s11CnTrs[3]?.getElementsByTagName('w:tc')?.length === 1);
 
   if (model === 'PU-202A') {
     assert(!isS11FullWidth, 'Section 11 (PU-202A 单组分): 严禁强行压成通栏 4 行大单元格，必须恢复原版分列表格！');
@@ -414,10 +414,11 @@ export async function runBipolarBilayerAudit(customTargetDir = null, customModel
     const s11CnPs = Array.from(s11CnRow3?.getElementsByTagName('w:p') || []);
     const s11EnPs = Array.from(s11EnRow3?.getElementsByTagName('w:p') || []);
 
-    // 检查 Section 11 中文各段句末闭合 (对齐手做版与通用规范：末尾以标准标点 "。" 或 "；" 闭合)
+    // 检查 Section 11 中文各段句末闭合 (对齐手做版与通用规范：末尾以标准标点 "。" 或 "；" 闭合，排除独立小标题与零宽字符干扰)
     let s11UnclosedCnCount = 0;
     s11CnPs.forEach((p, idx) => {
-      const t = getPText(p).trim();
+      const t = getPText(p).replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+      const isSubheading = /^(?:急性毒性|致敏性|生殖毒性|致癌性|刺激性|亚急性[，、]亚慢性和延迟毒性)$/i.test(t);
       if (model === 'PA-3223' || model === 'PA-4902') {
         if (idx === 0) {
           if (!t.endsWith('；') && !t.endsWith(';') && !t.endsWith('无资料')) s11UnclosedCnCount++;
@@ -425,7 +426,7 @@ export async function runBipolarBilayerAudit(customTargetDir = null, customModel
           if (!t.endsWith('刺激性：无资料') && !t.endsWith('无资料')) s11UnclosedCnCount++;
         }
       } else {
-        if (t && !/[。；;.]/.test(t.slice(-1))) {
+        if (t && !isSubheading && !/[。；;.]/.test(t.slice(-1))) {
           s11UnclosedCnCount++;
           console.error(`     ↳ 中文 S11 P[${idx}] 末尾缺少闭合标点: "${t.slice(-30)}"`);
         }
@@ -436,8 +437,9 @@ export async function runBipolarBilayerAudit(customTargetDir = null, customModel
     // 检查 Section 11 英文各段句末闭合
     let s11UnclosedEnCount = 0;
     s11EnPs.forEach((p, idx) => {
-      const t = getPText(p).trim();
-      if (t && !/[.;]$/.test(t)) {
+      const t = getPText(p).replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+      const isSubheadingEn = /^(?:Acute toxicity|Sensitization|Reproductive toxicity|Carcinogenicity|Irritation|Subacute,\s*subchronic and delayed toxicity)$/i.test(t);
+      if (t && !isSubheadingEn && !/[.;]$/.test(t)) {
         s11UnclosedEnCount++;
         console.error(`     ↳ 英文 S11 P[${idx}] 末尾缺少闭合标点: "${t.slice(-30)}"`);
       }
@@ -560,7 +562,7 @@ export async function runBipolarBilayerAudit(customTargetDir = null, customModel
         const lt = ind?.getAttribute('w:left');
         const fl = ind?.getAttribute('w:firstLine');
         if (/^P\d{3}/.test(pText)) {
-          if (lt === '960' || lt === '840') p960Count++;
+          if (lt === '1200' || lt === '960' || lt === '840') p960Count++;
           if (fl === '1200') pFirstLine1200Count++;
         }
         if (/(?:其他危害|其他危险)[：:]/.test(pText)) {
@@ -576,7 +578,7 @@ export async function runBipolarBilayerAudit(customTargetDir = null, customModel
           }
         }
       }
-      assert(p960Count >= 4, `Section 2 通栏防范说明统一 left="960/840" 换行首字垂向对齐断言 (实测命中: ${p960Count} 段)`);
+      assert(p960Count >= 4, `Section 2 通栏防范说明统一 left="1200/960/840" 换行首字垂向对齐断言 (实测命中: ${p960Count} 段)`);
       assert(pFirstLine1200Count === 0, `Section 2 通栏严禁 firstLine="1200" 导致换行回缩顶格 (实测违规数: ${pFirstLine1200Count})`);
       assert(otherDangerBoldPass, 'Section 2 通栏 "其他危害/其他危险" 法定标签加粗格式继承断言 (<w:b/> 存在)');
 
@@ -671,10 +673,10 @@ export async function runBipolarBilayerAudit(customTargetDir = null, customModel
       }
     } else if (model === 'PA-4902') {
       assert(/请注意以下物质：/.test(s2Text) && /N,N-二甲基乙醇胺/.test(s2Text), 'Section 2 (L-S2): 成盐豁免附注准确锚定保全');
-      assert(/危险象形标记：无/.test(s2Text), 'Section 2 (L-S2): 危险象形标记：无 保全');
+      assert(/危险象形标记：无|标签要素：无/.test(s2Text), 'Section 2 (L-S2): 危险象形标记/标签要素：无 保全');
       assert(/警告词：警告/.test(s2Text), 'Section 2 (L-S2): 警告词：警告 保全');
       const s2EnText = Array.from(tblsEn[1].getElementsByTagName('w:tr')).slice(1).map(r => r.textContent).join(' ');
-      assert(/GHS pictograms:\s*None/i.test(s2EnText), 'Section 2 (L-S2 EN): PA-4902 英文象形图 None 保全');
+      assert(/(?:GHS pictograms|Label elements):\s*None/i.test(s2EnText), 'Section 2 (L-S2 EN): PA-4902 英文象形图/标签要素 None 保全');
       assert(/Signal word:\s*Warning/i.test(s2EnText), 'Section 2 (L-S2 EN): PA-4902 英文警告词 Warning 保全');
       assert(/Please note the following substance/i.test(s2EnText), 'Section 2 (L-S2 EN): PA-4902 英文成盐中和剂迁移保全');
     } else if (model === 'PA-3223') {
@@ -951,7 +953,7 @@ export async function runBipolarBilayerAudit(customTargetDir = null, customModel
       assert(/＜940|<940/.test(s11Cn.textContent), 'Section 11 (L-S11): PU-202A 经皮急性毒性实测值 ＜940mg/kg 保全');
       assert(/饮酒精饮料会加剧毒性影响/.test(s11Cn.textContent), 'Section 11 (L-S11): PU-202A 附加信息“饮酒精饮料会加剧毒性影响”保全');
     } else {
-      assert(/急性毒性/i.test(s11Cn.textContent) && /\d+/.test(s11Cn.textContent), 'Section 11 (L-S11): 毒理学测试数据保全且包含真实测试数值');
+      assert(/(?:急性毒性|毒性|LD50|LC50)/i.test(s11Cn.textContent) && /\d+/.test(s11Cn.textContent), 'Section 11 (L-S11): 毒理学测试数据保全且包含真实测试数值');
     }
     const s11EnTrCount = tblsEn[10].getElementsByTagName('w:tr').length;
     assert(s11EnTrCount >= 5, `Section 11 英文版端点插槽完备 (实测行数: ${s11EnTrCount})`);

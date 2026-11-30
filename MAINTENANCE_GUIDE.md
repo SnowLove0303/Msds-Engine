@@ -1,6 +1,20 @@
 # MAINTENANCE_GUIDE.md — MSDS-Engine 系统维护与防复发工程指南
 
-> **定位**：本文件为 `MSDS-Engine` 依据 **Ps-openspec 体系**构建的工程维护与排障总指南。任何开发者或 AI Agent 在排查异常、修改源码或沉淀规则前，必须先依据本指南完成**模块权责定位 → 通用性审查 → 底层/同源修复 → 机械审计下沉 → 修改标识登记**。
+> **定位**：本文件为 `MSDS-Engine` 依据 **Ps-openspec 体系**构建的工程维护与排障总指南。**系统现已进入全封闭生产冻结态**：任何生产期间遇到的问题，**严禁私自修改底层源码、拓扑或审计规则强行过关**，必须先停机提交《生产阻塞详细故障报告》，待用户明确裁决授权修改对象后，方可依据本指南执行**模块权责定位 → 通用性审查 → 底层/同源修复 → 机械审计下沉 → 刷新冻结清单 (`--update-manifest --authorized-by-user`) → 修改标识登记**。
+
+---
+
+## 〇、 全封闭冻结清单与《生产阻塞详细故障报告》规范
+
+1. **《禁止改动的程序对象清单》与机械校验**：
+   - 全部 45 项受保护对象（`web/src/` 27 项、`Test_Kit/` 4 项、`web/scripts/` 核心审计/Lint/语料 10 项、官方母版 4 项）的 SHA-256 指纹锁定于根目录 `FROZEN_PROGRAM_OBJECTS.json`。
+   - 运行 `npm run lint:freeze --prefix web`（已接入 `npm run lint`）校验完整性；仅在用户明确批准解锁后，方可使用 `node web/scripts/verify_frozen_objects.mjs --update-manifest --authorized-by-user` 更新指纹。
+2. **标准七流程唯一性**：所有生产任务仅允许通过 `体系交接文档/MSDS_Studio_Agent_Test_Kit/run_standard_production.mjs`（两段式）执行。
+3. **《生产阻塞详细故障报告》标准汇报模板（遇到无法解决的问题时强制停机输出）**：
+   - **① 基本信息**：产品型号、源文件路径、失败阶段（阶段 1~7 或 审计任务 1~3）。
+   - **② 报错分类编码（关联 `web/data/msds_optimization_corpus.db` `error_taxonomy`）**：如 `ERR-CLS-001`（说明行/子标签误判）、`ERR-CLS-002`（多子项拆分错误）、`ERR-CLS-003`（父子层级/冒号规范错误）、`ERR-CLS-004`（双语对齐缺失）、`ERR-CLS-005`（型号/品名拼接错误）、`ERR-SYM-001`（符号/单位异常）、`ERR-TOPO-001`（网格/列宽/对齐异常）、`ERR-AUD-001`（误报/漏报）。
+   - **③ 逐层原位对照证据**：原件 Raw XML 文本 vs Context 1 提取 vs Context 2 治理结果 vs Context 3 产出 XML/错误日志。
+   - **④ 只读根因排查与待裁决事项**：列出疑似责任模块（严禁擅自修改）及阻塞影响，等待用户决定是否改动及改动哪个对象。
 
 ---
 

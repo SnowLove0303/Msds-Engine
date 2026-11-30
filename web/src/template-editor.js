@@ -1713,17 +1713,49 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
     }
     // @ANTIGRAVITY_INVARIANT_LOCK_END
 
-    // 0. 排查并补全 16 个 Section 标题序号 + 页眉/短说明防跨页撕裂 (keepNext / cantSplit)
+    // 0. 排查并补全 16 个 Section 标题序号（含英文编号后补齐空格）+ EN 非标准模板大标题投影 + 页眉/短说明防跨页撕裂 (keepNext / cantSplit)
     if (secNum >= 1 && secNum <= 16 && record.rows[0]?.cells?.length > 0) {
+      const EN_STD_HEADER_MAP = {
+        6: { re: /^6\s*\.?\s*Measures for accidental leakage\b/i, std: '6. Accidental Release Measures' },
+        7: { re: /^7\s*\.?\s*Operation and storage\b/i, std: '7. Handling and Storage' },
+        11: { re: /^11\s*\.?\s*Toxicity information\b/i, std: '11. Toxicological Information' },
+        13: { re: /^13\s*\.?\s*Handling precautions\b/i, std: '13. Disposal Considerations' },
+        14: { re: /^14\s*\.?\s*Transportation information\b/i, std: '14. Transport Information' }
+      };
       for (const hCell of record.rows[0].cells) {
-        const hTxt = (hCell.text || '').trim();
+        let hTxt = (hCell.text || '').trim();
+        const tNodes = Array.from(hCell.node?.getElementsByTagNameNS(W_NS, 't') || []);
+        const nonEmptyTNodes = tNodes.filter(tn => (tn.textContent || '').trim().length > 0);
+        if (isEn && EN_STD_HEADER_MAP[secNum] && EN_STD_HEADER_MAP[secNum].re.test(hTxt) && nonEmptyTNodes.length > 0) {
+          const stdTitle = EN_STD_HEADER_MAP[secNum].std;
+          nonEmptyTNodes[0].textContent = stdTitle;
+          nonEmptyTNodes[0].setAttribute('xml:space', 'preserve');
+          for (let ti = 1; ti < nonEmptyTNodes.length; ti++) {
+            nonEmptyTNodes[ti].textContent = '';
+          }
+          hCell.text = stdTitle;
+          hTxt = stdTitle;
+        }
         if (hTxt && !new RegExp(`^${secNum}\\s*[.．、]`).test(hTxt)) {
-          const tNodes = Array.from(hCell.node?.getElementsByTagNameNS(W_NS, 't') || []);
-          const firstNonEmpty = tNodes.find(tn => (tn.textContent || '').trim().length > 0);
+          const firstNonEmpty = nonEmptyTNodes[0];
           if (firstNonEmpty) {
             firstNonEmpty.textContent = `${secNum}. ${firstNonEmpty.textContent.trimStart()}`;
+            firstNonEmpty.setAttribute('xml:space', 'preserve');
           }
           hCell.text = `${secNum}. ${hTxt}`;
+        } else if (new RegExp(`^${secNum}\\.[A-Za-z]`).test(hTxt) && nonEmptyTNodes.length > 0) {
+          // 英文标题 "2.Hazards..." / "11.Toxicity..." 统一在点号后补齐单空格（需 xml:space="preserve"）
+          const firstT = nonEmptyTNodes[0];
+          if (new RegExp(`^${secNum}\\.$`).test((firstT.textContent || '').trim()) && nonEmptyTNodes[1]) {
+            if (!/^\s/.test(nonEmptyTNodes[1].textContent || '')) {
+              nonEmptyTNodes[1].textContent = ` ${nonEmptyTNodes[1].textContent}`;
+              nonEmptyTNodes[1].setAttribute('xml:space', 'preserve');
+            }
+          } else {
+            firstT.textContent = (firstT.textContent || '').replace(new RegExp(`^(\\s*${secNum}\\.)([A-Za-z])`), '$1 $2');
+            firstT.setAttribute('xml:space', 'preserve');
+          }
+          hCell.text = hTxt.replace(new RegExp(`^(${secNum}\\.)([A-Za-z])`), '$1 $2');
         }
         for (const hp of Array.from(hCell.node?.getElementsByTagNameNS(W_NS, 'p') || [])) {
           let hpPr = hp.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
@@ -1839,12 +1871,27 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
         const isS8OelHeaderRow = secNum === 8 && cells.length >= 3 && /^(?:物质|Substance)$/i.test(c0TextTrim);
         const isS8OelDataRow = secNum === 8 && cells.length >= 3 && !isS8OelExplanationRow && !isS8OelHeaderRow && !/^(?:8\.\d|控制参数|Control\s*parameters|暴露控制|Exposure)/i.test(c0TextTrim);
         const isLabelCol = (cIdx === 0 && cells.length >= 2 && !isS8OelDataRow && !isS8OelExplanationRow);
-        if (isS8OelExplanationRow || (isS8OelDataRow && cIdx === 0)) {
+        if (isS8OelExplanationRow || isS8OelDataRow) {
           Array.from(cell.node.getElementsByTagNameNS(W_NS, 'b')).forEach(b => b.parentNode?.removeChild(b));
           Array.from(cell.node.getElementsByTagNameNS(W_NS, 'bCs')).forEach(b => b.parentNode?.removeChild(b));
         }
-        // S8 OEL 表头与数据行全格垂直+水平居中；工作场所组分控制参数说明行左对齐+垂直居中
+        // S8 OEL 表头与数据行全格垂直+水平居中，并均衡 4 列宽度（防 100ppm,606 mg/m3 折行撑高行高）；工作场所组分控制参数说明行左对齐+垂直居中
         if (isS8OelHeaderRow || isS8OelDataRow || isS8OelExplanationRow) {
+          if (cells.length === 4 && (isS8OelHeaderRow || isS8OelDataRow)) {
+            const OEL_4COL_WIDTHS = [3050, 1750, 1450, 3531]; // 合计 9781 dxa
+            let tcPrW = cell.node.getElementsByTagNameNS(W_NS, 'tcPr')?.[0];
+            if (!tcPrW) {
+              tcPrW = doc.createElementNS(W_NS, 'w:tcPr');
+              cell.node.insertBefore(tcPrW, cell.node.firstChild);
+            }
+            let tcWEl = tcPrW.getElementsByTagNameNS(W_NS, 'tcW')?.[0];
+            if (!tcWEl) {
+              tcWEl = doc.createElementNS(W_NS, 'w:tcW');
+              tcPrW.appendChild(tcWEl);
+            }
+            setWAttr(tcWEl, 'w', OEL_4COL_WIDTHS[cIdx]);
+            setWAttr(tcWEl, 'type', 'dxa');
+          }
           let tcPr = cell.node.getElementsByTagNameNS(W_NS, 'tcPr')?.[0];
           if (!tcPr) {
             tcPr = doc.createElementNS(W_NS, 'w:tcPr');
@@ -2022,7 +2069,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           }
           if (p === formattedFirstP) continue;
           const runs = Array.from(p.getElementsByTagNameNS(W_NS, 'r'));
-          const isValueCol = (cIdx >= 1 && cells.length === 2);
+          const isValueCol = (cIdx >= 1 && cells.length === 2) || isS8OelDataRow;
           const roleBold = (isLabelCol && secNum !== 3) || mustBoldCell || mustBoldSingleCol
             ? true
             : (isValueCol ? false : undefined);

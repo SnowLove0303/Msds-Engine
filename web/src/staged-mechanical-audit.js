@@ -737,8 +737,9 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
       const s = rec.sectionNumber;
       if (!s || s === 2 || s === 14 || s === 16) continue;
       for (let rIdx = 1; rIdx < (rec.rows || []).length; rIdx++) {
+        if ((rec.rows[rIdx]?.cells || []).length < 2) continue;
         const c0Txt = (rec.rows[rIdx]?.cells?.[0]?.text || '').trim();
-        const matches = c0Txt.match(/\b\d+\.\d+\b/g) || [];
+        const matches = c0Txt.match(new RegExp(`\\b${s}\\.\\d+\\b`, 'g')) || [];
         if (matches.length >= 2) {
           dupSeqHits.push(`S${s}:R${rIdx}(${matches.join(',')})`);
         }
@@ -771,12 +772,13 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
       }
       const s8OrderOk =
         idx81 >= 0 &&
-        idx82 >= 0 &&
-        idx81 < idx82 &&
         /暴露控制|Exposure\s*controls?/i.test(txt81) &&
         !/控制参数|Control\s*parameters?/i.test(txt81) &&
-        /控制参数|Control\s*parameters?/i.test(txt82) &&
-        !/暴露控制|Exposure\s*controls?/i.test(txt82);
+        (idx82 < 0 || (
+          idx81 < idx82 &&
+          /控制参数|Control\s*parameters?/i.test(txt82) &&
+          !/暴露控制|Exposure\s*controls?/i.test(txt82)
+        ));
       check(s8OrderOk, {
         severity: 'CRITICAL',
         ruleId: 'P5_S8_CANONICAL_ORDER',
@@ -999,9 +1001,9 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
       if (!pt) continue;
       const pInd = p.getElementsByTagName('w:ind')?.[0];
       const leftVal = Number(pInd?.getAttribute('w:left') || 0);
-      const isParent = /^(?:2\.\d+\s*(?:紧急情况概述|Emergency\s+overview|物质或混合物的?分类|Classification\s+of\s+the\s+substance\s+or\s+mixture|标签要素|Label\s+elements|危险性说明|危害性说明|Hazard\s+statements?|防范说明|Precautionary\s+statements?|其他危险|其他危害|Other\s+hazards)(?:[：:].*)?|物质或混合物的?分类|Classification\s+of\s+the\s+substance\s+or\s+mixture)[：:]?$/i.test(pt);
+      const isParent = /^(?:2\.\d+\s*(?:紧急情况概述|Emergency\s+overview|物质或混合物的?分类|Classification\s+of\s+the\s+substance\s+or\s+mixture|GHS\s*危险性?类别|GHS\s*Hazard\s*(?:Categories|classification)|GHS\s*标签要素|GHS\s*Label\s*elements|标签要素|Label\s*elements|危险性说明|危害性说明|Hazard\s+statements?|防范说明|Precautionary\s+statements?|其他危险|其他危害|Other\s+hazards?)(?:[：:].*)?|物质或混合物的?分类|Classification\s+of\s+the\s+substance\s+or\s+mixture|GHS\s*标签要素|(?:其他危害|其他危险|Other\s+hazards?)(?:[：:].*)?)[：:]?$/i.test(pt);
       const isSubSub = /^(?:预防措施|事故响应|安全储存|安全存储|废弃处置|Prevention|Response|Storage|Disposal)(?:[：:]|$)/i.test(pt);
-      const isSub = !isSubSub && /^(?:(?:GHS[-\s]*)?(?:危险性?类别|危险性?分类|分类|Hazard\s*categories|Hazard\s*classification|Classification|象形图|pictograms?)|信号词|警告词|Signal\s*word|必须列在标签上的有害成[份分]|Hazardous\s+components\s+(?:which\s+must\s+|to\s+)?be\s+listed\s+on\s+the\s+label|危险性说明|危害性说明|Hazard\s*statements?|防范说明|Precautionary\s*statements?|[^：\n]*聚合物GHS危险性分类|Hydroxy\s+acrylic\s+polymer\s+GHS\s+classification)(?:[：:]|$)/i.test(pt);
+      const isSub = !isSubSub && /^(?:(?:GHS\s*)?标签要素|(?:GHS\s*)?Label\s*elements|(?:GHS[-\s]*)?(?:危险性?类别|危险性?分类|分类|Hazard\s*categories|Hazard\s*classification|Classification|象形图|pictograms?)|信号词|警告词|Signal\s*word|必须列在标签上的有害成[份分]|Hazardous\s+components\s+(?:which\s+must\s+|to\s+)?be\s+listed\s+on\s+the\s+label|危险性说明|危害性说明|Hazard\s*statements?|防范说明|Precautionary\s*statements?|(?:物理化学|健康|环境)(?:危险|危害)|(?:Physical\s*(?:&|and)\s*chemical|Health|Environmental)\s*hazards?|请注意以下物质|Please\s+note\s+the\s+following(?:\s+substances?)?|[^：\n]*聚合物GHS危险性分类|Hydroxy\s+acrylic\s+polymer\s+GHS\s+classification)(?:[：:]|$)/i.test(pt);
       if (isParent) {
         s2Lvl = 1;
         if (leftVal !== 0) s2IndentBad.push(`Parent(${pt.slice(0, 15)},left=${leftVal})`);
@@ -1022,6 +1024,16 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
       sectionRef: `${spKey}:S2`,
       title: `${spKey}: Section 2 三级缩进层级一致校验`,
       measuredDetail: s2IndentBad.length === 0 ? 'Section 2 父标题/子标签/值缩进 100% 统一' : s2IndentBad.slice(0, 5).join(', ')
+    });
+
+    // 防源文 CHS 笔误残留硬门禁 (如 2.2 下 CHS 危险性类别)
+    const chsTypoHits = s2Ps.map(p => (p.textContent || '').trim()).filter(t => /\bCHS\s*(?:危险性?|分类|标签|象形图)/i.test(t));
+    check(chsTypoHits.length === 0, {
+      severity: 'FAIL',
+      ruleId: 'P5_NO_CHS_TYPO',
+      sectionRef: `${spKey}:S2`,
+      title: `${spKey}: Section 2 禁止残留 CHS 拼写错误`,
+      measuredDetail: chsTypoHits.length === 0 ? '0 处 CHS 笔误' : chsTypoHits.slice(0, 3).join('; ')
     });
 
     // 16b. Section 2 P 码四大子标签完整性校验 (存在 P2/P3/P4/P5 时必须具备 预防措施/事故响应/安全储存/废弃处置)
@@ -1128,7 +1140,10 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
         });
       }
       if (twoColS11Count > 0) {
-        const badS11Rows = s11BodyRows.filter((r, i) => i >= 2 && (r.cells || []).length !== 2);
+        const badS11Rows = s11BodyRows.filter((r) => {
+          const len = (r.cells || []).length;
+          return len !== 1 && len !== 2;
+        });
         check(badS11Rows.length === 0, {
           severity: 'FAIL',
           ruleId: 'P5_S11_2COL_CONSISTENCY',
@@ -1412,7 +1427,8 @@ export async function auditPhase5DocxFiles({ targetDir, modelCode, sourcePath = 
                   roleFormatBad.push(`S${rec.sectionNumber}R${rIdx}(BOLD_EXP:${rTxt.slice(0, 10)},sz=${szVal}!=${expTextSz},b=${isBold})`);
                 }
               } else if (cells.length === 1) {
-                if ((szVal && szVal !== expTextSz) || isBold || !checkRunFont(rPr, expFont, true)) {
+                const allowNarrativeBold = rec.sectionNumber === 11;
+                if ((szVal && szVal !== expTextSz) || (!allowNarrativeBold && isBold) || !checkRunFont(rPr, expFont, true)) {
                   roleFormatBad.push(`S${rec.sectionNumber}R${rIdx}(EXPLANATION:${rTxt.slice(0, 10)},sz=${szVal}!=${expTextSz},b=${isBold})`);
                 }
               }

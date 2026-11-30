@@ -1880,12 +1880,13 @@ export function writeStructuredToxicologyCellValue(cell, value, options = {}) {
   // 规整连续空行：最多保留 1 个语义空行
   text = text.replace(/\n\s*\n\s*\n+/g, '\n\n');
 
-  // 3. 拆分为独立的子条目，保留空行分隔标记
+  // 3. 拆分为独立的子条目，保留空行分隔标记（仅当分号后紧跟结构化毒理子标签时才拆分，绝不误拆常规英文分号长句）
+  const S11_STRUCTURED_SEMI_RE = /[；;]\s*(?=(?:物种|方法|结果|分类|试验环境|评估|测试种类|代谢活化|刺激性|致敏性|LD50|LC50|Species|Method|Result|Classification|Test\s*environment|Evaluation|Test\s*type|Metabolic\s*activation|Irritation|Sensitization|Oral|Dermal|Inhalation)\s*[：:])/i;
   let rawItems = [];
   if (text.includes('\n')) {
     rawItems = text.split('\n').map(l => l.trim());
-  } else if (text.includes('；') || text.includes(';')) {
-    rawItems = text.split(/[；;]/).map(l => l.trim()).filter(Boolean);
+  } else if (S11_STRUCTURED_SEMI_RE.test(text)) {
+    rawItems = text.split(S11_STRUCTURED_SEMI_RE).map(l => l.trim()).filter(Boolean);
   } else {
     const splitted = text.split(/(?=(?:物种|Species|重复剂量中毒|Repeated dose toxicity)[：:])/i).map(l => l.trim()).filter(Boolean);
     if (splitted.length > 1) {
@@ -1907,8 +1908,8 @@ export function writeStructuredToxicologyCellValue(cell, value, options = {}) {
       continue;
     }
     let subParts = [it];
-    if (it.includes('；') || it.includes(';')) {
-      subParts = it.split(/[；;]/).map(p => p.trim()).filter(Boolean);
+    if (S11_STRUCTURED_SEMI_RE.test(it)) {
+      subParts = it.split(S11_STRUCTURED_SEMI_RE).map(p => p.trim()).filter(Boolean);
     }
     for (const part of subParts) {
       const cleaned = part.replace(/^(?:致敏性|Sensitization)[:：\s]*/i, '').trim();
@@ -2688,6 +2689,18 @@ export function writeCellLabel(cell, value, allowLabelEdit = false, roleStyle = 
   }
   distributeText(cell.labelNodes, clean);
   applyRoleTypography(cell.labelNodes, roleStyle, true);
+  try {
+    for (const pEl of Array.from(cell.node?.getElementsByTagNameNS(W_NS, 'p') || [])) {
+      const indEl = pEl.getElementsByTagNameNS(W_NS, 'ind')[0];
+      if (indEl) {
+        indEl.removeAttributeNS(W_NS, 'right');
+        indEl.removeAttribute('w:right');
+        indEl.removeAttribute('right');
+        indEl.removeAttributeNS(W_NS, 'rightChars');
+        indEl.removeAttribute('w:rightChars');
+      }
+    }
+  } catch {}
   refreshCellText(cell);
 }
 
@@ -3822,11 +3835,12 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
           currentS2Level = 1;
         } else {
           // 防范说明下属二级子标签的子标签（预防措施、事故响应、安全储存、废弃处置）：缩进与二级值对齐 (840/677)，其下 P 码再深一层缩进 (1200/1037)
-          const isSubSubLabel = /^(?:预防措施|事故响应|安全储存|安全存储|废弃处置|Prevention|Response|Storage|Disposal)(?:[：:]|$)/i.test(trimmed);
-          // 子标签统一集合：GHS危险性类别、GHS分类、GHS象形图/GHS-象形图、信号词、必须列在标签上的有害成份、需要注意的物质、无序号危害性说明/防范说明、物理化学/健康/环境危害 (中英文)
+          const isSubSubLabel = lineMeta?.role === 'SUB_SUB_LABEL'
+            || /^(?:预防措施|事故响应|安全储存|安全存储|废弃处置|Prevention|Response|Storage|Disposal)(?:[：:]|$)/i.test(trimmed);
+          // 子标签统一集合：优先消费 Context 2 分类角色 (SUB_LABEL_KV / SUB_LABEL)，兜底覆盖无序号标签要素/危害性说明
           const isSubLabel = !isSubSubLabel && (lineMeta?.role === 'SUB_LABEL_KV'
             || lineMeta?.role === 'SUB_LABEL'
-            || /^(?:(?:GHS[-\s]*)?(?:危险性?类别|危险性?分类|分类|Hazard categories|Hazard classification|象形图|pictograms?)|(?:警告词|信号词|Signal\s*word)|(?:必须列在标签上的有害成[份分]|Hazardous components (?:which must |to )?be listed on the label)|(?:需要注意的物质|Substances?\s*(?:of\s*concern|to\s*be\s*noted))|(?:危险性说明|危害性说明|Hazard\s*statements?|防范说明|Precautionary\s*statements?)(?:[：:]|$))/i.test(trimmed));
+            || /^(?:(?:GHS\s*)?标签要素|(?:GHS\s*)?Label elements|(?:GHS[-\s]*)?(?:危险性?类别|危险性?分类|分类|Hazard categories|Hazard classification|象形图|pictograms?)|(?:警告词|信号词|Signal\s*word)|(?:必须列在标签上的有害成[份分]|Hazardous components (?:which must |to )?be listed on the label)|(?:需要注意的物质|Substances?\s*(?:of\s*concern|to\s*be\s*noted))|(?:危险性说明|危害性说明|Hazard\s*statements?|防范说明|Precautionary\s*statements?)(?:[：:]|$))/i.test(trimmed));
 
           if (isSubSubLabel) {
             currentS2Level = 3;
@@ -3866,7 +3880,7 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
       let runSpecs = [];
       if (options.isSection2) {
         // @FIX_TAG(2026-11-24/docx-engine/FIX-S2-ROLE-TYPO): 统一 (?:2.\d+\s*)? 包裹中英文节标题，并补全 GHS Hazard Categories / 物质或混合物分类 / GHS分类；同时优先消费 Context 2 透传的 lineMeta.boldLabel 角色分类
-        const kvMatch = pText.match(/^(\s*(?:(?:2\.\d+\s*)?(?:紧急情况概述|Emergency overview|GHS[-\s]*(?:危险性类别|分类)|GHS[-\s]*hazard\s*(?:classification|categories)|GHS\s*classification|物质或混合物的?分类|Classification of the substance or mixture|(?:GHS\s*)?标签要素|(?:GHS\s*)?Label elements)|羟基丙烯酸酯聚合物GHS危险性分类|Hydroxy acrylic polymer GHS classification|象形图|GHS[-\s]*象形图|GHS pictograms|警告词|信号词|Signal word|(?:必须列在标签上的有害成[份分]|Hazardous components (?:which must |to )?be listed on the label)|(?:2\.\d+\s*)?(?:危险性说明|Hazard statements?(?:\s*\([a-zA-Z0-9]+\))?)|(?:2\.\d+\s*)?(?:防范说明|Precautionary statements?(?:\s*\([a-zA-Z0-9]+\))?)|物理化学危险|Physical and chemical hazards|健康危害|Health hazards|环境危害|Environmental hazards|(?:2\.\d+\s*)?(?:其他危害|其他危险|Other\s*Hazards?)))([:：]?)\s*(.*)$/i);
+        const kvMatch = pText.match(/^(\s*(?:(?:2\.\d+\s*)?(?:紧急情况概述|Emergency overview|GHS[-\s]*(?:危险性类别|分类)|GHS[-\s]*hazard\s*(?:classification|categories)|GHS\s*classification|物质或混合物的?分类|Classification of the substance or mixture|(?:GHS\s*)?标签要素|(?:GHS\s*)?Label elements)|羟基丙烯酸酯聚合物GHS危险性分类|Hydroxy acrylic polymer GHS classification|象形图|GHS[-\s]*象形图|GHS pictograms|警告词|信号词|Signal word|(?:必须列在标签上的有害成[份分]|Hazardous components (?:which must |to )?be listed on the label)|(?:2\.\d+\s*)?(?:危险性说明|危害性说明|Hazard statements?(?:\s*\([a-zA-Z0-9]+\))?)|(?:2\.\d+\s*)?(?:防范说明|Precautionary statements?(?:\s*\([a-zA-Z0-9]+\))?)|物理化学危险|Physical and chemical hazards|健康危害|Health hazards|环境危害|Environmental hazards|(?:2\.\d+\s*)?(?:其他危害|其他危险|Other\s*Hazards?)))([:：]?)\s*(.*)$/i);
         if (kvMatch) {
           const label = kvMatch[1];
           const colon = kvMatch[2] || '';
@@ -3890,7 +3904,19 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
                    /^(?:防范说明)[:：]?$/i.test(trimmed) || /^(?:Precautionary statements)[:：]?$/i.test(trimmed)) {
           runSpecs = [{ text: pText, bold: true }];
         } else if (lineMeta?.boldLabel) {
-          runSpecs = [{ text: pText, bold: true }];
+          // 纯按 Context 2 分类赋参：若为 SUB_LABEL_KV 且含冒号，严格拆分“标签加粗 + 值常规”，绝不整段全加粗
+          const colonIdx = pText.search(/[:：]/);
+          if (colonIdx > 0 && (lineMeta?.role === 'SUB_LABEL_KV' || lineMeta?.role === 'SUB_LABEL')) {
+            const lblPart = pText.slice(0, colonIdx + 1);
+            const valPart = pText.slice(colonIdx + 1).trim();
+            runSpecs = [{ text: lblPart, bold: true }];
+            if (valPart) {
+              const separator = options.isEnglish ? ' ' : '';
+              runSpecs.push({ text: separator + valPart, bold: false });
+            }
+          } else {
+            runSpecs = [{ text: pText, bold: true }];
+          }
         } else if (/^(?:请注意以下物质|N,N-二甲基乙醇胺|GHS分类|易燃|急性毒性|皮肤|严重眼睛|生殖毒性|特异性靶器官|对水环境|致敏)/i.test(trimmed) ||
                    /^(?:Please note the following substance|N,N-Dimethylethanolamine|GHS classification|Flammable|Acute toxicity|Skin|Serious eye|Eye irritation|Reproductive|Specific target|Sensitisation|Sensitization|Aquatic|Hazardous to the aquatic)/i.test(trimmed) ||
                    /(?:类别|Category|\(H\d+[A-Za-z]?\))/i.test(trimmed) ||
@@ -3932,9 +3958,11 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
             if (line === '') {
               continue;
             }
-            const isComponentHeader = options.isEnglish
-              ? /^(?:N,N-Dimethylacetamide|Hydroxy polyacrylate dispersion|Water-soluble hydroxy polyacrylate|Propylene glycol butyl ether|2-\(2-Butoxyethoxy\)ethanol|Ethylene glycol monobutyl ether|2-Butoxyethanol)[:：]?\s*$/i.test(line.trim()) || (li === 0 && /^[^:\n]+[:：]?\s*$/i.test(line.trim()) && !/^(?:Toxicity|Irritation|Acute toxicity|Primary|Sensitization|Mutagenicity|Carcinogenicity|Reproductive|Specific target|Aspiration|Additional)[:：]/i.test(line.trim()))
-              : /^(?:N,N-二甲基乙酰胺|水溶性羟基聚丙烯酸酯|羟基聚丙烯酸酯(?:分散体)?|乙二醇丁醚|丙二醇丁醚|二乙二醇丁醚|2-丁氧基乙醇)[：:]?\s*$/.test(line.trim()) || (li === 0 && /^[^：\n]+[：:]?\s*$/.test(line.trim()) && !/^(?:毒性|刺激性|急性毒性|主要|致敏性|致突变性|致癌性|生殖毒性|特异性靶器官|吸入危险|附加信息)[：:]/.test(line.trim()));
+            const trimmedLine = line.trim();
+            const looksLikeSentence = /[。.；;]$/.test(trimmedLine) || trimmedLine.length > 50;
+            const isComponentHeader = !looksLikeSentence && (options.isEnglish
+              ? /^(?:N,N-Dimethylacetamide|Hydroxy polyacrylate dispersion|Water-soluble hydroxy polyacrylate|Propylene glycol butyl ether|2-\(2-Butoxyethoxy\)ethanol|Ethylene glycol monobutyl ether|2-Butoxyethanol)[:：]?\s*$/i.test(trimmedLine) || (li === 0 && /^[^:\n]+[:：]?\s*$/i.test(trimmedLine) && !/^(?:Toxicity|Irritation|Acute toxicity|Primary|Sensitization|Mutagenicity|Carcinogenicity|Reproductive|Specific target|Aspiration|Additional)[:：]/i.test(trimmedLine))
+              : /^(?:N,N-二甲基乙酰胺|水溶性羟基聚丙烯酸酯|羟基聚丙烯酸酯(?:分散体)?|乙二醇丁醚|丙二醇丁醚|二乙二醇丁醚|2-丁氧基乙醇)[：:]?\s*$/.test(trimmedLine) || (li === 0 && /^[^：\n]+[：:]?\s*$/.test(trimmedLine) && !/^(?:毒性|刺激性|急性毒性|主要|致敏性|致突变性|致癌性|生殖毒性|特异性靶器官|吸入危险|附加信息)[：:]/.test(trimmedLine)));
             if (isComponentHeader) {
               runSpecs.push({ text: line, bold: true });
             } else {

@@ -5,10 +5,10 @@
 
 ---
 
-## 🚨【最高法定红线：唯一标准入口、两段式门禁与三权分立铁律】
+## 🚨【最高法定红线：全封闭冻结、唯一标准七流程、两段式门禁与阻塞汇报铁律】
 
-1. **唯一合法生产入口与两段式 Agent 校对门禁**：所有正式 8 格式（4 DOCX + 4 PDF）MSDS 产出**必须且只能**通过 [run_standard_production.mjs](./run_standard_production.mjs)（底层调度 `web/src/production-orchestrator.js` 7 阶流水线）执行，且必须经过 **`--prepareOnly` → Agent 逐行校对翻译 → `--approveContext2 --translations=...`** 两段式门禁；未传 `--approveContext2` 时流水线直接硬阻断（`[CONTEXT2_AGENT_APPROVAL_REQUIRED]`）。
-2. **覆写产出 Agent 绝对禁改源码与审计**：执行覆写产出的 Agent **严禁修改任何 `web/src/*`、`web/scripts/*` 源码及任何审计脚本/规则**，严禁私写分步脚本或调用 LibreOffice 转 PDF。**过程中只要出现报错或审计失败，必须立即停机向主协调汇报错误所在，由用户最终判断裁决**。
+1. **唯一合法标准七流程入口与两段式 Agent 校对门禁**：所有正式 8 格式（4 DOCX + 4 PDF）MSDS 产出**必须且只能**通过 [run_standard_production.mjs](./run_standard_production.mjs)（底层调度 `web/src/production-orchestrator.js` 7 阶流水线）执行，且必须经过 **`--prepareOnly` → Agent 逐行校对翻译 → `--approveContext2 --translations=...`** 两段式门禁；未传 `--approveContext2` 时流水线直接硬阻断（`[CONTEXT2_AGENT_APPROVAL_REQUIRED]`）。
+2. **全封闭冻结与《禁止改动的程序对象清单》**：系统已进入生产全封闭冻结状态（45 项受保护程序对象锁定于根目录 `FROZEN_PROGRAM_OBJECTS.json`，由 `npm run lint:freeze` 实时校验 SHA-256）。执行覆写产出的 Agent **绝对禁止为了完成单次产出而修改任何 `web/src/*`、`web/scripts/*`、拓扑规则、审计规则、预设或母版模板**，严禁私写分步脚本或调用 LibreOffice 转 PDF。**过程中一旦遇到无法通过 Context 2 译文校对解决的报错或审计失败，必须立即停机，按 `MAINTENANCE_GUIDE.md`《生产阻塞详细故障报告》格式（含型号、阶段、`error_taxonomy` 编码及 Raw vs Context 1/2/3 逐行对照）向用户详细汇报，由用户根据实际情况判断改动对象**。
 3. **审计 Agent 严禁改码、严禁抽检、单型号独立交付 4 份 `.md`**：负责审计的 Agent **严禁修改源码或产出物**，**严禁采用任何形式的抽检**（必须 100% 全量核验双主体 CN/EN DOCX+PDF），每个型号必须独立输出全套 **4 份 `.md` 报告**（`<MODEL>_context3.md`、`<MODEL>_content_audit_report.md`、`<MODEL>_topology_audit_report.md`、`<MODEL>_final_audit_report.md`）并呈报用户最终裁决。
 4. **系统修改与 Graph 同步归口**：仅在用户明确裁决指令下，由主协调修改核心源码与规范，并同步更新本资料包（`run_standard_production.mjs`、`presets/company_presets.json`、`skill/SKILL.md`、`README_FOR_AGENT.md`）后重新分发任务。
 

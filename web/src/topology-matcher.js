@@ -43,6 +43,10 @@ function getItemTexts(item, lang) {
   }
   const label = isEn ? (item.labelEn || '') : (item.labelCn || '');
   const value = isEn ? (item.valueEn || '') : (item.valueCn || '');
+  if (!label && !value && (item.textEn || item.textCn)) {
+    const fallbackText = isEn ? (item.textEn || '') : (item.textCn || '');
+    return { text: fallbackText, label: fallbackText, value: '' };
+  }
   return { text: `${label} ${value}`.trim(), label, value };
 }
 
@@ -346,9 +350,9 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
               op: 'morphToFullWidth',
               sectionNumber: s,
               rowIndex: targetRow.rowIndex,
-              content: mergedContent,
+              content: item.isBlankSeparator ? '' : mergedContent,
               options: {
-                bold: Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || item.role === 'SEQ_LABEL' || /^11\.\d+/.test(mergedContent)),
+                bold: item.isBlankSeparator ? false : Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || item.role === 'SEQ_LABEL' || /^11\.\d+/.test(mergedContent)),
                 boldSubheaders: false,
                 indentDxa: 0
               }

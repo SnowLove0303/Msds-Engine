@@ -1,6 +1,8 @@
 import { getBenchmarkSpecsByCategory } from './msds-db.js';
+import { registerBenchmarkProvider } from './smart-matching.js';
 import { translateChemicalTerm, CHEMICAL_TRANSLATION_DICT, translateSection3Notes } from './context-governor.js';
 import fsSync from 'node:fs';
+registerBenchmarkProvider(getBenchmarkSpecsByCategory);
 
 /**
  * 事实真实性交叉质检门禁 (Ground Truth Cross-Language Consistency Gate)
