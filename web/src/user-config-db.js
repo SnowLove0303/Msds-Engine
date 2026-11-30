@@ -115,6 +115,23 @@ export function initUserConfigSchema(db) {
       updated_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_ugp_scope ON user_governance_policies(scope_type, scope_id, is_default);
+
+    CREATE TABLE IF NOT EXISTS user_label_mappings (
+      id TEXT PRIMARY KEY,
+      scope_type TEXT DEFAULT 'global',
+      scope_id TEXT DEFAULT '',
+      section_hint TEXT DEFAULT '',
+      source_label TEXT NOT NULL,
+      aliases_json TEXT DEFAULT '[]',
+      target_label TEXT NOT NULL,
+      parent_group TEXT DEFAULT '',
+      target_role TEXT DEFAULT '',
+      hierarchy_level INTEGER,
+      enabled INTEGER DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ulm_scope ON user_label_mappings(scope_type, scope_id, enabled);
   `);
 
   const npCount = db.prepare('SELECT COUNT(*) AS cnt FROM user_naming_patterns').get();
@@ -299,6 +316,18 @@ export function listUserPresets({ enabledOnly = false, language = null } = {}, c
 export function getUserPresetById(id, customDbPath = null) {
   const db = getUserConfigDb(customDbPath);
   return mapPresetRow(db.prepare('SELECT * FROM user_presets WHERE id = ?').get(id));
+}
+
+export function getDefaultUserPreset(language = null, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  let row;
+  if (language) {
+    row = db.prepare('SELECT * FROM user_presets WHERE enabled = 1 AND is_default = 1 AND UPPER(language) = UPPER(?) ORDER BY updated_at DESC LIMIT 1').get(language);
+  }
+  if (!row) {
+    row = db.prepare('SELECT * FROM user_presets WHERE enabled = 1 AND is_default = 1 ORDER BY updated_at DESC LIMIT 1').get();
+  }
+  return mapPresetRow(row);
 }
 
 export function setDefaultUserPreset(id, customDbPath = null) {
@@ -586,12 +615,89 @@ export function deleteUserGovernancePolicy(id, customDbPath = null) {
   return { deleted: res.changes > 0, id };
 }
 
+function mapLabelMappingRow(r) {
+  if (!r) return null;
+  let aliases = [];
+  try { aliases = JSON.parse(r.aliases_json || '[]'); } catch {}
+  return {
+    id: r.id,
+    scopeType: r.scope_type || 'global',
+    scopeId: r.scope_id || '',
+    sectionHint: r.section_hint || '',
+    sourceLabel: r.source_label,
+    aliases: Array.isArray(aliases) ? aliases : [],
+    targetLabel: r.target_label,
+    parentGroup: r.parent_group || '',
+    targetRole: r.target_role || '',
+    hierarchyLevel: r.hierarchy_level !== null && r.hierarchy_level !== undefined ? Number(r.hierarchy_level) : null,
+    enabled: Boolean(r.enabled),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+export function listUserLabelMappings({ scopeType = null, scopeId = null, enabledOnly = false } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const clauses = [];
+  const params = [];
+  if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
+  if (scopeId !== null && scopeId !== undefined) { clauses.push('scope_id = ?'); params.push(String(scopeId)); }
+  if (enabledOnly) { clauses.push('enabled = 1'); }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  return db.prepare(`SELECT * FROM user_label_mappings ${where} ORDER BY updated_at DESC`).all(...params).map(mapLabelMappingRow);
+}
+
+export function saveUserLabelMapping({
+  id = null,
+  scopeType = 'global',
+  scopeId = '',
+  sectionHint = '',
+  sourceLabel,
+  aliases = [],
+  targetLabel,
+  parentGroup = '',
+  targetRole = '',
+  hierarchyLevel = null,
+  enabled = true
+} = {}, customDbPath = null) {
+  if (!sourceLabel || !targetLabel) throw new Error('sourceLabel 与 targetLabel 不能为空');
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const targetId = id || `ulm_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  const existing = db.prepare('SELECT id FROM user_label_mappings WHERE id = ?').get(targetId);
+  const lvl = hierarchyLevel !== null && hierarchyLevel !== undefined && hierarchyLevel !== '' ? Number(hierarchyLevel) : null;
+  if (existing) {
+    db.prepare(`
+      UPDATE user_label_mappings
+      SET scope_type = ?, scope_id = ?, section_hint = ?, source_label = ?,
+          aliases_json = ?, target_label = ?, parent_group = ?, target_role = ?,
+          hierarchy_level = ?, enabled = ?, updated_at = ?
+      WHERE id = ?
+    `).run(String(scopeType), String(scopeId || ''), String(sectionHint || ''), String(sourceLabel).trim(), JSON.stringify(aliases || []), String(targetLabel).trim(), String(parentGroup || '').trim(), String(targetRole || '').trim(), lvl, enabled ? 1 : 0, now, targetId);
+  } else {
+    db.prepare(`
+      INSERT INTO user_label_mappings (
+        id, scope_type, scope_id, section_hint, source_label, aliases_json,
+        target_label, parent_group, target_role, hierarchy_level, enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(targetId, String(scopeType), String(scopeId || ''), String(sectionHint || ''), String(sourceLabel).trim(), JSON.stringify(aliases || []), String(targetLabel).trim(), String(parentGroup || '').trim(), String(targetRole || '').trim(), lvl, enabled ? 1 : 0, now, now);
+  }
+  return mapLabelMappingRow(db.prepare('SELECT * FROM user_label_mappings WHERE id = ?').get(targetId));
+}
+
+export function deleteUserLabelMapping(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const res = db.prepare('DELETE FROM user_label_mappings WHERE id = ?').run(id);
+  return { deleted: res.changes > 0, id };
+}
+
 /**
  * 按作用域优先级 (global < template < preset) 合并用户治理资产
  */
 export function resolveUserGovernanceContext({ presetId = null, templateId = null, targetLang = 'en' } = {}, customDbPath = null) {
   const tmRows = listUserTranslationMemory({ targetLang, enabledOnly: true }, customDbPath);
   const mappingRows = listUserFieldMappings({ enabledOnly: true }, customDbPath);
+  const labelMappingRows = listUserLabelMappings({ enabledOnly: true }, customDbPath);
   const policyRows = listUserGovernancePolicies({}, customDbPath);
 
   const scopeRank = (row) => {
@@ -610,10 +716,14 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
     .filter((r) => scopeRank(r) > 0)
     .sort((a, b) => scopeRank(b) - scopeRank(a));
 
+  const labelMappings = labelMappingRows
+    .filter((r) => scopeRank(r) > 0)
+    .sort((a, b) => scopeRank(b) - scopeRank(a));
+
   let mergedPolicy = {};
   for (const row of policyRows.filter((r) => scopeRank(r) > 0).sort((a, b) => scopeRank(a) - scopeRank(b))) {
     mergedPolicy = { ...mergedPolicy, ...(row.policy || {}) };
   }
 
-  return { tmMap, fieldMappings, policy: mergedPolicy };
+  return { tmMap, fieldMappings, labelMappings, policy: mergedPolicy };
 }

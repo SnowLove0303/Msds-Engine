@@ -1,17 +1,196 @@
 /**
- * 通用拓扑参数化机械审计与交付报告引擎 (universal-mechanical-audit.js)
+ * 全量拓扑参数化通用机械审计引擎 (universal-mechanical-audit.js)
  *
- * 核心原则（0 企业名 / 0 固定份数 / 0 固定排版常数硬编码）：
- *   1. 流程合规审计 (Stage Compliance)：校验是否按标准流程阶段推进产出；
- *   2. 拓扑参数 X 一致性审计 (Topology Conformance)：以目标 StandardTopology 提取的统一参数 X
- *      （表宽、列数、对齐策略、字体/字号/缩进等）为准绳，逐一核验产出物对应角色/标签是否符合 X；
- *   3. 内容分类与事实指纹审计：校验 Context2 的 CAS/数字指纹在成品中 100% 守恒、零外生注入；
- *   4. 交付报告闭环：输出结构化 JSON 与 Markdown 交付审计报告。
+ * 核心原则（0 企业名 / 0 固定份数 / 0 魔数容差 / 0 固定字段名硬编码）：
+ *   1. 拓扑与用户执行策略冲突检测 (detectTopologyPolicyConflicts)：
+ *      连接 user_config.db 用户执行策略，若与模板拓扑参数发生冲突且未获用户业务裁定，立即阻断并呈报业务冲突点；
+ *   2. 拓扑全量 9 维参数一致性审计 (auditTopologyParameterConformance)：
+ *      以 EffectiveTopology（模板拓扑 + 用户执行策略合流）为唯一真理源，动态遍历核验 9 大维度全部参数；
+ *   3. 内容分类与统一参数对齐审计 (auditContentClassificationConformance)：
+ *      核验每个被分类的内容节点（如 VALUE / VALUE_LINE / SUB_LABEL / PARENT_LABEL 等）在真实产出物中的
+ *      层级缩进、文本大小、字体、加粗、对齐、行距/段距、容器网格形态等全部参数是否与统一规定一致；
+ *   4. 流程合规、事实指纹守恒、PDF 物理交付与统一 JSON/Markdown 报告闭环。
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { verifyFactFingerprints, auditExogenousInjection } from './context-universal-governor.js';
+import { recognizeTemplateTopology } from './template-topology-recognizer.js';
+import {
+  normalizeRoleKey,
+  resolveUnifiedRoleParam,
+  buildEffectiveTopology
+} from './topology-classification-schema.js';
+import { resolveUserGovernanceContext } from './user-config-db.js';
+
+function createAuditCollector(toleranceConfig = {}) {
+  const checks = [];
+  const findings = [];
+
+  const getTolerance = (key) => {
+    const val = Number(toleranceConfig?.[key]);
+    return Number.isFinite(val) && val >= 0 ? val : 0;
+  };
+
+  const record = (pass, { param, expected = null, actual = null, ruleId, severity = 'ERROR', sectionNumber = null, message }) => {
+    checks.push({ param, expectedX: expected, actual, ok: Boolean(pass) });
+    if (!pass) {
+      findings.push({
+        ruleId,
+        severity,
+        ...(sectionNumber !== null ? { sectionNumber } : {}),
+        message
+      });
+    }
+    return Boolean(pass);
+  };
+
+  const checkEqual = (actual, expected, opts) => {
+    if (expected === null || expected === undefined || expected === '') return true;
+    if (actual === null || actual === undefined || actual === '') {
+      return record(false, { ...opts, expected, actual: actual ?? 'MISSING' });
+    }
+    return record(String(actual) === String(expected), { ...opts, expected, actual });
+  };
+
+  const checkNum = (actual, expected, tolKeyOrVal, opts) => {
+    const exp = Number(expected);
+    const allowZero = Boolean(opts?.allowZero);
+    if (!Number.isFinite(exp) || (allowZero ? exp < 0 : exp <= 0)) return true;
+    const act = Number(actual);
+    if (!Number.isFinite(act)) {
+      return record(false, { ...opts, expected: exp, actual: actual ?? 'MISSING' });
+    }
+    const tol = typeof tolKeyOrVal === 'string' ? getTolerance(tolKeyOrVal) : (Number.isFinite(Number(tolKeyOrVal)) ? Number(tolKeyOrVal) : 0);
+    return record(Math.abs(act - exp) <= tol, { ...opts, expected: exp, actual: act });
+  };
+
+  const checkBool = (actual, expected, opts) => {
+    if (expected === undefined || expected === null) return true;
+    return record(Boolean(actual) === Boolean(expected), { ...opts, expected: Boolean(expected), actual: Boolean(actual) });
+  };
+
+  const compareObjectFields = (actualObj, expectedObj, { prefix, ruleId, severity = 'WARNING', tolKey = null, sectionNumber = null }) => {
+    if (!expectedObj || typeof expectedObj !== 'object') return;
+    for (const [k, expVal] of Object.entries(expectedObj)) {
+      if (expVal === null || expVal === undefined || typeof expVal === 'object') continue;
+      const actVal = actualObj?.[k];
+      if (typeof expVal === 'boolean') {
+        checkBool(actVal, expVal, {
+          param: `${prefix}.${k}`,
+          ruleId,
+          severity,
+          sectionNumber,
+          message: `${prefix}.${k} (${Boolean(actVal)}) 不符合目标拓扑 (${expVal})`
+        });
+      } else if (typeof expVal === 'number') {
+        checkNum(actVal, expVal, tolKey, {
+          param: `${prefix}.${k}`,
+          ruleId,
+          severity,
+          sectionNumber,
+          message: `${prefix}.${k} (${actVal ?? 'MISSING'}) 偏离目标拓扑 (${expVal})`
+        });
+      } else {
+        checkEqual(actVal, expVal, {
+          param: `${prefix}.${k}`,
+          ruleId,
+          severity,
+          sectionNumber,
+          message: `${prefix}.${k} (${actVal ?? 'MISSING'}) 不符合目标拓扑 (${expVal})`
+        });
+      }
+    }
+  };
+
+  return { checks, findings, record, checkEqual, checkNum, checkBool, compareObjectFields, getTolerance };
+}
+
+function compareNestedStyleMap(c, actualMap, expectedMap, { prefix, ruleId, severity = 'WARNING', sectionNumber = null }) {
+  if (!expectedMap || typeof expectedMap !== 'object') return;
+  for (const [entryKey, expSpec] of Object.entries(expectedMap)) {
+    if (!expSpec || typeof expSpec !== 'object') continue;
+    c.compareObjectFields(actualMap?.[entryKey], expSpec, {
+      prefix: `${prefix}.${entryKey}`,
+      ruleId,
+      severity,
+      sectionNumber
+    });
+  }
+}
+
+/**
+ * 0. 连接用户执行策略 (user_config.db) 并检测与模板拓扑的冲突
+ *    铁律：拓扑规定与用户执行策略冲突时，严禁静默覆盖，必须停等并从业务角度呈报冲突请用户裁定。
+ */
+export function resolveConnectedUserPolicy({
+  userPolicy = null,
+  presetId = null,
+  templateId = null,
+  targetLang = null,
+  customDbPath = null
+} = {}) {
+  if (userPolicy && typeof userPolicy === 'object') return userPolicy;
+  try {
+    const gov = resolveUserGovernanceContext({ presetId, templateId, targetLang }, customDbPath);
+    return gov?.policy || {};
+  } catch {
+    return {};
+  }
+}
+
+export function detectTopologyPolicyConflicts(rawTopology = null, userPolicy = null, { conflictResolutions = {} } = {}) {
+  if (!rawTopology || !userPolicy || typeof userPolicy !== 'object') {
+    return { ok: true, conflicts: [], findings: [] };
+  }
+
+  const rawTypo = rawTopology.typographyProfile || rawTopology.typography || {};
+  const rawOutline = rawTypo.outlineAlignmentPolicy || {};
+  const rawGeo = rawTopology.geometryProfile || {};
+  const policyOutline = (userPolicy.outlineAlignment && typeof userPolicy.outlineAlignment === 'object')
+    ? userPolicy.outlineAlignment
+    : {};
+
+  // 动态遍历用户执行策略中声明的所有标量参数，与模板原始拓扑对应字段比对
+  const mergedPolicyScalars = { ...userPolicy, ...policyOutline };
+  const rawLookup = { ...rawGeo, ...rawTypo, ...rawOutline };
+  if (rawLookup.valueFontSize !== undefined && rawLookup.fontSize === undefined) {
+    rawLookup.fontSize = rawLookup.valueFontSize;
+  }
+  if (rawLookup.standardTableWidthDxa !== undefined && rawLookup.colWidthDxa === undefined) {
+    rawLookup.colWidthDxa = rawLookup.standardTableWidthDxa;
+  }
+
+  const conflicts = [];
+  const findings = [];
+
+  for (const [key, polVal] of Object.entries(mergedPolicyScalars)) {
+    if (polVal === undefined || polVal === null || typeof polVal === 'object') continue;
+    const rawVal = rawLookup[key];
+    if (rawVal === undefined || rawVal === null) continue;
+    if (String(rawVal) === String(polVal)) continue;
+    if (conflictResolutions && conflictResolutions[key] !== undefined) continue;
+
+    const conflict = {
+      param: key,
+      topologyValue: rawVal,
+      userPolicyValue: polVal,
+      businessImpact: `模板拓扑规定 ${key}=${rawVal}，但用户执行策略规定 ${key}=${polVal}，二者冲突且尚未经用户业务裁定。`
+    };
+    conflicts.push(conflict);
+    findings.push({
+      ruleId: 'POLICY_TOPOLOGY_CONFLICT_REQUIRES_RULING',
+      severity: 'ERROR',
+      message: `${conflict.businessImpact} 请从业务角度确认采用模板拓扑还是用户执行策略。`
+    });
+  }
+
+  return {
+    ok: conflicts.length === 0,
+    conflicts,
+    findings
+  };
+}
 
 /**
  * 1. 标准工作流阶段合规审计
@@ -51,12 +230,57 @@ export function auditWorkflowStageCompliance({ stages = {}, approveContext2 = fa
 }
 
 /**
- * 2. 拓扑统一参数 X 一致性审计（不写死任何常数，全部读取 targetTopology 参数 X）
+ * 2. 源文件与 Context1 覆盖率前置机械审计
  */
-export function auditTopologyParameterConformance(outputTopology, targetTopology) {
-  const findings = [];
-  const checks = [];
+export function auditSourceContextCoverage({ sourcePath = null, context1 = null, templateProfile = null } = {}) {
+  const c = createAuditCollector(templateProfile?.auditTolerances || {});
+  if (sourcePath !== null) {
+    const exists = Boolean(sourcePath && fs.existsSync(sourcePath));
+    c.record(exists, {
+      param: 'source.exists',
+      expected: true,
+      actual: exists,
+      ruleId: 'SRC_FILE_MISSING',
+      severity: 'ERROR',
+      message: `源文件不存在: ${sourcePath || '(empty)'}`
+    });
+  }
+  const secObj = context1?.sections || {};
+  const extractedCount = Object.keys(secObj).length;
+  const expectedSections = Array.isArray(templateProfile?.sections) && templateProfile.sections.length > 0
+    ? templateProfile.sections.map((s) => Number(s.sectionNumber)).filter((n) => Number.isFinite(n) && n > 0)
+    : [];
+  c.record(extractedCount > 0, {
+    param: 'context1.sectionsCount',
+    expected: expectedSections.length || '>=1',
+    actual: extractedCount,
+    ruleId: 'SRC_SECTIONS_EMPTY',
+    severity: 'ERROR',
+    message: `Context1 未抽取到有效章节 (sectionsCount=${extractedCount})`
+  });
+  for (const sNum of expectedSections) {
+    const hasSec = Boolean(secObj[sNum] || secObj[String(sNum)]);
+    c.record(hasSec, {
+      param: `context1.section[${sNum}]`,
+      expected: true,
+      actual: hasSec,
+      ruleId: 'SRC_SECTION_MISSING',
+      severity: 'WARNING',
+      sectionNumber: sNum,
+      message: `Context1 缺少模板定义的第 ${sNum} 节`
+    });
+  }
+  return {
+    ok: c.findings.filter((f) => f.severity === 'ERROR').length === 0,
+    checks: c.checks,
+    findings: c.findings
+  };
+}
 
+/**
+ * 3. 拓扑全量 9 维参数一致性审计（0 魔数容差、0 硬编码字段清单，全部由目标拓扑与策略驱动）
+ */
+export function auditTopologyParameterConformance(outputTopology, targetTopology, { toleranceConfig = null } = {}) {
   if (!outputTopology || !targetTopology) {
     return {
       ok: Boolean(outputTopology),
@@ -65,103 +289,499 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
     };
   }
 
-  // 参数 X1: 表格总宽一致性 (targetTopology.geometryProfile.standardTableWidthDxa)
-  const expectedWidth = Number(targetTopology.geometryProfile?.standardTableWidthDxa || 0);
-  if (expectedWidth > 0 && Array.isArray(outputTopology.sections)) {
-    for (const sec of outputTopology.sections) {
-      const actualWidth = Number(sec.tableWidthDxa || 0);
+  const effectiveTols = toleranceConfig || targetTopology.auditTolerances || {};
+  const c = createAuditCollector(effectiveTols);
+
+  // D1: docDefaults 继承基准（动态遍历所有标量属性）
+  if (targetTopology.docDefaults && outputTopology.docDefaults) {
+    c.compareObjectFields(outputTopology.docDefaults, targetTopology.docDefaults, {
+      prefix: 'docDefaults',
+      ruleId: 'TOPO_PARAM_DOC_DEFAULT_MISMATCH',
+      severity: 'WARNING',
+      tolKey: 'lineSpacing'
+    });
+  }
+
+  // D2: pageFormat 页面版式与节属性
+  const tPf = targetTopology.pageFormat;
+  const oPf = outputTopology.pageFormat;
+  if (tPf && oPf) {
+    c.compareObjectFields(oPf.pageSize, tPf.pageSize, {
+      prefix: 'pageFormat.pageSize',
+      ruleId: 'TOPO_PARAM_PAGE_SIZE_MISMATCH',
+      severity: 'ERROR',
+      tolKey: 'pageSizeDxa'
+    });
+    c.compareObjectFields(oPf.margins, tPf.margins, {
+      prefix: 'pageFormat.margins',
+      ruleId: 'TOPO_PARAM_MARGIN_DRIFT',
+      severity: 'WARNING',
+      tolKey: 'marginDxa'
+    });
+    if (tPf.titlePg !== undefined) {
+      c.checkBool(oPf.titlePg, tPf.titlePg, {
+        param: 'pageFormat.titlePg',
+        ruleId: 'TOPO_PARAM_TITLEPG_MISMATCH',
+        severity: 'WARNING',
+        message: `首页不同标记 titlePg (${Boolean(oPf.titlePg)}) 不符合目标拓扑 (${Boolean(tPf.titlePg)})`
+      });
+    }
+  }
+
+  // D3: headerFooterTopology 页眉页脚物理插槽
+  const tHf = targetTopology.headerFooterTopology || targetTopology.footerTopology;
+  const oHf = outputTopology.headerFooterTopology || outputTopology.footerTopology;
+  if (tHf && tHf.found && oHf) {
+    c.checkBool(oHf.found, tHf.found, {
+      param: 'headerFooterTopology.found',
+      ruleId: 'TOPO_PARAM_HF_MISSING',
+      severity: 'ERROR',
+      message: '产出物缺失目标拓扑规定的页眉/页脚部件'
+    });
+    if (Array.isArray(tHf.headers) && tHf.headers.length > 0) {
+      c.record((oHf.headers?.length || 0) >= tHf.headers.length, {
+        param: 'headerFooterTopology.headers.length',
+        expected: tHf.headers.length,
+        actual: oHf.headers?.length || 0,
+        ruleId: 'TOPO_PARAM_HEADER_COUNT_MISMATCH',
+        severity: 'WARNING',
+        message: `页眉部件数量 (${oHf.headers?.length || 0}) 少于目标拓扑 (${tHf.headers.length})`
+      });
+    }
+    if (Array.isArray(tHf.footers) && tHf.footers.length > 0) {
+      c.record((oHf.footers?.length || 0) >= tHf.footers.length, {
+        param: 'headerFooterTopology.footers.length',
+        expected: tHf.footers.length,
+        actual: oHf.footers?.length || 0,
+        ruleId: 'TOPO_PARAM_FOOTER_COUNT_MISMATCH',
+        severity: 'WARNING',
+        message: `页脚部件数量 (${oHf.footers?.length || 0}) 少于目标拓扑 (${tHf.footers.length})`
+      });
+    }
+    const tHasPageField = (tHf.footers || []).some((f) => (f.slots || []).some((s) => s.slotRole === 'PAGE_NUMBER_FIELD'));
+    if (tHasPageField) {
+      const oHasPageField = (oHf.footers || []).some((f) => (f.slots || []).some((s) => s.slotRole === 'PAGE_NUMBER_FIELD'));
+      c.record(oHasPageField, {
+        param: 'headerFooterTopology.footers.pageField',
+        expected: true,
+        actual: oHasPageField,
+        ruleId: 'TOPO_PARAM_FOOTER_PAGE_FIELD_MISSING',
+        severity: 'WARNING',
+        message: '页脚缺失目标拓扑规定的动态页码域 (PAGE_NUMBER_FIELD)'
+      });
+    }
+  }
+
+  // D4: bodyFlow 正文流结构
+  if (targetTopology.bodyFlow && outputTopology.bodyFlow) {
+    if (Number(targetTopology.bodyFlow.preambleBlocksCount) > 0) {
+      c.record(Number(outputTopology.bodyFlow.preambleBlocksCount || 0) > 0, {
+        param: 'bodyFlow.preambleBlocksCount',
+        expected: `>=1 (target=${targetTopology.bodyFlow.preambleBlocksCount})`,
+        actual: outputTopology.bodyFlow.preambleBlocksCount || 0,
+        ruleId: 'TOPO_PARAM_PREAMBLE_MISSING',
+        severity: 'WARNING',
+        message: '产出物缺失目标拓扑规定的前置序言区块 (preambleBlocks)'
+      });
+    }
+  }
+
+  // D5 / D6 / D7: 章节、表格、行列单元格与大纲层级参数
+  const expectedGlobalWidth = Number(targetTopology.geometryProfile?.standardTableWidthDxa || 0);
+  const targetSections = Array.isArray(targetTopology.sections) ? targetTopology.sections : [];
+  const outSections = Array.isArray(outputTopology.sections) ? outputTopology.sections : [];
+
+  if (expectedGlobalWidth > 0) {
+    for (const sec of outSections) {
+      const actualWidth = Number(sec.tableWidthDxa || sec.tableWidth || 0);
       if (actualWidth > 0) {
-        const diff = Math.abs(actualWidth - expectedWidth);
-        const pass = diff <= 120;
-        checks.push({
+        c.checkNum(actualWidth, expectedGlobalWidth, 'tableWidthDxa', {
           param: `section[${sec.sectionNumber}].tableWidthDxa`,
-          expectedX: expectedWidth,
-          actual: actualWidth,
-          ok: pass
+          ruleId: 'TOPO_PARAM_TABLE_WIDTH_DRIFT',
+          severity: 'ERROR',
+          sectionNumber: sec.sectionNumber,
+          message: `Section ${sec.sectionNumber} 表格总宽 (${actualWidth} dxa) 偏离目标拓扑统一参数 (${expectedGlobalWidth} dxa)`
         });
-        if (!pass) {
-          findings.push({
-            ruleId: 'TOPO_PARAM_TABLE_WIDTH_DRIFT',
-            severity: 'ERROR',
-            sectionNumber: sec.sectionNumber,
-            message: `Section ${sec.sectionNumber} 表格总宽 (${actualWidth} dxa) 偏离目标拓扑统一参数 X (${expectedWidth} dxa)`
-          });
-        }
       }
     }
   }
 
-  // 参数 X2: 各节列数与对齐策略一致性
-  const targetSections = Array.isArray(targetTopology.sections) ? targetTopology.sections : [];
-  const outSections = Array.isArray(outputTopology.sections) ? outputTopology.sections : [];
   for (const tSec of targetSections) {
-    const oSec = outSections.find((s) => Number(s.sectionNumber) === Number(tSec.sectionNumber));
+    const sNum = tSec.sectionNumber;
+    const oSec = outSections.find((s) => Number(s.sectionNumber) === Number(sNum));
     if (!oSec) {
-      findings.push({
+      c.record(false, {
+        param: `section[${sNum}]`,
+        expected: 'PRESENT',
+        actual: 'MISSING',
         ruleId: 'TOPO_SECTION_MISSING',
         severity: 'ERROR',
-        sectionNumber: tSec.sectionNumber,
-        message: `产出物缺失目标拓扑规定的区块 Section ${tSec.sectionNumber}`
+        sectionNumber: sNum,
+        message: `产出物缺失目标拓扑规定的区块 Section ${sNum}`
       });
       continue;
     }
-    if (Number(tSec.columnCount) > 0 && Number(oSec.columnCount) > 0) {
-      const colMatch = Number(oSec.columnCount) === Number(tSec.columnCount);
-      checks.push({
-        param: `section[${tSec.sectionNumber}].columnCount`,
-        expectedX: tSec.columnCount,
-        actual: oSec.columnCount,
-        ok: colMatch
+
+    const tColCount = Number(tSec.columnCount || tSec.columnWidths?.length || 0);
+    const oColCount = Number(oSec.columnCount || oSec.columnWidths?.length || 0);
+    if (tColCount > 0 && oColCount > 0) {
+      c.checkEqual(oColCount, tColCount, {
+        param: `section[${sNum}].columnCount`,
+        ruleId: 'TOPO_PARAM_COL_COUNT_MISMATCH',
+        severity: 'ERROR',
+        sectionNumber: sNum,
+        message: `Section ${sNum} 列数 (${oColCount}) 不符合目标拓扑参数 (${tColCount})`
       });
-      if (!colMatch) {
-        findings.push({
-          ruleId: 'TOPO_PARAM_COL_COUNT_MISMATCH',
-          severity: 'ERROR',
-          sectionNumber: tSec.sectionNumber,
-          message: `Section ${tSec.sectionNumber} 列数 (${oSec.columnCount}) 不符合目标拓扑参数 X (${tSec.columnCount})`
+    }
+
+    const tSecWidth = Number(tSec.tableWidth || tSec.tableWidthDxa || 0);
+    const oSecWidth = Number(oSec.tableWidth || oSec.tableWidthDxa || 0);
+    if (tSecWidth > 0 && oSecWidth > 0) {
+      c.checkNum(oSecWidth, tSecWidth, 'tableWidthDxa', {
+        param: `section[${sNum}].tableWidth`,
+        ruleId: 'TOPO_PARAM_TABLE_WIDTH_DRIFT',
+        severity: 'ERROR',
+        sectionNumber: sNum,
+        message: `Section ${sNum} 表宽 (${oSecWidth} dxa) 偏离目标拓扑 (${tSecWidth} dxa)`
+      });
+    }
+
+    // 动态遍历节级其余标量布局/样式字段（排除已单独核验的几何/统计字段）
+    const handledSecKeys = new Set(['sectionNumber', 'sectionKey', 'sectionTitle', 'tableIndex', 'rowsCount', 'tableWidth', 'tableWidthDxa', 'columnCount', 'found']);
+    const secScalars = Object.fromEntries(
+      Object.entries(tSec).filter(([k, v]) => !handledSecKeys.has(k) && v !== null && v !== undefined && typeof v !== 'object')
+    );
+    c.compareObjectFields(oSec, secScalars, {
+      prefix: `section[${sNum}]`,
+      ruleId: 'TOPO_PARAM_SECTION_PROP_MISMATCH',
+      severity: 'WARNING',
+      tolKey: 'tableWidthDxa',
+      sectionNumber: sNum
+    });
+
+    if (Array.isArray(tSec.columnWidths) && Array.isArray(oSec.columnWidths) && tSec.columnWidths.length === oSec.columnWidths.length && tSec.columnWidths.length > 0) {
+      for (let ci = 0; ci < tSec.columnWidths.length; ci++) {
+        c.checkNum(oSec.columnWidths[ci], tSec.columnWidths[ci], 'columnWidthDxa', {
+          param: `section[${sNum}].columnWidths[${ci}]`,
+          ruleId: 'TOPO_PARAM_COL_WIDTH_DRIFT',
+          severity: 'WARNING',
+          sectionNumber: sNum,
+          message: `Section ${sNum} 第 ${ci + 1} 列宽 (${oSec.columnWidths[ci]} dxa) 偏离目标拓扑 (${tSec.columnWidths[ci]} dxa)`
+        });
+      }
+    }
+
+    compareNestedStyleMap(c, oSec.borders, tSec.borders, {
+      prefix: `section[${sNum}].borders`,
+      ruleId: 'TOPO_PARAM_BORDER_MISMATCH',
+      severity: 'WARNING',
+      sectionNumber: sNum
+    });
+    c.compareObjectFields(oSec.cellMargins, tSec.cellMargins, {
+      prefix: `section[${sNum}].cellMargins`,
+      ruleId: 'TOPO_PARAM_MARGIN_DRIFT',
+      severity: 'WARNING',
+      tolKey: 'marginDxa',
+      sectionNumber: sNum
+    });
+
+    if (oSec.rowsCount !== undefined) {
+      c.record(Number(oSec.rowsCount) > 0, {
+        param: `section[${sNum}].rowsCount`,
+        expected: '>=1',
+        actual: oSec.rowsCount,
+        ruleId: 'TOPO_PARAM_EMPTY_SECTION_ROWS',
+        severity: 'ERROR',
+        sectionNumber: sNum,
+        message: `Section ${sNum} 物理行数为 0`
+      });
+    }
+    if (Array.isArray(tSec.mediaSlots) && tSec.mediaSlots.length > 0 && Array.isArray(oSec.mediaSlots)) {
+      c.record(oSec.mediaSlots.length > 0, {
+        param: `section[${sNum}].mediaSlots`,
+        expected: `>=1 (target=${tSec.mediaSlots.length})`,
+        actual: oSec.mediaSlots.length,
+        ruleId: 'TOPO_PARAM_MEDIA_SLOT_MISSING',
+        severity: 'WARNING',
+        sectionNumber: sNum,
+        message: `Section ${sNum} 缺失目标拓扑规定的媒体插槽 (mediaSlots)`
+      });
+    }
+
+    if (Array.isArray(tSec.outlineLevels) && tSec.outlineLevels.length > 0 && Array.isArray(oSec.outlineLevels) && oSec.outlineLevels.length > 0) {
+      const tol = c.getTolerance('indentDxa');
+      for (const oLvl of oSec.outlineLevels) {
+        const matched = tSec.outlineLevels.some((tLvl) => Math.abs(Number(tLvl.indentLeft || 0) - Number(oLvl.indentLeft || 0)) <= tol);
+        c.record(matched, {
+          param: `section[${sNum}].outlineLevels.indentLeft`,
+          expected: tSec.outlineLevels.map((l) => l.indentLeft).join('/'),
+          actual: oLvl.indentLeft,
+          ruleId: 'TOPO_PARAM_OUTLINE_INDENT_DRIFT',
+          severity: 'WARNING',
+          sectionNumber: sNum,
+          message: `Section ${sNum} 大纲缩进 ${oLvl.indentLeft} dxa 未落在目标拓扑阶梯 [${tSec.outlineLevels.map((l) => l.indentLeft).join(', ')}] 内`
         });
       }
     }
   }
 
-  // 参数 X3: 角色/标签排版样式参数一致性 (fontSizesPt / fontFamilies / indentTiersDxa)
+  // D8: typographyProfile + stylePrototypes
   const tTypo = targetTopology.typographyProfile || {};
   const oTypo = outputTopology.typographyProfile || {};
-  if (Array.isArray(tTypo.fontFamilies) && tTypo.fontFamilies.length > 0 && Array.isArray(oTypo.fontFamilies) && oTypo.fontFamilies.length > 0) {
-    const primaryFontX = tTypo.fontFamilies[0];
-    const hasExpectedFont = oTypo.fontFamilies.includes(primaryFontX);
-    checks.push({ param: 'typography.primaryFont', expectedX: primaryFontX, actual: oTypo.fontFamilies.join(','), ok: hasExpectedFont });
-    if (!hasExpectedFont) {
-      findings.push({
-        ruleId: 'TOPO_PARAM_FONT_MISMATCH',
-        severity: 'ERROR',
-        message: `产出物字体 [${oTypo.fontFamilies.join(', ')}] 未包含目标拓扑统一参数 X (${primaryFontX})`
+
+  const expectedPrimaryFont = tTypo.fontFamily || (Array.isArray(tTypo.fontFamilies) ? tTypo.fontFamilies[0] : null);
+  const actualFonts = Array.isArray(oTypo.fontFamilies) && oTypo.fontFamilies.length > 0
+    ? oTypo.fontFamilies
+    : (oTypo.fontFamily ? [oTypo.fontFamily] : []);
+  if (expectedPrimaryFont && actualFonts.length > 0) {
+    const hasFont = actualFonts.includes(expectedPrimaryFont);
+    c.record(hasFont, {
+      param: 'typography.primaryFont',
+      expected: expectedPrimaryFont,
+      actual: actualFonts.join(','),
+      ruleId: 'TOPO_PARAM_FONT_MISMATCH',
+      severity: 'ERROR',
+      message: `产出物字体 [${actualFonts.join(', ')}] 未包含目标拓扑统一参数 (${expectedPrimaryFont})`
+    });
+  }
+
+  c.compareObjectFields(oTypo, tTypo, {
+    prefix: 'typographyProfile',
+    ruleId: 'TOPO_PARAM_TYPOGRAPHY_MISMATCH',
+    severity: 'WARNING',
+    tolKey: 'fontSize'
+  });
+
+  const tTiers = Array.isArray(tTypo.indentTiersDxa) && tTypo.indentTiersDxa.length > 0
+    ? tTypo.indentTiersDxa
+    : (tTypo.outlineAlignmentPolicy?.indentTiersDxa || []);
+  const oTiers = Array.isArray(oTypo.indentTiersDxa) && oTypo.indentTiersDxa.length > 0
+    ? oTypo.indentTiersDxa
+    : (oTypo.tiers || []);
+  if (tTiers.length > 0 && oTiers.length > 0) {
+    const tierTol = c.getTolerance('indentDxa');
+    for (const tier of oTiers) {
+      const allowed = tTiers.some((x) => Math.abs(Number(x) - Number(tier)) <= tierTol);
+      c.record(allowed, {
+        param: 'typographyProfile.indentTiersDxa',
+        expected: tTiers.join(','),
+        actual: tier,
+        ruleId: 'TOPO_PARAM_INDENT_DRIFT',
+        severity: 'WARNING',
+        message: `检测到未在目标拓扑缩进阶梯 [${tTiers.join(', ')}] 内的缩进参数: ${tier} dxa`
       });
     }
   }
 
-  if (Array.isArray(tTypo.indentTiersDxa) && tTypo.indentTiersDxa.length > 0 && Array.isArray(oTypo.indentTiersDxa)) {
-    for (const tier of oTypo.indentTiersDxa) {
-      const allowed = tTypo.indentTiersDxa.some((x) => Math.abs(Number(x) - Number(tier)) <= 20);
-      if (!allowed) {
-        findings.push({
-          ruleId: 'TOPO_PARAM_INDENT_DRIFT',
+  compareNestedStyleMap(c, outputTopology.stylePrototypes, targetTopology.stylePrototypes, {
+    prefix: 'stylePrototypes',
+    ruleId: 'TOPO_PARAM_ROLE_STYLE_MISMATCH',
+    severity: 'WARNING'
+  });
+
+  // D9: completenessCheck 拓扑完备性自检
+  if (outputTopology.completenessCheck) {
+    const comp = outputTopology.completenessCheck;
+    c.record(Boolean(comp.ok), {
+      param: 'completenessCheck.ok',
+      expected: true,
+      actual: Boolean(comp.ok),
+      ruleId: 'TOPO_COMPLETENESS_INCOMPLETE',
+      severity: 'ERROR',
+      message: `产出物 9 层拓扑完备性校验未通过: ${(comp.missingItems || []).map((m) => m.id).join(', ')}`
+    });
+  }
+
+  return {
+    ok: c.findings.filter((f) => f.severity === 'ERROR').length === 0,
+    checks: c.checks,
+    findings: c.findings
+  };
+}
+
+/**
+ * 4. 核心审计点：内容分类节点与（拓扑 + 用户执行策略）全量统一参数对齐审计
+ *    例如：某内容被分类为 VALUE / SUB_LABEL / PARENT_LABEL / VALUE_LINE，
+ *    核验其在真实产出物中的层级缩进 (indentDxa/hangingDxa)、文本大小 (sz/szCs)、字体 (font)、
+ *    加粗 (boldLabel/boldValue)、对齐 (align)、行距/段距、容器网格类型 (gridType) 等全部统一规定参数。
+ */
+export function auditContentClassificationConformance({
+  outputTopology = null,
+  effectiveTopology = null,
+  userPolicy = null,
+  ctx2Structured = null,
+  toleranceConfig = null
+} = {}) {
+  if (!outputTopology || !effectiveTopology) {
+    return { ok: true, checkedNodes: 0, checks: [], findings: [] };
+  }
+
+  const mergedTopology = userPolicy
+    ? buildEffectiveTopology(effectiveTopology, userPolicy)
+    : effectiveTopology;
+  const effectiveTols = toleranceConfig || mergedTopology.auditTolerances || userPolicy?.auditTolerances || {};
+  const c = createAuditCollector(effectiveTols);
+  let checkedNodes = 0;
+
+  const outSections = Array.isArray(outputTopology.sections) ? outputTopology.sections : [];
+  const unifiedNodesBySec = ctx2Structured?.unifiedNodes || ctx2Structured?.classificationSections || {};
+
+  const verifyNodeAgainstRoleParam = ({ sectionNumber, rowIndex, cellIndex, roleKey, actualProto, actualGridType, textSnippet, hierarchyLevel }) => {
+    const roleProfileSource = mergedTopology.typographyProfile || mergedTopology.typography || mergedTopology;
+    const expectedParam = resolveUnifiedRoleParam(roleProfileSource, roleKey, { hierarchyLevel });
+    const secProto = mergedTopology.sections?.find((s) => Number(s.sectionNumber) === Number(sectionNumber))?.stylePrototypes?.[roleKey]
+      || mergedTopology.stylePrototypes?.[roleKey]
+      || null;
+
+    checkedNodes++;
+    const prefix = `classification[S${sectionNumber}.r${rowIndex}.c${cellIndex}:${roleKey}]`;
+
+    if (actualGridType) {
+      c.checkEqual(actualGridType, expectedParam.gridType, {
+        param: `${prefix}.gridType`,
+        ruleId: 'CLASSIFICATION_GRID_TYPE_MISMATCH',
+        severity: 'ERROR',
+        sectionNumber,
+        message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的网格形态 (${actualGridType}) 不符合统一规定 (${expectedParam.gridType})`
+      });
+    }
+
+    if (actualProto) {
+      if (actualProto.indentLeft !== undefined && expectedParam.indentDxa !== null && expectedParam.indentDxa !== undefined) {
+        c.checkNum(actualProto.indentLeft, expectedParam.indentDxa, 'indentDxa', {
+          param: `${prefix}.indentDxa`,
+          ruleId: 'CLASSIFICATION_INDENT_MISMATCH',
+          severity: 'ERROR',
+          allowZero: true,
+          sectionNumber,
+          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的层级缩进 (${actualProto.indentLeft} dxa) 不符合统一规定 (${expectedParam.indentDxa} dxa)`
+        });
+      }
+      if (expectedParam.hangingDxa !== null && expectedParam.hangingDxa !== undefined && expectedParam.hangingDxa >= 0 && actualProto.indentHanging !== undefined) {
+        c.checkNum(actualProto.indentHanging, expectedParam.hangingDxa, 'indentDxa', {
+          param: `${prefix}.hangingDxa`,
+          ruleId: 'CLASSIFICATION_HANGING_MISMATCH',
           severity: 'WARNING',
-          message: `检测到未在目标拓扑缩进阶梯 [${tTypo.indentTiersDxa.join(', ')}] 内的缩进参数: ${tier} dxa`
+          allowZero: true,
+          sectionNumber,
+          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的悬挂缩进 (${actualProto.indentHanging} dxa) 不符合统一规定 (${expectedParam.hangingDxa} dxa)`
+        });
+      }
+      if (expectedParam.fontSize && actualProto.sz) {
+        c.checkEqual(actualProto.sz, expectedParam.fontSize, {
+          param: `${prefix}.fontSize`,
+          ruleId: 'CLASSIFICATION_FONT_SIZE_MISMATCH',
+          severity: 'ERROR',
+          sectionNumber,
+          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的文本大小 (sz=${actualProto.sz}) 不符合统一规定 (sz=${expectedParam.fontSize})`
+        });
+      }
+      if (expectedParam.fontFamily && actualProto.font) {
+        c.checkEqual(actualProto.font, expectedParam.fontFamily, {
+          param: `${prefix}.fontFamily`,
+          ruleId: 'CLASSIFICATION_FONT_FAMILY_MISMATCH',
+          severity: 'ERROR',
+          sectionNumber,
+          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的字体 (${actualProto.font}) 不符合统一规定 (${expectedParam.fontFamily})`
+        });
+      }
+      if (actualProto.bold !== undefined && expectedParam.expectedBold !== null && expectedParam.expectedBold !== undefined) {
+        c.checkBool(actualProto.bold, expectedParam.expectedBold, {
+          param: `${prefix}.bold`,
+          ruleId: 'CLASSIFICATION_BOLD_MISMATCH',
+          severity: 'ERROR',
+          sectionNumber,
+          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的加粗状态 (${Boolean(actualProto.bold)}) 不符合统一规定 (${Boolean(expectedParam.expectedBold)})`
+        });
+      }
+      if (expectedParam.align && actualProto.align) {
+        c.checkEqual(actualProto.align, expectedParam.align, {
+          param: `${prefix}.align`,
+          ruleId: 'CLASSIFICATION_ALIGN_MISMATCH',
+          severity: 'WARNING',
+          sectionNumber,
+          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的对齐方式 (${actualProto.align}) 不符合统一规定 (${expectedParam.align})`
+        });
+      }
+      if (secProto) {
+        c.compareObjectFields(actualProto, secProto, {
+          prefix: `${prefix}.styleProto`,
+          ruleId: 'CLASSIFICATION_STYLE_PROTO_MISMATCH',
+          severity: 'WARNING',
+          tolKey: 'lineSpacing',
+          sectionNumber
+        });
+      }
+    }
+  };
+
+  for (const oSec of outSections) {
+    const sNum = oSec.sectionNumber;
+    const declaredNodes = Array.isArray(unifiedNodesBySec?.[sNum]) ? unifiedNodesBySec[sNum] : [];
+
+    for (const row of oSec.rows || []) {
+      const cells = row.cells || [];
+      const rowGridType = cells.length >= 3 ? 'multi_col' : (cells.length === 2 ? 'kv' : 'full_width');
+      for (const cell of cells) {
+        if (!cell?.text && !cell?.styleProto) continue;
+        const paras = Array.isArray(cell?.styleProto?.paragraphs) ? cell.styleProto.paragraphs : [];
+        const lineNodes = declaredNodes.filter((n) => n.rowIndex === null || n.rowIndex === undefined || Number(n.rowIndex) === Number(row.rowIndex));
+
+        if (paras.length > 1 && lineNodes.length > 1) {
+          for (let pIdx = 0; pIdx < paras.length; pIdx++) {
+            const pStyle = paras[pIdx];
+            const pText = String(pStyle?.text || '').trim();
+            if (!pText) continue;
+            const matchedLineNode = lineNodes.find((n) => {
+              const t = String(n.textCn || '').trim();
+              return t && (pText.startsWith(t.slice(0, 14)) || t.startsWith(pText.slice(0, 14)));
+            }) || lineNodes[pIdx] || null;
+            const rawRole = matchedLineNode?.roleParamsKey || cell.role;
+            if (!rawRole) continue;
+            const roleKey = normalizeRoleKey(rawRole);
+            verifyNodeAgainstRoleParam({
+              sectionNumber: sNum,
+              rowIndex: `${row.rowIndex}.p${pIdx}`,
+              cellIndex: cell.cellIndex ?? 0,
+              roleKey,
+              actualProto: pStyle,
+              actualGridType: matchedLineNode?.gridType || rowGridType,
+              textSnippet: pText.slice(0, 24),
+              hierarchyLevel: matchedLineNode?.hierarchyLevel
+            });
+          }
+          continue;
+        }
+
+        const matchedNode = declaredNodes.find((n) => Number(n.rowIndex) === Number(row.rowIndex) && (!cell.text || String(n.textCn || '').includes(String(cell.text).slice(0, 12))));
+        const rawRole = matchedNode?.roleParamsKey || cell.role;
+        if (!rawRole) continue;
+        const roleKey = normalizeRoleKey(rawRole);
+        const gridType = roleKey === 'SECTION_HEADER' ? 'header' : rowGridType;
+        verifyNodeAgainstRoleParam({
+          sectionNumber: sNum,
+          rowIndex: row.rowIndex,
+          cellIndex: cell.cellIndex ?? 0,
+          roleKey,
+          actualProto: cell.styleProto,
+          actualGridType: gridType,
+          textSnippet: String(cell.text || '').slice(0, 24),
+          hierarchyLevel: matchedNode?.hierarchyLevel
         });
       }
     }
   }
 
   return {
-    ok: findings.filter((f) => f.severity === 'ERROR').length === 0,
-    checks,
-    findings
+    ok: c.findings.filter((f) => f.severity === 'ERROR').length === 0,
+    checkedNodes,
+    checks: c.checks,
+    findings: c.findings
   };
 }
 
 /**
- * 3. 内容分类与事实指纹守恒审计
+ * 5. 内容分类与事实指纹守恒审计
  */
 export function auditDeliverableFingerprintsAndRoles({ outputPlainText = '', context1 = null, context2 = null, governed = null } = {}) {
   const findings = [];
@@ -173,10 +793,11 @@ export function auditDeliverableFingerprintsAndRoles({ outputPlainText = '', con
       findings.push({
         ruleId: 'CONTENT_FINGERPRINT_LOSS',
         severity: 'ERROR',
-        message: `产出物丢失 Context2 事实指纹 (CAS缺失: ${fingerprintCheck.missingCas.join(',') || '无'}, 数字缺失: ${fingerprintCheck.missingNumbers.slice(0, 8).join(',') || '无'})`
+        message: `产出物丢失 Context2 事实指纹 (标识符缺失: ${fingerprintCheck.missingCas.join(',') || '无'}, 数字缺失: ${fingerprintCheck.missingNumbers.slice(0, 8).join(',') || '无'})`
       });
     }
-    const fidelityIssues = context2?.validation?.fidelityIssues || [];
+    const requiresTranslation = context2?.validation?.requiresTranslation !== false;
+    const fidelityIssues = requiresTranslation ? (context2?.validation?.fidelityIssues || []) : [];
     for (const fi of fidelityIssues) {
       findings.push({
         ruleId: fi.ruleId || 'BILINGUAL_FIDELITY_VIOLATION',
@@ -205,7 +826,122 @@ export function auditDeliverableFingerprintsAndRoles({ outputPlainText = '', con
 }
 
 /**
- * 4. 统一交付审计报告生成器 (JSON + Markdown 落盘闭环)
+ * 6. PDF 物理交付物确定性审计
+ */
+export function auditPdfDeliverables(pdfPaths = [], { pdfConverterUsed = true } = {}) {
+  const results = [];
+  for (const pdfPath of pdfPaths) {
+    if (!pdfPath || !fs.existsSync(pdfPath)) {
+      results.push({
+        file: path.basename(pdfPath || 'unknown.pdf'),
+        validPdfHeader: false,
+        hasEofMarker: false,
+        viaStandardConverter: Boolean(pdfConverterUsed),
+        findings: [{ ruleId: 'PDF_FILE_MISSING', severity: 'ERROR', message: `缺失 PDF 交付物: ${pdfPath}` }],
+        ok: false
+      });
+      continue;
+    }
+    const buf = fs.readFileSync(pdfPath);
+    const validPdfHeader = buf.subarray(0, 5).toString('ascii') === '%PDF-';
+    const hasEofMarker = buf.lastIndexOf('%%EOF') !== -1;
+    const findings = [];
+    if (!validPdfHeader) {
+      findings.push({ ruleId: 'PDF_INVALID_HEADER', severity: 'ERROR', message: `${path.basename(pdfPath)} 缺少 %PDF- 文件头` });
+    }
+    if (!hasEofMarker) {
+      findings.push({ ruleId: 'PDF_MISSING_EOF', severity: 'WARNING', message: `${path.basename(pdfPath)} 末尾未检测到 %%EOF 结束标记` });
+    }
+    if (!pdfConverterUsed) {
+      findings.push({ ruleId: 'PDF_BYPASSED_CONVERTER', severity: 'ERROR', message: `${path.basename(pdfPath)} 未经标准 PDF 转换器产出` });
+    }
+    results.push({
+      file: path.basename(pdfPath),
+      sizeBytes: buf.length,
+      validPdfHeader,
+      hasEofMarker,
+      viaStandardConverter: Boolean(pdfConverterUsed),
+      findings,
+      ok: validPdfHeader && Boolean(pdfConverterUsed)
+    });
+  }
+  return results;
+}
+
+/**
+ * 7. 面向 DOCX 文件列表的全量拓扑与内容分类机械审计入口
+ */
+export async function auditDocxFilesWithTopology({
+  docxPaths = [],
+  targetTopology = null,
+  rawTopology = null,
+  userPolicy = null,
+  conflictResolutions = {},
+  context1 = null,
+  context2 = null,
+  ctx2Structured = null,
+  governed = null
+} = {}) {
+  const effectivePolicy = userPolicy || {};
+  const conflictCheck = (rawTopology && effectivePolicy)
+    ? detectTopologyPolicyConflicts(rawTopology, effectivePolicy, { conflictResolutions })
+    : { ok: true, conflicts: [], findings: [] };
+
+  const effectiveTopology = targetTopology
+    ? (Object.keys(effectivePolicy).length > 0 ? buildEffectiveTopology(targetTopology, effectivePolicy) : targetTopology)
+    : null;
+
+  const results = [];
+  for (const docxPath of docxPaths) {
+    if (!docxPath || !fs.existsSync(docxPath)) {
+      results.push({
+        file: path.basename(docxPath || 'unknown.docx'),
+        ok: false,
+        findings: [{ ruleId: 'DOCX_FILE_MISSING', severity: 'ERROR', message: `缺失 DOCX 交付物: ${docxPath}` }]
+      });
+      continue;
+    }
+    const buf = fs.readFileSync(docxPath);
+    const topo = await recognizeTemplateTopology(buf, { templateName: path.basename(docxPath) });
+    const paramAudit = effectiveTopology
+      ? auditTopologyParameterConformance(topo, effectiveTopology)
+      : { ok: Boolean(topo.completenessCheck?.ok), checks: [], findings: [] };
+    const classificationAudit = effectiveTopology
+      ? auditContentClassificationConformance({
+          outputTopology: topo,
+          effectiveTopology,
+          userPolicy: effectivePolicy,
+          ctx2Structured: ctx2Structured || context2
+        })
+      : { ok: true, checkedNodes: 0, checks: [], findings: [] };
+    const plainText = (topo.sections || [])
+      .flatMap((s) => (s.rows || []).flatMap((r) => (r.cells || []).map((c) => c.text || '')))
+      .join('\n');
+    const fpAudit = auditDeliverableFingerprintsAndRoles({ outputPlainText: plainText, context1, context2, governed });
+    const findings = [
+      ...(conflictCheck.findings || []),
+      ...(paramAudit.findings || []),
+      ...(classificationAudit.findings || []),
+      ...(fpAudit.findings || [])
+    ];
+    results.push({
+      file: path.basename(docxPath),
+      topologySections: topo.sectionsCount,
+      completeness: `${topo.completenessCheck?.passedCount ?? 0}/${topo.completenessCheck?.totalChecks ?? 0}`,
+      topologyParamOk: paramAudit.ok && conflictCheck.ok,
+      classificationOk: classificationAudit.ok,
+      checkedClassificationNodes: classificationAudit.checkedNodes,
+      fingerprintOk: fpAudit.ok,
+      checksCount: paramAudit.checks.length + classificationAudit.checks.length,
+      findings,
+      ok: Boolean(topo.completenessCheck?.ok) && conflictCheck.ok && paramAudit.ok && classificationAudit.ok && fpAudit.ok
+    });
+  }
+  return results;
+}
+
+/**
+ * 8. 统一交付审计报告生成器 (JSON + Markdown 落盘闭环)
  */
 export function generateUniversalAuditReport({
   modelCode = 'DOCUMENT',
@@ -235,14 +971,14 @@ export function generateUniversalAuditReport({
     '| :--- | :---: | :---: |',
     ...(stageAudit?.stageChecks || []).map((s) => `| \`${s.stage}\` | ${s.status} | ${s.ok ? '✅' : '❌'} |`),
     '',
-    '## 二、交付物拓扑参数一致性与内容指纹审计',
-    '| 文件 | 节数 | 单元格数 | 拓扑参数 X 一致 | 指纹守恒 | 结论 |',
-    '| :--- | :---: | :---: | :---: | :---: | :---: |',
-    ...docxAudits.map((d) => `| \`${d.file}\` | ${d.topologySections ?? '-'} | ${d.cells ?? '-'} | ${d.topologyParamOk === false ? '❌' : '✅'} | ${d.fingerprintOk === false ? '❌' : '✅'} | ${d.ok ? '✅ PASS' : '❌ FAIL'} |`),
+    '## 二、交付物拓扑全量参数、内容分类与指纹审计',
+    '| 文件 | 节数 | 单元格数 | 拓扑全量参数一致 | 内容分类参数对齐 | 指纹守恒 | 结论 |',
+    '| :--- | :---: | :---: | :---: | :---: | :---: | :---: |',
+    ...docxAudits.map((d) => `| \`${d.file}\` | ${d.topologySections ?? '-'} | ${d.cells ?? '-'} | ${d.topologyParamOk === false ? '❌' : '✅'} | ${d.classificationOk === false ? '❌' : '✅'} | ${d.fingerprintOk === false ? '❌' : '✅'} | ${d.ok ? '✅ PASS' : '❌ FAIL'} |`),
     '',
     '## 三、发现项明细',
     ...(allFindings.length === 0
-      ? ['- 0 违规项，全部流程合规、拓扑参数一致且事实指纹 100% 守恒。']
+      ? ['- 0 违规项，全部流程合规、拓扑全量参数一致、内容分类参数对齐且事实指纹 100% 守恒。']
       : allFindings.map((f, i) => `- **[${f.severity}] #${i + 1} \`${f.ruleId}\`**：${f.message}`)),
     '',
     '## 四、实际交付物清单',

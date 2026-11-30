@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "source_docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\source-convert\\PA-4840 tds_CN 冠志.docx",
+  "source_docx_sha256": "0bff4ad2d11bf99f2a09ba6e6f89af2c2780a9aa055b38ebe565871ab7348d8d",
+  "language": "zh-CN",
+  "title": {
+    "paragraph_index": 8,
+    "text": "水性丙烯酸树脂 PA-4840"
+  },
+  "sections": {
+    "product.description": {
+      "text": "PA-4840是一款水溶性丙烯酸树脂，与氨基树脂配合使用,用于低VOC的水溶性单组份工业烤漆。",
+      "locations": [
+        12
+      ]
+    },
+    "product.supply_form": {
+      "text": "约32%分散于水/乙二醇丁醚中，用N,N-二甲基乙醇胺中和，比例约57:6:5。",
+      "locations": [
+        16
+      ]
+    },
+    "product.features": {
+      "text": "耐水、耐化学品性好；\n光泽高，硬度高；\n可重涂；\n与传统的水稀释型的水溶性树脂相比，配方的VOC含量得到大大降低。",
+      "locations": [
+        24,
+        26,
+        28,
+        30
+      ]
+    },
+    "product.application": {
+      "text": "参考树脂与固化剂使用比例： PA-4840:氰特Cymel 303 LF=100:25-35。参考固化条件：150-180℃烘烤20-60min，加磺酸类催化剂（如对甲基苯磺酸、二壬基萘磺酸等）有助于降低烘烤温度和烘烤时间。\n拼入水性聚酯树脂或水性环氧磷酸酯（如我司OS-79）改善附着力和耐冲击性能。",
+      "locations": [
+        35,
+        36
+      ]
+    },
+    "product.storage": {
+      "text": "1．建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。\n2．产品储存过程中颜色会变深，但不影响性能，可正常使用。",
+      "locations": [
+        40,
+        41
+      ]
+    }
+  },
+  "performance_rows": [
+    {
+      "table_index": 0,
+      "row_index": 1,
+      "source_column_count": 4,
+      "item": "外观",
+      "value": "淡黄色透明粘稠液体",
+      "unit": "",
+      "test_method": "目测",
+      "source_location": "table[0].row[1]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 2,
+      "source_column_count": 4,
+      "item": "固体份含量",
+      "value": "32±2",
+      "unit": "%",
+      "test_method": "150℃ 30min，鼓风烘箱",
+      "source_location": "table[0].row[2]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 3,
+      "source_column_count": 4,
+      "item": "粘度(25℃)",
+      "value": "4000-15000",
+      "unit": "mPa·S",
+      "test_method": "GB/T 2794-2022",
+      "source_location": "table[0].row[3]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 4,
+      "source_column_count": 4,
+      "item": "PH值（1:1用水稀释）",
+      "value": "7.0-9.0",
+      "unit": "",
+      "test_method": "GB 6920-86",
+      "source_location": "table[0].row[4]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 5,
+      "source_column_count": 4,
+      "item": "密度(25℃)",
+      "value": "约1.06",
+      "unit": "g/cm3",
+      "test_method": "GB/T 4472-2011",
+      "source_location": "table[0].row[5]"
+    }
+  ]
+}

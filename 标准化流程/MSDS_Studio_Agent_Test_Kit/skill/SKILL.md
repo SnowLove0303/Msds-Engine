@@ -60,12 +60,13 @@ flowchart TD
     P6 --> P7["Phase 7: 两阶双轨全要素集中式主审计终审"]
 ```
 
-### Phase 1: 源事实感知与指纹锁定 (Source Discovery & Context 1)
-- **底层承载模块**：【识别模块】(`web/src/recognition-engine.js` / `recognizeSourceDocx`)；
+### Phase 1: 源事实感知与指纹锁定 (Source Discovery & Context 1 闭环)
+- **底层承载模块**：【识别模块】(`web/src/recognition-engine.js` / `recognizeDocumentUniversal` + `verifyContext1Markdown`)；
 - **规程要求**：
-  1. 深度解析物理源文档 (DOC/DOCX)，锁定 16 章节原始化学事实指纹 (Fact Fingerprint)，严禁截断；
-  2. 提取危险性定性（危险 vs 非危）、GHS 分类、H 说明、P 说明、组分 CAS 及理化数值；
-  3. 严格遵循“没有就是没有”公理，源文档无载明则不凭空虚增。
+  1. 机器识别模块对源文档 (DOC/DOCX) 执行 100% 无损识别，提取正文段落、表格、run 级加粗、序号（`numPr` 与前缀）、缩进与指纹，产出 `<DOC_ID>_context1_universal.json`；
+  2. **Agent 产出 `Context1.md`**：Agent 读取 `<DOC_ID>_context1_universal.json`，生成高保真 `<DOC_ID>_context1.md`（保留原始加粗、序号与排版参数，尽量贴近原文排版）；
+  3. **机械回传确认门禁**：Agent 必须运行 `--verifyContext1` 将 `Context1.md` 回传给 `verifyContext1Markdown` 校验 100% 内容覆盖与参数保真，通过后方可进入下游 Stage B；
+  4. 严格遵循“没有就是没有”公理，源文档无载明则不凭空虚增。
 
 ### Phase 2: 双实体预设加载与意图对齐 (Company Presets Loading)
 - **底层承载模块**：【预设模块】([company_presets.json](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/%E4%BD%93%E7%B3%BB%E4%BA%A4%E6%8E%A5%E6%96%87%E6%A1%A3/MSDS_Studio_Agent_Test_Kit/presets/company_presets.json))；
@@ -77,8 +78,8 @@ flowchart TD
 ### Phase 3: 先中文治理、后英文逐句翻译与映射数据库沉淀 (Context 2 Two-Stage + TM)
 - **底层承载模块**：【规范治理引擎】(`context-governor.js`) + 【持久化映射数据库】(`web/src/translation-memory.json`) + 【Agent 逐句英译】；
 - **双阶作业规程**：
-  1. **Stage 3A（先做好中文分类与内容处理）**：先执行 Context 2 治理，完成 16 章节角色重分类、多行多列拆分（`S3/S8/S14`）、通栏合并（`colSpan=2`）、S1.1 CN 中文名规范与 S3→S2 迁移，同时自动命中 `translation-memory.json`，并将未命中的新句子导出为 `<MODEL>_untranslated.json`；
-  2. **Stage 3B（再做英文逐句翻译与自动沉淀）**：Agent 读取 `<MODEL>_untranslated.json` 逐句翻译所有新句子后，通过 `--translations=<MODEL>_untranslated.json` 回填；校验通过 **0 中文残留 + 数字/CAS 100% 守恒** 后，系统自动将新译文沉淀写入 `translation-memory.json` 供后续永久复用；
+  1. **Stage 3A（机械预处理 + 用户数据协同提案）**：基于 L2 通用规则与 L1 `user_config.db` 测量/映射生成协同预处理包（`isMechanicalPreprocessingOnly: true`，每项为 `PENDING_AGENT_CONFIRM`）；**机械预处理结果严禁直接流入编辑器**；
+  2. **Stage 3B（Agent 逐项确认与双形态正式回传）**：Agent 必须逐项确认/修改分类、层级与译文，回传 **`<DOC_ID>_context2.md` + 确认参数** 或 **正式 `<DOC_ID>_context2_classification.json`**（每项 `confirmedByAgent: true`），经 `--verifyContext2` 核验通过后方可流入编辑器；
   3. **单位与符号标准化**：度数统一为西文半角 `°C`（根除全角 `℃`），冒号统一为西文半角带空格 `": "`。
 
 ### Phase 4: 官方底模加载与前置值格清零 (Template Loading & Wiping)

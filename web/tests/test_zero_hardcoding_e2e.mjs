@@ -8,7 +8,7 @@ import { recognizeTemplateTopology, buildTemplateProfile } from '../src/template
 import { compileTopologyOps } from '../src/topology-matcher.js';
 import { createWorkSession, saveSession, applyAdaptiveRuler, writeCellValueToSession, applyRoleStylePrototype } from '../src/template-editor.js';
 import { applyGlobalTypographyProjection } from '../src/universal-editor-primitives.js';
-import { auditPhase1Context1, auditPhase5DocxFiles } from '../src/staged-mechanical-audit.js';
+import { auditSourceContextCoverage, auditDocxFilesWithTopology } from '../src/universal-mechanical-audit.js';
 import { SYSTEM_VISION_CORE } from '../src/system-vision.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
@@ -91,17 +91,17 @@ try {
 
   // 4. 参数化审计：6 章节 + 单份自定义 DOCX 交付物 -> 全部通过，不锁死 8 格式或 16 节
   const mockCtx1 = { sections: { 1: {}, 2: {}, 3: {}, 4: {}, 5: {}, 6: {} } };
-  const p1 = await auditPhase1Context1({ sourcePath: tplPath, context1: mockCtx1, templateProfile: profile });
-  assert.equal(p1.ok, true, `Phase 1 应通过: ${JSON.stringify(p1.findings)}`);
+  const p1 = auditSourceContextCoverage({ sourcePath: tplPath, context1: mockCtx1, templateProfile: profile });
+  assert.equal(p1.ok, true, `Source/Context1 覆盖审计应通过: ${JSON.stringify(p1.findings)}`);
 
-  const p5 = await auditPhase5DocxFiles({
-    targetDir: tmpDir,
-    modelCode: 'ACME-6',
-    templateProfile: profile,
-    expectedDeliverables: [{ key: 'Acme_en', lang: 'en', company: 'Acme', file: outFile }]
+  const p5 = await auditDocxFilesWithTopology({
+    docxPaths: [outPath],
+    targetTopology: profile
   });
-  const criticalOrFail = p5.findings.filter(f => f.severity === 'CRITICAL' && f.ruleId === 'P5_DOCX_EXISTS');
-  assert.equal(criticalOrFail.length, 0, '自定义单交付物不应触发 8 格式缺失报错');
+  assert.equal(p5.length, 1);
+  assert.equal(p5[0].topologySections, 6);
+  const missingSec = p5[0].findings.filter(f => f.ruleId === 'TOPO_SECTION_MISSING' || f.ruleId === 'DOCX_FILE_MISSING');
+  assert.equal(missingSec.length, 0, '自定义单交付物不应触发 8 格式或 16 节缺失报错');
   console.log('✅ PASS: 参数化机械审计支持 6 章节与自定义单交付物');
   // 5. 不标准/混杂模板测试：styles.xml docDefaults + 外部段落标题 + 4列交错KV + 众数选举 + 页眉页脚纯结构插槽
   {

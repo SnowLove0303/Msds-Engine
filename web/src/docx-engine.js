@@ -2665,6 +2665,7 @@ export function writeCellLabel(cell, value, allowLabelEdit = false, roleStyle = 
   }
   if (!cell?.labelNodes?.length) throw new DocxEngineError('该单元格没有可编辑的标签运行区。', 'NO_LABEL');
   let clean = String(value ?? '').trim();
+  let rewrotePrefix = false;
   const callerPrefixMatch = clean.match(/^(\d+\.\d+)(\s+)(.*)$/);
   if (callerPrefixMatch) {
     let core = callerPrefixMatch[3].trim();
@@ -2675,6 +2676,7 @@ export function writeCellLabel(cell, value, allowLabelEdit = false, roleStyle = 
     const spaceCount = num === '11.10' ? 2 : Math.max(1, padLen - num.length);
     const prefix = `${num}${' '.repeat(spaceCount)}`;
     clean = prefix + core;
+    rewrotePrefix = true;
   } else if (cell.row >= 1 && /^\s*(\d+\.\d+)/.test(cell.text) && !/物质或混合物分类/.test(clean)) {
     const existingPrefixMatch = cell.text.match(/^\s*(\d+\.\d+)/);
     const num = existingPrefixMatch[1];
@@ -2685,6 +2687,25 @@ export function writeCellLabel(cell, value, allowLabelEdit = false, roleStyle = 
     const spaceCount = num === '11.10' ? 2 : Math.max(1, padLen - num.length);
     const prefix = `${num}${' '.repeat(spaceCount)}`;
     clean = prefix + clean;
+    rewrotePrefix = true;
+  }
+  if (rewrotePrefix) {
+    const labelNodeSet = new Set(cell.labelNodes);
+    const valueNodeSet = new Set(cell.valueNodes || []);
+    for (const paragraph of cell.paragraphs || []) {
+      const runs = descendants(paragraph.node, 'r');
+      let seenLabel = false;
+      for (const runNode of runs) {
+        const tNodes = descendants(runNode, 't');
+        if (tNodes.some((t) => valueNodeSet.has(t))) break;
+        if (tNodes.some((t) => labelNodeSet.has(t))) seenLabel = true;
+        if (seenLabel || !valueNodeSet.size) {
+          for (const tabNode of descendants(runNode, 'tab')) {
+            tabNode.parentNode?.removeChild(tabNode);
+          }
+        }
+      }
+    }
   }
   distributeText(cell.labelNodes, clean);
   applyRoleTypography(cell.labelNodes, roleStyle, true);
@@ -3819,12 +3840,26 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
       }
       pPr.appendChild(spacing);
 
+      const seqPrefixMatch = (lineMeta && lineMeta.hierarchyLevel === 0)
+        ? trimmed.match(/^(\d+(?:\.\d+)+)\s+(.*)$/)
+        : null;
       if (lineMeta && lineMeta.hierarchyLevel !== undefined) {
-        const targetInd = resolvePolicyIndent(lineMeta.hierarchyLevel);
-        if (targetInd && targetInd !== '0') {
+        if (seqPrefixMatch) {
+          const tier1 = String(resolvePolicyIndent(1) || s2BaseIndent);
           const ind = doc.createElementNS(W_NS, 'w:ind');
-          ind.setAttributeNS(W_NS, 'w:left', targetInd);
+          ind.setAttributeNS(W_NS, 'w:left', tier1);
+          ind.setAttributeNS(W_NS, 'w:hanging', tier1);
           pPr.appendChild(ind);
+        } else {
+          const topoIndent = lineMeta.roleParam?.indentDxa;
+          const targetInd = (Number.isFinite(Number(topoIndent)) && Number(topoIndent) >= 240)
+            ? String(topoIndent)
+            : resolvePolicyIndent(lineMeta.hierarchyLevel);
+          if (targetInd && targetInd !== '0') {
+            const ind = doc.createElementNS(W_NS, 'w:ind');
+            ind.setAttributeNS(W_NS, 'w:left', targetInd);
+            pPr.appendChild(ind);
+          }
         }
       } else if (options.isSection2) {
         const isParentHeader = lineMeta?.role === 'PARENT_HEADER'
@@ -3869,21 +3904,25 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
       // 通用细粒度加粗状态机 (优先消费 Context 2 通用分类器结果，无需硬编码词表)
       let runSpecs = [];
       if (lineMeta && lineMeta.outlineRole) {
+        const prefixRuns = seqPrefixMatch
+          ? [{ text: seqPrefixMatch[1], bold: Boolean(lineMeta.boldLabel) }, { tab: true, bold: Boolean(lineMeta.boldLabel) }]
+          : [];
+        const bodyText = seqPrefixMatch ? seqPrefixMatch[2] : pText;
         if (lineMeta.boldLabel && lineMeta.boldValue) {
-          runSpecs = [{ text: pText, bold: true }];
+          runSpecs = [...prefixRuns, { text: bodyText, bold: true }];
         } else if (lineMeta.boldLabel && !lineMeta.boldValue) {
-          const kv = pText.match(/^([^：:]+[：:])\s*(.*)$/);
+          const kv = bodyText.match(/^([^：:]+[：:])\s*(.*)$/);
           if (kv) {
-            runSpecs = [{ text: kv[1], bold: true }];
+            runSpecs = [...prefixRuns, { text: kv[1], bold: true }];
             if (kv[2] && kv[2].trim()) {
               const separator = options.isEnglish ? ' ' : '';
               runSpecs.push({ text: separator + kv[2].trim(), bold: false });
             }
           } else {
-            runSpecs = [{ text: pText, bold: true }];
+            runSpecs = [...prefixRuns, { text: bodyText, bold: true }];
           }
         } else {
-          runSpecs = [{ text: pText, bold: false }];
+          runSpecs = [...prefixRuns, { text: bodyText, bold: false }];
         }
       } else if (options.isSection2) {
         // @FIX_TAG(2026-11-24/docx-engine/FIX-S2-ROLE-TYPO): 统一 (?:2.\d+\s*)? 包裹中英文节标题，并补全 GHS Hazard Categories / 物质或混合物分类 / GHS分类；同时优先消费 Context 2 透传的 lineMeta.boldLabel 角色分类
@@ -4054,6 +4093,9 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
           const br = doc.createElementNS(W_NS, 'w:br');
           br.setAttributeNS(W_NS, 'w:type', 'textWrapping');
           rNode.appendChild(br);
+        } else if (rSpec.tab) {
+          const tab = doc.createElementNS(W_NS, 'w:tab');
+          rNode.appendChild(tab);
         } else {
           const t = doc.createElementNS(W_NS, 'w:t');
           t.setAttribute('xml:space', 'preserve');

@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.3.25",
+  "variant_id": "TDS_EN_冠志模板",
+  "template": "templates/active/TDS_EN_冠志模板.docx",
+  "template_sha256": "c0e5fe90eb409d825b8fb7c267b76819e30618ee36fe41f14c985f846613ec1d",
+  "output": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_01_1_audit\\PU-202C\\WORD\\PU-202C_TDS_EN_冠志.docx",
+  "output_sha256": "96861e163f810b7621935d28c96ca6016893a2adc76b10f50cff8cc621c181ed",
+  "generated_at": "2026-11-27T01:30:52.486245+00:00",
+  "fresh_clone": true,
+  "source_led_performance_rows": true,
+  "performance_table_topology": "4-col",
+  "performance_extra_rows": 5,
+  "feature_extra_items": 1,
+  "hidden_fields": [
+    "product.supply_form"
+  ],
+  "hidden_paragraphs": [
+    12,
+    13,
+    14
+  ],
+  "body_blank_paragraphs_trimmed": 7,
+  "body_blank_paragraph_count": 0,
+  "english_vertical_budget_applied": false,
+  "english_vertical_budget_level": 0,
+  "english_vertical_budget_line_spacing_preserved": true,
+  "tail_blank_paragraphs_trimmed": 0,
+  "sample_fact_leaks": [],
+  "source_fidelity": "pass",
+  "normalization_model_status": "approved",
+  "translation_source": "normalized_model",
+  "decision_ledger_entries": 17,
+  "execution_log_file": "audit/execution_logs/PU-202C_TDS_EN_冠志.docx.overwrite.log.json",
+  "ready_for_user_proofreading": true,
+  "customer_ready": false
+}

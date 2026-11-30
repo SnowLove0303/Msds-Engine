@@ -4,8 +4,12 @@ import path from 'node:path';
 import fs from 'node:fs';
 import {
   auditWorkflowStageCompliance,
+  auditSourceContextCoverage,
   auditTopologyParameterConformance,
+  auditContentClassificationConformance,
+  detectTopologyPolicyConflicts,
   auditDeliverableFingerprintsAndRoles,
+  auditPdfDeliverables,
   generateUniversalAuditReport
 } from '../src/universal-mechanical-audit.js';
 
@@ -30,40 +34,140 @@ async function main() {
   assert.equal(stageFail.ok, false);
   assert.ok(stageFail.findings.some((f) => f.ruleId === 'FLOW_CONTEXT2_NOT_APPROVED'));
 
-  // 2. Topology Parameter X Conformance (heterogeneous 3-section, 8500 dxa width, Arial font)
+  // 2. Full 9-Dimension Topology Parameter Conformance (heterogeneous 3-section, 8500 dxa width, Arial font)
   const targetTopo = {
+    docDefaults: { font: 'Arial', sz: '20', lineRule: 'auto', lineSpacing: 240 },
+    pageFormat: {
+      pageSize: { widthDxa: 11906, heightDxa: 16838, orientation: 'portrait' },
+      margins: { topDxa: 1440, bottomDxa: 1440, leftDxa: 1440, rightDxa: 1440 },
+      titlePg: false
+    },
+    headerFooterTopology: { found: true, headers: [{ slots: [] }], footers: [{ slots: [{ slotRole: 'PAGE_NUMBER_FIELD' }] }] },
+    bodyFlow: { preambleBlocksCount: 1 },
     geometryProfile: { standardTableWidthDxa: 8500 },
-    typographyProfile: { fontFamilies: ['Arial'], indentTiersDxa: [0, 320] },
+    typographyProfile: { fontFamily: 'Arial', valueFontSize: '20', labelFontSize: '20', indentTiersDxa: [0, 320] },
+    stylePrototypes: { VALUE: { font: 'Arial', sz: '20' } },
     sections: [
-      { sectionNumber: 1, columnCount: 2 },
-      { sectionNumber: 2, columnCount: 1 },
-      { sectionNumber: 3, columnCount: 4 }
+      { sectionNumber: 1, columnCount: 2, tableWidth: 8500, layoutType: 'KV_TWO_COL', columnWidths: [3000, 5500], rowsCount: 3 },
+      { sectionNumber: 2, columnCount: 1, tableWidth: 8500, layoutType: 'FULL_WIDTH_OUTLINE', outlineLevels: [{ indentLeft: 0 }, { indentLeft: 320 }], rowsCount: 2 },
+      { sectionNumber: 3, columnCount: 4, tableWidth: 8500, layoutType: 'MULTI_COL_GRID', rowsCount: 4 }
     ]
   };
   const goodOutTopo = {
+    docDefaults: { font: 'Arial', sz: '20', lineRule: 'auto', lineSpacing: 240 },
+    pageFormat: {
+      pageSize: { widthDxa: 11906, heightDxa: 16838, orientation: 'portrait' },
+      margins: { topDxa: 1440, bottomDxa: 1440, leftDxa: 1440, rightDxa: 1440 },
+      titlePg: false
+    },
+    headerFooterTopology: { found: true, headers: [{ slots: [] }], footers: [{ slots: [{ slotRole: 'PAGE_NUMBER_FIELD' }] }] },
+    bodyFlow: { preambleBlocksCount: 1 },
     geometryProfile: { standardTableWidthDxa: 8500 },
-    typographyProfile: { fontFamilies: ['Arial'], indentTiersDxa: [0, 320] },
+    typographyProfile: { fontFamily: 'Arial', valueFontSize: '20', labelFontSize: '20', indentTiersDxa: [0, 320] },
+    stylePrototypes: { VALUE: { font: 'Arial', sz: '20' } },
+    completenessCheck: { ok: true, missingItems: [] },
     sections: [
-      { sectionNumber: 1, tableWidthDxa: 8500, columnCount: 2 },
-      { sectionNumber: 2, tableWidthDxa: 8500, columnCount: 1 },
-      { sectionNumber: 3, tableWidthDxa: 8500, columnCount: 4 }
+      { sectionNumber: 1, tableWidthDxa: 8500, columnCount: 2, layoutType: 'KV_TWO_COL', columnWidths: [3000, 5500], rowsCount: 3 },
+      { sectionNumber: 2, tableWidthDxa: 8500, columnCount: 1, layoutType: 'FULL_WIDTH_OUTLINE', outlineLevels: [{ indentLeft: 0 }, { indentLeft: 320 }], rowsCount: 2 },
+      { sectionNumber: 3, tableWidthDxa: 8500, columnCount: 4, layoutType: 'MULTI_COL_GRID', rowsCount: 4 }
     ]
   };
-  assert.equal(auditTopologyParameterConformance(goodOutTopo, targetTopo).ok, true);
+  const goodRes = auditTopologyParameterConformance(goodOutTopo, targetTopo);
+  assert.equal(goodRes.ok, true);
+  assert.equal(goodRes.findings.length, 0);
 
   const badOutTopo = {
+    pageFormat: { pageSize: { widthDxa: 10000, heightDxa: 16838, orientation: 'landscape' } },
+    headerFooterTopology: { found: false, headers: [], footers: [] },
     typographyProfile: { fontFamilies: ['Times New Roman'], indentTiersDxa: [0, 320] },
+    completenessCheck: { ok: false, missingItems: [{ id: 'D2_PAGE' }] },
     sections: [
-      { sectionNumber: 1, tableWidthDxa: 9781, columnCount: 2 },
-      { sectionNumber: 2, tableWidthDxa: 8500, columnCount: 2 },
-      { sectionNumber: 3, tableWidthDxa: 8500, columnCount: 4 }
+      { sectionNumber: 1, tableWidthDxa: 9781, columnCount: 2, rowsCount: 1 },
+      { sectionNumber: 2, tableWidthDxa: 8500, columnCount: 2, rowsCount: 1 },
+      { sectionNumber: 3, tableWidthDxa: 8500, columnCount: 4, rowsCount: 0 }
     ]
   };
   const badRes = auditTopologyParameterConformance(badOutTopo, targetTopo);
   assert.equal(badRes.ok, false);
+  assert.ok(badRes.findings.some((f) => f.ruleId === 'TOPO_PARAM_PAGE_SIZE_MISMATCH'));
+  assert.ok(badRes.findings.some((f) => f.ruleId === 'TOPO_PARAM_HF_MISSING'));
   assert.ok(badRes.findings.some((f) => f.ruleId === 'TOPO_PARAM_TABLE_WIDTH_DRIFT'));
   assert.ok(badRes.findings.some((f) => f.ruleId === 'TOPO_PARAM_COL_COUNT_MISMATCH'));
   assert.ok(badRes.findings.some((f) => f.ruleId === 'TOPO_PARAM_FONT_MISMATCH'));
+  assert.ok(badRes.findings.some((f) => f.ruleId === 'TOPO_PARAM_EMPTY_SECTION_ROWS'));
+  assert.ok(badRes.findings.some((f) => f.ruleId === 'TOPO_COMPLETENESS_INCOMPLETE'));
+
+  // 2b. Source coverage & PDF physical audit
+  const srcCov = auditSourceContextCoverage({ sourcePath: null, context1: { sections: { 1: {} } } });
+  assert.equal(srcCov.ok, true);
+  const tmpPdf = path.join(os.tmpdir(), 'msds-pdf-audit-test.pdf');
+  fs.writeFileSync(tmpPdf, '%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n', 'ascii');
+  try {
+    const pdfRes = auditPdfDeliverables([tmpPdf], { pdfConverterUsed: true });
+    assert.equal(pdfRes[0].ok, true);
+    assert.equal(pdfRes[0].hasEofMarker, true);
+  } finally {
+    fs.rmSync(tmpPdf, { force: true });
+  }
+
+  // 2c. Topology vs User Execution Policy Conflict Detection (Axiom 87)
+  const conflictRes = detectTopologyPolicyConflicts(
+    { typographyProfile: { fontFamily: 'Arial', valueFontSize: '20', outlineAlignmentPolicy: { alignMode: 'hang_with_parent_prefix' } } },
+    { fontFamily: 'SimSun', outlineAlignment: { alignMode: 'stepped_indent' } }
+  );
+  assert.equal(conflictRes.ok, false);
+  assert.equal(conflictRes.conflicts.length, 2);
+  assert.ok(conflictRes.findings.every((f) => f.ruleId === 'POLICY_TOPOLOGY_CONFLICT_REQUIRES_RULING'));
+
+  const resolvedConflictRes = detectTopologyPolicyConflicts(
+    { typographyProfile: { fontFamily: 'Arial', valueFontSize: '20', outlineAlignmentPolicy: { alignMode: 'hang_with_parent_prefix' } } },
+    { fontFamily: 'SimSun', outlineAlignment: { alignMode: 'stepped_indent' } },
+    { conflictResolutions: { fontFamily: 'user_policy', alignMode: 'user_policy' } }
+  );
+  assert.equal(resolvedConflictRes.ok, true);
+
+  // 2d. Content Classification vs Unified Role Parameters (VALUE with wrong indent/fontSize/bold)
+  const effectiveTopo = {
+    typographyProfile: {
+      fontFamily: 'Arial',
+      valueFontSize: '20',
+      labelFontSize: '20',
+      outlineAlignmentPolicy: {
+        indentTiersDxa: [0, 320, 640],
+        roleMappings: {
+          VALUE: { indentTierIndex: 0, boldLabel: false, boldValue: false, align: 'left' }
+        }
+      },
+      roles: {
+        VALUE: { font: 'Arial', sz: '20', indentDxa: 0, bold: false, align: 'left' }
+      }
+    }
+  };
+  const badClassifiedOutput = {
+    sections: [
+      {
+        sectionNumber: 1,
+        rows: [
+          {
+            rowIndex: 1,
+            cells: [
+              { cellIndex: 0, role: 'SUB_LABEL', text: '1.1 Name', styleProto: { font: 'Arial', sz: '20', indentLeft: 320, bold: true, align: 'left' } },
+              { cellIndex: 1, role: 'VALUE', text: 'Sample A', styleProto: { font: 'SimSun', sz: '24', indentLeft: 480, bold: true, align: 'left' } }
+            ]
+          }
+        ]
+      }
+    ]
+  };
+  const classBadRes = auditContentClassificationConformance({
+    outputTopology: badClassifiedOutput,
+    effectiveTopology: effectiveTopo
+  });
+  assert.equal(classBadRes.ok, false);
+  assert.ok(classBadRes.findings.some((f) => f.ruleId === 'CLASSIFICATION_INDENT_MISMATCH'));
+  assert.ok(classBadRes.findings.some((f) => f.ruleId === 'CLASSIFICATION_FONT_SIZE_MISMATCH'));
+  assert.ok(classBadRes.findings.some((f) => f.ruleId === 'CLASSIFICATION_FONT_FAMILY_MISMATCH'));
+  assert.ok(classBadRes.findings.some((f) => f.ruleId === 'CLASSIFICATION_BOLD_MISMATCH'));
 
   // 3. Content classification & fact fingerprint conservation
   const fpOk = auditDeliverableFingerprintsAndRoles({
@@ -90,7 +194,7 @@ async function main() {
     assert.ok(fs.existsSync(report.mdPath));
     const mdContent = fs.readFileSync(report.mdPath, 'utf8');
     assert.ok(mdContent.includes('HET-AUDIT-01'));
-    assert.ok(mdContent.includes('拓扑参数 X 一致'));
+    assert.ok(mdContent.includes('拓扑全量参数一致'));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -1,13 +1,11 @@
-import { W_NS, DocxEngineError, writeCellValue, updateHeaderFooterData } from './docx-engine.js';
+import { W_NS, DocxEngineError, writeCellValue, updateHeaderFooterData } from './ooxml-io.js';
+import { buildEffectiveTopology, resolveUnifiedRoleParam } from './topology-classification-schema.js';
 
-// @ANTIGRAVITY_INVARIANT_LOCK_START: MSDS_UNIVERSAL_DESIGN_TOKENS_IMMUTABLE
 /**
- * MSDS 全文档工业级设计令牌单一真理源 (Single Source of Truth)
- * 彻底隔离内容与排版。上层业务代码只允许写入纯文本事实，严禁在局部私自指定或篡改字阶与字体！
- * 全篇 16 个章节全部受控于本真理源，严格杜绝局部特判与字阶断层。
- * 页眉页脚样式默认继承模板原生定义 (REQ-TOPO-HF-INHERIT-01)，不受本真理源强制覆写。
+ * 通用排版默认设计令牌 (Single Source of Truth Fallback)
+ * 彻底隔离内容与排版；优先消费模板实测 EffectiveTopology，本对象仅作兜底默认字阶。
  */
-export const MSDS_DESIGN_TOKENS = Object.freeze({
+export const DEFAULT_TYPOGRAPHY_TOKENS = Object.freeze({
   CN: Object.freeze({
     SECTION_HEADER: Object.freeze({ font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: true }),
     SUBHEADER: Object.freeze({ font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: true }),
@@ -29,7 +27,6 @@ export const MSDS_DESIGN_TOKENS = Object.freeze({
     PREAMBLE: Object.freeze({ font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: false }),
   })
 });
-// @ANTIGRAVITY_INVARIANT_LOCK_END
 
 /**
  * 从表格中物理删除指定列，并重新平衡分配网格列宽
@@ -216,7 +213,7 @@ export function writeRichTextToCell(cell, runs = [], options = {}) {
   const tcNode = cell.node;
   const doc = tcNode.ownerDocument;
   const isEn = Boolean(options.isEnglish);
-  const token = isEn ? MSDS_DESIGN_TOKENS.EN.TABLE_VALUE : MSDS_DESIGN_TOKENS.CN.TABLE_VALUE;
+  const token = isEn ? DEFAULT_TYPOGRAPHY_TOKENS.EN.TABLE_VALUE : DEFAULT_TYPOGRAPHY_TOKENS.CN.TABLE_VALUE;
 
   const existingParas = Array.from(tcNode.getElementsByTagNameNS(W_NS, 'p'));
   existingParas.forEach(p => tcNode.removeChild(p));
@@ -315,12 +312,20 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
   if (!engine?.documentXml) return;
   const doc = engine.documentXml;
   const legacyCompat = options?.legacyCompat !== undefined ? Boolean(options.legacyCompat) : !Boolean(typographyProfile);
-  const fallbackTokens = isEnglish ? MSDS_DESIGN_TOKENS.EN : MSDS_DESIGN_TOKENS.CN;
+  const fallbackTokens = isEnglish ? DEFAULT_TYPOGRAPHY_TOKENS.EN : DEFAULT_TYPOGRAPHY_TOKENS.CN;
   const profileRoles = typographyProfile?.roles || {};
   const defaultFont = typographyProfile?.fontFamily || docDefaults?.font || docDefaults?.theme?.minorFont || fallbackTokens.TABLE_VALUE.font;
   const defaultSz = typographyProfile?.valueFontSize || docDefaults?.sz || fallbackTokens.TABLE_VALUE.sz;
   const normalizeToken = (roleToken, baseFallback) => {
-    if (!roleToken) return baseFallback;
+    if (!roleToken) {
+      return {
+        ...baseFallback,
+        font: defaultFont || baseFallback.font,
+        asciiFont: defaultFont || baseFallback.asciiFont,
+        sz: defaultSz || baseFallback.sz,
+        szCs: defaultSz || baseFallback.szCs
+      };
+    }
     const sz = roleToken.sz || defaultSz || baseFallback.sz;
     return {
       font: roleToken.font || defaultFont || baseFallback.font,
@@ -340,11 +345,13 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
     TABLE_HEADER: normalizeToken(profileRoles.TABLE_HEADER || profileRoles.SECTION_HEADER, fallbackTokens.TABLE_HEADER),
     PREAMBLE: normalizeToken(profileRoles.EXPLANATION, fallbackTokens.PREAMBLE)
   };
-  const baseTabDxa = docDefaults?.settings?.defaultTabStopDxa || 420;
-  const ruler = {
-    tierA: typographyProfile?.tabStops?.tierA ?? typographyProfile?.tiers?.[0] ?? baseTabDxa,
-    tierB: typographyProfile?.tabStops?.tierB ?? typographyProfile?.tiers?.[1] ?? typographyProfile?.tabStops?.tierA ?? Math.round(baseTabDxa * 1.33)
-  };
+  const twoCharFallback = Math.round(Number(defaultSz || 21) * 10 * 2);
+  const baseTabDxa = docDefaults?.settings?.defaultTabStopDxa || twoCharFallback;
+  const rawTierA = typographyProfile?.tabStops?.tierA ?? typographyProfile?.tiers?.[0] ?? baseTabDxa;
+  const tierA = rawTierA >= 240 ? rawTierA : baseTabDxa;
+  const rawTierB = typographyProfile?.tabStops?.tierB ?? typographyProfile?.tiers?.[1] ?? tierA;
+  const tierB = rawTierB >= 240 ? rawTierB : Math.round(tierA * 1.33);
+  const ruler = { tierA, tierB };
   const targetFont = tokens.TABLE_VALUE.font;
   const targetSz = tokens.TABLE_VALUE.sz;
   const targetAscii = typographyProfile?.asciiFontFamily || tokens.TABLE_VALUE.asciiFont || targetFont;
@@ -427,9 +434,17 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
         continue;
       }
 
-      // 2.2 列标题行 (如成分表 CAS编号/含量% 或 依据/类型/数值)
-      const rowText = cells.map(c => (c.textContent || '').trim()).join(' ');
-      if (/化学品名称.*CAS编号|Chemical\s*name.*CAS|物质.*依据.*类型|Components.*Basis.*Type|Substance.*Basis.*Type|Component.*CAS/i.test(rowText)) {
+      // 2.2 多列表格列标题行 (纯结构判定：>=3列且所有格为短文本加粗，零业务词硬编码)
+      const isStructuredMultiColHeader = Boolean(
+        cells.length >= 3 &&
+        rIdx >= 1 &&
+        cells.every(c => {
+          const ct = (c.textContent || '').trim();
+          return ct.length > 0 && ct.length <= 36;
+        }) &&
+        cells.every(c => c.getElementsByTagNameNS(W_NS, 'b').length > 0)
+      );
+      if (isStructuredMultiColHeader) {
         const tblHeaderToken = tokens.TABLE_HEADER;
         for (const cell of cells) {
           const ps = Array.from(cell.getElementsByTagNameNS(W_NS, 'p'));
@@ -760,7 +775,7 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
               rFonts.setAttribute('w:cs', targetAscii);
               if (!rFonts.parentNode) rPr.appendChild(rFonts);
 
-              const isSubLabel = /^(预防措施|事故响应|安全储存|废弃处置|经口|吸入|经皮|物种|分类|结果|重复剂量中毒|病理变化|致畸形|致畸性|致畸|生育力|Oral|Inhalation|Dermal|Species|Classification|Result|Repeated dose toxicity|Pathological changes|Teratogenicity|Fertility|Prevention|Response|Storage|Disposal)[：:]?$/i.test(runText) || /^[：:]$/.test(runText);
+              const isSubLabel = /[：:]$/.test(runText) || /^[：:]$/.test(runText);
               if (!isSubLabel) {
                 const bs = Array.from(rPr.getElementsByTagNameNS(W_NS, 'b'));
                 bs.forEach(b => rPr.removeChild(b));
@@ -771,11 +786,7 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
           }
         }
       } else {
-        // 2.4 单列表格行 (cells.length === 1)
-        if (legacyCompat && sectionNumber === 11 && rIdx >= 1) {
-          // 兼容模式下保留 Section 11 通栏行豁免
-          continue;
-        }
+        // 2.4 单列表格行 (cells.length === 1，纯结构判定，零章节特判与业务词正则)
         const cell = cells[0];
         const ps = Array.from(cell.getElementsByTagNameNS(W_NS, 'p'));
         for (const p of ps) {
@@ -785,13 +796,12 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
           const pText = (p.textContent || '').trim();
           if (!pText) continue;
 
-          // 匹配复合键值对 (如 "2.1 GHS危险性类别：非危险化学品" 或 "Signal word: None")
-          const kvMatch = pText.match(/^(\s*(?:(?:2\.\d+\s*)?(?:GHS\s*危险性类别|GHS\s*分类|Classification of the substance or mixture|GHS\s*Classification|GHS\s*标签要素|Label elements|GHS\s*Label\s*Elements|危险性说明|危害性说明|Hazard\s*statements?(?:\s*\([a-zA-Z0-9]+\))?|防范说明|Precautionary\s*statements?(?:\s*\([a-zA-Z0-9]+\))?|其他危害|其他危险|Other\s*hazards?)|(?:GHS\s*)?(?:象形图|pictograms?)|(?:危险象形标记|Hazard pictograms?)|(?:警告词|信号词|Signal\s*word)|(?:物理化学危险|健康危害|环境危害|Physical and chemical hazards|Health hazards|Environmental hazards)|(?:羟基丙烯酸酯聚合物GHS危险性分类|Hydroxy acrylic polymer GHS classification)|(?:必须列在标签上的有害成[份分]|Hazardous components which must be listed on the label)|(?:需要注意的物质|请注意以下物质|Substances?\s*(?:of\s*concern|to\s*be\s*noted))|(?:预防措施|事故响应|安全存储|安全储存|废弃处置|Prevention|Response|Storage|Disposal)))[:：]\s*(.*)$/i);
-          const s15Match = legacyCompat && sectionNumber === 15 && pText.match(/^(\s*(?:其它的规定|其它规定|其他规定|Other provisions|Other regulations|符合下列法规要求|Complies with the following regulations))[:：]\s*(.*)$/i);
-          const s11Match = legacyCompat && sectionNumber === 11 && rIdx >= 3 && pText.match(/^(\s*[^：:\n]+[：:])\s*(.*)$/);
+          // 纯结构 KV 匹配：短标签 + 冒号 + 值，且原本带加粗 run
+          const hasExistingBold = p.getElementsByTagNameNS(W_NS, 'b').length > 0;
+          const kvMatch = hasExistingBold ? pText.match(/^(\s*[^：:\n]{1,42})[:：]\s*(.+)$/) : null;
 
-          if (kvMatch || s15Match || s11Match) {
-            const match = kvMatch || s15Match || s11Match;
+          if (kvMatch) {
+            const match = kvMatch;
             const valText = match[2]?.trim() || '';
             let labelText = (match[1].replace(/[:：\s.]+$/, '') + (isEnglish ? ':' : '：')).trim();
             if (isEnglish && valText) {
@@ -847,10 +857,8 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
               p.appendChild(r2);
             }
           } else {
-            // 纯结构性标签行 (如 "2.2 GHS标签要素：" 或 "防范说明：") 或 纯值行
-            const isPureLabel = (sectionNumber === 2 && /^(?:(?:2\.\d+\s*)?(?:GHS\s*危险性类别|GHS\s*分类|Classification of the substance or mixture|GHS\s*Classification|GHS\s*标签要素|Label elements|GHS\s*Label\s*Elements|危险性说明|危害性说明|Hazard\s*statements?|防范说明|Precautionary\s*statements?|其他危害|其他危险|Other\s*hazards?)|(?:GHS\s*)?(?:象形图|pictograms?)|(?:危险象形标记|Hazard pictograms?)|(?:警告词|信号词|Signal\s*word)|(?:物理化学危险|健康危害|环境危害|Physical and chemical hazards|Health hazards|Environmental hazards)|(?:羟基丙烯酸酯聚合物GHS危险性分类|Hydroxy acrylic polymer GHS classification)|(?:需要注意的物质|请注意以下物质|Substances?\s*(?:of\s*concern|to\s*be\s*noted))|(?:预防措施|事故响应|安全存储|安全储存|废弃处置|Prevention|Response|Storage|Disposal))[：:]?$/i.test(pText)) ||
-              (sectionNumber === 15 && /^(?:其它的规定|其它规定|其他规定|Other provisions|符合下列法规要求|Complies with the following regulations)[：:]?$/i.test(pText)) ||
-              (sectionNumber === 11 && /^(?:[^：\n]+[:：]\s*)$/.test(pText) && !/^(?:毒性|刺激性|急性毒性|Toxicity|Irritation|Acute toxicity)[：:]/i.test(pText));
+            // 纯结构性标签行（以冒号结尾）
+            const isPureLabel = /[:：]$/.test(pText);
 
             const runs = Array.from(p.getElementsByTagNameNS(W_NS, 'r'));
             for (const run of runs) {
@@ -881,14 +889,6 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
                 if (!b.parentNode) rPr.appendChild(b);
                 let bCs = rPr.getElementsByTagNameNS(W_NS, 'w:bCs')[0] || doc.createElementNS(W_NS, 'w:bCs');
                 if (!bCs.parentNode) rPr.appendChild(bCs);
-              } else {
-                const isSubLabel = /^(预防措施|事故响应|安全储存|废弃处置|物理化学危险|健康危害|环境危害|羟基丙烯酸酯聚合物GHS危险性分类|经口|吸入|经皮|物种|分类|结果|重复剂量中毒|病理变化|致畸形|致畸性|致畸|生育力|Oral|Inhalation|Dermal|Species|Classification|Result|Repeated dose toxicity|Pathological changes|Teratogenicity|Fertility|Prevention|Response|Storage|Disposal|Physical and chemical hazards|Health hazards|Environmental hazards|Hydroxy acrylic polymer GHS classification)[：:]?$/i.test(runText) || /^[：:]$/.test(runText);
-                if (!isSubLabel) {
-                  const bs = Array.from(rPr.getElementsByTagNameNS(W_NS, 'b'));
-                  bs.forEach(b => rPr.removeChild(b));
-                  const bCss = Array.from(rPr.getElementsByTagNameNS(W_NS, 'bCs'));
-                  bCss.forEach(b => rPr.removeChild(b));
-                }
               }
             }
           }
@@ -909,9 +909,8 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
               tc = tc.replace(/；/g, '; ');
               tc = tc.replace(/([.!?\)])([A-Za-z])/g, '$1 $2');
               const trimmed = tc.trim();
-              const isColHeader = (rIdx <= 4) && /^(?:Chemical\s*name|Components?|CAS\s*NO\.?|Concentration\s*%\s*\(w\/w\)|Basis|Type|Value)$/i.test(trimmed);
-              const isLabelHeader = /[:：]$/.test(trimmed) || (sectionNumber === 15 && /^(?:Other provisions|Complies with the following regulations)/i.test(trimmed));
-              if (rIdx > 0 && !isColHeader && !isLabelHeader && trimmed.length > 15 && !/[.!?:]$/.test(trimmed) && !/\b(?:min|mm|CAS|EC|No|N\/A|None|Concentration|w\/w)\.?$/i.test(trimmed)) {
+              const isLabelHeader = /[:：]$/.test(trimmed);
+              if (rIdx > 0 && !isLabelHeader && trimmed.length > 15 && !/[.!?:]$/.test(trimmed)) {
                 tc = trimmed + '.';
               }
               tc = tc.replace(/[:：]\s*\./g, ':');
@@ -977,8 +976,8 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
     appliedSlots.push({ slot, value: text });
   };
 
-  // 1. 注入 Section 1 (化学品及企业标识)
-  const s1 = (engine.records || []).find(r => r.sectionNumber === 1);
+  // 1. 注入首节实体元数据表 (动态定位首个含 >=2 列的表格，零 sectionNumber===1 硬编码)
+  const s1 = options.entityRecord || (engine.records || []).find(r => r.kind === 'table' && r.rows?.some(row => row.cells?.length >= 2));
   if (s1 && Array.isArray(s1.rows)) {
     for (const row of s1.rows) {
       const labelCell = row.cells?.[0];
@@ -1000,8 +999,9 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
     }
   }
 
-  // 2. 注入末节免责声明落款 (动态替换既有企业名称，零硬编码企业正则)
-  const s16 = (engine.records || []).find(r => r.sectionNumber === 16);
+  // 2. 注入末节免责声明落款 (动态取末个表格，零 sectionNumber===16 与企业正则硬编码)
+  const tableRecs = (engine.records || []).filter(r => r.kind === 'table');
+  const s16 = options.disclaimerRecord || tableRecs[tableRecs.length - 1];
   if (s16 && Array.isArray(s16.rows) && companyName) {
     const customPattern = preset?.replaceCompanyPattern ? new RegExp(preset.replaceCompanyPattern, 'g') : null;
     for (const row of s16.rows) {
@@ -1030,9 +1030,9 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
     updateHeaderFooterData(engine, {
       model: options.modelCode,
       company: companyName,
-      title: isEn ? 'MATERIAL SAFETY DATA SHEET' : '物料安全数据表',
-      version: 'V1.0',
-      docCode: options.modelCode ? `${options.modelCode}-MSDS` : undefined,
+      title: options.docTitle || undefined,
+      version: options.docVersion || 'V1.0',
+      docCode: options.docCode || options.modelCode || undefined,
       revisionDate: effectiveRevisionDate,
       language: isEn ? 'EN' : 'CN',
       entity: shortName,
@@ -1062,4 +1062,181 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
     appliedSlotsCount: appliedSlots.length,
     appliedSlots
   };
+}
+
+/**
+ * 纯净 v2.0 通用通栏渲染原语 (Zero-Hardcoding, EffectiveTopology-Driven)
+ * 严禁包含任何章节特判或业务关键词正则，100% 消费 EffectiveTopology 与 Context 2 lineMetas。
+ */
+export function renderUniversalFullWidthRow(record, rowIndex, content, options = {}) {
+  const row = record?.rows?.[rowIndex];
+  if (!row?.node) return false;
+  const trNode = row.node;
+  const doc = trNode.ownerDocument;
+  const isEn = Boolean(options.isEnglish);
+  const tokens = isEn ? DEFAULT_TYPOGRAPHY_TOKENS.EN : DEFAULT_TYPOGRAPHY_TOKENS.CN;
+
+  const effectiveTopo = options.effectiveTopology || buildEffectiveTopology(options.topology, options.l1Policy);
+  const outlinePolicy = { ...(effectiveTopo.effectiveOutlinePolicy || {}), ...(options.outlinePolicy || {}) };
+  const roleSource = effectiveTopo.typographyProfile || effectiveTopo.typography || effectiveTopo;
+  const fullWidthAlign = outlinePolicy.fullWidthAlign || null;
+  const spaceBeforeDxa = outlinePolicy.spaceBeforeDxa !== undefined && outlinePolicy.spaceBeforeDxa !== null
+    ? String(outlinePolicy.spaceBeforeDxa)
+    : null;
+  const docLineSpacing = effectiveTopo.docDefaults?.lineSpacing ? String(effectiveTopo.docDefaults.lineSpacing) : null;
+  const docLineRule = effectiveTopo.docDefaults?.lineRule || null;
+
+  const tcs = Array.from(trNode.getElementsByTagNameNS(W_NS, 'tc'));
+  if (!tcs.length) return false;
+  const tcNode = tcs[0];
+  for (let i = 1; i < tcs.length; i++) trNode.removeChild(tcs[i]);
+
+  let tcPr = Array.from(tcNode.childNodes).find((n) => n.localName === 'tcPr');
+  if (!tcPr) {
+    tcPr = doc.createElementNS(W_NS, 'w:tcPr');
+    tcNode.insertBefore(tcPr, tcNode.firstChild);
+  }
+  const gridSpanVal = Number(options.gridSpan || tcs.length || 1);
+  if (gridSpanVal > 1) {
+    let gs = Array.from(tcPr.childNodes).find((n) => n.localName === 'gridSpan');
+    if (!gs) {
+      gs = doc.createElementNS(W_NS, 'w:gridSpan');
+      tcPr.appendChild(gs);
+    }
+    gs.setAttributeNS(W_NS, 'w:val', String(gridSpanVal));
+  }
+
+  for (const p of Array.from(tcNode.getElementsByTagNameNS(W_NS, 'p'))) {
+    tcNode.removeChild(p);
+  }
+
+  const rawParagraphs = Array.isArray(content) ? content : String(content ?? '').split(/\r?\n/);
+  const fontAscii = effectiveTopo.typography?.asciiFontFamily || tokens.TABLE_VALUE.asciiFont;
+  const fontEastAsia = effectiveTopo.typography?.fontFamily || tokens.TABLE_VALUE.font;
+  const fontSize = String(effectiveTopo.typography?.valueFontSize || tokens.TABLE_VALUE.sz);
+
+  for (let pIdx = 0; pIdx < rawParagraphs.length; pIdx++) {
+    const pItem = rawParagraphs[pIdx];
+    const pText = typeof pItem === 'string' ? pItem : String(pItem?.text || '');
+    const trimmed = pText.trim();
+    const pNode = doc.createElementNS(W_NS, 'w:p');
+    const pPr = doc.createElementNS(W_NS, 'w:pPr');
+
+    const normLineKey = (s) => String(s || '').replace(/[\s：:]+/g, '');
+    const normTrimmed = normLineKey(trimmed);
+    const lineMeta = Array.isArray(options.lineMetas)
+      ? (options.lineMetas.find((m) => String(m.textCn || '').trim() === trimmed || String(m.textEn || '').trim() === trimmed)
+        || options.lineMetas.find((m) => normLineKey(m.textCn) === normTrimmed || normLineKey(m.textEn) === normTrimmed)
+        || (options.lineMetas.length === rawParagraphs.length ? options.lineMetas[pIdx] : null))
+      : null;
+
+    const seqMatch = trimmed.match(/^(\d+(?:\.\d+)+)\s+(.*)$/);
+    const roleKey = lineMeta?.roleParamsKey || (seqMatch ? 'SEQUENCED_LABEL' : (lineMeta?.boldLabel ? 'SUB_LABEL' : 'VALUE_LINE'));
+    const unifiedRole = resolveUnifiedRoleParam(roleSource, roleKey, {
+      hierarchyLevel: lineMeta?.hierarchyLevel,
+      boldLabel: lineMeta?.boldLabel,
+      boldValue: lineMeta?.boldValue
+    });
+
+    const pAlign = unifiedRole.align || fullWidthAlign;
+    if (pAlign && pAlign !== 'inherit') {
+      const jc = doc.createElementNS(W_NS, 'w:jc');
+      jc.setAttributeNS(W_NS, 'w:val', pAlign);
+      pPr.appendChild(jc);
+    }
+
+    if (docLineSpacing || (unifiedRole.hierarchyLevel === 0 && pIdx > 0 && spaceBeforeDxa)) {
+      const spacing = doc.createElementNS(W_NS, 'w:spacing');
+      if (docLineSpacing) spacing.setAttributeNS(W_NS, 'w:line', docLineSpacing);
+      if (docLineRule) spacing.setAttributeNS(W_NS, 'w:lineRule', docLineRule);
+      if (unifiedRole.hierarchyLevel === 0 && pIdx > 0 && spaceBeforeDxa) {
+        spacing.setAttributeNS(W_NS, 'w:before', spaceBeforeDxa);
+      }
+      pPr.appendChild(spacing);
+    }
+
+    // 统一类参数驱动缩进：同类的所有节点严格使用相同的 unifiedRole.indentDxa / hangingDxa
+    const classIndent = unifiedRole.indentDxa;
+    const classHanging = unifiedRole.hangingDxa;
+    if (classIndent !== null && classIndent !== undefined && Number.isFinite(Number(classIndent))) {
+      const ind = doc.createElementNS(W_NS, 'w:ind');
+      ind.setAttributeNS(W_NS, 'w:left', String(classIndent));
+      if (classHanging !== null && classHanging !== undefined && Number(classHanging) > 0) {
+        ind.setAttributeNS(W_NS, 'w:hanging', String(classHanging));
+      }
+      pPr.appendChild(ind);
+    }
+
+    pNode.appendChild(pPr);
+
+    const effectiveFontAscii = unifiedRole.fontFamily || fontAscii;
+    const effectiveFontEastAsia = unifiedRole.fontFamily || fontEastAsia;
+    const effectiveFontSize = String(unifiedRole.fontSize || fontSize);
+    const useBoldLabel = unifiedRole.boldLabel !== null ? Boolean(unifiedRole.boldLabel) : Boolean(lineMeta?.boldLabel);
+    const useBoldValue = unifiedRole.boldValue !== null ? Boolean(unifiedRole.boldValue) : Boolean(lineMeta?.boldValue);
+
+    const prefixRuns = seqMatch
+      ? [{ text: seqMatch[1], bold: useBoldLabel }, { tab: true, bold: useBoldLabel }]
+      : [];
+    const bodyText = seqMatch ? seqMatch[2] : pText;
+
+    let runSpecs = [];
+    if (useBoldLabel && useBoldValue) {
+      runSpecs = [...prefixRuns, { text: bodyText, bold: true }];
+    } else if (useBoldLabel) {
+      const kv = bodyText.match(/^([^：:]+[：:])\s*(.*)$/);
+      if (kv) {
+        runSpecs = [...prefixRuns, { text: kv[1], bold: true }];
+        if (kv[2] && kv[2].trim()) {
+          runSpecs.push({ text: (isEn ? ' ' : '') + kv[2].trim(), bold: false });
+        }
+      } else {
+        runSpecs = [...prefixRuns, { text: bodyText, bold: true }];
+      }
+    } else {
+      runSpecs = [...prefixRuns, { text: bodyText, bold: false }];
+    }
+
+    for (const rSpec of runSpecs) {
+      const rNode = doc.createElementNS(W_NS, 'w:r');
+      const rPr = doc.createElementNS(W_NS, 'w:rPr');
+      const rFonts = doc.createElementNS(W_NS, 'w:rFonts');
+      rFonts.setAttributeNS(W_NS, 'w:ascii', effectiveFontAscii);
+      rFonts.setAttributeNS(W_NS, 'w:hAnsi', effectiveFontAscii);
+      rFonts.setAttributeNS(W_NS, 'w:eastAsia', effectiveFontEastAsia);
+      rPr.appendChild(rFonts);
+
+      if (rSpec.bold) {
+        rPr.appendChild(doc.createElementNS(W_NS, 'w:b'));
+        rPr.appendChild(doc.createElementNS(W_NS, 'w:bCs'));
+      } else {
+        const b0 = doc.createElementNS(W_NS, 'w:b');
+        b0.setAttributeNS(W_NS, 'w:val', '0');
+        rPr.appendChild(b0);
+      }
+
+      const sz = doc.createElementNS(W_NS, 'w:sz');
+      sz.setAttributeNS(W_NS, 'w:val', effectiveFontSize);
+      rPr.appendChild(sz);
+      const szCs = doc.createElementNS(W_NS, 'w:szCs');
+      szCs.setAttributeNS(W_NS, 'w:val', effectiveFontSize);
+      rPr.appendChild(szCs);
+
+      rNode.appendChild(rPr);
+      if (rSpec.tab) {
+        rNode.appendChild(doc.createElementNS(W_NS, 'w:tab'));
+      } else {
+        const t = doc.createElementNS(W_NS, 'w:t');
+        t.setAttribute('xml:space', 'preserve');
+        t.textContent = rSpec.text;
+        rNode.appendChild(t);
+      }
+      pNode.appendChild(rNode);
+    }
+
+    tcNode.appendChild(pNode);
+  }
+
+  record.engine?.refresh?.();
+  return true;
 }

@@ -2,7 +2,7 @@ import fs from 'fs';
 import { JSDOM } from 'jsdom';
 import JSZip from 'jszip';
 import { DOMParser as XmlDomParser } from '@xmldom/xmldom';
-import { loadDocx } from './docx-engine.js';
+import { loadDocx } from './ooxml-io.js';
 
 // Ensure DOMParser and XMLSerializer are polyfilled in Node.js runtime
 if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
@@ -47,6 +47,15 @@ export function detectSectionHeaderUniversal(text) {
 /**
  * 提取单元格主导的字体与排版样式 (纯数据对象)
  */
+export function extractExplicitNumberingPrefix(text) {
+  const s = String(text || '').trimStart();
+  const m = s.match(/^(?:(\d+(?:\.\d+){0,4}[、.)）]?)|([（(]\d+[)）])|([（(]?[一二三四五六七八九十]+[)）]?[、.])|([A-Za-z][.)）])|([•●▪◦\-]))(?=\s|\S)/);
+  if (!m) return null;
+  const token = m[0].trim();
+  if (/^\d{4}[-/]\d{1,2}/.test(s)) return null;
+  return token.length > 0 && token.length <= 16 ? token : null;
+}
+
 export function extractCellTypography(cell) {
   const typography = {
     fontFamily: null,
@@ -240,15 +249,64 @@ export async function recognizeDocumentUniversal(docxPathOrBuffer, options = {})
     for (const child of Array.from(bodyNode.childNodes || [])) {
       if (child.nodeType !== 1) continue;
       if (child.localName === 'p') {
-        const text = Array.from(child.getElementsByTagNameNS(W_NS, 't')).map((t) => t.textContent || '').join('').trim();
         const pPr = child.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
         const jcEl = pPr?.getElementsByTagNameNS(W_NS, 'jc')?.[0];
         const styleEl = pPr?.getElementsByTagNameNS(W_NS, 'pStyle')?.[0];
+        const indEl = pPr?.getElementsByTagNameNS(W_NS, 'ind')?.[0];
+        const numPrEl = pPr?.getElementsByTagNameNS(W_NS, 'numPr')?.[0];
+        const ilvlEl = numPrEl?.getElementsByTagNameNS(W_NS, 'ilvl')?.[0];
+        const numIdEl = numPrEl?.getElementsByTagNameNS(W_NS, 'numId')?.[0];
+        const spacingEl = pPr?.getElementsByTagNameNS(W_NS, 'spacing')?.[0];
+        const getWAttr = (el, attr) => el ? (el.getAttributeNS(W_NS, attr) || el.getAttribute(`w:${attr}`) || el.getAttribute(attr) || null) : null;
+        const toNumOrNull = (v) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+
+        const runs = Array.from(child.getElementsByTagNameNS(W_NS, 'r')).map((rNode) => {
+          const rText = Array.from(rNode.getElementsByTagNameNS(W_NS, 't')).map((t) => t.textContent || '').join('');
+          const rPr = rNode.getElementsByTagNameNS(W_NS, 'rPr')?.[0];
+          const bEl = rPr?.getElementsByTagNameNS(W_NS, 'b')?.[0];
+          const iEl = rPr?.getElementsByTagNameNS(W_NS, 'i')?.[0];
+          const szEl = rPr?.getElementsByTagNameNS(W_NS, 'sz')?.[0];
+          const fontsEl = rPr?.getElementsByTagNameNS(W_NS, 'rFonts')?.[0];
+          const bVal = getWAttr(bEl, 'val');
+          const iVal = getWAttr(iEl, 'val');
+          const bold = Boolean(bEl) && bVal !== '0' && bVal !== 'false';
+          const italic = Boolean(iEl) && iVal !== '0' && iVal !== 'false';
+          const szVal = toNumOrNull(getWAttr(szEl, 'val'));
+          const fontFamily = getWAttr(fontsEl, 'eastAsia') || getWAttr(fontsEl, 'ascii') || null;
+          return {
+            text: rText,
+            bold,
+            italic,
+            fontFamily,
+            fontSizePt: szVal ? szVal / 2 : null
+          };
+        }).filter((r) => r.text.length > 0);
+
+        const text = runs.map((r) => r.text).join('').trim()
+          || Array.from(child.getElementsByTagNameNS(W_NS, 't')).map((t) => t.textContent || '').join('').trim();
+
         bodyParagraphs.push({
           index: pIdx++,
           text,
-          styleId: styleEl?.getAttributeNS(W_NS, 'val') || styleEl?.getAttribute('w:val') || null,
-          alignment: jcEl?.getAttributeNS(W_NS, 'val') || jcEl?.getAttribute('w:val') || null
+          styleId: getWAttr(styleEl, 'val'),
+          alignment: getWAttr(jcEl, 'val'),
+          isBold: runs.some((r) => r.bold),
+          runs,
+          indent: {
+            leftDxa: toNumOrNull(getWAttr(indEl, 'left')),
+            hangingDxa: toNumOrNull(getWAttr(indEl, 'hanging')),
+            firstLineDxa: toNumOrNull(getWAttr(indEl, 'firstLine'))
+          },
+          numbering: {
+            numId: getWAttr(numIdEl, 'val'),
+            ilvl: toNumOrNull(getWAttr(ilvlEl, 'val')),
+            explicitPrefix: extractExplicitNumberingPrefix(text)
+          },
+          spacing: {
+            beforeDxa: toNumOrNull(getWAttr(spacingEl, 'before')),
+            afterDxa: toNumOrNull(getWAttr(spacingEl, 'after')),
+            line: toNumOrNull(getWAttr(spacingEl, 'line'))
+          }
         });
       } else if (child.localName === 'tbl') {
         topLevelBodyTblCount++;
@@ -272,12 +330,50 @@ export async function recognizeDocumentUniversal(docxPathOrBuffer, options = {})
       const formattedCells = (row.cells || []).map((cell, cIdx) => {
         normalizedCellCount++;
         const typo = extractCellTypography(cell);
-        const cellParagraphs = (cell.paragraphs || []).map((p, pIdx) => ({
-          index: pIdx,
-          text: String(p.text || p.rawText || '').trimEnd(),
-          alignment: p.format?.alignment || null,
-          isBold: Boolean((p.runs || []).some((r) => r.bold || r.format?.bold))
-        })).filter((p) => p.text.trim().length > 0);
+        const cellParagraphs = (cell.paragraphs || []).map((p, pIdx) => {
+          const pText = String(p.text || p.rawText || '').trimEnd();
+          const pRuns = (p.runs || []).map((r) => ({
+            text: String(r.text || ''),
+            bold: Boolean(r.bold || r.format?.bold),
+            italic: Boolean(r.italic || r.format?.italic),
+            fontFamily: r.format?.font || null,
+            fontSizePt: r.format?.sizeHalfPoints ? Number(r.format.sizeHalfPoints) / 2 : null
+          })).filter((r) => r.text.length > 0);
+          const explicitPrefix = extractExplicitNumberingPrefix(pText);
+          const joinedRunsText = pRuns.map((r) => r.text).join('');
+          if (explicitPrefix && !joinedRunsText.trimStart().startsWith(explicitPrefix)) {
+            pRuns.unshift({
+              text: explicitPrefix,
+              bold: Boolean(pRuns[0]?.bold),
+              italic: false,
+              fontFamily: pRuns[0]?.fontFamily || null,
+              fontSizePt: pRuns[0]?.fontSizePt || null,
+              isNumberingPrefix: true
+            });
+          }
+          return {
+            index: pIdx,
+            text: pText,
+            alignment: p.format?.alignment || null,
+            isBold: Boolean(pRuns.some((r) => r.bold)),
+            runs: pRuns,
+            indent: {
+              leftDxa: p.format?.leftIndent ?? null,
+              hangingDxa: p.format?.hangingIndent ?? null,
+              firstLineDxa: p.format?.firstLineIndent ?? null
+            },
+            numbering: {
+              numId: p.format?.numId ?? null,
+              ilvl: p.format?.ilvl ?? null,
+              explicitPrefix
+            },
+            spacing: {
+              beforeDxa: p.format?.spaceBefore ?? null,
+              afterDxa: p.format?.spaceAfter ?? null,
+              line: p.format?.lineSpacing ?? null
+            }
+          };
+        }).filter((p) => p.text.trim().length > 0);
         return {
           col: cell.col ?? cIdx,
           colspan: Number(cell.colspan || typo.gridSpan || 1),
@@ -448,4 +544,150 @@ export function serializeUniversalToMarkdown(universal) {
   }
 
   return lines.join('\n');
+}
+
+/**
+ * 机械确认门禁：校验 Agent 产出的 Context1.md 是否 100% 覆盖识别结果 JSON，
+ * 并保留原始加粗、序号与关键排版参数。
+ */
+export function verifyContext1Markdown(universal, markdownText) {
+  const md = String(markdownText || '');
+  const decodeHtml = (s) => String(s || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
+  const norm = (s) => decodeHtml(s)
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[*_`~]/g, '')
+    .replace(/[#|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!md.trim()) {
+    return {
+      passed: false,
+      coverageRate: 0,
+      totalExpectedUnits: 0,
+      matchedUnits: 0,
+      missingItems: [{ location: 'document', reason: 'Context1.md 内容为空' }],
+      boldMismatches: [],
+      numberingMismatches: [],
+      layoutMismatches: [],
+      verifiedAt: new Date().toISOString()
+    };
+  }
+
+  const plainMd = norm(md);
+  const boldSegments = [];
+  const boldRegexes = [
+    /\*\*([^*]+?)\*\*/g,
+    /__([^_]+?)__/g,
+    /<strong[^>]*>([\s\S]*?)<\/strong>/gi,
+    /<b[^>]*>([\s\S]*?)<\/b>/gi,
+    /<th[^>]*>([\s\S]*?)<\/th>/gi,
+    /^#{1,6}\s+(.+)$/gm
+  ];
+  for (const re of boldRegexes) {
+    let m;
+    while ((m = re.exec(md)) !== null) {
+      const seg = norm(m[1]);
+      if (seg) boldSegments.push(seg);
+    }
+  }
+  const boldCorpus = boldSegments.join(' | ');
+
+  const expectedUnits = [];
+  for (const bp of (universal?.bodyParagraphs || [])) {
+    const t = String(bp?.text || '').trim();
+    if (t) expectedUnits.push({ location: `bodyParagraph[${bp.index}]`, text: t, paragraph: bp });
+  }
+  for (const tbl of (universal?.tables || [])) {
+    for (const row of (tbl?.rows || [])) {
+      for (const cell of (row?.cells || [])) {
+        const paras = (Array.isArray(cell?.paragraphs) && cell.paragraphs.length > 0)
+          ? cell.paragraphs
+          : (String(cell?.text || '').trim() ? [{ index: 0, text: String(cell.text).trim(), runs: [], numbering: { explicitPrefix: extractExplicitNumberingPrefix(cell.text) } }] : []);
+        for (const p of paras) {
+          const t = String(p?.text || '').trim();
+          if (t) {
+            expectedUnits.push({
+              location: `table[${tbl.tableIndex}].row[${row.rowIndex}].col[${cell.col}].p[${p.index ?? 0}]`,
+              text: t,
+              paragraph: p
+            });
+          }
+        }
+      }
+    }
+  }
+
+  const missingItems = [];
+  const boldMismatches = [];
+  const numberingMismatches = [];
+  const layoutMismatches = [];
+
+  let matchedUnits = 0;
+  let cursor = 0;
+  for (const unit of expectedUnits) {
+    const nText = norm(unit.text);
+    if (!nText) continue;
+    let idx = plainMd.indexOf(nText, cursor);
+    if (idx === -1) idx = plainMd.indexOf(nText);
+    if (idx === -1) {
+      missingItems.push({ location: unit.location, text: unit.text.slice(0, 120), reason: '文本未在 Context1.md 中出现' });
+    } else {
+      matchedUnits++;
+      if (idx >= cursor) cursor = idx + nText.length;
+    }
+
+    const p = unit.paragraph || {};
+    const boldRuns = Array.isArray(p.runs) && p.runs.length > 0
+      ? p.runs.filter((r) => r.bold && norm(r.text).length >= 2 && /[A-Za-z0-9\u4e00-\u9fa5]/.test(r.text))
+      : (p.isBold && nText.length >= 2 ? [{ text: unit.text }] : []);
+    for (const br of boldRuns) {
+      const nb = norm(br.text);
+      if (nb && !boldCorpus.includes(nb)) {
+        boldMismatches.push({ location: unit.location, text: br.text.slice(0, 80), reason: '原始加粗文本在 Context1.md 中未保留加粗标记' });
+      }
+    }
+
+    const prefix = p.numbering?.explicitPrefix;
+    if (prefix) {
+      const nPrefix = norm(prefix);
+      if (nPrefix && !plainMd.includes(nPrefix)) {
+        numberingMismatches.push({ location: unit.location, prefix, text: unit.text.slice(0, 80), reason: '原始序号前缀在 Context1.md 中缺失' });
+      }
+    }
+  }
+
+  const tableCount = (universal?.tables || []).length;
+  if (tableCount > 0) {
+    const hasHtmlTables = /<table[\s>]/i.test(md) && /<tr[\s>]/i.test(md);
+    const hasMdTables = /^\|.+\|\s*$/m.test(md);
+    if (!hasHtmlTables && !hasMdTables) {
+      layoutMismatches.push({ location: 'tables', reason: `源文档包含 ${tableCount} 张表格，但 Context1.md 未保留表格结构` });
+    }
+  }
+
+  const totalExpectedUnits = expectedUnits.length;
+  const coverageRate = totalExpectedUnits > 0 ? Number((matchedUnits / totalExpectedUnits).toFixed(4)) : 1;
+  const passed = missingItems.length === 0
+    && boldMismatches.length === 0
+    && numberingMismatches.length === 0
+    && layoutMismatches.length === 0;
+
+  return {
+    passed,
+    coverageRate,
+    totalExpectedUnits,
+    matchedUnits,
+    missingItems,
+    boldMismatches,
+    numberingMismatches,
+    layoutMismatches,
+    verifiedAt: new Date().toISOString()
+  };
 }

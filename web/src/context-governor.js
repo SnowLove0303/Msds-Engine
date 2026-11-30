@@ -25,12 +25,17 @@ import {
   applyContentReclassificationStrategy,
   normalizeOutlineLines,
   classifyOutlineHierarchy,
+  detectUniversalSectionAnomalies,
   UNIVERSAL_CONTENT_ROLES,
   getRoleDisplayZh,
   governByContentRole,
   verifyFactFingerprints,
-  buildGovernanceActionLedger
+  buildGovernanceActionLedger,
+  applyGovernancePolicyToText,
+  detectPunctuationMixedIssues,
+  applyLabelMappingsAndParentRestore
 } from './context-universal-governor.js';
+import { normalizeRoleKey } from './topology-classification-schema.js';
 import { resolveUserGovernanceContext } from './user-config-db.js';
 
 const __cgFilename = fileURLToPath(import.meta.url);
@@ -740,6 +745,7 @@ export function buildStructuredContext2(context1, options = {}) {
     ? rawSectionKeys
     : Array.from({ length: 16 }, (_, idx) => idx + 1);
 
+  const contentPolicyReviews = [];
   for (const s of sectionNumbers) {
     const rawSec = context1.sections?.[s] || context1.sections?.[String(s)] || { sectionNumber: s, title: `${s}.`, rows: [] };
     const rows = getRawRows(s);
@@ -797,18 +803,6 @@ export function buildStructuredContext2(context1, options = {}) {
             s2Lines[i] = '必须列在标签上的有害成分：无';
           }
         }
-      }
-
-      // 注入从 Section 3 迁移归位的附注（逐行拆分并独立标注）
-      if (polymerNote && !s2Lines.some(l => l.includes('聚合物GHS危险性分类'))) {
-        polymerNote.split(/\r?\n/).map(x => x.trim()).filter(Boolean).forEach(x => {
-          if (!s2Lines.includes(x)) s2Lines.push(x);
-        });
-      }
-      for (const sn of saltNotes) {
-        sn.split(/\r?\n/).map(x => x.trim()).filter(Boolean).forEach(x => {
-          if (!s2Lines.includes(x)) s2Lines.push(x);
-        });
       }
 
       // @FIX_TAG(2026-11-24/context-governor/FIX-S2-COMPLETE-PARENTS): 若原文缺失 2.1/2.2 父级标签（如仅写"物质或混合物分类"或直接写"GHS象形图："），自动补全父级序号与"2.2 标签要素"，并将子标签归纳于其下；同时去除连续/重复的父级标题
@@ -894,21 +888,71 @@ export function buildStructuredContext2(context1, options = {}) {
       let effectiveS2Lines;
       let outlineClassified;
       if (agentClassification && agentClassification.length > 0) {
-        effectiveS2Lines = agentClassification.map(c => String(c.textCn || c.text || '').trim()).filter(Boolean);
-        outlineClassified = agentClassification.map((c, idx) => ({
-          lineIndex: idx + 1,
-          text: String(c.textCn || c.text || '').trim(),
-          hierarchyLevel: Number.isFinite(Number(c.hierarchyLevel)) ? Number(c.hierarchyLevel) : 1,
-          outlineRole: c.outlineRole || (Number(c.hierarchyLevel) === 0 ? 'PARENT_HEADER' : (c.boldLabel ? 'KV_INLINE' : 'VALUE_LINE')),
-          roleParamsKey: c.roleParamsKey || (Number(c.hierarchyLevel) === 0 ? 'SEQUENCED_LABEL' : (c.boldLabel ? 'SUB_LABEL' : 'VALUE_LINE')),
-          boldLabel: Boolean(c.boldLabel),
-          boldValue: Boolean(c.boldValue)
-        }));
+        effectiveS2Lines = agentClassification.map(c => applyGovernancePolicyToText(String(c.textCn || c.text || '').trim(), userGov?.policy)).filter(Boolean);
+        outlineClassified = agentClassification.map((c, idx) => {
+          const txt = applyGovernancePolicyToText(String(c.textCn || c.text || '').trim(), userGov?.policy);
+          const normRole = normalizeRoleKey(c.roleParamsKey || (Number(c.hierarchyLevel) === 0 ? 'SEQUENCED_LABEL' : (c.boldLabel ? 'SUB_LABEL' : 'VALUE_LINE')));
+          const kvCheck = txt.match(/^([^：:]{1,45}?)([：:])\s*(.*)$/);
+          const hasRealColon = kvCheck && !/[。；！？!?]/.test(kvCheck[1]) && !/^(?:https?|ftp)$/i.test(kvCheck[1].trim()) && !/^\d{1,2}$/.test(kvCheck[1].trim());
+          if (hasRealColon && normRole === 'VALUE_LINE' && !c.boldLabel) {
+            contentPolicyReviews.push({
+              sectionNumber: 2,
+              severity: 'WARNING',
+              issue: 'COLON_LINE_CLASSIFIED_AS_VALUE',
+              text: txt,
+              reason: '含有效冒号边界的条目被标为 VALUE_LINE，建议复核是否应归类为 SUB_LABEL'
+            });
+          }
+          return {
+            lineIndex: idx + 1,
+            text: txt,
+            hierarchyLevel: Number.isFinite(Number(c.hierarchyLevel)) ? Number(c.hierarchyLevel) : 1,
+            outlineRole: c.outlineRole || (Number(c.hierarchyLevel) === 0 ? 'PARENT_HEADER' : (c.boldLabel ? 'KV_INLINE' : 'VALUE_LINE')),
+            roleParamsKey: normRole,
+            boldLabel: Boolean(c.boldLabel),
+            boldValue: Boolean(c.boldValue)
+          };
+        });
       } else {
         const reclassStrategy = options?.reclassificationStrategy || userGov?.policy?.contentReclassification || null;
         const reclassifiedS2 = applyContentReclassificationStrategy(s2Lines, reclassStrategy, { isEnglish: false });
+        const labelMappedS2 = applyLabelMappingsAndParentRestore(reclassifiedS2, userGov?.labelMappings || [], '2');
         const outlinePolicy = options?.outlinePolicy || userGov?.policy?.outlineAlignment || {};
-        effectiveS2Lines = normalizeOutlineLines(reclassifiedS2, outlinePolicy);
+        effectiveS2Lines = normalizeOutlineLines(labelMappedS2, outlinePolicy)
+          .map((l) => applyGovernancePolicyToText(l, userGov?.policy));
+
+        // 注入从 Section 3 迁移的附注（若存在迁移附注且机械无法确定其精确父级归位，标红交由 Agent 裁决）
+        const migratedExtraLines = [];
+        if (polymerNote && !effectiveS2Lines.some((l) => l.includes(polymerNote.split(/\r?\n/)[0]?.trim() || '__NONE__'))) {
+          polymerNote.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).forEach((x) => {
+            if (!effectiveS2Lines.includes(x)) {
+              effectiveS2Lines.push(x);
+              migratedExtraLines.push(x);
+            }
+          });
+        }
+        for (const sn of saltNotes) {
+          sn.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).forEach((x) => {
+            if (!effectiveS2Lines.includes(x)) {
+              effectiveS2Lines.push(x);
+              migratedExtraLines.push(x);
+            }
+          });
+        }
+        if (migratedExtraLines.length > 0) {
+          contentPolicyReviews.push({
+            sectionNumber: 2,
+            severity: 'RED_WARNING',
+            issue: 'UNANCHORED_MIGRATED_NOTE',
+            text: migratedExtraLines.slice(0, 6).join(' | '),
+            reason: `存在 ${migratedExtraLines.length} 条跨节迁移附注被追加至末尾，机械不擅自硬编码归位，请 Agent 结合上下文归位至对应子节`,
+            resolvedByAgent: false
+          });
+        }
+
+        const seqAnomalies = detectUniversalSectionAnomalies(effectiveS2Lines, 2);
+        contentPolicyReviews.push(...seqAnomalies);
+
         outlineClassified = classifyOutlineHierarchy(effectiveS2Lines, {
           roleOverrides: options?.outlineRoleOverrides || null
         });
@@ -1815,7 +1859,32 @@ export function buildStructuredContext2(context1, options = {}) {
     userConfigEntriesCount: Object.keys(userGov.tmMap || {}).length + (userGov.fieldMappings || []).length,
     domainPackLoaded: Object.keys(activePackRoot.chemicalDict || {}).length > 0
   });
+  for (const s of sectionNumbers) {
+    for (const item of (annotatedSections[s]?.items || [])) {
+      const texts = item.role === 'FULL_WIDTH_STRUCTURED'
+        ? (item.lines || []).map((sub) => ({ slot: `S${s}:L${sub.lineIndex}`, text: sub.textCn }))
+        : [{ slot: `S${s}:R${item.rowIndex}`, text: item.textCn || item.valueCn || '' }];
+      for (const entry of texts) {
+        for (const iss of detectPunctuationMixedIssues(entry.text)) {
+          contentPolicyReviews.push({ sectionNumber: Number(s), slot: entry.slot, ...iss });
+        }
+      }
+    }
+  }
+  if (contentPolicyReviews.length > 0 && Array.isArray(actionLedger?.items)) {
+    actionLedger.items.push({
+      actionType: 'AGENT_CONTENT_POLICY_REVIEW',
+      severity: 'INFO',
+      count: contentPolicyReviews.length,
+      items: contentPolicyReviews.slice(0, 30),
+      resolution: '在 L1 user_governance_policies 配置 punctuationPolicy/typoCorrections 或在 context2_classification.json 中由 Agent 审校 textCn'
+    });
+  }
   const fingerprintCheck = verifyFactFingerprints(context1, { sections: annotatedSections });
+  const targetLangs = Array.isArray(options?.targetLanguages) && options.targetLanguages.length
+    ? options.targetLanguages
+    : (options?.targetLang ? [options.targetLang] : ['zh', 'en']);
+  const requiresTranslation = targetLangs.some((l) => !/^(?:zh|cn)$/i.test(String(l).trim()));
 
   return {
     modelCode,
@@ -1826,6 +1895,7 @@ export function buildStructuredContext2(context1, options = {}) {
     governedModel: governed,
     userGovernance: governed.userGovernance,
     pendingTranslations: pendingGapCollector.list(),
+    contentPolicyReviews,
     actionLedger,
     fingerprintCheck,
     sections: annotatedSections,
@@ -1835,19 +1905,23 @@ export function buildStructuredContext2(context1, options = {}) {
       emptySectionsCount,
       totalItems,
       tmSize: Object.keys(tm).length,
+      requiresTranslation,
       untranslatedCount: untranslatedItems.length,
       numericMismatchCount: numericMismatches.length,
       casMismatchCount: casMismatches.length,
       casMismatches,
       factFingerprintOk,
-      needsAgentTranslation: untranslatedItems.length > 0,
+      needsAgentTranslation: requiresTranslation && untranslatedItems.length > 0,
       untranslatedItems,
       untranslatedTemplate,
       numericMismatches,
       bilingualReviewLedger,
       fidelityIssues,
       bilingualFidelityOk: fidelityIssues.length === 0,
-      isValid: emptySectionsCount === 0 && totalItems > 0 && untranslatedItems.length === 0 && factFingerprintOk && fidelityIssues.length === 0
+      isValid: emptySectionsCount === 0
+        && totalItems > 0
+        && factFingerprintOk
+        && (!requiresTranslation || (untranslatedItems.length === 0 && fidelityIssues.length === 0))
     }
   };
 }
@@ -1871,6 +1945,19 @@ export function serializeContext2ToMarkdown(ctx2) {
   lines.push(`- **Section 11 毒理学范式**：\`${ctx2.sections?.[11]?.items?.find(i => i.paradigm)?.paradigm || 'PARADIGM_2_STANDARD_SLOTS'}\``);
   lines.push(`- **全量逐句英译门禁**：${v.untranslatedCount === 0 ? '✅ 0 中文残留 (`isValid=true`)' : `❌ 尚有 **${v.untranslatedCount}** 项含中文待 Agent 逐句补译 (\`isValid=false\`，严禁跳过进入写盘)`}`);
   lines.push(`- **编辑器调度意图总数**：${ctx2.editorOps.length} 项（全章节前置值格清零 + 动态拓扑渲染 + 激光标尺投影）`);
+
+  if ((ctx2.contentPolicyReviews || []).length > 0) {
+    lines.push('');
+    lines.push('## 🔴 机械无法处理 / 标红警告清单（Agent 必须逐条裁决并标记 resolvedByAgent: true）');
+    lines.push('| 节 | 级别 | 异常类型 | 涉及内容 | 机械告警原因与建议 |');
+    lines.push('| :---: | :---: | :--- | :--- | :--- |');
+    for (const r of ctx2.contentPolicyReviews) {
+      const sev = r.severity === 'RED_WARNING' ? '🔴 RED_WARNING' : '🟠 REVIEW';
+      const content = esc(r.text || r.line || r.rawText || '—');
+      const reason = esc(r.reason || r.suggestedAction || r.message || r.issue || '需 Agent 裁决');
+      lines.push(`| S${r.sectionNumber ?? '?'} | ${sev} | \`${esc(r.issue || r.type || 'POLICY_REVIEW')}\` | ${content} | ${reason} |`);
+    }
+  }
 
   if (v.untranslatedCount > 0) {
     lines.push('');

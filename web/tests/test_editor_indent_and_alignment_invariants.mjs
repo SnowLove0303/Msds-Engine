@@ -11,7 +11,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
 }
 
 import { loadDocx, W_NS } from '../src/docx-engine.js';
-import { applyGlobalTypographyProjection, MSDS_DESIGN_TOKENS } from '../src/universal-editor-primitives.js';
+import { applyGlobalTypographyProjection, DEFAULT_TYPOGRAPHY_TOKENS as MSDS_DESIGN_TOKENS } from '../src/universal-editor-primitives.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');

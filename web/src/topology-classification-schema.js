@@ -1,0 +1,246 @@
+/**
+ * 通用拓扑分类统一对象模型与角色参数契约 (Zero-Hardcoding, Browser & Node Shared)
+ *
+ * 将不同网格形态（通栏大纲、双列键值对、多列表格、章节/表头、通栏说明）
+ * 收敛为统一的 RoleKey、TopologyRoleParam 与 UnifiedClassificationNode，
+ * 供模板识别、Context2 治理、分类标注导出与编辑器原语统一消费。
+ */
+
+export const UNIFIED_ROLE_KEYS = Object.freeze([
+  'SECTION_HEADER',
+  'TABLE_HEADER',
+  'PARENT_LABEL',
+  'SEQUENCED_LABEL',
+  'SUB_LABEL',
+  'VALUE',
+  'VALUE_LINE',
+  'DATA_ROW',
+  'EXPLANATION'
+]);
+
+const ROLE_ALIAS_MAP = Object.freeze({
+  SECTION_HEADER: 'SECTION_HEADER',
+  TABLE_HEADER: 'TABLE_HEADER',
+  PARENT_LABEL: 'PARENT_LABEL',
+  PARENT_HEADER: 'PARENT_LABEL',
+  GROUP_HEADER: 'PARENT_LABEL',
+  SEQUENCED_LABEL: 'SEQUENCED_LABEL',
+  SUB_LABEL: 'SUB_LABEL',
+  CHILD_LABEL: 'SUB_LABEL',
+  KV_INLINE: 'SUB_LABEL',
+  KV_PAIR: 'SUB_LABEL',
+  VALUE: 'VALUE',
+  VALUE_LINE: 'VALUE_LINE',
+  DATA_ROW: 'DATA_ROW',
+  COMPONENT_ROW: 'DATA_ROW',
+  OEL_ROW: 'DATA_ROW',
+  EXPLANATION: 'EXPLANATION',
+  FULL_WIDTH_STRUCTURED: 'EXPLANATION'
+});
+
+const ROLE_GRID_TYPE_MAP = Object.freeze({
+  SECTION_HEADER: 'header',
+  TABLE_HEADER: 'multi_col',
+  PARENT_LABEL: 'full_width',
+  SEQUENCED_LABEL: 'kv',
+  SUB_LABEL: 'kv',
+  VALUE: 'kv',
+  VALUE_LINE: 'full_width',
+  DATA_ROW: 'multi_col',
+  EXPLANATION: 'full_width'
+});
+
+/**
+ * 将历史或局部角色名归一化为统一拓扑角色键
+ */
+export function normalizeRoleKey(rawRole, fallback = 'VALUE_LINE') {
+  const key = String(rawRole || '').trim().toUpperCase();
+  return ROLE_ALIAS_MAP[key] || (UNIFIED_ROLE_KEYS.includes(key) ? key : fallback);
+}
+
+/**
+ * 从 Template Profile 解析指定角色的统一对象类参数 (TopologyRoleParam)
+ */
+export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VALUE_LINE', overrides = {}) {
+  const roleKey = normalizeRoleKey(rawRoleKey);
+  const typo = topologyProfile?.typography || topologyProfile || {};
+  const roles = typo.roles || {};
+  const policy = typo.outlineAlignmentPolicy || {};
+  const roleMappings = policy.roleMappings || {};
+  const tiers = Array.isArray(policy.indentTiersDxa) && policy.indentTiersDxa.length
+    ? policy.indentTiersDxa
+    : (Array.isArray(typo.tiers) && typo.tiers.length ? typo.tiers : []);
+
+  const directProto = roles[roleKey]
+    || (roleKey === 'SUB_LABEL' ? roles.CHILD_LABEL : null)
+    || null;
+  const typoFallbackProto = roleKey === 'VALUE_LINE' ? (roles.VALUE || null) : null;
+  const mapping = roleMappings[roleKey] || {};
+
+  const hierarchyLevel = Number.isFinite(Number(overrides.hierarchyLevel))
+    ? Number(overrides.hierarchyLevel)
+    : (Number.isFinite(Number(mapping.indentTierIndex)) ? Number(mapping.indentTierIndex) : null);
+
+  const tierIndex = Number.isFinite(Number(mapping.indentTierIndex))
+    ? Number(mapping.indentTierIndex)
+    : (hierarchyLevel !== null && tiers.length > 0 ? Math.min(Math.max(hierarchyLevel, 0), tiers.length - 1) : null);
+
+  let indentDxa = Number.isFinite(Number(directProto?.indentDxa))
+    ? Number(directProto.indentDxa)
+    : (tierIndex !== null && Number.isFinite(Number(tiers[tierIndex])) ? Number(tiers[tierIndex]) : null);
+  const stepDxa = Number(policy.indentStepDxa);
+  if (roleKey === 'VALUE_LINE' && !directProto && Number.isFinite(stepDxa) && stepDxa > 0) {
+    const subTier = Number(roleMappings.SUB_LABEL?.indentTierIndex ?? 1);
+    const subIndent = Number(roles.SUB_LABEL?.indentDxa ?? roles.CHILD_LABEL?.indentDxa ?? tiers[subTier] ?? 0);
+    if (indentDxa === null || indentDxa <= subIndent || (indentDxa - subIndent) < stepDxa) {
+      indentDxa = subIndent + stepDxa;
+    }
+  }
+
+  const isLabelRole = roleKey === 'SECTION_HEADER'
+    || roleKey === 'TABLE_HEADER'
+    || roleKey === 'PARENT_LABEL'
+    || roleKey === 'SEQUENCED_LABEL'
+    || roleKey === 'SUB_LABEL';
+
+  const boldLabel = overrides.boldLabel !== undefined
+    ? Boolean(overrides.boldLabel)
+    : (mapping.boldLabel !== undefined ? Boolean(mapping.boldLabel) : (directProto?.bold !== undefined ? Boolean(directProto.bold) : null));
+  const boldValue = overrides.boldValue !== undefined
+    ? Boolean(overrides.boldValue)
+    : (mapping.boldValue !== undefined ? Boolean(mapping.boldValue) : (directProto?.bold !== undefined && !isLabelRole ? Boolean(directProto.bold) : null));
+  const expectedBold = isLabelRole ? boldLabel : boldValue;
+
+  const fontRefProto = directProto || typoFallbackProto;
+  return {
+    roleKey,
+    gridType: overrides.gridType || ROLE_GRID_TYPE_MAP[roleKey] || null,
+    hierarchyLevel,
+    indentTierIndex: tierIndex,
+    indentDxa,
+    hangingDxa: Number.isFinite(Number(directProto?.hangingDxa)) ? Number(directProto.hangingDxa) : null,
+    seqSeparator: mapping.seqSeparator ?? directProto?.separator ?? policy.seqSeparator ?? null,
+    boldLabel,
+    boldValue,
+    expectedBold,
+    align: overrides.align ?? mapping.align ?? fontRefProto?.align ?? null,
+    fontFamily: fontRefProto?.font ?? typo.fontFamily ?? null,
+    fontSize: fontRefProto?.sz ?? (isLabelRole ? typo.labelFontSize : typo.valueFontSize) ?? null
+  };
+}
+
+/**
+ * 构建统一的分类标注节点 (UnifiedClassificationNode)
+ */
+export function buildUnifiedClassificationNode(rawNode = {}, topologyProfile = null) {
+  const roleKey = normalizeRoleKey(rawNode.roleParamsKey || rawNode.role || rawNode.outlineRole);
+  const roleParam = resolveUnifiedRoleParam(topologyProfile, roleKey, {
+    gridType: rawNode.gridType,
+    hierarchyLevel: rawNode.hierarchyLevel,
+    boldLabel: rawNode.boldLabel,
+    boldValue: rawNode.boldValue
+  });
+
+  return {
+    sectionNumber: rawNode.sectionNumber ?? null,
+    rowIndex: rawNode.rowIndex ?? null,
+    lineIndex: rawNode.lineIndex ?? null,
+    gridType: roleParam.gridType,
+    roleParamsKey: roleParam.roleKey,
+    hierarchyLevel: roleParam.hierarchyLevel,
+    boldLabel: roleParam.boldLabel,
+    boldValue: roleParam.boldValue,
+    textCn: String(rawNode.textCn ?? rawNode.text ?? ''),
+    roleParam
+  };
+}
+
+/**
+ * 拓扑构建器 (Topology Construction):
+ * 将识别层产出的 RawTemplateTopology 与 L1 user_governance_policies 合并为唯一真理源 EffectiveTopology，
+ * 同时记录参数来源 (from_template vs overridden_by_policy)，确保新策略不破坏识别模块本身。
+ */
+export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
+  const base = rawTopology && typeof rawTopology === 'object' ? JSON.parse(JSON.stringify(rawTopology)) : {};
+  const typo = base.typographyProfile || base.typography || {};
+  const rawOutline = typo.outlineAlignmentPolicy || {};
+  const policyOutline = (l1Policy && typeof l1Policy === 'object')
+    ? (l1Policy.outlineAlignment || l1Policy)
+    : {};
+
+  const rawFontSize = policyOutline.fontSize ?? typo.valueFontSize ?? typo.labelFontSize ?? null;
+  const fontSize = rawFontSize !== null && Number.isFinite(Number(rawFontSize)) ? Number(rawFontSize) : null;
+  const rawTiers = Array.isArray(rawOutline.indentTiersDxa) ? rawOutline.indentTiersDxa.map(Number).filter(Number.isFinite) : [];
+  const rawTabA = Number(typo.tabStops?.tierA);
+  const safeTierA = (Number.isFinite(rawTabA) && rawTabA > 0) ? rawTabA : (rawTiers.find((v) => v > 0) ?? null);
+  const rawTabB = Number(typo.tabStops?.tierB);
+  const safeTierB = (Number.isFinite(rawTabB) && rawTabB > 0) ? rawTabB : (rawTiers.find((v) => safeTierA !== null && v > safeTierA) ?? null);
+
+  const hasPolicyAlign = policyOutline.alignMode !== undefined;
+  const hasPolicyFwAlign = policyOutline.fullWidthAlignMode !== undefined;
+  const hasPolicyKvAlign = policyOutline.multiColKvAlignMode !== undefined;
+  const hasPolicyStep = policyOutline.indentStepDxa !== undefined;
+  const hasPolicyWrap = policyOutline.unwrapMultiLineValues !== undefined;
+
+  const rawColWidth = policyOutline.colWidthDxa ?? base.geometryProfile?.standardTableWidthDxa ?? null;
+  const colWidthDxa = rawColWidth !== null && Number.isFinite(Number(rawColWidth)) ? Number(rawColWidth) : null;
+  const rawIndentStep = policyOutline.indentStepDxa ?? rawOutline.indentStepDxa ?? null;
+  const indentStepDxa = rawIndentStep !== null && Number.isFinite(Number(rawIndentStep)) ? Number(rawIndentStep) : null;
+  const alignMode = policyOutline.alignMode ?? rawOutline.alignMode ?? null;
+  const multiColKvAlignMode = policyOutline.multiColKvAlignMode ?? rawOutline.multiColKvAlignMode ?? null;
+  const fullWidthAlignMode = policyOutline.fullWidthAlignMode ?? rawOutline.fullWidthAlignMode ?? null;
+  const unwrapMultiLineValues = policyOutline.unwrapMultiLineValues !== undefined
+    ? Boolean(policyOutline.unwrapMultiLineValues)
+    : (rawOutline.unwrapMultiLineValues !== undefined ? Boolean(rawOutline.unwrapMultiLineValues) : null);
+  const lineCapacityChars = policyOutline.inlineValueWrapChars !== undefined
+    ? Number(policyOutline.inlineValueWrapChars)
+    : (rawOutline.lineCapacityChars !== undefined ? Number(rawOutline.lineCapacityChars) : null);
+
+  const effectiveTiers = Array.isArray(policyOutline.indentTiersDxa) && policyOutline.indentTiersDxa.length > 0
+    ? policyOutline.indentTiersDxa.map(Number).filter(Number.isFinite)
+    : rawTiers;
+
+  const effectiveOutline = {
+    ...rawOutline,
+    ...(alignMode !== null ? { alignMode } : {}),
+    ...(multiColKvAlignMode !== null ? { multiColKvAlignMode } : {}),
+    ...(fullWidthAlignMode !== null ? { fullWidthAlignMode } : {}),
+    ...(safeTierA !== null ? { labelTextAnchorDxa: safeTierA } : {}),
+    ...(policyOutline.subLabelAlignWithParentTextStart !== undefined || rawOutline.subLabelAlignWithParentTextStart !== undefined
+      ? {
+          subLabelAlignWithParentTextStart: policyOutline.subLabelAlignWithParentTextStart !== undefined
+            ? Boolean(policyOutline.subLabelAlignWithParentTextStart)
+            : Boolean(rawOutline.subLabelAlignWithParentTextStart)
+        }
+      : {}),
+    ...(unwrapMultiLineValues !== null ? { unwrapMultiLineValues } : {}),
+    ...(indentStepDxa !== null ? { indentStepDxa } : {}),
+    ...(effectiveTiers.length > 0 ? { indentTiersDxa: effectiveTiers } : {}),
+    ...(colWidthDxa !== null ? { colWidthDxa } : {}),
+    ...(fontSize !== null ? { fontSize } : {}),
+    ...(lineCapacityChars !== null && Number.isFinite(lineCapacityChars) ? { lineCapacityChars } : {}),
+    provenance: {
+      alignMode: hasPolicyAlign ? 'overridden_by_policy' : (rawOutline.alignMode !== undefined ? 'from_template' : 'unset'),
+      multiColKvAlignMode: hasPolicyKvAlign ? 'overridden_by_policy' : (rawOutline.multiColKvAlignMode !== undefined ? 'from_template' : 'unset'),
+      fullWidthAlignMode: hasPolicyFwAlign ? 'overridden_by_policy' : (rawOutline.fullWidthAlignMode !== undefined ? 'from_template' : 'unset'),
+      indentStepDxa: hasPolicyStep ? 'overridden_by_policy' : (rawOutline.indentStepDxa !== undefined ? 'from_template' : 'unset'),
+      unwrapMultiLineValues: hasPolicyWrap ? 'overridden_by_policy' : (rawOutline.unwrapMultiLineValues !== undefined ? 'from_template' : 'unset'),
+      tierA: (Number.isFinite(rawTabA) && rawTabA > 0) ? 'from_template' : 'unset'
+    }
+  };
+
+  const mergedTypo = {
+    ...typo,
+    ...(policyOutline.fontFamily ? { fontFamily: policyOutline.fontFamily } : {}),
+    ...(fontSize !== null ? { valueFontSize: String(fontSize) } : {}),
+    ...(safeTierA !== null || safeTierB !== null ? { tabStops: { ...(safeTierA !== null ? { tierA: safeTierA } : {}), ...(safeTierB !== null ? { tierB: safeTierB } : {}) } } : {}),
+    outlineAlignmentPolicy: effectiveOutline
+  };
+
+  return {
+    ...base,
+    typography: mergedTypo,
+    typographyProfile: mergedTypo,
+    effectiveOutlinePolicy: effectiveOutline
+  };
+}

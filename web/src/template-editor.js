@@ -2,14 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { JSDOM } from 'jsdom';
-import { getUserTemplateById, getDefaultUserTemplate, getUserPresetById, listUserPresets } from './user-config-db.js';
+import { getUserTemplateById, getDefaultUserTemplate, getUserPresetById, listUserPresets, listUserTemplates } from './user-config-db.js';
 import { verifyFactFingerprints } from './context-universal-governor.js';
 
 const __teFilename = fileURLToPath(import.meta.url);
 const __teDirname = path.dirname(__teFilename);
 const REPO_ROOT = path.resolve(__teDirname, '../..');
 const TEMPLATES_DIR = path.join(REPO_ROOT, 'web/public/templates');
-const DEFAULT_PRESETS_PATH = path.join(REPO_ROOT, '标准化流程/MSDS_Studio_Agent_Test_Kit/presets/company_presets.json');
 
 if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>');
@@ -40,7 +39,9 @@ import {
   updateHeaderFooterData,
   W_NS
 } from './docx-engine.js';
-import { applyGlobalTypographyProjection, bindEntityPresetToDocument } from './universal-editor-primitives.js';
+import { applyGlobalTypographyProjection, bindEntityPresetToDocument, renderUniversalFullWidthRow } from './universal-editor-primitives.js';
+import { buildEffectiveTopology } from './topology-classification-schema.js';
+import { recognizeTemplateTopology, buildTemplateProfile } from './template-topology-recognizer.js';
 import { getPresetById, listPresets } from './msds-db.js';
 import { enforceStructuralTypographyInvariants } from './pipeline-engine.js';
 import { defaultTopologySlot } from './topology-plugin-slot.js';
@@ -49,60 +50,59 @@ function resolveTemplateFile(fileName) {
   return path.join(TEMPLATES_DIR, fileName);
 }
 
-export const TEMPLATE_LIBRARY = {
-  CN_Guanzhi: {
-    key: 'CN_Guanzhi',
-    name: '正式模板_MSDS_CN_冠志',
-    language: 'zh',
-    company: 'Guanzhi',
-    templatePath: resolveTemplateFile('正式模板_MSDS_CN_冠志(1).docx')
-  },
-  EN_Guanzhi: {
-    key: 'EN_Guanzhi',
-    name: '正式模板_MSDS_EN_冠志',
-    language: 'en',
-    company: 'Guanzhi',
-    templatePath: resolveTemplateFile('正式模板_MSDS_EN_冠志(1).docx')
-  },
-  CN_Guocai: {
-    key: 'CN_Guocai',
-    name: '正式模板_MSDS_CN_国彩',
-    language: 'zh',
-    company: 'Guocai',
-    templatePath: resolveTemplateFile('正式模板_MSDS_CN_冠志(1).docx')
-  },
-  EN_Guocai: {
-    key: 'EN_Guocai',
-    name: '正式模板_MSDS_EN_国彩',
-    language: 'en',
-    company: 'Guocai',
-    templatePath: resolveTemplateFile('正式模板_MSDS_EN_冠志(1).docx')
-  },
-  PA_Benchmark_CN: {
-    key: 'PA_Benchmark_CN',
-    name: '正式模板_MSDS_CN_PA基准',
-    language: 'zh',
-    company: 'Guanzhi',
-    templatePath: resolveTemplateFile('正式模板_MSDS_CN_冠志(1).docx')
-  },
-  PA_Benchmark_EN: {
-    key: 'PA_Benchmark_EN',
-    name: '正式模板_MSDS_EN_PA基准',
-    language: 'en',
-    company: 'Guanzhi',
-    templatePath: resolveTemplateFile('正式模板_MSDS_EN_冠志(1).docx')
+function buildDynamicTemplateLibrary() {
+  const lib = {};
+  try {
+    const dbTemplates = listUserTemplates() || [];
+    for (const tpl of dbTemplates) {
+      if (!tpl?.id) continue;
+      const fp = tpl.filePath && fs.existsSync(tpl.filePath)
+        ? tpl.filePath
+        : (tpl.fileName ? resolveTemplateFile(tpl.fileName) : null);
+      if (fp && fs.existsSync(fp)) {
+        lib[tpl.id] = {
+          key: tpl.id,
+          name: tpl.name || path.basename(fp, '.docx'),
+          language: tpl.language || 'zh',
+          company: tpl.entity || '',
+          templatePath: fp
+        };
+      }
+    }
+  } catch {
+    // fallback to scanning templates dir
   }
-};
-
-function loadDynamicCompanyPresets() {
-  if (fs.existsSync(DEFAULT_PRESETS_PATH)) {
-    try {
-      return JSON.parse(fs.readFileSync(DEFAULT_PRESETS_PATH, 'utf8'));
-    } catch {
-      return {};
+  if (fs.existsSync(TEMPLATES_DIR)) {
+    for (const entry of fs.readdirSync(TEMPLATES_DIR, { withFileTypes: true })) {
+      if (!entry.isFile() || !/\.docx$/i.test(entry.name) || entry.name.startsWith('~$')) continue;
+      const key = entry.name.replace(/\.docx$/i, '');
+      if (!lib[key]) {
+        lib[key] = {
+          key,
+          name: key,
+          language: /_EN\b|\bEN\b/i.test(key) ? 'en' : 'zh',
+          company: '',
+          templatePath: resolveTemplateFile(entry.name)
+        };
+      }
     }
   }
-  return {};
+  return lib;
+}
+
+export const TEMPLATE_LIBRARY = buildDynamicTemplateLibrary();
+
+function loadDynamicCompanyPresets() {
+  try {
+    const dbPresets = listUserPresets() || [];
+    const out = {};
+    for (const p of dbPresets) {
+      if (p?.id) out[p.id] = p;
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 const COMPANY_PRESETS = loadDynamicCompanyPresets();
@@ -210,6 +210,7 @@ export function detectTemplateProfile(engine, isEnTpl = false) {
       const c0 = cells[0];
       if (c0?.node) {
         const ps = Array.from(c0.node.getElementsByTagNameNS(W_NS, 'p'));
+    if ((row.cells?.length || 0) === 1 && ps.length > 1) continue;
         for (const p of ps) {
           const runs = Array.from(p.getElementsByTagNameNS(W_NS, 'r'));
           for (const r of runs) {
@@ -289,7 +290,7 @@ export function detectTemplateProfile(engine, isEnTpl = false) {
       if (Number.isFinite(leftVal) && leftVal > 0) detectedIndents.push(leftVal);
     }
   }
-  const uniqueIndents = Array.from(new Set(detectedIndents)).sort((a, b) => a - b);
+  const uniqueIndents = Array.from(new Set(detectedIndents)).filter(v => v >= 240).sort((a, b) => a - b);
   const tierA = uniqueIndents[0] || 0;
   const tierB = uniqueIndents.find(v => v > tierA) || tierA;
 
@@ -369,7 +370,20 @@ function resolveTemplateSource(templateKey, options = {}) {
     };
   }
 
-  const libInfo = TEMPLATE_LIBRARY[effectiveKey];
+  const normalizedKey = String(effectiveKey || '').trim().replace(/\s+/g, '_');
+  let libInfo = TEMPLATE_LIBRARY[effectiveKey] || TEMPLATE_LIBRARY[normalizedKey];
+  if (!libInfo && effectiveKey) {
+    const tokens = String(effectiveKey).trim().split(/[\s_-]+/).filter(Boolean);
+    libInfo = Object.values(TEMPLATE_LIBRARY).find((entry) => {
+      const targetStr = `${entry.key} ${entry.name} ${entry.language} ${entry.company}`.toLowerCase();
+      return tokens.every((tk) => {
+        const lower = tk.toLowerCase();
+        if (lower === 'cn' || lower === 'zh') return entry.language === 'zh' || targetStr.includes('cn');
+        if (lower === 'en') return entry.language === 'en' || targetStr.includes('en');
+        return targetStr.includes(lower);
+      });
+    });
+  }
   if (!libInfo || !fs.existsSync(libInfo.templatePath)) {
     throw new Error(`Template not found for key: ${effectiveKey}`);
   }
@@ -443,6 +457,8 @@ export async function inspectTemplateSchema(templateKey = null) {
 
   const isEnTpl = tplInfo.language === 'en';
   const { geometryProfile, typographyProfile } = detectTemplateProfile(engine, isEnTpl);
+  const topologyBlueprint = await recognizeTemplateTopology(buf, { templateKey: tplInfo.key });
+  const topologyProfile = topologyBlueprint ? buildTemplateProfile(topologyBlueprint) : null;
 
   return {
     templateKey: tplInfo.key,
@@ -450,8 +466,9 @@ export async function inspectTemplateSchema(templateKey = null) {
     language: tplInfo.language,
     company: tplInfo.company,
     geometryProfile,
-    typographyProfile,
-    templateProfile: { geometryProfile, typographyProfile },
+    typographyProfile: topologyProfile?.typographyProfile || typographyProfile,
+    templateProfile: topologyProfile || { geometryProfile, typographyProfile },
+    topology: topologyProfile,
     sections: sectionsSchema,
     availableChannels: [
       'createWorkSession',
@@ -908,15 +925,27 @@ export function writeFullWidthSection(session, { sectionNumber, content, options
     }
   }
 
-  renderFullWidthRow(record, 1, effectiveContent, {
-    isEnglish: session.isEnglish,
-    targetEngine: session.engine,
-    outlinePolicy: {
-      indentTiersDxa: session.topology?.typographyProfile?.indentTiersDxa || null,
-      ...(options.outlinePolicy || {})
-    },
-    ...options
-  });
+  const hasDrawings = Array.isArray(effectiveContent) && effectiveContent.some((item) => item && typeof item === 'object' && item.isDrawing);
+  if (Array.isArray(options.lineMetas) && options.lineMetas.length > 0 && !hasDrawings) {
+    renderUniversalFullWidthRow(record, 1, effectiveContent, {
+      isEnglish: session.isEnglish,
+      effectiveTopology: buildEffectiveTopology(session.topology || session.templateProfile, options.l1Policy),
+      outlinePolicy: {
+        ...(options.outlinePolicy || {})
+      },
+      ...options
+    });
+  } else {
+    renderFullWidthRow(record, 1, effectiveContent, {
+      isEnglish: session.isEnglish,
+      targetEngine: session.engine,
+      outlinePolicy: {
+        indentTiersDxa: session.topology?.typographyProfile?.indentTiersDxa || null,
+        ...(options.outlinePolicy || {})
+      },
+      ...options
+    });
+  }
 
   session.modifiedSections.add(sectionNumber);
   return { success: true, sectionNumber };
@@ -1206,11 +1235,22 @@ export function morphToFullWidth(session, secNum, rowIdx, content = '', options 
   if (!record) throw new Error(`Section ${secNum} not found in session`);
   if (!record.rows?.[rowIdx]) throw new Error(`Row ${rowIdx} not found in Section ${secNum}`);
 
-  renderFullWidthRow(record, rowIdx, content, {
-    isEnglish: session.isEnglish,
-    isSection2: secNum === 2,
-    ...options
-  });
+  if (Array.isArray(options.lineMetas) && options.lineMetas.length > 0) {
+    renderUniversalFullWidthRow(record, rowIdx, content, {
+      isEnglish: session.isEnglish,
+      effectiveTopology: buildEffectiveTopology(session.topology || session.templateProfile, options.l1Policy),
+      outlinePolicy: {
+        ...(options.outlinePolicy || {})
+      },
+      ...options
+    });
+  } else {
+    renderFullWidthRow(record, rowIdx, content, {
+      isEnglish: session.isEnglish,
+      isSection2: secNum === 2,
+      ...options
+    });
+  }
 
   session.modifiedSections.add(secNum);
   return { success: true, sectionNumber: secNum, rowIndex: rowIdx };
@@ -1500,6 +1540,7 @@ export function applyAdaptiveRuler(session, secNum) {
     if (hasSeqPrefix) seenSequencedParent = true;
 
     const ps = Array.from(c0.node.getElementsByTagNameNS(W_NS, 'p'));
+    if ((row.cells?.length || 0) === 1 && ps.length > 1) continue;
     for (const p of ps) {
       let pPr = p.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
       if (!pPr) continue;
@@ -2509,7 +2550,7 @@ export async function executeFiveStepEditorPipeline(session, {
       applyAdaptiveRuler(session, op.sectionNumber);
     } else if (op.op === 'enforceFlushLeftValues') {
       enforceFlushLeftValues(session, op.sectionNumber);
-    } else if (op.op === 'formatSection3Grid') {
+    } else if (op.op === 'formatMultiColGrid' || op.op === 'formatSection3Grid') {
       formatSection3GridCenter(session);
     } else if (op.op === 'pruneSafely') {
       pruneRowsSafely(session, op.sectionNumber, op.rowIndices || []);

@@ -1,0 +1,1883 @@
+{
+  "schema_version": "1.3.0",
+  "source_facts": [
+    "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_1_2_audit\\HPU-7711A\\audit\\HPU-7711A tds_CN 冠志_zh-CN.json"
+  ],
+  "mapped_fields": {
+    "product.title": {
+      "field_id": "product.title",
+      "values": {
+        "zh-CN": "水性羟基聚氨酯分散体 HPU-7711A",
+        "en-US": "Waterborne Hydroxy Polyurethane Dispersion HPU-7711A"
+      },
+      "source_values": {
+        "zh-CN": "水性羟基聚氨酯分散体 HPU-7711A"
+      },
+      "sources": {
+        "zh-CN": {
+          "paragraph_index": 8,
+          "text": "水性羟基聚氨酯分散体 HPU-7711A"
+        }
+      }
+    },
+    "product.description": {
+      "field_id": "product.description",
+      "values": {
+        "zh-CN": "HPU-7711A是一款脂肪族聚碳酸酯型的水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂，用于水性双组份聚氨酯涂料。",
+        "en-US": "HPU-7711A is an aliphatic polycarbonate-type waterborne hydroxy polyurethane dispersion used with water-dispersible isocyanate crosslinkers for 2K waterborne polyurethane coatings."
+      },
+      "source_values": {
+        "zh-CN": "HPU-7711A是一款脂肪族聚碳酸酯型的水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂，用于水性双组份聚氨酯涂料。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "HPU-7711A是一款脂肪族聚碳酸酯型的水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂，用于水性双组份聚氨酯涂料。",
+          "locations": [
+            12
+          ]
+        }
+      }
+    },
+    "product.supply_form": {
+      "field_id": "product.supply_form",
+      "values": {
+        "zh-CN": "约48%分散于水中，用N,N-二甲基乙醇胺中和，比例约51:1。",
+        "en-US": "Approx. 48% dispersed in water, neutralized with N,N-dimethylethanolamine at a ratio of approx. 51:1."
+      },
+      "source_values": {
+        "zh-CN": "约48%分散于水中，用N,N-二甲基乙醇胺中和，比例约51:1。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "约48%分散于水中，用N,N-二甲基乙醇胺中和，比例约51:1。",
+          "locations": [
+            16
+          ]
+        }
+      }
+    },
+    "product.features": {
+      "field_id": "product.features",
+      "values": {
+        "zh-CN": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力，重涂性好；\n非常好的柔韧性，甚至在低温下仍可保持柔韧；\n环保无溶剂，不含有机锡。",
+        "en-US": "Good weather resistance;\nHigh film elasticity, superior soft-touch feel, and good scratch resistance;\nGood adhesion to plastics and good recoatability;\nExcellent flexibility, retained even at low temperatures;\nSolvent-free, eco-friendly, and organotin-free."
+      },
+      "source_values": {
+        "zh-CN": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力，重涂性好；\n非常好的柔韧性，甚至在低温下仍可保持柔韧；\n环保无溶剂，不含有机锡。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力，重涂性好；\n非常好的柔韧性，甚至在低温下仍可保持柔韧；\n环保无溶剂，不含有机锡。",
+          "locations": [
+            24,
+            26,
+            28,
+            30,
+            32
+          ]
+        }
+      }
+    },
+    "product.application": {
+      "field_id": "product.application",
+      "values": {
+        "zh-CN": "主要应用于制备高柔韧性、高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆、水性风力发电叶片涂料等应用。",
+        "en-US": "Mainly used in preparing high-flexibility, high-weather-resistance, soft-touch elastic, scratch-resistant 2K waterborne PU coatings, especially suitable for waterborne plastic coatings and wind turbine blade coatings."
+      },
+      "source_values": {
+        "zh-CN": "主要应用于制备高柔韧性、高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆、水性风力发电叶片涂料等应用。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "主要应用于制备高柔韧性、高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆、水性风力发电叶片涂料等应用。",
+          "locations": [
+            37
+          ]
+        }
+      }
+    },
+    "product.storage": {
+      "field_id": "product.storage",
+      "values": {
+        "zh-CN": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为3个月，而且储存过程中会随着中和剂DMEA的挥发，粘度会显著降低，特别是过了3个月保质期后，低粘度状态易造成储存变白和凝胶问题，可适量补加DMEA的10%的水溶液，使得粘度恢复，可延长保质期。",
+        "en-US": "Recommended to store in a ventilated, dry place at 5-35°C; freezing is strictly prohibited. Shelf life is 3 months from shipment. During storage, viscosity decreases significantly as the neutralizer DMEA volatilizes; especially after the 3-month shelf life, low viscosity easily causes whitening and gelation. Adding an appropriate amount of 10% aqueous DMEA solution can restore viscosity and extend shelf life."
+      },
+      "source_values": {
+        "zh-CN": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为3个月，而且储存过程中会随着中和剂DMEA的挥发，粘度会显著降低，特别是过了3个月保质期后，低粘度状态易造成储存变白和凝胶问题，可适量补加DMEA的10%的水溶液，使得粘度恢复，可延长保质期。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为3个月，而且储存过程中会随着中和剂DMEA的挥发，粘度会显著降低，特别是过了3个月保质期后，低粘度状态易造成储存变白和凝胶问题，可适量补加DMEA的10%的水溶液，使得粘度恢复，可延长保质期。",
+          "locations": [
+            43
+          ]
+        }
+      }
+    },
+    "performance.appearance": {
+      "field_id": "performance.appearance",
+      "values": {
+        "zh-CN": "乳白至半透明液体",
+        "en-US": "Milky white to translucent liquid"
+      },
+      "source_values": {
+        "zh-CN": "乳白至半透明液体"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 1,
+          "source_column_count": 4,
+          "item": "外观",
+          "value": "乳白至半透明液体",
+          "unit": "",
+          "test_method": "目测",
+          "source_location": "table[0].row[1]"
+        }
+      },
+      "unit": "",
+      "test_method": "目测"
+    },
+    "performance.solid_content": {
+      "field_id": "performance.solid_content",
+      "values": {
+        "zh-CN": "48±2",
+        "en-US": "48±2"
+      },
+      "source_values": {
+        "zh-CN": "48±2"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 2,
+          "source_column_count": 4,
+          "item": "固体份含量",
+          "value": "48±2",
+          "unit": "%",
+          "test_method": "150℃ 30min，鼓风烘箱",
+          "source_location": "table[0].row[2]"
+        }
+      },
+      "unit": "%",
+      "test_method": "150℃ 30min，鼓风烘箱"
+    },
+    "performance.viscosity_25c": {
+      "field_id": "performance.viscosity_25c",
+      "values": {
+        "zh-CN": "＜3000",
+        "en-US": "<3000"
+      },
+      "source_values": {
+        "zh-CN": "＜3000"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 4,
+          "source_column_count": 4,
+          "item": "粘度(25℃)",
+          "value": "＜3000",
+          "unit": "mPa·S",
+          "test_method": "GB/T 2794-2022",
+          "source_location": "table[0].row[4]"
+        }
+      },
+      "unit": "mPa·S",
+      "test_method": "GB/T 2794-2022"
+    },
+    "performance.ph_25c": {
+      "field_id": "performance.ph_25c",
+      "values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "source_values": {},
+      "sources": {}
+    },
+    "performance.eew": {
+      "field_id": "performance.eew",
+      "values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "source_values": {},
+      "sources": {}
+    }
+  },
+  "normalized_model": {
+    "schema_version": "1.3.0",
+    "status": "approved",
+    "fields": {
+      "product.title": {
+        "field_id": "product.title",
+        "source_values": {
+          "zh-CN": "水性羟基聚氨酯分散体 HPU-7711A"
+        },
+        "normalized_values": {
+          "zh-CN": "水性羟基聚氨酯分散体 HPU-7711A",
+          "en-US": "Waterborne Hydroxy Polyurethane Dispersion HPU-7711A"
+        },
+        "provenance": {
+          "zh-CN": {
+            "paragraph_index": 8,
+            "text": "水性羟基聚氨酯分散体 HPU-7711A"
+          }
+        }
+      },
+      "product.description": {
+        "field_id": "product.description",
+        "source_values": {
+          "zh-CN": "HPU-7711A是一款脂肪族聚碳酸酯型的水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂，用于水性双组份聚氨酯涂料。"
+        },
+        "normalized_values": {
+          "zh-CN": "HPU-7711A是一款脂肪族聚碳酸酯型的水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂，用于水性双组份聚氨酯涂料。",
+          "en-US": "HPU-7711A is an aliphatic polycarbonate-type waterborne hydroxy polyurethane dispersion used with water-dispersible isocyanate crosslinkers for 2K waterborne polyurethane coatings."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "HPU-7711A是一款脂肪族聚碳酸酯型的水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂，用于水性双组份聚氨酯涂料。",
+            "locations": [
+              12
+            ]
+          }
+        }
+      },
+      "product.supply_form": {
+        "field_id": "product.supply_form",
+        "source_values": {
+          "zh-CN": "约48%分散于水中，用N,N-二甲基乙醇胺中和，比例约51:1。"
+        },
+        "normalized_values": {
+          "zh-CN": "约48%分散于水中，用N,N-二甲基乙醇胺中和，比例约51:1。",
+          "en-US": "Approx. 48% dispersed in water, neutralized with N,N-dimethylethanolamine at a ratio of approx. 51:1."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "约48%分散于水中，用N,N-二甲基乙醇胺中和，比例约51:1。",
+            "locations": [
+              16
+            ]
+          }
+        }
+      },
+      "product.features": {
+        "field_id": "product.features",
+        "source_values": {
+          "zh-CN": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力，重涂性好；\n非常好的柔韧性，甚至在低温下仍可保持柔韧；\n环保无溶剂，不含有机锡。"
+        },
+        "normalized_values": {
+          "zh-CN": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力，重涂性好；\n非常好的柔韧性，甚至在低温下仍可保持柔韧；\n环保无溶剂，不含有机锡。",
+          "en-US": "Good weather resistance;\nHigh film elasticity, superior soft-touch feel, and good scratch resistance;\nGood adhesion to plastics and good recoatability;\nExcellent flexibility, retained even at low temperatures;\nSolvent-free, eco-friendly, and organotin-free."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力，重涂性好；\n非常好的柔韧性，甚至在低温下仍可保持柔韧；\n环保无溶剂，不含有机锡。",
+            "locations": [
+              24,
+              26,
+              28,
+              30,
+              32
+            ]
+          }
+        }
+      },
+      "product.application": {
+        "field_id": "product.application",
+        "source_values": {
+          "zh-CN": "主要应用于制备高柔韧性、高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆、水性风力发电叶片涂料等应用。"
+        },
+        "normalized_values": {
+          "zh-CN": "主要应用于制备高柔韧性、高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆、水性风力发电叶片涂料等应用。",
+          "en-US": "Mainly used in preparing high-flexibility, high-weather-resistance, soft-touch elastic, scratch-resistant 2K waterborne PU coatings, especially suitable for waterborne plastic coatings and wind turbine blade coatings."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "主要应用于制备高柔韧性、高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆、水性风力发电叶片涂料等应用。",
+            "locations": [
+              37
+            ]
+          }
+        }
+      },
+      "product.storage": {
+        "field_id": "product.storage",
+        "source_values": {
+          "zh-CN": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为3个月，而且储存过程中会随着中和剂DMEA的挥发，粘度会显著降低，特别是过了3个月保质期后，低粘度状态易造成储存变白和凝胶问题，可适量补加DMEA的10%的水溶液，使得粘度恢复，可延长保质期。"
+        },
+        "normalized_values": {
+          "zh-CN": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为3个月，而且储存过程中会随着中和剂DMEA的挥发，粘度会显著降低，特别是过了3个月保质期后，低粘度状态易造成储存变白和凝胶问题，可适量补加DMEA的10%的水溶液，使得粘度恢复，可延长保质期。",
+          "en-US": "Recommended to store in a ventilated, dry place at 5-35°C; freezing is strictly prohibited. Shelf life is 3 months from shipment. During storage, viscosity decreases significantly as the neutralizer DMEA volatilizes; especially after the 3-month shelf life, low viscosity easily causes whitening and gelation. Adding an appropriate amount of 10% aqueous DMEA solution can restore viscosity and extend shelf life."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为3个月，而且储存过程中会随着中和剂DMEA的挥发，粘度会显著降低，特别是过了3个月保质期后，低粘度状态易造成储存变白和凝胶问题，可适量补加DMEA的10%的水溶液，使得粘度恢复，可延长保质期。",
+            "locations": [
+              43
+            ]
+          }
+        }
+      },
+      "performance.appearance": {
+        "field_id": "performance.appearance",
+        "source_values": {
+          "zh-CN": "乳白至半透明液体"
+        },
+        "normalized_values": {
+          "zh-CN": "乳白至半透明液体",
+          "en-US": "Milky white to translucent liquid"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 1,
+            "source_column_count": 4,
+            "item": "外观",
+            "value": "乳白至半透明液体",
+            "unit": "",
+            "test_method": "目测",
+            "source_location": "table[0].row[1]"
+          }
+        }
+      },
+      "performance.solid_content": {
+        "field_id": "performance.solid_content",
+        "source_values": {
+          "zh-CN": "48±2"
+        },
+        "normalized_values": {
+          "zh-CN": "48±2",
+          "en-US": "48±2"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 2,
+            "source_column_count": 4,
+            "item": "固体份含量",
+            "value": "48±2",
+            "unit": "%",
+            "test_method": "150℃ 30min，鼓风烘箱",
+            "source_location": "table[0].row[2]"
+          }
+        }
+      },
+      "performance.viscosity_25c": {
+        "field_id": "performance.viscosity_25c",
+        "source_values": {
+          "zh-CN": "＜3000"
+        },
+        "normalized_values": {
+          "zh-CN": "＜3000",
+          "en-US": "<3000"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 4,
+            "source_column_count": 4,
+            "item": "粘度(25℃)",
+            "value": "＜3000",
+            "unit": "mPa·S",
+            "test_method": "GB/T 2794-2022",
+            "source_location": "table[0].row[4]"
+          }
+        }
+      },
+      "performance.ph_25c": {
+        "field_id": "performance.ph_25c",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {}
+      },
+      "performance.eew": {
+        "field_id": "performance.eew",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {}
+      }
+    },
+    "performance_rows": [
+      {
+        "field_id": "performance.row.001",
+        "source_label_values": {
+          "zh-CN": "外观"
+        },
+        "source_values": {
+          "zh-CN": "乳白至半透明液体"
+        },
+        "source_unit_values": {
+          "zh-CN": ""
+        },
+        "source_test_method_values": {
+          "zh-CN": "目测"
+        },
+        "normalized_label_values": {
+          "zh-CN": "外观",
+          "en-US": "Appearance"
+        },
+        "normalized_values": {
+          "zh-CN": "乳白至半透明液体",
+          "en-US": "Milky white to translucent liquid"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "目测",
+          "en-US": "Visual"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[1]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.002",
+        "source_label_values": {
+          "zh-CN": "固体份含量"
+        },
+        "source_values": {
+          "zh-CN": "48±2"
+        },
+        "source_unit_values": {
+          "zh-CN": "%"
+        },
+        "source_test_method_values": {
+          "zh-CN": "150℃ 30min，鼓风烘箱"
+        },
+        "normalized_label_values": {
+          "zh-CN": "固体份含量",
+          "en-US": "Solid content"
+        },
+        "normalized_values": {
+          "zh-CN": "48±2",
+          "en-US": "48±2"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "%",
+          "en-US": "%"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "150℃ 30min，鼓风烘箱",
+          "en-US": "150°C, 30 min, forced-air oven"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[2]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.003",
+        "source_label_values": {
+          "zh-CN": "羟基含量（固体份）"
+        },
+        "source_values": {
+          "zh-CN": "1.8"
+        },
+        "source_unit_values": {
+          "zh-CN": "%"
+        },
+        "source_test_method_values": {
+          "zh-CN": "理论值"
+        },
+        "normalized_label_values": {
+          "zh-CN": "羟基含量（固体份）",
+          "en-US": "Hydroxyl content (on solids)"
+        },
+        "normalized_values": {
+          "zh-CN": "1.8",
+          "en-US": "1.8"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "%",
+          "en-US": "%"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "理论值",
+          "en-US": "Theoretical value"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[3]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.004",
+        "source_label_values": {
+          "zh-CN": "粘度(25℃)"
+        },
+        "source_values": {
+          "zh-CN": "＜3000"
+        },
+        "source_unit_values": {
+          "zh-CN": "mPa·S"
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB/T 2794-2022"
+        },
+        "normalized_label_values": {
+          "zh-CN": "粘度(25℃)",
+          "en-US": "Viscosity (25°C)"
+        },
+        "normalized_values": {
+          "zh-CN": "＜3000",
+          "en-US": "<3000"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "mPa·S",
+          "en-US": "mPa·s"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB/T 2794-2022",
+          "en-US": "GB/T 2794-2022"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[4]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.005",
+        "source_label_values": {
+          "zh-CN": "PH值（1:10稀释在水中）"
+        },
+        "source_values": {
+          "zh-CN": "6.0-8.0"
+        },
+        "source_unit_values": {
+          "zh-CN": ""
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB 6920-86"
+        },
+        "normalized_label_values": {
+          "zh-CN": "PH值（1:10稀释在水中）",
+          "en-US": "pH value (diluted 1:10 in water)"
+        },
+        "normalized_values": {
+          "zh-CN": "6.0-8.0",
+          "en-US": "6.0-8.0"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB 6920-86",
+          "en-US": "GB 6920-86"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[5]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.006",
+        "source_label_values": {
+          "zh-CN": "密度(25℃)"
+        },
+        "source_values": {
+          "zh-CN": "约1.06"
+        },
+        "source_unit_values": {
+          "zh-CN": "g/cm3"
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB/T 4472-2011"
+        },
+        "normalized_label_values": {
+          "zh-CN": "密度(25℃)",
+          "en-US": "Density (25°C)"
+        },
+        "normalized_values": {
+          "zh-CN": "约1.06",
+          "en-US": "Approx. 1.06"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "g/cm3",
+          "en-US": "g/cm³"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB/T 4472-2011",
+          "en-US": "GB/T 4472-2011"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[6]"
+          ]
+        }
+      }
+    ],
+    "performance_table_topology": {
+      "zh-CN": "4-col",
+      "en-US": "4-col"
+    },
+    "decision_ledger": [
+      {
+        "field_id": "performance.row.001",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "外观"
+        },
+        "source_values": {
+          "zh-CN": "乳白至半透明液体"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[1]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.appearance"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.002",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "固体份含量"
+        },
+        "source_values": {
+          "zh-CN": "48±2"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[2]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.solid_content"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.003",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "羟基含量（固体份）"
+        },
+        "source_values": {
+          "zh-CN": "1.8"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[3]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.004",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "粘度(25℃)"
+        },
+        "source_values": {
+          "zh-CN": "＜3000"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[4]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.viscosity_25c"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.005",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "PH值（1:10稀释在水中）"
+        },
+        "source_values": {
+          "zh-CN": "6.0-8.0"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[5]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.006",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "密度(25℃)"
+        },
+        "source_values": {
+          "zh-CN": "约1.06"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[6]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.title",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "水性羟基聚氨酯分散体 HPU-7711A"
+        },
+        "normalized_values": {
+          "zh-CN": "水性羟基聚氨酯分散体 HPU-7711A"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.description",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "HPU-7711A是一款脂肪族聚碳酸酯型的水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂，用于水性双组份聚氨酯涂料。"
+        },
+        "normalized_values": {
+          "zh-CN": "HPU-7711A是一款脂肪族聚碳酸酯型的水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂，用于水性双组份聚氨酯涂料。"
+        },
+        "provenance": {
+          "zh-CN": [
+            12
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.supply_form",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "约48%分散于水中，用N,N-二甲基乙醇胺中和，比例约51:1。"
+        },
+        "normalized_values": {
+          "zh-CN": "约48%分散于水中，用N,N-二甲基乙醇胺中和，比例约51:1。"
+        },
+        "provenance": {
+          "zh-CN": [
+            16
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.features",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力，重涂性好；\n非常好的柔韧性，甚至在低温下仍可保持柔韧；\n环保无溶剂，不含有机锡。"
+        },
+        "normalized_values": {
+          "zh-CN": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力，重涂性好；\n非常好的柔韧性，甚至在低温下仍可保持柔韧；\n环保无溶剂，不含有机锡。"
+        },
+        "provenance": {
+          "zh-CN": [
+            24,
+            26,
+            28,
+            30,
+            32
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.application",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "主要应用于制备高柔韧性、高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆、水性风力发电叶片涂料等应用。"
+        },
+        "normalized_values": {
+          "zh-CN": "主要应用于制备高柔韧性、高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆、水性风力发电叶片涂料等应用。"
+        },
+        "provenance": {
+          "zh-CN": [
+            37
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.storage",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为3个月，而且储存过程中会随着中和剂DMEA的挥发，粘度会显著降低，特别是过了3个月保质期后，低粘度状态易造成储存变白和凝胶问题，可适量补加DMEA的10%的水溶液，使得粘度恢复，可延长保质期。"
+        },
+        "normalized_values": {
+          "zh-CN": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为3个月，而且储存过程中会随着中和剂DMEA的挥发，粘度会显著降低，特别是过了3个月保质期后，低粘度状态易造成储存变白和凝胶问题，可适量补加DMEA的10%的水溶液，使得粘度恢复，可延长保质期。"
+        },
+        "provenance": {
+          "zh-CN": [
+            43
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.appearance",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "乳白至半透明液体"
+        },
+        "normalized_values": {
+          "zh-CN": "乳白至半透明液体"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.solid_content",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "48±2"
+        },
+        "normalized_values": {
+          "zh-CN": "48±2"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.viscosity_25c",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "＜3000"
+        },
+        "normalized_values": {
+          "zh-CN": "＜3000"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      }
+    ],
+    "translation": {
+      "source": "normalized_model",
+      "method": "agent-guided-professional-technical-translation",
+      "requires_agent_judgment": true,
+      "english_source_role": "evidence_and_cross_check_only"
+    }
+  },
+  "performance_rows": [
+    {
+      "field_id": "performance.row.001",
+      "label_values": {
+        "zh-CN": "外观"
+      },
+      "values": {
+        "zh-CN": "乳白至半透明液体"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "目测"
+      },
+      "source_label_values": {
+        "zh-CN": "外观"
+      },
+      "source_values": {
+        "zh-CN": "乳白至半透明液体"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "目测"
+      },
+      "normalized_label_values": {
+        "zh-CN": "外观",
+        "en-US": "Appearance"
+      },
+      "normalized_values": {
+        "zh-CN": "乳白至半透明液体",
+        "en-US": "Milky white to translucent liquid"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "目测",
+        "en-US": "Visual"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 1,
+          "source_column_count": 4,
+          "item": "外观",
+          "value": "乳白至半透明液体",
+          "unit": "",
+          "test_method": "目测",
+          "source_location": "table[0].row[1]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.appearance"
+      }
+    },
+    {
+      "field_id": "performance.row.002",
+      "label_values": {
+        "zh-CN": "固体份含量"
+      },
+      "values": {
+        "zh-CN": "48±2"
+      },
+      "unit_values": {
+        "zh-CN": "%"
+      },
+      "test_method_values": {
+        "zh-CN": "150℃ 30min，鼓风烘箱"
+      },
+      "source_label_values": {
+        "zh-CN": "固体份含量"
+      },
+      "source_values": {
+        "zh-CN": "48±2"
+      },
+      "source_unit_values": {
+        "zh-CN": "%"
+      },
+      "source_test_method_values": {
+        "zh-CN": "150℃ 30min，鼓风烘箱"
+      },
+      "normalized_label_values": {
+        "zh-CN": "固体份含量",
+        "en-US": "Solid content"
+      },
+      "normalized_values": {
+        "zh-CN": "48±2",
+        "en-US": "48±2"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "%",
+        "en-US": "%"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "150℃ 30min，鼓风烘箱",
+        "en-US": "150°C, 30 min, forced-air oven"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 2,
+          "source_column_count": 4,
+          "item": "固体份含量",
+          "value": "48±2",
+          "unit": "%",
+          "test_method": "150℃ 30min，鼓风烘箱",
+          "source_location": "table[0].row[2]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.solid_content"
+      }
+    },
+    {
+      "field_id": "performance.row.003",
+      "label_values": {
+        "zh-CN": "羟基含量（固体份）"
+      },
+      "values": {
+        "zh-CN": "1.8"
+      },
+      "unit_values": {
+        "zh-CN": "%"
+      },
+      "test_method_values": {
+        "zh-CN": "理论值"
+      },
+      "source_label_values": {
+        "zh-CN": "羟基含量（固体份）"
+      },
+      "source_values": {
+        "zh-CN": "1.8"
+      },
+      "source_unit_values": {
+        "zh-CN": "%"
+      },
+      "source_test_method_values": {
+        "zh-CN": "理论值"
+      },
+      "normalized_label_values": {
+        "zh-CN": "羟基含量（固体份）",
+        "en-US": "Hydroxyl content (on solids)"
+      },
+      "normalized_values": {
+        "zh-CN": "1.8",
+        "en-US": "1.8"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "%",
+        "en-US": "%"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "理论值",
+        "en-US": "Theoretical value"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 3,
+          "source_column_count": 4,
+          "item": "羟基含量（固体份）",
+          "value": "1.8",
+          "unit": "%",
+          "test_method": "理论值",
+          "source_location": "table[0].row[3]"
+        }
+      },
+      "canonical_field_ids": {}
+    },
+    {
+      "field_id": "performance.row.004",
+      "label_values": {
+        "zh-CN": "粘度(25℃)"
+      },
+      "values": {
+        "zh-CN": "＜3000"
+      },
+      "unit_values": {
+        "zh-CN": "mPa·S"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 2794-2022"
+      },
+      "source_label_values": {
+        "zh-CN": "粘度(25℃)"
+      },
+      "source_values": {
+        "zh-CN": "＜3000"
+      },
+      "source_unit_values": {
+        "zh-CN": "mPa·S"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 2794-2022"
+      },
+      "normalized_label_values": {
+        "zh-CN": "粘度(25℃)",
+        "en-US": "Viscosity (25°C)"
+      },
+      "normalized_values": {
+        "zh-CN": "＜3000",
+        "en-US": "<3000"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "mPa·S",
+        "en-US": "mPa·s"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 2794-2022",
+        "en-US": "GB/T 2794-2022"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 4,
+          "source_column_count": 4,
+          "item": "粘度(25℃)",
+          "value": "＜3000",
+          "unit": "mPa·S",
+          "test_method": "GB/T 2794-2022",
+          "source_location": "table[0].row[4]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.viscosity_25c"
+      }
+    },
+    {
+      "field_id": "performance.row.005",
+      "label_values": {
+        "zh-CN": "PH值（1:10稀释在水中）"
+      },
+      "values": {
+        "zh-CN": "6.0-8.0"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "source_label_values": {
+        "zh-CN": "PH值（1:10稀释在水中）"
+      },
+      "source_values": {
+        "zh-CN": "6.0-8.0"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "normalized_label_values": {
+        "zh-CN": "PH值（1:10稀释在水中）",
+        "en-US": "pH value (diluted 1:10 in water)"
+      },
+      "normalized_values": {
+        "zh-CN": "6.0-8.0",
+        "en-US": "6.0-8.0"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB 6920-86",
+        "en-US": "GB 6920-86"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 5,
+          "source_column_count": 4,
+          "item": "PH值（1:10稀释在水中）",
+          "value": "6.0-8.0",
+          "unit": "",
+          "test_method": "GB 6920-86",
+          "source_location": "table[0].row[5]"
+        }
+      },
+      "canonical_field_ids": {}
+    },
+    {
+      "field_id": "performance.row.006",
+      "label_values": {
+        "zh-CN": "密度(25℃)"
+      },
+      "values": {
+        "zh-CN": "约1.06"
+      },
+      "unit_values": {
+        "zh-CN": "g/cm3"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 4472-2011"
+      },
+      "source_label_values": {
+        "zh-CN": "密度(25℃)"
+      },
+      "source_values": {
+        "zh-CN": "约1.06"
+      },
+      "source_unit_values": {
+        "zh-CN": "g/cm3"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 4472-2011"
+      },
+      "normalized_label_values": {
+        "zh-CN": "密度(25℃)",
+        "en-US": "Density (25°C)"
+      },
+      "normalized_values": {
+        "zh-CN": "约1.06",
+        "en-US": "Approx. 1.06"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "g/cm3",
+        "en-US": "g/cm³"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 4472-2011",
+        "en-US": "GB/T 4472-2011"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 6,
+          "source_column_count": 4,
+          "item": "密度(25℃)",
+          "value": "约1.06",
+          "unit": "g/cm3",
+          "test_method": "GB/T 4472-2011",
+          "source_location": "table[0].row[6]"
+        }
+      },
+      "canonical_field_ids": {}
+    }
+  ],
+  "performance_table_topology": {
+    "zh-CN": "4-col",
+    "en-US": "4-col"
+  },
+  "performance_extra_rows": [
+    {
+      "field_id": "performance.row.003",
+      "label_values": {
+        "zh-CN": "羟基含量（固体份）"
+      },
+      "values": {
+        "zh-CN": "1.8"
+      },
+      "unit_values": {
+        "zh-CN": "%"
+      },
+      "test_method_values": {
+        "zh-CN": "理论值"
+      },
+      "source_label_values": {
+        "zh-CN": "羟基含量（固体份）"
+      },
+      "source_values": {
+        "zh-CN": "1.8"
+      },
+      "source_unit_values": {
+        "zh-CN": "%"
+      },
+      "source_test_method_values": {
+        "zh-CN": "理论值"
+      },
+      "normalized_label_values": {
+        "zh-CN": "羟基含量（固体份）"
+      },
+      "normalized_values": {
+        "zh-CN": "1.8"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "%"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "理论值"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 3,
+          "source_column_count": 4,
+          "item": "羟基含量（固体份）",
+          "value": "1.8",
+          "unit": "%",
+          "test_method": "理论值",
+          "source_location": "table[0].row[3]"
+        }
+      }
+    },
+    {
+      "field_id": "performance.row.005",
+      "label_values": {
+        "zh-CN": "PH值（1:10稀释在水中）"
+      },
+      "values": {
+        "zh-CN": "6.0-8.0"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "source_label_values": {
+        "zh-CN": "PH值（1:10稀释在水中）"
+      },
+      "source_values": {
+        "zh-CN": "6.0-8.0"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "normalized_label_values": {
+        "zh-CN": "PH值（1:10稀释在水中）"
+      },
+      "normalized_values": {
+        "zh-CN": "6.0-8.0"
+      },
+      "normalized_unit_values": {
+        "zh-CN": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 5,
+          "source_column_count": 4,
+          "item": "PH值（1:10稀释在水中）",
+          "value": "6.0-8.0",
+          "unit": "",
+          "test_method": "GB 6920-86",
+          "source_location": "table[0].row[5]"
+        }
+      }
+    },
+    {
+      "field_id": "performance.row.006",
+      "label_values": {
+        "zh-CN": "密度(25℃)"
+      },
+      "values": {
+        "zh-CN": "约1.06"
+      },
+      "unit_values": {
+        "zh-CN": "g/cm3"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 4472-2011"
+      },
+      "source_label_values": {
+        "zh-CN": "密度(25℃)"
+      },
+      "source_values": {
+        "zh-CN": "约1.06"
+      },
+      "source_unit_values": {
+        "zh-CN": "g/cm3"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 4472-2011"
+      },
+      "normalized_label_values": {
+        "zh-CN": "密度(25℃)"
+      },
+      "normalized_values": {
+        "zh-CN": "约1.06"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "g/cm3"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 4472-2011"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 6,
+          "source_column_count": 4,
+          "item": "密度(25℃)",
+          "value": "约1.06",
+          "unit": "g/cm3",
+          "test_method": "GB/T 4472-2011",
+          "source_location": "table[0].row[6]"
+        }
+      }
+    }
+  ],
+  "decision_ledger": [
+    {
+      "field_id": "performance.row.001",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "外观"
+      },
+      "source_values": {
+        "zh-CN": "乳白至半透明液体"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[1]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.appearance"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.002",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "固体份含量"
+      },
+      "source_values": {
+        "zh-CN": "48±2"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[2]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.solid_content"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.003",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "羟基含量（固体份）"
+      },
+      "source_values": {
+        "zh-CN": "1.8"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[3]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.004",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "粘度(25℃)"
+      },
+      "source_values": {
+        "zh-CN": "＜3000"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[4]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.viscosity_25c"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.005",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "PH值（1:10稀释在水中）"
+      },
+      "source_values": {
+        "zh-CN": "6.0-8.0"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[5]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.006",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "密度(25℃)"
+      },
+      "source_values": {
+        "zh-CN": "约1.06"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[6]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.title",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "水性羟基聚氨酯分散体 HPU-7711A"
+      },
+      "normalized_values": {
+        "zh-CN": "水性羟基聚氨酯分散体 HPU-7711A"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.description",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "HPU-7711A是一款脂肪族聚碳酸酯型的水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂，用于水性双组份聚氨酯涂料。"
+      },
+      "normalized_values": {
+        "zh-CN": "HPU-7711A是一款脂肪族聚碳酸酯型的水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂，用于水性双组份聚氨酯涂料。"
+      },
+      "provenance": {
+        "zh-CN": [
+          12
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.supply_form",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "约48%分散于水中，用N,N-二甲基乙醇胺中和，比例约51:1。"
+      },
+      "normalized_values": {
+        "zh-CN": "约48%分散于水中，用N,N-二甲基乙醇胺中和，比例约51:1。"
+      },
+      "provenance": {
+        "zh-CN": [
+          16
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.features",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力，重涂性好；\n非常好的柔韧性，甚至在低温下仍可保持柔韧；\n环保无溶剂，不含有机锡。"
+      },
+      "normalized_values": {
+        "zh-CN": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力，重涂性好；\n非常好的柔韧性，甚至在低温下仍可保持柔韧；\n环保无溶剂，不含有机锡。"
+      },
+      "provenance": {
+        "zh-CN": [
+          24,
+          26,
+          28,
+          30,
+          32
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.application",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "主要应用于制备高柔韧性、高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆、水性风力发电叶片涂料等应用。"
+      },
+      "normalized_values": {
+        "zh-CN": "主要应用于制备高柔韧性、高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆、水性风力发电叶片涂料等应用。"
+      },
+      "provenance": {
+        "zh-CN": [
+          37
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.storage",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为3个月，而且储存过程中会随着中和剂DMEA的挥发，粘度会显著降低，特别是过了3个月保质期后，低粘度状态易造成储存变白和凝胶问题，可适量补加DMEA的10%的水溶液，使得粘度恢复，可延长保质期。"
+      },
+      "normalized_values": {
+        "zh-CN": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为3个月，而且储存过程中会随着中和剂DMEA的挥发，粘度会显著降低，特别是过了3个月保质期后，低粘度状态易造成储存变白和凝胶问题，可适量补加DMEA的10%的水溶液，使得粘度恢复，可延长保质期。"
+      },
+      "provenance": {
+        "zh-CN": [
+          43
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.appearance",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "乳白至半透明液体"
+      },
+      "normalized_values": {
+        "zh-CN": "乳白至半透明液体"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.solid_content",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "48±2"
+      },
+      "normalized_values": {
+        "zh-CN": "48±2"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.viscosity_25c",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "＜3000"
+      },
+      "normalized_values": {
+        "zh-CN": "＜3000"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    }
+  ],
+  "source_fidelity": {
+    "schema_version": "1.0.0",
+    "strict_language": "zh-CN",
+    "source_facts_sha256": {
+      "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_1_2_audit\\HPU-7711A\\audit\\HPU-7711A tds_CN 冠志_zh-CN.json": "4547340a97cb48de0c85694394e7630ea71cf03d158977fdd89d78f2ae676231"
+    },
+    "field_sha256": {
+      "product.title": {
+        "zh-CN": "87b4fb9a1ef2cc9a243b0eba25a1b2e674ed4f9b60a2641907c0d1f106908b61"
+      },
+      "product.description": {
+        "zh-CN": "a7e0dafdfdb6ea3cffa140b2be04aa1acf94c87c7345b2db0a41b7f164895aff"
+      },
+      "product.supply_form": {
+        "zh-CN": "655597596795fbfc87829c6b0b5b84b5b2478a3f575befb746c532a6fc0b1bc8"
+      },
+      "product.features": {
+        "zh-CN": "22bec5f2442d79801c6e70ad1d569052786efd50deb71eb00020c0f0fa12be38"
+      },
+      "product.application": {
+        "zh-CN": "4f624da91bb19ed5cb3f0a689672f0de1c2b13ed688d919c1fe6b3e48f248c9c"
+      },
+      "product.storage": {
+        "zh-CN": "9bf2c8189c0d1b2e658021464e71b67c8ad689d5a36a18097dcc1454cc9573ca"
+      },
+      "performance.appearance": {
+        "zh-CN": "94edb3b51dcc85d08345330c929db1421545a147520e181ffc6cd36c187e23b7"
+      },
+      "performance.solid_content": {
+        "zh-CN": "ae941366fea363d75e2c30cd649ba810d1ae8bdb1cefd065e53722f9a42dccac"
+      },
+      "performance.viscosity_25c": {
+        "zh-CN": "146b766e97aa9d3d3e0193d91629ff93b198421046fe4de720e3ccedd07720f5"
+      }
+    },
+    "performance_row_sha256": {
+      "performance.row.001": {
+        "zh-CN": {
+          "label": "86a63f23a076b11ec0243cce0399ae90d8f0b36f2941d4dad7b08c0133a04d24",
+          "value": "94edb3b51dcc85d08345330c929db1421545a147520e181ffc6cd36c187e23b7",
+          "unit": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "test_method": "9342205dd8453cebd74faf06b99d0e0a85139664142d481559f8fa5362f8ed39"
+        }
+      },
+      "performance.row.002": {
+        "zh-CN": {
+          "label": "2e936d35e566ef45a04a6ab70380a349233cccc7c91c2ee783faf6bae3c986eb",
+          "value": "ae941366fea363d75e2c30cd649ba810d1ae8bdb1cefd065e53722f9a42dccac",
+          "unit": "bbf3f11cb5b43e700273a78d12de55e4a7eab741ed2abf13787a4d2dc832b8ec",
+          "test_method": "5cb6094e85a7a8c7fb5698d2875ef0ae67bf79c62446faf87c64424e8a9c92f9"
+        }
+      },
+      "performance.row.003": {
+        "zh-CN": {
+          "label": "8c5effae2c6f6e3361f32fde70c05786695be8dc4f4c5a4d8f28ee8ba84cda49",
+          "value": "a97b042d7bd59d92a46e8ab17f7dff7326067c74b938e6f6daabf1768932330d",
+          "unit": "bbf3f11cb5b43e700273a78d12de55e4a7eab741ed2abf13787a4d2dc832b8ec",
+          "test_method": "2b8903d5e61a191604f8ea9746234d16866d3ae8801cbd4d55e9a7235b177b96"
+        }
+      },
+      "performance.row.004": {
+        "zh-CN": {
+          "label": "a460172ef67736982b1d6665471a95a40de62371cd2db89cc58c3ca88cb9fb9d",
+          "value": "146b766e97aa9d3d3e0193d91629ff93b198421046fe4de720e3ccedd07720f5",
+          "unit": "c3868a8450c8d4eacea3cef9478612364bf5b6e88d2611cbabc62b2a2d554bda",
+          "test_method": "a0bdc54585c70e3e3667cfc132e9e3aad7baf1fe4a8483d3906c7bc4effa98f0"
+        }
+      },
+      "performance.row.005": {
+        "zh-CN": {
+          "label": "d0d4e7f1de729799cecf4244dad2b7855505d7504d9a1a678103b8e668306383",
+          "value": "18269d88417d4b14336f9d6250fb7926d31e19b9e89d906f73330a4ecf2a0c0e",
+          "unit": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "test_method": "00bd77205364bbb2f88274a8c7881a19856d4f251494a5b166c91a57945c8c32"
+        }
+      },
+      "performance.row.006": {
+        "zh-CN": {
+          "label": "85f19a2795e66e1980af0b26bae0ea64d445c3e899e13fdb48efc118a370a390",
+          "value": "5941ca11a693675b56ad5faa04629af580ba615b5dcbb07dfd1c68da47b5b9d1",
+          "unit": "66f78fcbd50ac2d347fc58ea1ef3964450a0cc034d0000719c4f55de5a43400f",
+          "test_method": "759ac6ec6686a6997395fa490f47ba163cf3004abb14f0e813a2b45320652eaf"
+        }
+      }
+    }
+  },
+  "blockers": [],
+  "status": "ready",
+  "allowed_source_tokens": [
+    "58±2",
+    "≈ 20",
+    ">11",
+    "≈20",
+    "≈450",
+    "<1000",
+    "≤3000",
+    "约50",
+    "7.5-8.5",
+    "40±2",
+    "<2",
+    "25",
+    "<500",
+    "≈ 450",
+    "150℃30min",
+    "1.0-1.1",
+    "32±2",
+    "500-600",
+    "150℃ 30min",
+    "1.0",
+    "<100",
+    "50±2",
+    "35±2",
+    "900-1100",
+    "8-10",
+    "约 1.0",
+    "75:25",
+    "<400",
+    "25%",
+    "7-9",
+    "1000-6000",
+    "1.06",
+    "1000-1200",
+    "<2000",
+    "DMAC（11.7%）",
+    "7.0-9.5",
+    "6.0-8.0",
+    "75;25",
+    "200-5000",
+    "8.0-9.0",
+    "约1.06",
+    "53±2",
+    "1% (NEP)",
+    "2000-8000",
+    "≈10",
+    "4-6",
+    "40-90",
+    "50 ±2",
+    "33±2",
+    "≈ 10",
+    "55±2.5",
+    "-10",
+    ">52",
+    "hpu-7711a",
+    "6-9",
+    "约 1.06",
+    "<200",
+    "<300",
+    "约 1.09",
+    "≈12",
+    "6000-20000",
+    "HPU-7711A",
+    "丙酮",
+    "75±2",
+    "70",
+    "约1.0",
+    "41±2",
+    ">900",
+    "667",
+    "1.09"
+  ]
+}

@@ -25,6 +25,12 @@ description: "Context2 通用内容分类策略与治理执行 Skill（零领域
    - 当同一对象存在多语言或多版本源稿且内容完整度不对称时，锁定唯一**主事实源**构建 `Context2` 结构树，其余版本由该结构树同构投影并做句数 `1:1` 核销，避免残缺源稿污染结构。
 5. **冷启动自解释与零静默透传原则**
    - 即使在 **用户配置库与领域包全空（`COLD_START`）** 的环境下，通用层仍须输出清洗后的结构骨架与 **《人机协同治理清单（Action Ledger）》**，将待译缺口、空值删留抉择与事实冲突显式暴露给操作者消解，绝不静默透传未处理内容。
+6. **主动查询 L1 用户策略与标签映射库原则（Context 2 治理必查）**
+   - 在执行 Context 2 治理时，Agent **必须**先通过 `GET /api/msds/user-governance-context`（或 `GET /api/msds/user-policies`、`GET /api/msds/user-label-mappings` / `resolveUserGovernanceContext`）查看 `user_config.db` 中已沉淀的用户策略（如 `outlineAlignment`、`punctuationPolicy`、`typoCorrections`）与**标签映射库（`user_label_mappings`）**；
+   - 当遇到源文件内容不标准（如非标分隔符/别名标签）或父级分组缺失时，优先通过写入或消费 L1 `user_label_mappings`（含 `targetLabel` 与 `parentGroup`）补齐，严禁在 L2 通用层硬编码特判。
+7. **Context 2 禁止脚本流水线代庖铁律（Agent 唯一主责）**
+   - **严禁在流程中用脚本流水线自动拍板 Context 2 分类与父子归属**；Stage A 仅负责无损提取 `Context 1`、拓扑参数与 L1 数据库上下文；
+   - **必须由 Agent 亲自依据本 Skill 完成 Context 2 分类、跨节归位、父子层级校验与非标标签治理后，将确认后的 `classification` JSON（`reviewedByAgent: true`）回传给 Stage B 流水线执行渲染**。
 
 ---
 

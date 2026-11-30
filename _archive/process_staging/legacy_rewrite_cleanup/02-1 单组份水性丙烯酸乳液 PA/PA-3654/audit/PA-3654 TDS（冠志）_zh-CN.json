@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0.0",
+  "source_docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\源文件材料\\2-1 单组份水性丙烯酸乳液 PA\\PA-3654\\PA-3654 TDS（冠志）.docx",
+  "source_docx_sha256": "9c72f97be3d5c05b4a5c40d77aec77acac5f6a236f3d0c37d9400b334b12b7e9",
+  "language": "zh-CN",
+  "title": {
+    "paragraph_index": 0,
+    "text": "PA-3654 技术说明书 (TDS)"
+  },
+  "sections": {
+    "product.description": {
+      "text": "PA-3654是一款水性环保型丙烯酸乳液，其具备较较低的成膜温度，酒精稀释稳定，可用于凹版水性油墨的印刷尤其适用于耐干摩擦的场景。",
+      "locations": [
+        3
+      ]
+    },
+    "product.features": {
+      "text": "树脂乳液具备极佳的酒精稀释性，1比1重量比酒精开稀不会发白。\n树脂乳液具备极佳的颜料包裹性，色墨涂层具备极佳的抗干摩擦能力。\n树脂乳液具备极佳的复溶性，适合凹版印刷。",
+      "locations": [
+        6,
+        7,
+        8
+      ]
+    },
+    "product.application": {
+      "text": "推荐搭配不成膜硬乳液如我司的PA-3653丙烯酸乳液，调配出符合要求的印刷油墨。",
+      "locations": [
+        10
+      ]
+    },
+    "product.storage": {
+      "text": "50KG或120KG/蓝色塑料桶或吨桶；\n存放于密闭塑料容器内，防高温，5-45℃避光阴凉处；\n保质期6个月。",
+      "locations": [
+        12,
+        13,
+        14
+      ]
+    }
+  },
+  "performance_rows": [
+    {
+      "table_index": 0,
+      "row_index": 1,
+      "source_column_count": 4,
+      "item": "外观",
+      "value": "微黄半透明液体",
+      "unit": "",
+      "test_method": "目测",
+      "source_location": "table[0].row[1]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 2,
+      "source_column_count": 4,
+      "item": "固体份含量",
+      "value": "40±2",
+      "unit": "%",
+      "test_method": "150℃ 30min，鼓风烘箱",
+      "source_location": "table[0].row[2]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 3,
+      "source_column_count": 4,
+      "item": "粘度(25℃)",
+      "value": "＜1000",
+      "unit": "mPa·S",
+      "test_method": "GB/T13217.4-2020",
+      "source_location": "table[0].row[3]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 4,
+      "source_column_count": 4,
+      "item": "涂4#杯粘度",
+      "value": "10-60",
+      "unit": "秒",
+      "test_method": "GB/T13217.4-2020",
+      "source_location": "table[0].row[4]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 5,
+      "source_column_count": 4,
+      "item": "PH值",
+      "value": "7.0-9.0",
+      "unit": "",
+      "test_method": "GB/T 6920-1986",
+      "source_location": "table[0].row[5]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 6,
+      "source_column_count": 4,
+      "item": "离子性",
+      "value": "阴离子",
+      "unit": "",
+      "test_method": "",
+      "source_location": "table[0].row[6]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 7,
+      "source_column_count": 4,
+      "item": "MFFT",
+      "value": "约-5",
+      "unit": "℃",
+      "test_method": "GB/T 9267-1988",
+      "source_location": "table[0].row[7]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 8,
+      "source_column_count": 4,
+      "item": "中和剂",
+      "value": "氨水",
+      "unit": "",
+      "test_method": "",
+      "source_location": "table[0].row[8]"
+    }
+  ]
+}

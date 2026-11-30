@@ -76,7 +76,6 @@ const PURE_MODULES = [
   'context-universal-governor.js',
   'context-governor.js',
   'production-orchestrator.js',
-  'staged-mechanical-audit.js',
   'universal-mechanical-audit.js',
   'user-config-db.js'
 ];
@@ -177,6 +176,42 @@ if (fs.existsSync(WEB_ROOT_DIR)) {
       );
     }
   }
+}
+
+const PURIFIED_L2_CORE = [
+  'ooxml-io.js',
+  'template-topology-recognizer.js',
+  'topology-classification-schema.js',
+  'topology-plugin-slot.js',
+  'topology-matcher.js',
+  'context-universal-governor.js',
+  'universal-editor-primitives.js',
+  'render-utils.js',
+  'annotation-engine.js',
+  'sentence-translator.js',
+  'universal-mechanical-audit.js'
+];
+for (const l2File of PURIFIED_L2_CORE) {
+  scanLines(path.join(SRC_DIR, l2File), [
+    {
+      id: 'LINT-L2-NO-SECTION-HARDCODE',
+      pattern: /(?:sectionNumber|record\?\.sectionNumber|\bs)\s*===\s*\d+\b/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码具体章节号特判 (sectionNumber === N)！`,
+      remediation: '改为消费拓扑角色 (role / gridType / EffectiveTopology) 或由 L1 用户数据层注入。'
+    },
+    {
+      id: 'LINT-L2-NO-BRAND-HARDCODE',
+      pattern: /冠志|国彩|Guanzhi|Guocai/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁出现具体企业/品牌字面量！`,
+      remediation: '改为从 L1 user_config.db 或调用参数注入。'
+    },
+    ...(l2File !== 'ooxml-io.js' ? [{
+      id: 'LINT-L2-NO-LEGACY-DOCX-ENGINE-IMPORT',
+      pattern: /from\s+['"]\.\/docx-engine\.js['"]/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁直接导入旧版混杂文件 docx-engine.js！`,
+      remediation: '请改为从纯净通道 ./ooxml-io.js 导入。'
+    }] : [])
+  ]);
 }
 
 console.log(`扫描完成。发现违规项: ${violations.length} 项\n`);

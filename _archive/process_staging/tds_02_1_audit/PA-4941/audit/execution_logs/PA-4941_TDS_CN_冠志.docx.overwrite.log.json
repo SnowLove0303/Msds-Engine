@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "status": "completed",
+  "variant_id": "TDS_CN_冠志模板",
+  "output": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_1_audit\\PA-4941\\WORD\\PA-4941_TDS_CN_冠志.docx",
+  "started_at": "2026-11-26T06:48:59.013883+00:00",
+  "events": [
+    {
+      "at": "2026-11-26T06:48:59.014882+00:00",
+      "event": "overwrite_started"
+    },
+    {
+      "at": "2026-11-26T06:48:59.021459+00:00",
+      "event": "mapping_loaded",
+      "language": "zh-CN",
+      "field_count": 11,
+      "slot_count": 11
+    },
+    {
+      "at": "2026-11-26T06:48:59.026668+00:00",
+      "event": "template_opened",
+      "paragraph_count": 31,
+      "table_count": 1
+    },
+    {
+      "at": "2026-11-26T06:48:59.029667+00:00",
+      "event": "semantic_fields_written",
+      "field_ids": [
+        "performance.appearance",
+        "performance.eew",
+        "performance.ph_25c",
+        "performance.solid_content",
+        "performance.viscosity_25c",
+        "product.application",
+        "product.description",
+        "product.features",
+        "product.storage",
+        "product.supply_form",
+        "product.title"
+      ]
+    },
+    {
+      "at": "2026-11-26T06:48:59.030667+00:00",
+      "event": "sections_hidden",
+      "removed": [
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "at": "2026-11-26T06:48:59.031178+00:00",
+      "event": "feature_list_extended",
+      "added": 3,
+      "cloned_from": 21
+    },
+    {
+      "at": "2026-11-26T06:48:59.038270+00:00",
+      "event": "performance_rows_written",
+      "row_count": 6,
+      "source_led": true,
+      "topology": "4-col"
+    },
+    {
+      "at": "2026-11-26T06:48:59.040776+00:00",
+      "event": "body_blank_paragraphs_trimmed",
+      "count": 9
+    },
+    {
+      "at": "2026-11-26T06:48:59.042781+00:00",
+      "event": "english_vertical_budget_applied",
+      "total_items": 8,
+      "level": 1,
+      "line_spacing_preserved": true,
+      "item_after_twips": 40
+    },
+    {
+      "at": "2026-11-26T06:48:59.043780+00:00",
+      "event": "sections_finalized",
+      "hidden_paragraph_count": 3,
+      "english_headings": false
+    },
+    {
+      "at": "2026-11-26T06:48:59.058958+00:00",
+      "event": "docx_written",
+      "output_bytes": 22823
+    },
+    {
+      "at": "2026-11-26T06:48:59.083625+00:00",
+      "event": "leak_scan_passed"
+    }
+  ],
+  "finished_at": "2026-11-26T06:48:59.083625+00:00",
+  "output_sha256": "6b4047ff5c0854808603c4c38084a1e3cbfde8cce417f2a7e31ae3bc03d74953"
+}

@@ -1,0 +1,17 @@
+{
+  "ok": true,
+  "stage": "all",
+  "summary": {
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  "stagesExecuted": [
+    "PHASE_1",
+    "PHASE_2_3",
+    "PHASE_5_DOCX",
+    "PHASE_6_PDF"
+  ],
+  "findings": []
+}

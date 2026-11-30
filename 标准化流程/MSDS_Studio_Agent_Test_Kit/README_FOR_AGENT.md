@@ -10,7 +10,8 @@
 1. **核心引擎只读**：工作流执行期间，生产 Agent 严禁擅自修改 `web/src/*`、`web/scripts/*` 或绕开 [`run_standard_production.mjs`](./run_standard_production.mjs) 私写临时脚本。若遇底座通用缺陷或未知规则，必须停机并向主协调上报。
 2. **两段式人工/Agent 确认门禁**：所有正式产出必须通过 `run_standard_production.mjs`（底层调度 `web/src/production-orchestrator.js`）：
    - **Stage 0 需求门禁**：必须先拉取 `GET /api/msds/presets`（或 `user_config.db`）并明确确认 `--presets`、`--formats`、`--languages`、`--namingPatternId`（或 `--outputNamePattern`），**严禁默认锁死 8 格式或特定企业**；
-   - **Stage 3 Context2 门禁**：执行 `Context 1 -> Context 2` 分类、拆包与治理时，**必须先读取并严格遵循 [`context2-content-classification/SKILL.md`](../../.agents/skills/context2-content-classification/SKILL.md)**，通过 `--prepareOnly` 导出 `*_context2_review.md` 与 `Action Ledger` 完成消解后，再以 `--approveContext2` 放行写盘。
+   - **Stage 2 Context1 门禁**：机器识别模块（`recognition-engine.js`）负责 100% 提取源文档内容及原始加粗（run 级）、序号、缩进与表格排版参数，产出 `<DOC_ID>_context1_universal.json`；**Agent 必须依据该 JSON 产出高保真 `<DOC_ID>_context1.md`**（保留原始加粗、序号与排版），并调用 `--verifyContext1` 回传给机械确认门禁（`verifyContext1Markdown`）校验 100% 完整后方可进入下游。
+   - **Stage 3 Context2 门禁**：执行 `Context 1 -> Context 2` 分类、拆包与治理时，**必须先读取并严格遵循 [`context2-content-classification/SKILL.md`](../../.agents/skills/context2-content-classification/SKILL.md)**，并主动查询 `user_config.db`（通过 `GET /api/msds/user-governance-context`）获取用户测量与映射库。机械预处理结果（`isMechanicalPreprocessingOnly: true`）**严禁直接流入编辑器**；Agent 必须逐项确认并修改，回传 **`<DOC_ID>_context2.md` + 确认参数** 或 **正式 `<DOC_ID>_context2_classification.json`**（每条均需 `confirmedByAgent: true`），经 `--verifyContext2` 校验通过后再以 `--approveContext2` 放行写盘。
 
 ---
 
@@ -20,7 +21,7 @@
 | :--- | :--- |
 | `../../.agents/skills/context2-content-classification/SKILL.md` | **[强制] Context2 通用内容分类策略与治理 Skill**（处理 `Context 1 -> Context 2` 时必须先读取并执行） |
 | `run_standard_production.mjs` | **唯一法定受控 Runner**（支持 `--prepareOnly` / `--approveContext2` / `--presets` / `--formats` / `--languages` / `--namingPatternId` / `--outputNamePattern`） |
-| `../../web/data/user_config.db` | **专用 SQLite 用户配置库**（统一托管 `user_templates`、`user_presets`、`user_naming_patterns`、`user_translation_memory`、`user_field_mappings`、`user_governance_policies`） |
+| `../../web/data/user_config.db` | **专用 SQLite 用户配置库**（统一托管 `user_templates`、`user_presets`、`user_naming_patterns`、`user_translation_memory`、`user_field_mappings`、`user_label_mappings`、`user_governance_policies`；Agent 在 Context2 阶段可通过 `/api/msds/user-governance-context` 查询） |
 | `../../web/src/packs/` | **可选可插拔领域数据包目录**（未挂载或用户库为空时，系统仍支持 `COLD_START` 零配置冷启动） |
 
 ---
@@ -52,9 +53,21 @@ node run_standard_production.mjs `
   --confirmRequirements `
   --prepareOnly
 
-# 2. Agent 遵循 context2-content-classification Skill 消解 Action Ledger，并对全部段落（含映射库草稿与待译项）执行防漏翻/多翻/错翻逐句审校，完成后将 translations JSON 中 __review_meta__.allSegmentsReviewed 置为 true
+# 2. Agent 读取 <DOC_ID>_context1_universal.json，产出高保真 <DOC_ID>_context1.md（保留加粗/序号/排版），并回传机械确认：
+node run_standard_production.mjs `
+  --source="<SOURCE_DOCX_PATH>" `
+  --model="<DOC_ID>" `
+  --targetDir="./output/<DOC_ID>" `
+  --verifyContext1
 
-# 3. 阶段 B：批准 Context2，执行五步编辑器流水线、按需格式导出与分阶段审计
+# 3. Agent 逐项确认/修改 Context 2（严禁机械预处理直接流入编辑器），回传 Context2.md + 确认参数 或 正式 Context2 JSON，并运行机械确认：
+node run_standard_production.mjs `
+  --source="<SOURCE_DOCX_PATH>" `
+  --model="<DOC_ID>" `
+  --targetDir="./output/<DOC_ID>" `
+  --verifyContext2
+
+# 4. 阶段 B：批准 Context2（同时强制校验 Context1.md 与 Context2 逐项确认正式结果），执行五步编辑器流水线、按需格式导出与分阶段审计
 node run_standard_production.mjs `
   --source="<SOURCE_DOCX_PATH>" `
   --model="<DOC_ID>" `

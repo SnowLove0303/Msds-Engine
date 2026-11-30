@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0.0",
+  "source_docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_1_2_audit\\HPU-7660\\source-convert\\HPU-7660 tds_CN 冠志.docx",
+  "source_docx_sha256": "22a9eda5c227b783fb5d6f9b0bf2aadcd51e6aa0b52bf4b6f723d0c8cc1d5a36",
+  "language": "zh-CN",
+  "title": {
+    "paragraph_index": 8,
+    "text": "水性羟基聚氨酯分散体 HPU-7660"
+  },
+  "sections": {
+    "product.description": {
+      "text": "HPU-7660是一款脂肪族水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂用于水性双组份聚氨酯涂料。",
+      "locations": [
+        12
+      ]
+    },
+    "product.supply_form": {
+      "text": "约37%分散于水中，用N,N-二甲基乙醇胺中和，比例约61:2。",
+      "locations": [
+        16
+      ]
+    },
+    "product.features": {
+      "text": "高反应活性，非常快的硬度建立速度以及非常高的最终硬度；\n高光泽高丰满度，特别是20°光泽显著高于普通的水性羟基丙烯酸树脂；\n耐水、耐化学品性能好；\n环保无溶剂，低气味。",
+      "locations": [
+        24,
+        26,
+        28,
+        30
+      ]
+    },
+    "product.application": {
+      "text": "推荐与水性羟基丙烯酸树脂拼用，加入树脂总量10-50%的HPU-7660，可以显著提高羟基丙烯酸树脂的干燥速度、最终硬度、光泽、抗粘连等性能。",
+      "locations": [
+        35
+      ]
+    },
+    "product.storage": {
+      "text": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。",
+      "locations": [
+        41
+      ]
+    }
+  },
+  "performance_rows": [
+    {
+      "table_index": 0,
+      "row_index": 1,
+      "source_column_count": 4,
+      "item": "外观",
+      "value": "透明至半透明液体",
+      "unit": "",
+      "test_method": "目测",
+      "source_location": "table[0].row[1]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 2,
+      "source_column_count": 4,
+      "item": "固体份含量",
+      "value": "37±2",
+      "unit": "%",
+      "test_method": "150℃ 30min，鼓风烘箱",
+      "source_location": "table[0].row[2]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 3,
+      "source_column_count": 4,
+      "item": "羟基含量（固体份）",
+      "value": "4.0",
+      "unit": "%",
+      "test_method": "理论值",
+      "source_location": "table[0].row[3]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 4,
+      "source_column_count": 4,
+      "item": "粘度(25℃)",
+      "value": "＜1000",
+      "unit": "mPa·S",
+      "test_method": "GB/T 2794-2022",
+      "source_location": "table[0].row[4]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 5,
+      "source_column_count": 4,
+      "item": "PH值（1:10稀释在水中）",
+      "value": "7-9",
+      "unit": "",
+      "test_method": "GB 6920-86",
+      "source_location": "table[0].row[5]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 6,
+      "source_column_count": 4,
+      "item": "密度(25℃)",
+      "value": "约1.06",
+      "unit": "g/cm3",
+      "test_method": "GB/T 4472-2011",
+      "source_location": "table[0].row[6]"
+    }
+  ]
+}

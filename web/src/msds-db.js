@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { DatabaseSync } from 'node:sqlite';
+import * as nodeUrl from 'node:url';
+import * as nodeSqlite from 'node:sqlite';
 import { SYSTEM_DEFAULT_PRESETS } from './docx-engine.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __filename = typeof nodeUrl.fileURLToPath === 'function' ? nodeUrl.fileURLToPath(import.meta.url) : '';
+const __dirname = typeof path.dirname === 'function' && __filename ? path.dirname(__filename) : '';
+const DatabaseSync = nodeSqlite.DatabaseSync;
 
 const DATA_DIR = path.resolve(__dirname, '../data');
 const DOCS_DIR = path.resolve(DATA_DIR, 'docs');

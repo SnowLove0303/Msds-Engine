@@ -137,39 +137,65 @@ Web 客户端与无头 Agent 服务统一遵循标准 REST 协议与 JSON 数据
    - 决策: 在流水线中确立 `preserveOriginalFileBackup` 安全铁律，构建单次执行派生 4 DOCX + 4 PDF 的标准交付流水线。
    - 理由: 杜绝历史操作中原地覆盖母本的不可逆风险，实现企业级标准交付物一键闭环。
 
-## MSDS Overwrite & Typography Invariants (中英文覆写与排版法定不变量)
+## 特定业务情境基线归档说明 (L1 Domain Pack / Profile 实例，非 L2 通用约束)
 
-系统严格遵照根目录《MSDS 中英文覆写排版与数据装配全景统一工业级规范 (v5.0.0)》执行，确立以下不可被后续任何变更篡改的法定不变量：
+> **通用性纠偏声明**：下述 `16 章节`、`Section 2/3/9/11/13`、`冠志/国彩`、`420/565 dxa` 等条目均为特定企业（MSDS 16 节场景）的历史业务契约实例，**仅属于 L1 `user_config.db` / `profiles/` / 可插拔领域包（Domain Pack）的范畴，严禁作为 L2 通用引擎层或通用拓扑层的硬性假设**。通用层只认“$N$ 个动态章节/表格”与“动态提取的 `EffectiveTopology`”。
 
 1. **唯一真理源（SOT）双通道统一公理**：Web 工作台编辑器交互导出与 Headless Agent API 自动化流水线，在字段映射、排版几何、模板剪枝与断言门禁上保持 100% 相同表现；
-2. **值格 100% 纯左对齐与自然词距公理 (Flush Left Mandate)**：全篇所有章节表格的值格（Col 1+ 数据列）强制应用 `w:jc val="left"`，彻底消除 Word 两端对齐/分散对齐导致的词距与字距异常拉大；缩进彻底清零；
-3. **第一列“文字对文字”垂线对齐公理**：
-   - 常规章节统一采用 `420 dxa` 悬挂缩进；
-   - Section 11（含 5 字符的 `11.10`，宽度约 452 dxa）专属放宽至 `565 dxa` 悬挂缩进（底模原生规范），彻底杜绝制表符溢出跳步弹飞；
-   - 无序号标签（如 `Chemical category:` / `GHS Pictograms:`）强制右缩进（`420|565 dxa`）对齐文字首字母；
-   - Section 8 `Recommendation:` 参照中文版规范取消缩进，顶格纯左对齐加粗；
-4. **重点章节结构拓扑公理**：
-   - Section 2：非危 4 行 / 危化 8 行动态切换；规整双列行免复合解耦，核心分类事实防误删保护；2.5 防范说明剔除重复总标题、取消大类间空行、小标题加粗、P 规程常规体；
-   - Section 3：具体化学成分名称绝对严禁加粗，严禁追加多余冒号；
-   - Section 9：所有数值与未测状态彻底废除居中，全部强制左对齐；
-   - Section 11：15 行标准拓扑；11.7 生殖毒性跨列合并保护（`gridSpan="3"`, `w="6262"`）；
-   - Section 13：严格重构为 4 行结构（2 行独立单列通栏说明行 + Disposal methods 双居中加粗 + 处置正文纯左对齐）；
-5. **页脚法定规范**：Cell 0 公司全称型号强制绝对左对齐，Cell 1 `Revision Date:` 首字母大写强制绝对右对齐且同步当前最新时间；
-6. **全流程 8 大自动化质量断言门禁 (Gate 1 ~ 8)**：所有发布前必须通过自动化断言（包含 Gate 8 值格常规体与字体纯净度断言，数值严禁加粗、中文严禁 Calibri 污染），任何一项失败立即抛出异常熔断。
+2. **值格纯左对齐与自然词距公理**：表格值格默认遵循 `EffectiveTopology` 指定的对齐方向（通常为 `left`），避免分散对齐导致的词距异常；
+3. **标签首字对齐公理**：带序号标签与同级无序号子标签的首字垂直对齐位置，由 `EffectiveTopology` 动态提取的 `tierA`（`>= 240 dxa`）与 `indentStepDxa` 决定，不写死特定章节号或固定 dxa 数值；
+4. **特定行业章节拓扑**：Section 2/3/9/11/13 等特定章节结构仅作为 L1 `Domain Pack` 与具体 `Template Profile` 的配置数据存在，L2 引擎不得硬编码章节数（如 `16`）或特定节号分支。
 
 ---
 
-## Ps-openspec 全体系 8 大功能模块权责拓扑 (8-Pillar Module Ownership)
+## Ps-openspec 全体系功能模块权责拓扑 (V2.0 Graph Module Ownership)
 
-为使人机协同维护时能够按图索骥、杜绝跨层打补丁，系统确立以下 8 大功能模块的唯一主责边界：
+为使人机协同维护时能够按图索骥、彻底杜绝“把执行策略写进拓扑层”或“把业务硬编码写进通用引擎层”的越权污染，系统确立以下 **V2.0 Graph 权责拓扑**：
 
-| 层级 / 支柱 | 核心文件 / 资产 | 唯一主责范围 | 禁止越权行为 |
+```mermaid
+flowchart TD
+    L1["【用户策略显式层 (L1)】<br>user_config.db / user-config-db.js<br>user_governance_policies · user_label_mappings · user_presets · TM"]
+    TR["【拓扑识别层】<br>template-topology-recognizer.js<br>只读提取 RawTemplateTopology + 过滤<240dxa噪声"]
+    TC["【拓扑构建层】<br>topology-classification-schema.js<br>buildEffectiveTopology(RawTopology, L1Policy) -> EffectiveTopology<br>统一角色对象 TopologyRoleParam"]
+    C1["【源事实感知层 (Context 1)】<br>recognition-engine.js + msds-source-semantic-adapter.js"]
+    C2["【Context 2 Agent 唯一治理层】<br>Agent + context2-content-classification Skill<br>(禁止脚本自动拍板，仅可辅助结构检测)"]
+    UE["【纯净原语执行层 (V2.0 手脚)】<br>universal-editor-primitives.js (renderUniversalFullWidthRow)<br>template-editor.js · editor-writer.js · topology-matcher.js"]
+    LEG["【遗留冻结层】<br>docx-engine.js (仅保留底层DOM/读写，禁止堆砌新排版规则)"]
+    AUD["【L3 审计对账层】<br>universal-mechanical-audit.js (对照 EffectiveTopology)<br>lint_code_invariants.mjs + OrthoAudit"]
+
+    TR -->|"RawTemplateTopology"| TC
+    L1 -->|"显式排版/标点/标签策略"| TC
+    C1 -->|"无损 Context 1"| C2
+    L1 -->|"查询策略与标签映射"| C2
+    TC -->|"EffectiveTopology"| C2
+    C2 -->|"Agent 批准的 classification + translations"| UE
+    TC -->|"EffectiveTopology"| UE
+    UE -->|"调用底层DOM"| LEG
+    UE -->|"产出 DOCX/PDF"| AUD
+    TC -->|"EffectiveTopology"| AUD
+```
+
+### 模块权责明细与防越权边界
+
+| 层级 / 模块域 | 核心文件 / 资产 | 唯一主责范围 | 严禁越权行为（防硬编码红线） |
 | :--- | :--- | :--- | :--- |
-| **1. 识别模块** | `web/src/recognition-engine.js` | 物理读取源 DOCX 16 章节原始表格、段落与文本（`Context 1`），忠实留存事实指纹 | 禁止在识别阶段捏造/改写或丢弃源文行 |
-| **2. 内容处理规范层** | `web/src/context-governor.js`, `bilingual-mapping-set.js`, `cas-validator.js` | 角色归类（`SECTION_HEADER` / `SEQ_LABEL` / `SUB_LABEL` / `EXPLANATION` / `OEL_ROW`）、多行打包拆行、S5 续行归并、S8 扁平 OEL 解析、逐句英译与数字守恒校验（`Context 2`） | 禁止跨节捏造外部理化/毒理端点 |
-| **3. 拓扑匹配引擎** | `web/src/topology-matcher.js`（含 `@ANTIGRAVITY_INVARIANT_LOCK`）, `smart-matching.js` | 将 `Context 2` 条目与母版拓扑对齐（语义锚点优先、禁止仅凭序号盲目覆写）、编译原子操作（先规范克隆再 `pruneSafely`）、透传角色样式标志 | 禁止在匹配层篡改化学事实或翻译文本 |
-| **4. 底层原语与编辑器** | `web/src/docx-engine.js`, `universal-editor-primitives.js`, `template-editor.js`, `template-topology-recognizer.js` | OOXML 节点读写、`writeCellValue`（`vAlign="center"` 与过高 `trHeight` 清理）、`renderFullWidthRow`（S2 5 级树状层级）、`bindEntityPresetToDocument`（主体绑定与当天修订日期注入）、`applyTopologyTypographyLock`（**角色驱动单一排版真源**统一投影） | 禁止各调用方绕过原语直写冲突字体/字阶/缩进 |
-| **5. 机械审计门禁** | `web/src/staged-mechanical-audit.js`, `web/scripts/run_staged_mechanical_audit.mjs`, `web/scripts/check_pdf_golden_anchor_alignment.py` | `PHASE_1` ~ `PHASE_6_PDF` 纯确定性硬门禁（零中文残留、数字守恒、双语对称、`P5_TAB_PURITY`、`P5_KV_LABEL_NON_EMPTY`、`P5_LABEL_INDENT_ALIGN`、`P5_KV_VALIGN_CENTER`、PDF `80.28pt/87.28pt` 物理坐标） | 禁止在审计脚本中写死特定型号或特判跳过 |
-| **6. 静态架构 Lint** | `web/scripts/lint_code_invariants.mjs`, `web/scripts/lint_audit_false_positives.mjs` | 源码反过拟合 10 大硬阻断检查、反假报错白名单自检、`@ANTIGRAVITY_INVARIANT_LOCK` 成对完整性校验（`LINT-LOCK-01`） | 禁止以禁用规则或屏蔽报错方式绕过 `npm run lint` |
-| **7. 全局与局部规范** | `AGENTS.md`, `PROJECT_CONSTITUTION.md`, `MAINTENANCE_GUIDE.md`, `openspec/specs/` | 定义最高法定不变量、双清单门禁、排障路由决策树、防复发下沉与 `@FIX_TAG` 标识契约 | 禁止先改代码后补规格或私自否定既有合法逻辑 |
-| **8. Agent 执行层** | `标准化流程/MSDS_Studio_Agent_Test_Kit/run_standard_production.mjs`, `web/scripts/generate_agent_audit_brief.mjs`, `msds-studio` Skill | 编排标准 7 阶段产出、落盘 `Context 1/2` 与 `*_agent_audit_brief.md` 供敌手语义核销、记录 `user_exec_logs.db` | 禁止跳过标准流水线编写临时脚本直改 DOCX |
+| **1. 用户策略显式层 (L1)** | `web/data/user_config.db`、`web/src/user-config-db.js`、`profiles/*` | 显式托管 `user_governance_policies`（`alignMode`、`unwrapMultiLineValues`、`punctuationPolicy`、`typoCorrections`）、`user_label_mappings`（非标标签/父级补全）、`user_presets`、`user_translation_memory`、`user_field_mappings` | 严禁在此层编写 OOXML 节点手术逻辑 |
+| **2. 拓扑识别层** | `web/src/template-topology-recognizer.js` | 只读提取母版 9 层物理参数（`RawTemplateTopology`：表宽、栏宽、字号、字体、`tabStops`），过滤 `< 240 dxa` 噪声缩进 | **严禁硬编码策略拍板**（不得擅自决定是否强行悬挂或覆盖模板原生样式） |
+| **3. 拓扑构建层** | `web/src/topology-classification-schema.js` | 定义统一角色枚举 `UNIFIED_ROLE_KEYS` 与 `TopologyRoleParam`；通过 `buildEffectiveTopology(RawTopology, L1Policy)` 合并出唯一真理源 **`EffectiveTopology`** 并标记 `provenance` | **严禁写入任何企业名、型号、中文词表或固定业务逻辑**；只做结构与策略合并 |
+| **4. 源事实感知层 (Context 1)** | `web/src/recognition-engine.js`、`msds-source-semantic-adapter.js` | 1:1 物理提取源文档任意 $N$ 个表格/段落/几何/指纹（不预设章节数），输出只读 `Context 1` | 禁止在识别阶段捏造、改写或丢弃源文行；禁止写死固定章节数 |
+| **5. Context 2 Agent 治理层** | Agent + `.agents/skills/context2-content-classification/SKILL.md`、`context-universal-governor.js`、`context-governor.js` | **必须由 Agent 亲自调用 Skill**，结合 `Context 1`、`EffectiveTopology` 与 `L1 user_config.db` 完成语义分类、父子归位与非标治理并回传 Stage B（`reviewedByAgent: true`）；L2 脚本仅提供纯结构辅助（`applyLabelMappingsAndParentRestore`、单行容量折行 `Pass 4`、异常检测） | **禁止在流程中依赖脚本流水线自动拍板 Context 2**；禁止把单样本纠偏写死在 L2 |
+| **6. 拓扑匹配与编排层** | `web/src/topology-matcher.js`、`production-orchestrator.js`、`标准化流程/MSDS_Studio_Agent_Test_Kit/run_standard_production.mjs` | 将 Agent 批准的 `Context 2` 与 `EffectiveTopology` 对齐编译为原子操作，强制卡住 `reviewedByAgent` 门禁，编排按需格式导出 | 禁止绕过 `EffectiveTopology` 或跳过 `reviewedByAgent` 放行写盘 |
+| **7. 纯净原语执行层 (V2.0 手脚)** | `web/src/universal-editor-primitives.js`（`renderUniversalFullWidthRow` 等）、`template-editor.js`、`editor-writer.js` | 100% 消费 `EffectiveTopology` 与 `lineMetas` 执行网格手术、对齐（受 `alignMode` 控制 Level 0 悬挂 `<w:tab/>` 与 Level 1 首字对齐）、缩进与投影 | **严禁自带任何章节特判或业务关键词正则**；新原语一律落此层 |
+| **8. 遗留冻结层** | `web/src/docx-engine.js` | 仅提供底层 XML DOM 读写（`loadDocx`/`saveDocx`/`writeCellValue` 等基础通道） | **禁止向本文件继续堆砌新的通用排版规则或硬编码逻辑** |
+| **9. 审计与规范层 (L3)** | `web/src/universal-mechanical-audit.js`、`web/scripts/lint_*.mjs`、`AGENTS.md`、`.agents/skills/msds-engine-architecture-governance/SKILL.md` | 对照 **`EffectiveTopology`** 核销产出物（消除策略覆写误报）、静态架构不变量检查（`npm run lint`）、每次改码后执行 `/ortho-audit` | 禁止对照未合并策略的 `RawTopology` 误判合法策略覆写 |
+
+### 修改对象速查路由（防错指南）
+- **想改“客户想要的排版风格/对齐方式/换行阈值/标点规范/标签映射/错字纠偏”** $\rightarrow$ 改 **L1 用户策略显式层**（`user_config.db`：`user_governance_policies` / `user_label_mappings`），**绝不改拓扑识别层或 L2 引擎**。
+- **想改“从模板提取哪些物理几何与样式维度”** $\rightarrow$ 改 **拓扑识别层**（`template-topology-recognizer.js`）。
+- **想改“统一角色对象模型或模板+策略合并机制”** $\rightarrow$ 改 **拓扑构建层**（`topology-classification-schema.js`）。
+- **想改“文档实际的 XML 写入、对齐与缩进渲染原语”** $\rightarrow$ 改 **纯净原语执行层**（`universal-editor-primitives.js`），**不改遗留 `docx-engine.js`**。
+
+### 通用性反问自检（动任何代码/文档前必问三句）
+1. **章节数反问**：这里是否隐含假设了“一定有 16 节”或“Section X 一定是某种结构”？（通用层只认动态 $N$ 节，特定章节语义属于 L1 `Domain Pack` / `Template Profile`）
+2. **用户数据与通用层边界反问**：这里是否把具体企业名、产品型号、行业词表或客户偏好写进了 L2？（若是，必须剥离至 L1 `user_config.db`）
+3. **几何常数反问**：这里是否写死了固定宽度、页数、字体或 dxa 常数？（若是，必须由 `EffectiveTopology` 动态提供）

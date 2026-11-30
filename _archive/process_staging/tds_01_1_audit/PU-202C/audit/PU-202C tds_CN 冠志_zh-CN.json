@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0.0",
+  "source_docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\源文件材料\\1-1 单组份水性聚氨酯树脂 PU\\PU-202C\\PU-202C tds_CN 冠志.docx",
+  "source_docx_sha256": "e98f66c806509f1357725e4f4ee86b1a3548b4bb8196a5bae8c566a54c5011e0",
+  "language": "zh-CN",
+  "title": {
+    "paragraph_index": 1,
+    "text": "水性聚氨酯分散体 PU-202C"
+  },
+  "sections": {
+    "product.description": {
+      "text": "PU-202C是一种阴离子脂肪族水性聚氨酯分散体，广泛应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。",
+      "locations": [
+        3
+      ]
+    },
+    "product.features": {
+      "text": "成膜通透，光泽度高，膜中硬；\n层间附着力好，不回粘；\n耐水性、耐黄变、耐溶剂性、耐屈挠性、耐刮擦性能优异。",
+      "locations": [
+        8,
+        9,
+        10
+      ]
+    },
+    "product.application": {
+      "text": "PU-202C广泛的应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。\n可单独使用或复配阴离子乳液使用，添加适量固化剂或硅烷偶联剂可适度提高涂膜耐化学性及耐溶剂性能。",
+      "locations": [
+        13,
+        14
+      ]
+    },
+    "product.storage": {
+      "text": "PU-202C 水性聚氨酯须密封保存。建议储存在5-35摄氏度条件下储存，严禁冰冻。勿与阳离子物与油漆类相混。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。",
+      "locations": [
+        17
+      ]
+    }
+  },
+  "performance_rows": [
+    {
+      "table_index": 0,
+      "row_index": 1,
+      "source_column_count": 4,
+      "item": "乳液外观",
+      "value": "泛蓝光半透明乳液",
+      "unit": "",
+      "test_method": "目测",
+      "source_location": "table[0].row[1]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 2,
+      "source_column_count": 4,
+      "item": "固含量",
+      "value": "30±2",
+      "unit": "%",
+      "test_method": "150℃30min，鼓风烘箱",
+      "source_location": "table[0].row[2]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 3,
+      "source_column_count": 4,
+      "item": "PH值（25℃）",
+      "value": "7-9",
+      "unit": "",
+      "test_method": "GB 6920-86",
+      "source_location": "table[0].row[3]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 4,
+      "source_column_count": 4,
+      "item": "粘度（25℃）",
+      "value": "＜250",
+      "unit": "mPa·S",
+      "test_method": "GB/T 2794-2022",
+      "source_location": "table[0].row[4]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 5,
+      "source_column_count": 4,
+      "item": "模量（100%）",
+      "value": "＞8",
+      "unit": "Mpa",
+      "test_method": "GB/T 528-2009",
+      "source_location": "table[0].row[5]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 6,
+      "source_column_count": 4,
+      "item": "拉伸强度",
+      "value": "＞60",
+      "unit": "Mpa",
+      "test_method": "GB/T 528-2009",
+      "source_location": "table[0].row[6]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 7,
+      "source_column_count": 4,
+      "item": "断裂伸长率",
+      "value": "＞750",
+      "unit": "%",
+      "test_method": "GB/T 528-2009",
+      "source_location": "table[0].row[7]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 8,
+      "source_column_count": 4,
+      "item": "溶剂及含量",
+      "value": "DMAC（15.4%）",
+      "unit": "",
+      "test_method": "理论值",
+      "source_location": "table[0].row[8]"
+    }
+  ]
+}

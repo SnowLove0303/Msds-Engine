@@ -413,6 +413,7 @@ function extractParagraphStyle(pNode, docDefaults) {
   const hasMixedRuns = new Set(runStyles.map(rs => `${rs.bold}|${rs.sz}|${rs.color}|${rs.vertAlign}`)).size > 1;
 
   return {
+    text: pText,
     align,
     indentLeft,
     indentFirstLine,
@@ -544,10 +545,9 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
   const refProto = stylePrototypes?.VALUE || stylePrototypes?.CHILD_LABEL || stylePrototypes?.DATA_ROW || stylePrototypes?.EXPLANATION || null;
   const hdrProto = stylePrototypes?.SECTION_HEADER || stylePrototypes?.TABLE_HEADER || refProto;
   const baseFontSz = Number(stylePrototypes?.CHILD_LABEL?.sz || refProto?.sz || docDefaults?.sz || 21);
-  const scaleFactor = baseFontSz / 21;
-  const isEnDoc = /Times|Arial|Calibri|Segoe/i.test(String(refProto?.asciiFont || refProto?.font || ''));
-  const fallbackTier1 = Math.round((isEnDoc ? 317 : 480) * scaleFactor);
-  const fallbackStep = Math.round(360 * scaleFactor);
+  const twoCharStepDxa = Math.round(baseFontSz * 10 * 2);
+  const fallbackTier1 = twoCharStepDxa;
+  const fallbackStep = twoCharStepDxa;
   const hasTemplateTiers = sortedIndents.filter(v => v >= 240).length >= 2;
   const effectiveTiers = hasTemplateTiers
     ? [0, ...sortedIndents.filter(v => v >= 240)]
@@ -577,10 +577,15 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
       indentStepDxa: fallbackStep,
       indentTiersDxa: effectiveTiers,
       roleMappings: {
+        SECTION_HEADER: { indentTierIndex: 0, boldLabel: true, align: 'left' },
+        TABLE_HEADER: { indentTierIndex: 0, boldLabel: true, align: 'left' },
         SEQUENCED_LABEL: { indentTierIndex: 0, boldLabel: true, seqSeparator: '\t', align: 'left' },
         PARENT_LABEL: { indentTierIndex: 0, boldLabel: true, align: 'left' },
         SUB_LABEL: { indentTierIndex: 1, boldLabel: true, boldValue: false, align: 'left' },
-        VALUE_LINE: { indentTierIndex: 2, boldLabel: false, boldValue: false, align: 'left' }
+        VALUE: { indentTierIndex: 0, boldLabel: false, boldValue: false, align: 'left' },
+        VALUE_LINE: { indentTierIndex: 2, boldLabel: false, boldValue: false, align: 'left' },
+        DATA_ROW: { indentTierIndex: 0, boldLabel: false, boldValue: false, align: 'left' },
+        EXPLANATION: { indentTierIndex: 0, boldLabel: false, boldValue: false, align: 'left' }
       }
     },
     roles

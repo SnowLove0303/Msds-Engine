@@ -1,0 +1,13 @@
+{
+  "converter": "wpscli-word2pdf",
+  "converter_executable": "D:\\APP\\WPS\\WPS Office\\12.1.0.28043\\office6\\kwpsconvert.exe",
+  "converter_version": "wpscli version 1.1.0, skill version 2.1.0",
+  "source_docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4902\\WORD\\PA-4902_TDS_CN_冠志.docx",
+  "source_sha256": "d0a63d28b94a642668fc1b19f8d66978cc4c1ee63022aac1f7b66c2558cdcb52",
+  "output_pdf": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4902\\PDF\\PA-4902_TDS_CN_冠志.pdf",
+  "output_sha256": "b577b47fd7457c9379c1c9b34909a49afc9b4b250284320362c37c875989751d",
+  "page_count": 1,
+  "elapsed_seconds": 5.099,
+  "source_is_final_docx": true,
+  "independent_pdf_authoring": false
+}

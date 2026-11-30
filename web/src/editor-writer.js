@@ -18,14 +18,13 @@ import {
 import {
   enforceTableStandardBorders,
   enableCrossPageBreaksForAllSections,
-  updateHeaderFooterData,
+    updateHeaderFooterData,
   writeCellValue,
-  renderFullWidthRow,
   addRowAfter,
   deleteRow,
   W_NS
 } from './docx-engine.js';
-import { applyGlobalTypographyProjection } from './universal-editor-primitives.js';
+import { applyGlobalTypographyProjection, renderUniversalFullWidthRow } from './universal-editor-primitives.js';
 import { enforceStructuralTypographyInvariants } from './pipeline-engine.js';
 import { translateChemicalTerm, translateSection3Notes } from './context-governor.js';
 
@@ -252,7 +251,7 @@ export async function writeDeliverableViaEditor({
           s3Rec = engine.records.find(r => r.sectionNumber === 3);
         }
         const noteText = isEnglish ? translateSection3Notes(s3NotesRaw) : s3NotesRaw;
-        renderFullWidthRow(s3Rec, noteRowIdx, noteText.split('\n'), {
+        renderUniversalFullWidthRow(s3Rec, noteRowIdx, noteText.split('\n'), {
           isEnglish,
           borders: true,
           totalWidth: 9781,

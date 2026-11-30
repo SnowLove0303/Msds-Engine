@@ -93,7 +93,7 @@ import {
   decomposeCellPairToFacts
 } from './smart-matching.js';
 import {
-  MSDS_DESIGN_TOKENS,
+  DEFAULT_TYPOGRAPHY_TOKENS as MSDS_DESIGN_TOKENS,
   applyGlobalTypographyProjection,
   bindEntityPresetToDocument
 } from './universal-editor-primitives.js';

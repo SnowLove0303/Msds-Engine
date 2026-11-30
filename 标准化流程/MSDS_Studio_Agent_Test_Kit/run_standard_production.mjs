@@ -14,7 +14,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { produceStandardDeliverables, extractModelCodeFromPath, fetchAvailableUserPresets, fetchAvailableNamingPatterns } from '../../web/src/production-orchestrator.js';
-import { recognizeDocumentUniversal, serializeUniversalToMarkdown } from '../../web/src/recognition-engine.js';
+import { recognizeDocumentUniversal, serializeUniversalToMarkdown, verifyContext1Markdown } from '../../web/src/recognition-engine.js';
+import { verifyAgentContext2Submission } from '../../web/src/context-universal-governor.js';
 import { createTopologyPluginSlot } from '../../web/src/topology-plugin-slot.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -45,6 +46,10 @@ function parseArgs() {
     listNamingPatterns: false,
     apiBase: null,
     recognizeOnly: false,
+    verifyContext1: false,
+    context1Md: null,
+    verifyContext2: false,
+    context2Md: null,
     buildTopology: false,
     prepareOnly: false,
     approveContext2: false,
@@ -86,6 +91,10 @@ function parseArgs() {
     }
     else if (arg === '--listPresets') options.listPresets = true;
     else if (arg === '--recognizeOnly') options.recognizeOnly = true;
+    else if (arg === '--verifyContext1') options.verifyContext1 = true;
+    else if (arg.startsWith('--context1Md=')) options.context1Md = arg.slice(13).replace(/^["']|["']$/g, '');
+    else if (arg === '--verifyContext2') options.verifyContext2 = true;
+    else if (arg.startsWith('--context2Md=')) options.context2Md = arg.slice(13).replace(/^["']|["']$/g, '');
     else if (arg === '--buildTopology') options.buildTopology = true;
     else if (arg === '--prepareOnly') options.prepareOnly = true;
     else if (arg === '--approveContext2') options.approveContext2 = true;
@@ -123,7 +132,11 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
   --languages=<zh,en>     已确认的目标语言（支持任意语言代码）
   --confirmRequirements   显式声明已完成 Stage 0 需求确认门禁
   --apiBase=<URL>         可选：Web API 服务基地址
-  --recognizeOnly         仅执行 L2 通用全量识别，输出 JSON 与 1:1 原样 MD
+  --recognizeOnly         仅执行 L2/L3 通用全量识别，输出 100% JSON 与参考 MD
+  --verifyContext1        机械确认门禁：校验 Agent 产出的 Context1.md 是否 100% 覆盖 JSON 并保留加粗/序号/排版
+  --context1Md=<路径>     指定 Agent 产出的 Context1.md 路径（默认: ./output/<documentId>/<documentId>_context1.md）
+  --verifyContext2        机械确认门禁：校验 Agent 逐项确认后回传的 Context2.md+参数 或正式 Context2 JSON
+  --context2Md=<路径>     指定 Agent 回传的 Context2.md 路径（默认: ./output/<documentId>/<documentId>_context2.md）
   --buildTopology         仅执行 L2 9 层拓扑识别与标准可复用包构建
   --legacy8FormatAudit    可选：显式启用旧版 8 格式/16 节专项审计
   --skipUserSync          可选：跳过同步至外部目录
@@ -160,6 +173,89 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     console.log(`✅ [RECOGNIZE_ONLY] 通用全量识别完成: ${universal.tables.length} 表 / ${universal.coverage.normalizedCellCount} 格`);
     console.log(`   • JSON: ${jsonOut}`);
     console.log(`   • MD (1:1): ${mdOut}`);
+    return;
+  }
+
+  if (options.verifyContext1) {
+    const srcCandidate = options.source;
+    const baseName = options.model || options.documentId || (srcCandidate ? path.basename(srcCandidate, path.extname(srcCandidate)) : null);
+    if (!baseName) {
+      console.error('❌ --verifyContext1 需要指定 --model / --documentId 或 --source');
+      process.exit(1);
+    }
+    const outDir = options.targetDir ? path.resolve(options.targetDir) : path.resolve(__dirname, 'output', baseName);
+    const jsonPath = path.join(outDir, `${baseName}_context1_universal.json`);
+    let universal = null;
+    if (fs.existsSync(jsonPath)) {
+      universal = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    } else if (srcCandidate && fs.existsSync(srcCandidate)) {
+      universal = await recognizeDocumentUniversal(srcCandidate, { sourceName: path.basename(srcCandidate) });
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(jsonPath, JSON.stringify(universal, null, 2), 'utf8');
+    } else {
+      console.error(`❌ 未找到识别结果 JSON (${jsonPath})，也未提供有效的 --source`);
+      process.exit(1);
+    }
+
+    const mdPath = options.context1Md
+      ? path.resolve(options.context1Md)
+      : path.join(outDir, `${baseName}_context1.md`);
+    if (!fs.existsSync(mdPath)) {
+      console.error(`❌ [CONTEXT1_AGENT_MD_REQUIRED] 未找到 Agent 产出的 Context1.md: ${mdPath}`);
+      process.exit(1);
+    }
+    const mdText = fs.readFileSync(mdPath, 'utf8');
+    const verification = verifyContext1Markdown(universal, mdText);
+    const verifyOutPath = path.join(outDir, `${baseName}_context1_verification.json`);
+    fs.writeFileSync(verifyOutPath, JSON.stringify({
+      modelCode: baseName,
+      context1JsonPath: jsonPath,
+      agentContext1MdPath: mdPath,
+      ...verification
+    }, null, 2), 'utf8');
+
+    if (!verification.passed) {
+      console.error(`❌ [CONTEXT1_MD_VERIFICATION_FAILED] Agent 产出的 Context1.md 未通过机械确认！`);
+      console.error(`   • 覆盖率: ${(verification.coverageRate * 100).toFixed(2)}% (${verification.matchedUnits}/${verification.totalExpectedUnits})`);
+      console.error(`   • 漏项: ${verification.missingItems.length} | 加粗失真: ${verification.boldMismatches.length} | 序号失真: ${verification.numberingMismatches.length} | 排版失真: ${verification.layoutMismatches.length}`);
+      console.error(`   • 详情已写入: ${verifyOutPath}`);
+      process.exit(1);
+    }
+    console.log(`✅ [CONTEXT1_MD_VERIFIED] Agent 产出的 Context1.md 已通过机械 100% 确认！`);
+    console.log(`   • 覆盖率: 100% (${verification.matchedUnits}/${verification.totalExpectedUnits}) | 加粗/序号/排版失真: 0`);
+    console.log(`   • 核销凭证: ${verifyOutPath}`);
+    return;
+  }
+
+  if (options.verifyContext2) {
+    const srcCandidate = options.source;
+    const baseName = options.model || options.documentId || (srcCandidate ? path.basename(srcCandidate, path.extname(srcCandidate)) : null);
+    if (!baseName) {
+      console.error('❌ --verifyContext2 需要指定 --model / --documentId 或 --source');
+      process.exit(1);
+    }
+    const outDir = options.targetDir ? path.resolve(options.targetDir) : path.resolve(__dirname, 'output', baseName);
+    const ctx2MdPath = options.context2Md ? path.resolve(options.context2Md) : path.join(outDir, `${baseName}_context2.md`);
+    const clsJsonPath = options.classification ? path.resolve(options.classification) : path.join(outDir, `${baseName}_context2_classification.json`);
+    const hasCtx2Md = fs.existsSync(ctx2MdPath);
+    const hasClsJson = fs.existsSync(clsJsonPath);
+    const result = verifyAgentContext2Submission({
+      classificationSubmission: hasClsJson ? JSON.parse(fs.readFileSync(clsJsonPath, 'utf8')) : null,
+      context2MdText: hasCtx2Md ? fs.readFileSync(ctx2MdPath, 'utf8') : null
+    });
+    const verifyOutPath = path.join(outDir, `${baseName}_context2_verification.json`);
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(verifyOutPath, JSON.stringify({ modelCode: baseName, ...result }, null, 2), 'utf8');
+    if (!result.passed) {
+      console.error(`❌ [CONTEXT2_AGENT_CONFIRMATION_REQUIRED] Context 2 未通过逐项确认与正式回传门禁！`);
+      console.error(`   • 提交形态: ${result.submissionMode} | 已逐项确认: ${result.confirmedCount}/${result.totalItems}`);
+      console.error(`   • 错误: ${result.errors.map((e) => `${e.code}: ${e.message}`).join('; ')}`);
+      console.error(`   • 详情已写入: ${verifyOutPath}`);
+      process.exit(1);
+    }
+    console.log(`✅ [CONTEXT2_VERIFIED] Agent 正式 Context 2 已通过逐项确认门禁！`);
+    console.log(`   • 提交形态: ${result.submissionMode} | 已逐项确认: ${result.confirmedCount}/${result.totalItems}`);
+    console.log(`   • 核销凭证: ${verifyOutPath}`);
     return;
   }
 
@@ -221,6 +317,11 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     const clsObj = fs.existsSync(clsPath)
       ? JSON.parse(fs.readFileSync(clsPath, 'utf8'))
       : JSON.parse(clsPath);
+    if (!options.prepareOnly && options.approveContext2 && clsObj?.__review_meta__ && clsObj.__review_meta__.reviewedByAgent !== true) {
+      console.error(`❌ [CONTEXT2_AGENT_CLASSIFICATION_REQUIRED] ${clsPath} 中的 __review_meta__.reviewedByAgent 为 false！`);
+      console.error('   请先由 Agent 查询 user_config.db（/api/msds/user-governance-context）并审校分类/层级/标点后，将 reviewedByAgent 置为 true 再执行 Stage B。');
+      process.exit(1);
+    }
     customFacts.classification = clsObj.sections || clsObj;
   }
 
@@ -252,6 +353,10 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     legacy8FormatAudit: options.legacy8FormatAudit,
     prepareOnly: options.prepareOnly,
     approveContext2: options.approveContext2,
+    context1MdPath: options.context1Md,
+    requireContext1Verification: Boolean(options.approveContext2 && !options.prepareOnly),
+    context2MdPath: options.context2Md,
+    requireContext2AgentSubmission: Boolean(options.approveContext2 && !options.prepareOnly),
     skipAudit: options.skipAudit,
     skipUserSync: options.skipUserSync
   });

@@ -1,0 +1,1462 @@
+{
+  "schema_version": "1.3.0",
+  "source_facts": [
+    "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4911\\audit\\PA-4911 tds_CN 冠志_zh-CN.json"
+  ],
+  "mapped_fields": {
+    "product.title": {
+      "field_id": "product.title",
+      "values": {
+        "zh-CN": "水溶性丙烯酸树脂 PA-4911",
+        "en-US": "Water-Soluble Acrylic Resin PA-4911"
+      },
+      "source_values": {
+        "zh-CN": "水溶性丙烯酸树脂 PA-4911"
+      },
+      "sources": {
+        "zh-CN": {
+          "paragraph_index": 8,
+          "text": "水溶性丙烯酸树脂 PA-4911"
+        }
+      }
+    },
+    "product.description": {
+      "field_id": "product.description",
+      "values": {
+        "zh-CN": "PA-4911是一款水可稀释型水溶性丙烯酸树脂，可用于木器的封闭底漆或底面修色漆。",
+        "en-US": "PA-4911 is a water-dilutable water-soluble acrylic resin suitable for wood sealer primers or basecoat/topcoat shading lacquers."
+      },
+      "source_values": {
+        "zh-CN": "PA-4911是一款水可稀释型水溶性丙烯酸树脂，可用于木器的封闭底漆或底面修色漆。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "PA-4911是一款水可稀释型水溶性丙烯酸树脂，可用于木器的封闭底漆或底面修色漆。",
+          "locations": [
+            12
+          ]
+        }
+      }
+    },
+    "product.features": {
+      "field_id": "product.features",
+      "values": {
+        "zh-CN": "对多孔基材渗透性、封闭性好；\n填充性好；\n防涨筋优异；\n干燥速度快；\n光泽高、通透性好。",
+        "en-US": "Good penetration and sealing on porous substrates;\nGood filling property;\nExcellent anti-grain-raising performance;\nFast drying;\nHigh gloss and good clarity."
+      },
+      "source_values": {
+        "zh-CN": "对多孔基材渗透性、封闭性好；\n填充性好；\n防涨筋优异；\n干燥速度快；\n光泽高、通透性好。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "对多孔基材渗透性、封闭性好；\n填充性好；\n防涨筋优异；\n干燥速度快；\n光泽高、通透性好。",
+          "locations": [
+            20,
+            21,
+            22,
+            23,
+            24
+          ]
+        }
+      }
+    },
+    "product.application": {
+      "field_id": "product.application",
+      "values": {
+        "zh-CN": "特别推荐用于封闭底漆中封闭木材中的油脂、单宁酸，并有很好的防涨筋效果，用于修色漆中具有很好的通透性及光泽。",
+        "en-US": "Especially recommended for sealer primers to block wood oils and tannins with good anti-grain-raising performance, and for shading lacquers with good clarity and gloss."
+      },
+      "source_values": {
+        "zh-CN": "特别推荐用于封闭底漆中封闭木材中的油脂、单宁酸，并有很好的防涨筋效果，用于修色漆中具有很好的通透性及光泽。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "特别推荐用于封闭底漆中封闭木材中的油脂、单宁酸，并有很好的防涨筋效果，用于修色漆中具有很好的通透性及光泽。",
+          "locations": [
+            29
+          ]
+        }
+      }
+    },
+    "product.storage": {
+      "field_id": "product.storage",
+      "values": {
+        "zh-CN": "1．议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。\n2．产品储存过程中颜色会变深，但不影响性能，可正常使用。",
+        "en-US": "1. Recommended to store in a ventilated, dry place at 5-35°C; freezing is strictly prohibited. Shelf life is 6 months from the date of shipment; however, this does not mean it cannot be used after 6 months. Performance evaluation is recommended prior to use to ensure safety.\n2. Product color may darken during storage, which does not affect performance and can be used normally."
+      },
+      "source_values": {
+        "zh-CN": "1．议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。\n2．产品储存过程中颜色会变深，但不影响性能，可正常使用。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "1．议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。\n2．产品储存过程中颜色会变深，但不影响性能，可正常使用。",
+          "locations": [
+            35,
+            36
+          ]
+        }
+      }
+    },
+    "performance.appearance": {
+      "field_id": "performance.appearance",
+      "values": {
+        "zh-CN": "淡黄色透明液体",
+        "en-US": "淡黄色透明液体"
+      },
+      "source_values": {
+        "zh-CN": "淡黄色透明液体"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 1,
+          "source_column_count": 4,
+          "item": "外观",
+          "value": "淡黄色透明液体",
+          "unit": "",
+          "test_method": "目测",
+          "source_location": "table[0].row[1]"
+        }
+      },
+      "unit": "",
+      "test_method": "目测"
+    },
+    "performance.solid_content": {
+      "field_id": "performance.solid_content",
+      "values": {
+        "zh-CN": "50±1",
+        "en-US": "50±1"
+      },
+      "source_values": {
+        "zh-CN": "50±1"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 2,
+          "source_column_count": 4,
+          "item": "固体份含量",
+          "value": "50±1",
+          "unit": "%",
+          "test_method": "150℃ 30min，鼓风烘箱",
+          "source_location": "table[0].row[2]"
+        }
+      },
+      "unit": "%",
+      "test_method": "150℃ 30min，鼓风烘箱"
+    },
+    "performance.viscosity_25c": {
+      "field_id": "performance.viscosity_25c",
+      "values": {
+        "zh-CN": "＜15000",
+        "en-US": "<15000"
+      },
+      "source_values": {
+        "zh-CN": "＜15000"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 3,
+          "source_column_count": 4,
+          "item": "粘度(25℃)",
+          "value": "＜15000",
+          "unit": "mPa·S",
+          "test_method": "GB/T 2794-2022",
+          "source_location": "table[0].row[3]"
+        }
+      },
+      "unit": "mPa·S",
+      "test_method": "GB/T 2794-2022"
+    },
+    "product.supply_form": {
+      "field_id": "product.supply_form",
+      "values": {},
+      "source_values": {},
+      "sources": {}
+    },
+    "performance.eew": {
+      "field_id": "performance.eew",
+      "values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "source_values": {},
+      "sources": {}
+    },
+    "performance.ph_25c": {
+      "field_id": "performance.ph_25c",
+      "values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "source_values": {},
+      "sources": {}
+    }
+  },
+  "normalized_model": {
+    "schema_version": "1.3.0",
+    "status": "approved",
+    "fields": {
+      "product.title": {
+        "field_id": "product.title",
+        "source_values": {
+          "zh-CN": "水溶性丙烯酸树脂 PA-4911"
+        },
+        "normalized_values": {
+          "zh-CN": "水溶性丙烯酸树脂 PA-4911",
+          "en-US": "Water-Soluble Acrylic Resin PA-4911"
+        },
+        "provenance": {
+          "zh-CN": {
+            "paragraph_index": 8,
+            "text": "水溶性丙烯酸树脂 PA-4911"
+          }
+        }
+      },
+      "product.description": {
+        "field_id": "product.description",
+        "source_values": {
+          "zh-CN": "PA-4911是一款水可稀释型水溶性丙烯酸树脂，可用于木器的封闭底漆或底面修色漆。"
+        },
+        "normalized_values": {
+          "zh-CN": "PA-4911是一款水可稀释型水溶性丙烯酸树脂，可用于木器的封闭底漆或底面修色漆。",
+          "en-US": "PA-4911 is a water-dilutable water-soluble acrylic resin suitable for wood sealer primers or basecoat/topcoat shading lacquers."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "PA-4911是一款水可稀释型水溶性丙烯酸树脂，可用于木器的封闭底漆或底面修色漆。",
+            "locations": [
+              12
+            ]
+          }
+        }
+      },
+      "product.features": {
+        "field_id": "product.features",
+        "source_values": {
+          "zh-CN": "对多孔基材渗透性、封闭性好；\n填充性好；\n防涨筋优异；\n干燥速度快；\n光泽高、通透性好。"
+        },
+        "normalized_values": {
+          "zh-CN": "对多孔基材渗透性、封闭性好；\n填充性好；\n防涨筋优异；\n干燥速度快；\n光泽高、通透性好。",
+          "en-US": "Good penetration and sealing on porous substrates;\nGood filling property;\nExcellent anti-grain-raising performance;\nFast drying;\nHigh gloss and good clarity."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "对多孔基材渗透性、封闭性好；\n填充性好；\n防涨筋优异；\n干燥速度快；\n光泽高、通透性好。",
+            "locations": [
+              20,
+              21,
+              22,
+              23,
+              24
+            ]
+          }
+        }
+      },
+      "product.application": {
+        "field_id": "product.application",
+        "source_values": {
+          "zh-CN": "特别推荐用于封闭底漆中封闭木材中的油脂、单宁酸，并有很好的防涨筋效果，用于修色漆中具有很好的通透性及光泽。"
+        },
+        "normalized_values": {
+          "zh-CN": "特别推荐用于封闭底漆中封闭木材中的油脂、单宁酸，并有很好的防涨筋效果，用于修色漆中具有很好的通透性及光泽。",
+          "en-US": "Especially recommended for sealer primers to block wood oils and tannins with good anti-grain-raising performance, and for shading lacquers with good clarity and gloss."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "特别推荐用于封闭底漆中封闭木材中的油脂、单宁酸，并有很好的防涨筋效果，用于修色漆中具有很好的通透性及光泽。",
+            "locations": [
+              29
+            ]
+          }
+        }
+      },
+      "product.storage": {
+        "field_id": "product.storage",
+        "source_values": {
+          "zh-CN": "1．议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。\n2．产品储存过程中颜色会变深，但不影响性能，可正常使用。"
+        },
+        "normalized_values": {
+          "zh-CN": "1．议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。\n2．产品储存过程中颜色会变深，但不影响性能，可正常使用。",
+          "en-US": "1. Recommended to store in a ventilated, dry place at 5-35°C; freezing is strictly prohibited. Shelf life is 6 months from the date of shipment; however, this does not mean it cannot be used after 6 months. Performance evaluation is recommended prior to use to ensure safety.\n2. Product color may darken during storage, which does not affect performance and can be used normally."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "1．议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。\n2．产品储存过程中颜色会变深，但不影响性能，可正常使用。",
+            "locations": [
+              35,
+              36
+            ]
+          }
+        }
+      },
+      "performance.appearance": {
+        "field_id": "performance.appearance",
+        "source_values": {
+          "zh-CN": "淡黄色透明液体"
+        },
+        "normalized_values": {
+          "zh-CN": "淡黄色透明液体",
+          "en-US": "淡黄色透明液体"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 1,
+            "source_column_count": 4,
+            "item": "外观",
+            "value": "淡黄色透明液体",
+            "unit": "",
+            "test_method": "目测",
+            "source_location": "table[0].row[1]"
+          }
+        }
+      },
+      "performance.solid_content": {
+        "field_id": "performance.solid_content",
+        "source_values": {
+          "zh-CN": "50±1"
+        },
+        "normalized_values": {
+          "zh-CN": "50±1",
+          "en-US": "50±1"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 2,
+            "source_column_count": 4,
+            "item": "固体份含量",
+            "value": "50±1",
+            "unit": "%",
+            "test_method": "150℃ 30min，鼓风烘箱",
+            "source_location": "table[0].row[2]"
+          }
+        }
+      },
+      "performance.viscosity_25c": {
+        "field_id": "performance.viscosity_25c",
+        "source_values": {
+          "zh-CN": "＜15000"
+        },
+        "normalized_values": {
+          "zh-CN": "＜15000",
+          "en-US": "<15000"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 3,
+            "source_column_count": 4,
+            "item": "粘度(25℃)",
+            "value": "＜15000",
+            "unit": "mPa·S",
+            "test_method": "GB/T 2794-2022",
+            "source_location": "table[0].row[3]"
+          }
+        }
+      },
+      "product.supply_form": {
+        "field_id": "product.supply_form",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {}
+      },
+      "performance.eew": {
+        "field_id": "performance.eew",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {}
+      },
+      "performance.ph_25c": {
+        "field_id": "performance.ph_25c",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {}
+      }
+    },
+    "performance_rows": [
+      {
+        "field_id": "performance.row.001",
+        "source_label_values": {
+          "zh-CN": "外观"
+        },
+        "source_values": {
+          "zh-CN": "淡黄色透明液体"
+        },
+        "source_unit_values": {
+          "zh-CN": ""
+        },
+        "source_test_method_values": {
+          "zh-CN": "目测"
+        },
+        "normalized_label_values": {
+          "zh-CN": "外观",
+          "en-US": "Appearance"
+        },
+        "normalized_values": {
+          "zh-CN": "淡黄色透明液体",
+          "en-US": "Pale yellow transparent liquid"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "目测",
+          "en-US": "Visual"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[1]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.002",
+        "source_label_values": {
+          "zh-CN": "固体份含量"
+        },
+        "source_values": {
+          "zh-CN": "50±1"
+        },
+        "source_unit_values": {
+          "zh-CN": "%"
+        },
+        "source_test_method_values": {
+          "zh-CN": "150℃ 30min，鼓风烘箱"
+        },
+        "normalized_label_values": {
+          "zh-CN": "固体份含量",
+          "en-US": "Solid Content"
+        },
+        "normalized_values": {
+          "zh-CN": "50±1",
+          "en-US": "50±1"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "%",
+          "en-US": "%"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "150℃ 30min，鼓风烘箱",
+          "en-US": "150°C, 30 min, forced-air oven"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[2]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.003",
+        "source_label_values": {
+          "zh-CN": "粘度(25℃)"
+        },
+        "source_values": {
+          "zh-CN": "＜15000"
+        },
+        "source_unit_values": {
+          "zh-CN": "mPa·S"
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB/T 2794-2022"
+        },
+        "normalized_label_values": {
+          "zh-CN": "粘度(25℃)",
+          "en-US": "Viscosity (25°C)"
+        },
+        "normalized_values": {
+          "zh-CN": "＜15000",
+          "en-US": "<15000"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "mPa·S",
+          "en-US": "mPa·s"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB/T 2794-2022",
+          "en-US": "GB/T 2794-2022"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[3]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.004",
+        "source_label_values": {
+          "zh-CN": "PH值（10%水溶液）"
+        },
+        "source_values": {
+          "zh-CN": "8-10"
+        },
+        "source_unit_values": {
+          "zh-CN": ""
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB 6920-86"
+        },
+        "normalized_label_values": {
+          "zh-CN": "PH值（10%水溶液）",
+          "en-US": "pH Value (10% Aqueous Solution)"
+        },
+        "normalized_values": {
+          "zh-CN": "8-10",
+          "en-US": "8-10"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB 6920-86",
+          "en-US": "GB 6920-86"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[4]"
+          ]
+        }
+      }
+    ],
+    "performance_table_topology": {
+      "zh-CN": "4-col",
+      "en-US": "4-col"
+    },
+    "decision_ledger": [
+      {
+        "field_id": "performance.row.001",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "外观"
+        },
+        "source_values": {
+          "zh-CN": "淡黄色透明液体"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[1]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.appearance"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.002",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "固体份含量"
+        },
+        "source_values": {
+          "zh-CN": "50±1"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[2]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.solid_content"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.003",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "粘度(25℃)"
+        },
+        "source_values": {
+          "zh-CN": "＜15000"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[3]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.viscosity_25c"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.004",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "PH值（10%水溶液）"
+        },
+        "source_values": {
+          "zh-CN": "8-10"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[4]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.title",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "水溶性丙烯酸树脂 PA-4911"
+        },
+        "normalized_values": {
+          "zh-CN": "水溶性丙烯酸树脂 PA-4911"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.description",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "PA-4911是一款水可稀释型水溶性丙烯酸树脂，可用于木器的封闭底漆或底面修色漆。"
+        },
+        "normalized_values": {
+          "zh-CN": "PA-4911是一款水可稀释型水溶性丙烯酸树脂，可用于木器的封闭底漆或底面修色漆。"
+        },
+        "provenance": {
+          "zh-CN": [
+            12
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.features",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "对多孔基材渗透性、封闭性好；\n填充性好；\n防涨筋优异；\n干燥速度快；\n光泽高、通透性好。"
+        },
+        "normalized_values": {
+          "zh-CN": "对多孔基材渗透性、封闭性好；\n填充性好；\n防涨筋优异；\n干燥速度快；\n光泽高、通透性好。"
+        },
+        "provenance": {
+          "zh-CN": [
+            20,
+            21,
+            22,
+            23,
+            24
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.application",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "特别推荐用于封闭底漆中封闭木材中的油脂、单宁酸，并有很好的防涨筋效果，用于修色漆中具有很好的通透性及光泽。"
+        },
+        "normalized_values": {
+          "zh-CN": "特别推荐用于封闭底漆中封闭木材中的油脂、单宁酸，并有很好的防涨筋效果，用于修色漆中具有很好的通透性及光泽。"
+        },
+        "provenance": {
+          "zh-CN": [
+            29
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.storage",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "1．议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。\n2．产品储存过程中颜色会变深，但不影响性能，可正常使用。"
+        },
+        "normalized_values": {
+          "zh-CN": "1．议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。\n2．产品储存过程中颜色会变深，但不影响性能，可正常使用。"
+        },
+        "provenance": {
+          "zh-CN": [
+            35,
+            36
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.appearance",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "淡黄色透明液体"
+        },
+        "normalized_values": {
+          "zh-CN": "淡黄色透明液体"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.solid_content",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "50±1"
+        },
+        "normalized_values": {
+          "zh-CN": "50±1"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.viscosity_25c",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "＜15000"
+        },
+        "normalized_values": {
+          "zh-CN": "＜15000"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.supply_form",
+        "kind": "text",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {},
+        "decision": "hide_no_source",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "源文件无本章节证据；核对确认后整节隐藏。"
+      }
+    ],
+    "translation": {
+      "source": "normalized_model",
+      "method": "agent-guided-professional-technical-translation",
+      "requires_agent_judgment": true,
+      "english_source_role": "evidence_and_cross_check_only"
+    }
+  },
+  "performance_rows": [
+    {
+      "field_id": "performance.row.001",
+      "label_values": {
+        "zh-CN": "外观"
+      },
+      "values": {
+        "zh-CN": "淡黄色透明液体"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "目测"
+      },
+      "source_label_values": {
+        "zh-CN": "外观"
+      },
+      "source_values": {
+        "zh-CN": "淡黄色透明液体"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "目测"
+      },
+      "normalized_label_values": {
+        "zh-CN": "外观",
+        "en-US": "Appearance"
+      },
+      "normalized_values": {
+        "zh-CN": "淡黄色透明液体",
+        "en-US": "Pale yellow transparent liquid"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "目测",
+        "en-US": "Visual"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 1,
+          "source_column_count": 4,
+          "item": "外观",
+          "value": "淡黄色透明液体",
+          "unit": "",
+          "test_method": "目测",
+          "source_location": "table[0].row[1]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.appearance"
+      }
+    },
+    {
+      "field_id": "performance.row.002",
+      "label_values": {
+        "zh-CN": "固体份含量"
+      },
+      "values": {
+        "zh-CN": "50±1"
+      },
+      "unit_values": {
+        "zh-CN": "%"
+      },
+      "test_method_values": {
+        "zh-CN": "150℃ 30min，鼓风烘箱"
+      },
+      "source_label_values": {
+        "zh-CN": "固体份含量"
+      },
+      "source_values": {
+        "zh-CN": "50±1"
+      },
+      "source_unit_values": {
+        "zh-CN": "%"
+      },
+      "source_test_method_values": {
+        "zh-CN": "150℃ 30min，鼓风烘箱"
+      },
+      "normalized_label_values": {
+        "zh-CN": "固体份含量",
+        "en-US": "Solid Content"
+      },
+      "normalized_values": {
+        "zh-CN": "50±1",
+        "en-US": "50±1"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "%",
+        "en-US": "%"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "150℃ 30min，鼓风烘箱",
+        "en-US": "150°C, 30 min, forced-air oven"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 2,
+          "source_column_count": 4,
+          "item": "固体份含量",
+          "value": "50±1",
+          "unit": "%",
+          "test_method": "150℃ 30min，鼓风烘箱",
+          "source_location": "table[0].row[2]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.solid_content"
+      }
+    },
+    {
+      "field_id": "performance.row.003",
+      "label_values": {
+        "zh-CN": "粘度(25℃)"
+      },
+      "values": {
+        "zh-CN": "＜15000"
+      },
+      "unit_values": {
+        "zh-CN": "mPa·S"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 2794-2022"
+      },
+      "source_label_values": {
+        "zh-CN": "粘度(25℃)"
+      },
+      "source_values": {
+        "zh-CN": "＜15000"
+      },
+      "source_unit_values": {
+        "zh-CN": "mPa·S"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 2794-2022"
+      },
+      "normalized_label_values": {
+        "zh-CN": "粘度(25℃)",
+        "en-US": "Viscosity (25°C)"
+      },
+      "normalized_values": {
+        "zh-CN": "＜15000",
+        "en-US": "<15000"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "mPa·S",
+        "en-US": "mPa·s"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 2794-2022",
+        "en-US": "GB/T 2794-2022"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 3,
+          "source_column_count": 4,
+          "item": "粘度(25℃)",
+          "value": "＜15000",
+          "unit": "mPa·S",
+          "test_method": "GB/T 2794-2022",
+          "source_location": "table[0].row[3]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.viscosity_25c"
+      }
+    },
+    {
+      "field_id": "performance.row.004",
+      "label_values": {
+        "zh-CN": "PH值（10%水溶液）"
+      },
+      "values": {
+        "zh-CN": "8-10"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "source_label_values": {
+        "zh-CN": "PH值（10%水溶液）"
+      },
+      "source_values": {
+        "zh-CN": "8-10"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "normalized_label_values": {
+        "zh-CN": "PH值（10%水溶液）",
+        "en-US": "pH Value (10% Aqueous Solution)"
+      },
+      "normalized_values": {
+        "zh-CN": "8-10",
+        "en-US": "8-10"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB 6920-86",
+        "en-US": "GB 6920-86"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 4,
+          "source_column_count": 4,
+          "item": "PH值（10%水溶液）",
+          "value": "8-10",
+          "unit": "",
+          "test_method": "GB 6920-86",
+          "source_location": "table[0].row[4]"
+        }
+      },
+      "canonical_field_ids": {}
+    }
+  ],
+  "performance_table_topology": {
+    "zh-CN": "4-col",
+    "en-US": "4-col"
+  },
+  "performance_extra_rows": [
+    {
+      "field_id": "performance.row.004",
+      "label_values": {
+        "zh-CN": "PH值（10%水溶液）"
+      },
+      "values": {
+        "zh-CN": "8-10"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "source_label_values": {
+        "zh-CN": "PH值（10%水溶液）"
+      },
+      "source_values": {
+        "zh-CN": "8-10"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "normalized_label_values": {
+        "zh-CN": "PH值（10%水溶液）"
+      },
+      "normalized_values": {
+        "zh-CN": "8-10"
+      },
+      "normalized_unit_values": {
+        "zh-CN": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 4,
+          "source_column_count": 4,
+          "item": "PH值（10%水溶液）",
+          "value": "8-10",
+          "unit": "",
+          "test_method": "GB 6920-86",
+          "source_location": "table[0].row[4]"
+        }
+      }
+    }
+  ],
+  "decision_ledger": [
+    {
+      "field_id": "performance.row.001",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "外观"
+      },
+      "source_values": {
+        "zh-CN": "淡黄色透明液体"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[1]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.appearance"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.002",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "固体份含量"
+      },
+      "source_values": {
+        "zh-CN": "50±1"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[2]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.solid_content"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.003",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "粘度(25℃)"
+      },
+      "source_values": {
+        "zh-CN": "＜15000"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[3]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.viscosity_25c"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.004",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "PH值（10%水溶液）"
+      },
+      "source_values": {
+        "zh-CN": "8-10"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[4]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.title",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "水溶性丙烯酸树脂 PA-4911"
+      },
+      "normalized_values": {
+        "zh-CN": "水溶性丙烯酸树脂 PA-4911"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.description",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "PA-4911是一款水可稀释型水溶性丙烯酸树脂，可用于木器的封闭底漆或底面修色漆。"
+      },
+      "normalized_values": {
+        "zh-CN": "PA-4911是一款水可稀释型水溶性丙烯酸树脂，可用于木器的封闭底漆或底面修色漆。"
+      },
+      "provenance": {
+        "zh-CN": [
+          12
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.features",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "对多孔基材渗透性、封闭性好；\n填充性好；\n防涨筋优异；\n干燥速度快；\n光泽高、通透性好。"
+      },
+      "normalized_values": {
+        "zh-CN": "对多孔基材渗透性、封闭性好；\n填充性好；\n防涨筋优异；\n干燥速度快；\n光泽高、通透性好。"
+      },
+      "provenance": {
+        "zh-CN": [
+          20,
+          21,
+          22,
+          23,
+          24
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.application",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "特别推荐用于封闭底漆中封闭木材中的油脂、单宁酸，并有很好的防涨筋效果，用于修色漆中具有很好的通透性及光泽。"
+      },
+      "normalized_values": {
+        "zh-CN": "特别推荐用于封闭底漆中封闭木材中的油脂、单宁酸，并有很好的防涨筋效果，用于修色漆中具有很好的通透性及光泽。"
+      },
+      "provenance": {
+        "zh-CN": [
+          29
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.storage",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "1．议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。\n2．产品储存过程中颜色会变深，但不影响性能，可正常使用。"
+      },
+      "normalized_values": {
+        "zh-CN": "1．议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。\n2．产品储存过程中颜色会变深，但不影响性能，可正常使用。"
+      },
+      "provenance": {
+        "zh-CN": [
+          35,
+          36
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.appearance",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "淡黄色透明液体"
+      },
+      "normalized_values": {
+        "zh-CN": "淡黄色透明液体"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.solid_content",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "50±1"
+      },
+      "normalized_values": {
+        "zh-CN": "50±1"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.viscosity_25c",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "＜15000"
+      },
+      "normalized_values": {
+        "zh-CN": "＜15000"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.supply_form",
+      "kind": "text",
+      "source_values": {},
+      "normalized_values": {},
+      "provenance": {},
+      "decision": "hide_no_source",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "源文件无本章节证据；核对确认后整节隐藏。"
+    }
+  ],
+  "source_fidelity": {
+    "schema_version": "1.0.0",
+    "strict_language": "zh-CN",
+    "source_facts_sha256": {
+      "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4911\\audit\\PA-4911 tds_CN 冠志_zh-CN.json": "292652486a8eaffc1b5bdc38b8b108f2e186859a714ce26ee9e6a830dbe0d49a"
+    },
+    "field_sha256": {
+      "product.title": {
+        "zh-CN": "b23275b8d4c8e2f5ef00b58edaf357e4122c1ef41dded4f7cc000f0a8c9cc19a"
+      },
+      "product.description": {
+        "zh-CN": "cce17d8fc1d742e4ebc8e78b5f98da87edebf5f0dbe3c88e834b1480753c860b"
+      },
+      "product.features": {
+        "zh-CN": "274b71db0c07731b17ae3a16ac0bdd152fc9ddb5f023a4a1a1a7508bd950cc6d"
+      },
+      "product.application": {
+        "zh-CN": "2e60743e626c085bdb2cf1fff1f554dd1c60cf4b3626569fc9051ebd81dc5828"
+      },
+      "product.storage": {
+        "zh-CN": "190da4679be69cee4bf53e485bc80c6f60e7f1d279c5c65b051623d8e3d0c3e2"
+      },
+      "performance.appearance": {
+        "zh-CN": "d8bd5e34a5d2bcf0c753828eab0c8012c55b0e1e80d509d7ab9f7ad600aa3573"
+      },
+      "performance.solid_content": {
+        "zh-CN": "d52ed16f9b7fd497563f97feb8b32ca80c204eeb75bec39d8a84aa3a4b50cf40"
+      },
+      "performance.viscosity_25c": {
+        "zh-CN": "809bb7de9df801f4d152054c9d44986f411b37dfad2d8c9daf4c8feb51f461e6"
+      }
+    },
+    "performance_row_sha256": {
+      "performance.row.001": {
+        "zh-CN": {
+          "label": "86a63f23a076b11ec0243cce0399ae90d8f0b36f2941d4dad7b08c0133a04d24",
+          "value": "d8bd5e34a5d2bcf0c753828eab0c8012c55b0e1e80d509d7ab9f7ad600aa3573",
+          "unit": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "test_method": "9342205dd8453cebd74faf06b99d0e0a85139664142d481559f8fa5362f8ed39"
+        }
+      },
+      "performance.row.002": {
+        "zh-CN": {
+          "label": "2e936d35e566ef45a04a6ab70380a349233cccc7c91c2ee783faf6bae3c986eb",
+          "value": "d52ed16f9b7fd497563f97feb8b32ca80c204eeb75bec39d8a84aa3a4b50cf40",
+          "unit": "bbf3f11cb5b43e700273a78d12de55e4a7eab741ed2abf13787a4d2dc832b8ec",
+          "test_method": "5cb6094e85a7a8c7fb5698d2875ef0ae67bf79c62446faf87c64424e8a9c92f9"
+        }
+      },
+      "performance.row.003": {
+        "zh-CN": {
+          "label": "a460172ef67736982b1d6665471a95a40de62371cd2db89cc58c3ca88cb9fb9d",
+          "value": "809bb7de9df801f4d152054c9d44986f411b37dfad2d8c9daf4c8feb51f461e6",
+          "unit": "c3868a8450c8d4eacea3cef9478612364bf5b6e88d2611cbabc62b2a2d554bda",
+          "test_method": "a0bdc54585c70e3e3667cfc132e9e3aad7baf1fe4a8483d3906c7bc4effa98f0"
+        }
+      },
+      "performance.row.004": {
+        "zh-CN": {
+          "label": "94002f6a2a6d1141155bed40c908faeb27bd7d67ac7324d84c0f993ec11fb058",
+          "value": "5548a9c2b453add1f941ec7a3ddcf3b5c64323185c5f0655b37756d913572b53",
+          "unit": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "test_method": "00bd77205364bbb2f88274a8c7881a19856d4f251494a5b166c91a57945c8c32"
+        }
+      }
+    }
+  },
+  "blockers": [],
+  "status": "ready",
+  "allowed_source_tokens": [
+    "53±2",
+    "500-600",
+    "25",
+    "50±2",
+    "≈ 20",
+    "40±2",
+    "50 ±2",
+    "70",
+    "约1.0",
+    "≈450",
+    "约1.06",
+    "1000-6000",
+    "丙酮",
+    "≈12",
+    "1.06",
+    "PA-4911",
+    "200-5000",
+    "7.0-9.5",
+    "35±2",
+    "40-90",
+    ">900",
+    "<200",
+    "<500",
+    "1% (NEP)",
+    "41±2",
+    "58±2",
+    "<1000",
+    "<300",
+    "900-1100",
+    "约 1.0",
+    "150℃ 30min",
+    "667",
+    "25%",
+    "33±2",
+    "≤3000",
+    "75±2",
+    "7.5-8.5",
+    "6.0-8.0",
+    "≈20",
+    "≈10",
+    "-10",
+    "DMAC（11.7%）",
+    "32±2",
+    "4-6",
+    "7-9",
+    "150℃30min",
+    "<2000",
+    "55±2.5",
+    "<400",
+    "约 1.06",
+    "6000-20000",
+    "约 1.09",
+    "2000-8000",
+    "1000-1200",
+    ">52",
+    "pa-4911",
+    "1.09",
+    "<100",
+    "75:25",
+    "≈ 450",
+    "约50",
+    "<2",
+    "1.0",
+    "≈ 10",
+    "8.0-9.0",
+    "6-9",
+    "1.0-1.1",
+    "8-10",
+    "75;25",
+    ">11"
+  ]
+}

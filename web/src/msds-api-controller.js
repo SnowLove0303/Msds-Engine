@@ -55,6 +55,10 @@ import {
   listUserGovernancePolicies,
   saveUserGovernancePolicy,
   deleteUserGovernancePolicy,
+  listUserLabelMappings,
+  saveUserLabelMapping,
+  deleteUserLabelMapping,
+  resolveUserGovernanceContext,
 } from './user-config-db.js';
 import {
   applyPresetPriorityOverlay,
@@ -869,6 +873,34 @@ export async function handleApiRequest(req, res) {
     if (ugpDetailMatch && req.method === 'DELETE') {
       const resDel = deleteUserGovernancePolicy(decodeURIComponent(ugpDetailMatch[1]));
       sendJson(res, 200, { success: true, ...resDel });
+      return true;
+    }
+
+    if (pathname === '/api/msds/user-label-mappings' && req.method === 'GET') {
+      const scopeType = searchParams.get('scopeType') || null;
+      const scopeId = searchParams.get('scopeId');
+      const enabledOnly = searchParams.get('enabledOnly') === 'true';
+      sendJson(res, 200, { success: true, data: listUserLabelMappings({ scopeType, scopeId, enabledOnly }) });
+      return true;
+    }
+    if (pathname === '/api/msds/user-label-mappings' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const saved = saveUserLabelMapping(body);
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const ulmDetailMatch = pathname.match(/^\/api\/msds\/user-label-mappings\/([^/]+)$/);
+    if (ulmDetailMatch && req.method === 'DELETE') {
+      const resDel = deleteUserLabelMapping(decodeURIComponent(ulmDetailMatch[1]));
+      sendJson(res, 200, { success: true, ...resDel });
+      return true;
+    }
+
+    if (pathname === '/api/msds/user-governance-context' && req.method === 'GET') {
+      const presetId = searchParams.get('presetId') || null;
+      const templateId = searchParams.get('templateId') || null;
+      const targetLang = searchParams.get('targetLang') || 'en';
+      sendJson(res, 200, { success: true, data: resolveUserGovernanceContext({ presetId, templateId, targetLang }) });
       return true;
     }
 

@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.2.0",
+  "status": "RELEASE_PASS",
+  "release_blocker": false,
+  "docx_count": 4,
+  "pdf_count": 4,
+  "docx_only": false,
+  "errors": [],
+  "warnings": [],
+  "normalization_model_status": "approved",
+  "translation_source": "normalized_model",
+  "variants": [
+    {
+      "variant_id": "TDS_CN_冠志模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\WORD\\PA-4840_TDS_CN_冠志.docx",
+      "docx_sha256": "5fe3d582dadaf6f2cf7c06c0b0d197fa371e0c695f9242dde9258e8c8474e484",
+      "pdf": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\PDF\\PA-4840_TDS_CN_冠志.pdf",
+      "pdf_sha256": "4e107dc7b169ce6feaf7c815eec939ea2aa9cd924fba6de9209d60b114d9739f",
+      "page_count": 1,
+      "conversion_evidence": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\audit\\pdf_conversion\\PA-4840_TDS_CN_冠志.conversion.json",
+      "pdf_derived_name_match": true,
+      "geometry": "pass",
+      "feature_format": "pass"
+    },
+    {
+      "variant_id": "TDS_CN_国彩模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\WORD\\PA-4840_TDS_CN_国彩.docx",
+      "docx_sha256": "5dbb28f9399f1209070e5628c34f930f16dce5db873480a4cd89db9a9621d29d",
+      "pdf": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\PDF\\PA-4840_TDS_CN_国彩.pdf",
+      "pdf_sha256": "cdbd31610a90ad573b7ecf9dd1f63d29b0accf8a873ad574e3082a17930f3de7",
+      "page_count": 1,
+      "conversion_evidence": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\audit\\pdf_conversion\\PA-4840_TDS_CN_国彩.conversion.json",
+      "pdf_derived_name_match": true,
+      "geometry": "pass",
+      "feature_format": "pass"
+    },
+    {
+      "variant_id": "TDS_EN_冠志模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\WORD\\PA-4840_TDS_EN_冠志.docx",
+      "docx_sha256": "80b70b6a24176901e9966e4ef4040a8ac95c88a3e998c77f64b9540ba65eac63",
+      "pdf": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\PDF\\PA-4840_TDS_EN_冠志.pdf",
+      "pdf_sha256": "6c31b0be4d1f776e22cec5fdd45e7fced146f6d8e18d1515913e34a0d837e5e5",
+      "page_count": 1,
+      "conversion_evidence": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\audit\\pdf_conversion\\PA-4840_TDS_EN_冠志.conversion.json",
+      "pdf_derived_name_match": true,
+      "geometry": "pass",
+      "feature_format": "pass"
+    },
+    {
+      "variant_id": "TDS_EN_国彩模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\WORD\\PA-4840_TDS_EN_国彩.docx",
+      "docx_sha256": "89879ae09dc3f110adccbe1bbf7917f0f4673f9865c36a5bae07afe9aac31da8",
+      "pdf": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\PDF\\PA-4840_TDS_EN_国彩.pdf",
+      "pdf_sha256": "a2d1a14ff04daf1c7fb87be2679bcf60e1d97796c79ad44fb7f7b308934567aa",
+      "page_count": 1,
+      "conversion_evidence": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\audit\\pdf_conversion\\PA-4840_TDS_EN_国彩.conversion.json",
+      "pdf_derived_name_match": true,
+      "geometry": "pass",
+      "feature_format": "pass"
+    }
+  ],
+  "customer_ready": false,
+  "ready_for_user_proofreading": true
+}

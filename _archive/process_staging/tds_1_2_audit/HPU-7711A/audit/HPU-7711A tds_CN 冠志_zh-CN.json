@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0.0",
+  "source_docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_1_2_audit\\HPU-7711A\\source-convert\\HPU-7711A tds_CN 冠志.docx",
+  "source_docx_sha256": "313b82bb6c172f5161d0edfb028ae5c0b72274b78a7f8c0da37e002ed8d6cd17",
+  "language": "zh-CN",
+  "title": {
+    "paragraph_index": 8,
+    "text": "水性羟基聚氨酯分散体 HPU-7711A"
+  },
+  "sections": {
+    "product.description": {
+      "text": "HPU-7711A是一款脂肪族聚碳酸酯型的水性羟基聚氨酯分散体，配合水分散型异氰酸酯固化剂，用于水性双组份聚氨酯涂料。",
+      "locations": [
+        12
+      ]
+    },
+    "product.supply_form": {
+      "text": "约48%分散于水中，用N,N-二甲基乙醇胺中和，比例约51:1。",
+      "locations": [
+        16
+      ]
+    },
+    "product.features": {
+      "text": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力，重涂性好；\n非常好的柔韧性，甚至在低温下仍可保持柔韧；\n环保无溶剂，不含有机锡。",
+      "locations": [
+        24,
+        26,
+        28,
+        30,
+        32
+      ]
+    },
+    "product.application": {
+      "text": "主要应用于制备高柔韧性、高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆、水性风力发电叶片涂料等应用。",
+      "locations": [
+        37
+      ]
+    },
+    "product.storage": {
+      "text": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为3个月，而且储存过程中会随着中和剂DMEA的挥发，粘度会显著降低，特别是过了3个月保质期后，低粘度状态易造成储存变白和凝胶问题，可适量补加DMEA的10%的水溶液，使得粘度恢复，可延长保质期。",
+      "locations": [
+        43
+      ]
+    }
+  },
+  "performance_rows": [
+    {
+      "table_index": 0,
+      "row_index": 1,
+      "source_column_count": 4,
+      "item": "外观",
+      "value": "乳白至半透明液体",
+      "unit": "",
+      "test_method": "目测",
+      "source_location": "table[0].row[1]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 2,
+      "source_column_count": 4,
+      "item": "固体份含量",
+      "value": "48±2",
+      "unit": "%",
+      "test_method": "150℃ 30min，鼓风烘箱",
+      "source_location": "table[0].row[2]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 3,
+      "source_column_count": 4,
+      "item": "羟基含量（固体份）",
+      "value": "1.8",
+      "unit": "%",
+      "test_method": "理论值",
+      "source_location": "table[0].row[3]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 4,
+      "source_column_count": 4,
+      "item": "粘度(25℃)",
+      "value": "＜3000",
+      "unit": "mPa·S",
+      "test_method": "GB/T 2794-2022",
+      "source_location": "table[0].row[4]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 5,
+      "source_column_count": 4,
+      "item": "PH值（1:10稀释在水中）",
+      "value": "6.0-8.0",
+      "unit": "",
+      "test_method": "GB 6920-86",
+      "source_location": "table[0].row[5]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 6,
+      "source_column_count": 4,
+      "item": "密度(25℃)",
+      "value": "约1.06",
+      "unit": "g/cm3",
+      "test_method": "GB/T 4472-2011",
+      "source_location": "table[0].row[6]"
+    }
+  ]
+}

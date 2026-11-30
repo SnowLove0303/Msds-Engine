@@ -1,0 +1,2218 @@
+{
+  "schema_version": "1.3.0",
+  "source_facts": [
+    "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_01_1_audit\\PU-202C\\audit\\PU-202C tds_CN 冠志_zh-CN.json"
+  ],
+  "mapped_fields": {
+    "product.title": {
+      "field_id": "product.title",
+      "values": {
+        "zh-CN": "水性聚氨酯分散体 PU-202C",
+        "en-US": "Waterborne Polyurethane Dispersion PU-202C"
+      },
+      "source_values": {
+        "zh-CN": "水性聚氨酯分散体 PU-202C"
+      },
+      "sources": {
+        "zh-CN": {
+          "paragraph_index": 1,
+          "text": "水性聚氨酯分散体 PU-202C"
+        }
+      }
+    },
+    "product.description": {
+      "field_id": "product.description",
+      "values": {
+        "zh-CN": "PU-202C是一种阴离子脂肪族水性聚氨酯分散体，广泛应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。",
+        "en-US": "PU-202C is an anionic aliphatic waterborne polyurethane dispersion widely used in surface coatings for garment leather, shoe upper leather, luggage leather, flexible textiles, and plastics, as well as fiber sizing and paper printing."
+      },
+      "source_values": {
+        "zh-CN": "PU-202C是一种阴离子脂肪族水性聚氨酯分散体，广泛应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "PU-202C是一种阴离子脂肪族水性聚氨酯分散体，广泛应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。",
+          "locations": [
+            3
+          ]
+        }
+      }
+    },
+    "product.features": {
+      "field_id": "product.features",
+      "values": {
+        "zh-CN": "成膜通透，光泽度高，膜中硬；\n层间附着力好，不回粘；\n耐水性、耐黄变、耐溶剂性、耐屈挠性、耐刮擦性能优异。",
+        "en-US": "Clear film formation, high gloss, and medium-hard film;\nGood intercoat adhesion and non-blocking;\nExcellent water, yellowing, solvent, flex, and scratch resistance."
+      },
+      "source_values": {
+        "zh-CN": "成膜通透，光泽度高，膜中硬；\n层间附着力好，不回粘；\n耐水性、耐黄变、耐溶剂性、耐屈挠性、耐刮擦性能优异。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "成膜通透，光泽度高，膜中硬；\n层间附着力好，不回粘；\n耐水性、耐黄变、耐溶剂性、耐屈挠性、耐刮擦性能优异。",
+          "locations": [
+            8,
+            9,
+            10
+          ]
+        }
+      }
+    },
+    "product.application": {
+      "field_id": "product.application",
+      "values": {
+        "zh-CN": "PU-202C广泛的应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。\n可单独使用或复配阴离子乳液使用，添加适量固化剂或硅烷偶联剂可适度提高涂膜耐化学性及耐溶剂性能。",
+        "en-US": "PU-202C is widely used in surface coatings for garment leather, shoe upper leather, luggage leather, flexible textiles, and plastics, as well as fiber sizing and paper printing.\nIt can be used alone or blended with anionic emulsions; adding an appropriate amount of crosslinker or silane coupling agent can moderately improve chemical and solvent resistance."
+      },
+      "source_values": {
+        "zh-CN": "PU-202C广泛的应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。\n可单独使用或复配阴离子乳液使用，添加适量固化剂或硅烷偶联剂可适度提高涂膜耐化学性及耐溶剂性能。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "PU-202C广泛的应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。\n可单独使用或复配阴离子乳液使用，添加适量固化剂或硅烷偶联剂可适度提高涂膜耐化学性及耐溶剂性能。",
+          "locations": [
+            13,
+            14
+          ]
+        }
+      }
+    },
+    "product.storage": {
+      "field_id": "product.storage",
+      "values": {
+        "zh-CN": "PU-202C 水性聚氨酯须密封保存。建议储存在5-35摄氏度条件下储存，严禁冰冻。勿与阳离子物与油漆类相混。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。",
+        "en-US": "PU-202C waterborne polyurethane must be stored tightly sealed. Recommended storage temperature is 5-35°C; freezing is strictly prohibited. Do not mix with cationic substances or oil-based paints. Shelf life is 6 months from the date of shipment; however, this does not mean it cannot be used after 6 months. Performance evaluation is recommended prior to use to ensure safety."
+      },
+      "source_values": {
+        "zh-CN": "PU-202C 水性聚氨酯须密封保存。建议储存在5-35摄氏度条件下储存，严禁冰冻。勿与阳离子物与油漆类相混。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "PU-202C 水性聚氨酯须密封保存。建议储存在5-35摄氏度条件下储存，严禁冰冻。勿与阳离子物与油漆类相混。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。",
+          "locations": [
+            17
+          ]
+        }
+      }
+    },
+    "performance.appearance": {
+      "field_id": "performance.appearance",
+      "values": {
+        "zh-CN": "泛蓝光半透明乳液",
+        "en-US": "Semi-transparent emulsion with bluish cast"
+      },
+      "source_values": {
+        "zh-CN": "泛蓝光半透明乳液"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 1,
+          "source_column_count": 4,
+          "item": "乳液外观",
+          "value": "泛蓝光半透明乳液",
+          "unit": "",
+          "test_method": "目测",
+          "source_location": "table[0].row[1]"
+        }
+      },
+      "unit": "",
+      "test_method": "目测"
+    },
+    "performance.solid_content": {
+      "field_id": "performance.solid_content",
+      "values": {
+        "zh-CN": "30±2",
+        "en-US": "30±2"
+      },
+      "source_values": {
+        "zh-CN": "30±2"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 2,
+          "source_column_count": 4,
+          "item": "固含量",
+          "value": "30±2",
+          "unit": "%",
+          "test_method": "150℃30min，鼓风烘箱",
+          "source_location": "table[0].row[2]"
+        }
+      },
+      "unit": "%",
+      "test_method": "150℃30min，鼓风烘箱"
+    },
+    "performance.viscosity_25c": {
+      "field_id": "performance.viscosity_25c",
+      "values": {
+        "zh-CN": "＜250",
+        "en-US": "<250"
+      },
+      "source_values": {
+        "zh-CN": "＜250"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 4,
+          "source_column_count": 4,
+          "item": "粘度（25℃）",
+          "value": "＜250",
+          "unit": "mPa·S",
+          "test_method": "GB/T 2794-2022",
+          "source_location": "table[0].row[4]"
+        }
+      },
+      "unit": "mPa·S",
+      "test_method": "GB/T 2794-2022"
+    },
+    "performance.eew": {
+      "field_id": "performance.eew",
+      "values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "source_values": {},
+      "sources": {}
+    },
+    "performance.ph_25c": {
+      "field_id": "performance.ph_25c",
+      "values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "source_values": {},
+      "sources": {}
+    },
+    "product.supply_form": {
+      "field_id": "product.supply_form",
+      "values": {},
+      "source_values": {},
+      "sources": {}
+    }
+  },
+  "normalized_model": {
+    "schema_version": "1.3.0",
+    "status": "approved",
+    "fields": {
+      "product.title": {
+        "field_id": "product.title",
+        "source_values": {
+          "zh-CN": "水性聚氨酯分散体 PU-202C"
+        },
+        "normalized_values": {
+          "zh-CN": "水性聚氨酯分散体 PU-202C",
+          "en-US": "Waterborne Polyurethane Dispersion PU-202C"
+        },
+        "provenance": {
+          "zh-CN": {
+            "paragraph_index": 1,
+            "text": "水性聚氨酯分散体 PU-202C"
+          }
+        }
+      },
+      "product.description": {
+        "field_id": "product.description",
+        "source_values": {
+          "zh-CN": "PU-202C是一种阴离子脂肪族水性聚氨酯分散体，广泛应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。"
+        },
+        "normalized_values": {
+          "zh-CN": "PU-202C是一种阴离子脂肪族水性聚氨酯分散体，广泛应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。",
+          "en-US": "PU-202C is an anionic aliphatic waterborne polyurethane dispersion widely used in surface coatings for garment leather, shoe upper leather, luggage leather, flexible textiles, and plastics, as well as fiber sizing and paper printing."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "PU-202C是一种阴离子脂肪族水性聚氨酯分散体，广泛应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。",
+            "locations": [
+              3
+            ]
+          }
+        }
+      },
+      "product.features": {
+        "field_id": "product.features",
+        "source_values": {
+          "zh-CN": "成膜通透，光泽度高，膜中硬；\n层间附着力好，不回粘；\n耐水性、耐黄变、耐溶剂性、耐屈挠性、耐刮擦性能优异。"
+        },
+        "normalized_values": {
+          "zh-CN": "成膜通透，光泽度高，膜中硬；\n层间附着力好，不回粘；\n耐水性、耐黄变、耐溶剂性、耐屈挠性、耐刮擦性能优异。",
+          "en-US": "Clear film formation, high gloss, and medium-hard film;\nGood intercoat adhesion and non-blocking;\nExcellent water, yellowing, solvent, flex, and scratch resistance."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "成膜通透，光泽度高，膜中硬；\n层间附着力好，不回粘；\n耐水性、耐黄变、耐溶剂性、耐屈挠性、耐刮擦性能优异。",
+            "locations": [
+              8,
+              9,
+              10
+            ]
+          }
+        }
+      },
+      "product.application": {
+        "field_id": "product.application",
+        "source_values": {
+          "zh-CN": "PU-202C广泛的应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。\n可单独使用或复配阴离子乳液使用，添加适量固化剂或硅烷偶联剂可适度提高涂膜耐化学性及耐溶剂性能。"
+        },
+        "normalized_values": {
+          "zh-CN": "PU-202C广泛的应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。\n可单独使用或复配阴离子乳液使用，添加适量固化剂或硅烷偶联剂可适度提高涂膜耐化学性及耐溶剂性能。",
+          "en-US": "PU-202C is widely used in surface coatings for garment leather, shoe upper leather, luggage leather, flexible textiles, and plastics, as well as fiber sizing and paper printing.\nIt can be used alone or blended with anionic emulsions; adding an appropriate amount of crosslinker or silane coupling agent can moderately improve chemical and solvent resistance."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "PU-202C广泛的应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。\n可单独使用或复配阴离子乳液使用，添加适量固化剂或硅烷偶联剂可适度提高涂膜耐化学性及耐溶剂性能。",
+            "locations": [
+              13,
+              14
+            ]
+          }
+        }
+      },
+      "product.storage": {
+        "field_id": "product.storage",
+        "source_values": {
+          "zh-CN": "PU-202C 水性聚氨酯须密封保存。建议储存在5-35摄氏度条件下储存，严禁冰冻。勿与阳离子物与油漆类相混。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。"
+        },
+        "normalized_values": {
+          "zh-CN": "PU-202C 水性聚氨酯须密封保存。建议储存在5-35摄氏度条件下储存，严禁冰冻。勿与阳离子物与油漆类相混。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。",
+          "en-US": "PU-202C waterborne polyurethane must be stored tightly sealed. Recommended storage temperature is 5-35°C; freezing is strictly prohibited. Do not mix with cationic substances or oil-based paints. Shelf life is 6 months from the date of shipment; however, this does not mean it cannot be used after 6 months. Performance evaluation is recommended prior to use to ensure safety."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "PU-202C 水性聚氨酯须密封保存。建议储存在5-35摄氏度条件下储存，严禁冰冻。勿与阳离子物与油漆类相混。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。",
+            "locations": [
+              17
+            ]
+          }
+        }
+      },
+      "performance.appearance": {
+        "field_id": "performance.appearance",
+        "source_values": {
+          "zh-CN": "泛蓝光半透明乳液"
+        },
+        "normalized_values": {
+          "zh-CN": "泛蓝光半透明乳液",
+          "en-US": "Semi-transparent emulsion with bluish cast"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 1,
+            "source_column_count": 4,
+            "item": "乳液外观",
+            "value": "泛蓝光半透明乳液",
+            "unit": "",
+            "test_method": "目测",
+            "source_location": "table[0].row[1]"
+          }
+        }
+      },
+      "performance.solid_content": {
+        "field_id": "performance.solid_content",
+        "source_values": {
+          "zh-CN": "30±2"
+        },
+        "normalized_values": {
+          "zh-CN": "30±2",
+          "en-US": "30±2"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 2,
+            "source_column_count": 4,
+            "item": "固含量",
+            "value": "30±2",
+            "unit": "%",
+            "test_method": "150℃30min，鼓风烘箱",
+            "source_location": "table[0].row[2]"
+          }
+        }
+      },
+      "performance.viscosity_25c": {
+        "field_id": "performance.viscosity_25c",
+        "source_values": {
+          "zh-CN": "＜250"
+        },
+        "normalized_values": {
+          "zh-CN": "＜250",
+          "en-US": "<250"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 4,
+            "source_column_count": 4,
+            "item": "粘度（25℃）",
+            "value": "＜250",
+            "unit": "mPa·S",
+            "test_method": "GB/T 2794-2022",
+            "source_location": "table[0].row[4]"
+          }
+        }
+      },
+      "performance.eew": {
+        "field_id": "performance.eew",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {}
+      },
+      "performance.ph_25c": {
+        "field_id": "performance.ph_25c",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {}
+      },
+      "product.supply_form": {
+        "field_id": "product.supply_form",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {}
+      }
+    },
+    "performance_rows": [
+      {
+        "field_id": "performance.row.001",
+        "source_label_values": {
+          "zh-CN": "乳液外观"
+        },
+        "source_values": {
+          "zh-CN": "泛蓝光半透明乳液"
+        },
+        "source_unit_values": {
+          "zh-CN": ""
+        },
+        "source_test_method_values": {
+          "zh-CN": "目测"
+        },
+        "normalized_label_values": {
+          "zh-CN": "乳液外观",
+          "en-US": "Emulsion Appearance"
+        },
+        "normalized_values": {
+          "zh-CN": "泛蓝光半透明乳液",
+          "en-US": "Semi-transparent emulsion with bluish cast"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "目测",
+          "en-US": "Visual"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[1]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.002",
+        "source_label_values": {
+          "zh-CN": "固含量"
+        },
+        "source_values": {
+          "zh-CN": "30±2"
+        },
+        "source_unit_values": {
+          "zh-CN": "%"
+        },
+        "source_test_method_values": {
+          "zh-CN": "150℃30min，鼓风烘箱"
+        },
+        "normalized_label_values": {
+          "zh-CN": "固含量",
+          "en-US": "Solid Content"
+        },
+        "normalized_values": {
+          "zh-CN": "30±2",
+          "en-US": "30±2"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "%",
+          "en-US": "%"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "150℃30min，鼓风烘箱",
+          "en-US": "150°C, 30 min, forced-air oven"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[2]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.003",
+        "source_label_values": {
+          "zh-CN": "PH值（25℃）"
+        },
+        "source_values": {
+          "zh-CN": "7-9"
+        },
+        "source_unit_values": {
+          "zh-CN": ""
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB 6920-86"
+        },
+        "normalized_label_values": {
+          "zh-CN": "PH值（25℃）",
+          "en-US": "pH Value (25°C)"
+        },
+        "normalized_values": {
+          "zh-CN": "7-9",
+          "en-US": "7-9"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB 6920-86",
+          "en-US": "GB 6920-86"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[3]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.004",
+        "source_label_values": {
+          "zh-CN": "粘度（25℃）"
+        },
+        "source_values": {
+          "zh-CN": "＜250"
+        },
+        "source_unit_values": {
+          "zh-CN": "mPa·S"
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB/T 2794-2022"
+        },
+        "normalized_label_values": {
+          "zh-CN": "粘度（25℃）",
+          "en-US": "Viscosity (25°C)"
+        },
+        "normalized_values": {
+          "zh-CN": "＜250",
+          "en-US": "<250"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "mPa·S",
+          "en-US": "mPa·s"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB/T 2794-2022",
+          "en-US": "GB/T 2794-2022"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[4]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.005",
+        "source_label_values": {
+          "zh-CN": "模量（100%）"
+        },
+        "source_values": {
+          "zh-CN": "＞8"
+        },
+        "source_unit_values": {
+          "zh-CN": "Mpa"
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB/T 528-2009"
+        },
+        "normalized_label_values": {
+          "zh-CN": "模量（100%）",
+          "en-US": "100% Modulus"
+        },
+        "normalized_values": {
+          "zh-CN": "＞8",
+          "en-US": ">8"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "Mpa",
+          "en-US": "MPa"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB/T 528-2009",
+          "en-US": "GB/T 528-2009"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[5]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.006",
+        "source_label_values": {
+          "zh-CN": "拉伸强度"
+        },
+        "source_values": {
+          "zh-CN": "＞60"
+        },
+        "source_unit_values": {
+          "zh-CN": "Mpa"
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB/T 528-2009"
+        },
+        "normalized_label_values": {
+          "zh-CN": "拉伸强度",
+          "en-US": "Tensile Strength"
+        },
+        "normalized_values": {
+          "zh-CN": "＞60",
+          "en-US": ">60"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "Mpa",
+          "en-US": "MPa"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB/T 528-2009",
+          "en-US": "GB/T 528-2009"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[6]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.007",
+        "source_label_values": {
+          "zh-CN": "断裂伸长率"
+        },
+        "source_values": {
+          "zh-CN": "＞750"
+        },
+        "source_unit_values": {
+          "zh-CN": "%"
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB/T 528-2009"
+        },
+        "normalized_label_values": {
+          "zh-CN": "断裂伸长率",
+          "en-US": "Elongation at Break"
+        },
+        "normalized_values": {
+          "zh-CN": "＞750",
+          "en-US": ">750"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "%",
+          "en-US": "%"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB/T 528-2009",
+          "en-US": "GB/T 528-2009"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[7]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.008",
+        "source_label_values": {
+          "zh-CN": "溶剂及含量"
+        },
+        "source_values": {
+          "zh-CN": "DMAC（15.4%）"
+        },
+        "source_unit_values": {
+          "zh-CN": ""
+        },
+        "source_test_method_values": {
+          "zh-CN": "理论值"
+        },
+        "normalized_label_values": {
+          "zh-CN": "溶剂及含量",
+          "en-US": "Solvent & Content"
+        },
+        "normalized_values": {
+          "zh-CN": "DMAC（15.4%）",
+          "en-US": "DMAC (15.4%)"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "理论值",
+          "en-US": "Theoretical value"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[8]"
+          ]
+        }
+      }
+    ],
+    "performance_table_topology": {
+      "zh-CN": "4-col",
+      "en-US": "4-col"
+    },
+    "decision_ledger": [
+      {
+        "field_id": "performance.row.001",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "乳液外观"
+        },
+        "source_values": {
+          "zh-CN": "泛蓝光半透明乳液"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[1]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.appearance"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.002",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "固含量"
+        },
+        "source_values": {
+          "zh-CN": "30±2"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[2]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.solid_content"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.003",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "PH值（25℃）"
+        },
+        "source_values": {
+          "zh-CN": "7-9"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[3]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.004",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "粘度（25℃）"
+        },
+        "source_values": {
+          "zh-CN": "＜250"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[4]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.viscosity_25c"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.005",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "模量（100%）"
+        },
+        "source_values": {
+          "zh-CN": "＞8"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[5]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.006",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "拉伸强度"
+        },
+        "source_values": {
+          "zh-CN": "＞60"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[6]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.007",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "断裂伸长率"
+        },
+        "source_values": {
+          "zh-CN": "＞750"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[7]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.008",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "溶剂及含量"
+        },
+        "source_values": {
+          "zh-CN": "DMAC（15.4%）"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[8]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.title",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "水性聚氨酯分散体 PU-202C"
+        },
+        "normalized_values": {
+          "zh-CN": "水性聚氨酯分散体 PU-202C"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.description",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "PU-202C是一种阴离子脂肪族水性聚氨酯分散体，广泛应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。"
+        },
+        "normalized_values": {
+          "zh-CN": "PU-202C是一种阴离子脂肪族水性聚氨酯分散体，广泛应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。"
+        },
+        "provenance": {
+          "zh-CN": [
+            3
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.features",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "成膜通透，光泽度高，膜中硬；\n层间附着力好，不回粘；\n耐水性、耐黄变、耐溶剂性、耐屈挠性、耐刮擦性能优异。"
+        },
+        "normalized_values": {
+          "zh-CN": "成膜通透，光泽度高，膜中硬；\n层间附着力好，不回粘；\n耐水性、耐黄变、耐溶剂性、耐屈挠性、耐刮擦性能优异。"
+        },
+        "provenance": {
+          "zh-CN": [
+            8,
+            9,
+            10
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.application",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "PU-202C广泛的应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。\n可单独使用或复配阴离子乳液使用，添加适量固化剂或硅烷偶联剂可适度提高涂膜耐化学性及耐溶剂性能。"
+        },
+        "normalized_values": {
+          "zh-CN": "PU-202C广泛的应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。\n可单独使用或复配阴离子乳液使用，添加适量固化剂或硅烷偶联剂可适度提高涂膜耐化学性及耐溶剂性能。"
+        },
+        "provenance": {
+          "zh-CN": [
+            13,
+            14
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.storage",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "PU-202C 水性聚氨酯须密封保存。建议储存在5-35摄氏度条件下储存，严禁冰冻。勿与阳离子物与油漆类相混。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。"
+        },
+        "normalized_values": {
+          "zh-CN": "PU-202C 水性聚氨酯须密封保存。建议储存在5-35摄氏度条件下储存，严禁冰冻。勿与阳离子物与油漆类相混。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。"
+        },
+        "provenance": {
+          "zh-CN": [
+            17
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.appearance",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "泛蓝光半透明乳液"
+        },
+        "normalized_values": {
+          "zh-CN": "泛蓝光半透明乳液"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.solid_content",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "30±2"
+        },
+        "normalized_values": {
+          "zh-CN": "30±2"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.viscosity_25c",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "＜250"
+        },
+        "normalized_values": {
+          "zh-CN": "＜250"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.supply_form",
+        "kind": "text",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {},
+        "decision": "hide_no_source",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "源文件无本章节证据；核对确认后整节隐藏。"
+      }
+    ],
+    "translation": {
+      "source": "normalized_model",
+      "method": "agent-guided-professional-technical-translation",
+      "requires_agent_judgment": true,
+      "english_source_role": "evidence_and_cross_check_only"
+    }
+  },
+  "performance_rows": [
+    {
+      "field_id": "performance.row.001",
+      "label_values": {
+        "zh-CN": "乳液外观"
+      },
+      "values": {
+        "zh-CN": "泛蓝光半透明乳液"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "目测"
+      },
+      "source_label_values": {
+        "zh-CN": "乳液外观"
+      },
+      "source_values": {
+        "zh-CN": "泛蓝光半透明乳液"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "目测"
+      },
+      "normalized_label_values": {
+        "zh-CN": "乳液外观",
+        "en-US": "Emulsion Appearance"
+      },
+      "normalized_values": {
+        "zh-CN": "泛蓝光半透明乳液",
+        "en-US": "Semi-transparent emulsion with bluish cast"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "目测",
+        "en-US": "Visual"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 1,
+          "source_column_count": 4,
+          "item": "乳液外观",
+          "value": "泛蓝光半透明乳液",
+          "unit": "",
+          "test_method": "目测",
+          "source_location": "table[0].row[1]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.appearance"
+      }
+    },
+    {
+      "field_id": "performance.row.002",
+      "label_values": {
+        "zh-CN": "固含量"
+      },
+      "values": {
+        "zh-CN": "30±2"
+      },
+      "unit_values": {
+        "zh-CN": "%"
+      },
+      "test_method_values": {
+        "zh-CN": "150℃30min，鼓风烘箱"
+      },
+      "source_label_values": {
+        "zh-CN": "固含量"
+      },
+      "source_values": {
+        "zh-CN": "30±2"
+      },
+      "source_unit_values": {
+        "zh-CN": "%"
+      },
+      "source_test_method_values": {
+        "zh-CN": "150℃30min，鼓风烘箱"
+      },
+      "normalized_label_values": {
+        "zh-CN": "固含量",
+        "en-US": "Solid Content"
+      },
+      "normalized_values": {
+        "zh-CN": "30±2",
+        "en-US": "30±2"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "%",
+        "en-US": "%"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "150℃30min，鼓风烘箱",
+        "en-US": "150°C, 30 min, forced-air oven"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 2,
+          "source_column_count": 4,
+          "item": "固含量",
+          "value": "30±2",
+          "unit": "%",
+          "test_method": "150℃30min，鼓风烘箱",
+          "source_location": "table[0].row[2]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.solid_content"
+      }
+    },
+    {
+      "field_id": "performance.row.003",
+      "label_values": {
+        "zh-CN": "PH值（25℃）"
+      },
+      "values": {
+        "zh-CN": "7-9"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "source_label_values": {
+        "zh-CN": "PH值（25℃）"
+      },
+      "source_values": {
+        "zh-CN": "7-9"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "normalized_label_values": {
+        "zh-CN": "PH值（25℃）",
+        "en-US": "pH Value (25°C)"
+      },
+      "normalized_values": {
+        "zh-CN": "7-9",
+        "en-US": "7-9"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB 6920-86",
+        "en-US": "GB 6920-86"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 3,
+          "source_column_count": 4,
+          "item": "PH值（25℃）",
+          "value": "7-9",
+          "unit": "",
+          "test_method": "GB 6920-86",
+          "source_location": "table[0].row[3]"
+        }
+      },
+      "canonical_field_ids": {}
+    },
+    {
+      "field_id": "performance.row.004",
+      "label_values": {
+        "zh-CN": "粘度（25℃）"
+      },
+      "values": {
+        "zh-CN": "＜250"
+      },
+      "unit_values": {
+        "zh-CN": "mPa·S"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 2794-2022"
+      },
+      "source_label_values": {
+        "zh-CN": "粘度（25℃）"
+      },
+      "source_values": {
+        "zh-CN": "＜250"
+      },
+      "source_unit_values": {
+        "zh-CN": "mPa·S"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 2794-2022"
+      },
+      "normalized_label_values": {
+        "zh-CN": "粘度（25℃）",
+        "en-US": "Viscosity (25°C)"
+      },
+      "normalized_values": {
+        "zh-CN": "＜250",
+        "en-US": "<250"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "mPa·S",
+        "en-US": "mPa·s"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 2794-2022",
+        "en-US": "GB/T 2794-2022"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 4,
+          "source_column_count": 4,
+          "item": "粘度（25℃）",
+          "value": "＜250",
+          "unit": "mPa·S",
+          "test_method": "GB/T 2794-2022",
+          "source_location": "table[0].row[4]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.viscosity_25c"
+      }
+    },
+    {
+      "field_id": "performance.row.005",
+      "label_values": {
+        "zh-CN": "模量（100%）"
+      },
+      "values": {
+        "zh-CN": "＞8"
+      },
+      "unit_values": {
+        "zh-CN": "Mpa"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "source_label_values": {
+        "zh-CN": "模量（100%）"
+      },
+      "source_values": {
+        "zh-CN": "＞8"
+      },
+      "source_unit_values": {
+        "zh-CN": "Mpa"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "normalized_label_values": {
+        "zh-CN": "模量（100%）",
+        "en-US": "100% Modulus"
+      },
+      "normalized_values": {
+        "zh-CN": "＞8",
+        "en-US": ">8"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "Mpa",
+        "en-US": "MPa"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 528-2009",
+        "en-US": "GB/T 528-2009"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 5,
+          "source_column_count": 4,
+          "item": "模量（100%）",
+          "value": "＞8",
+          "unit": "Mpa",
+          "test_method": "GB/T 528-2009",
+          "source_location": "table[0].row[5]"
+        }
+      },
+      "canonical_field_ids": {}
+    },
+    {
+      "field_id": "performance.row.006",
+      "label_values": {
+        "zh-CN": "拉伸强度"
+      },
+      "values": {
+        "zh-CN": "＞60"
+      },
+      "unit_values": {
+        "zh-CN": "Mpa"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "source_label_values": {
+        "zh-CN": "拉伸强度"
+      },
+      "source_values": {
+        "zh-CN": "＞60"
+      },
+      "source_unit_values": {
+        "zh-CN": "Mpa"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "normalized_label_values": {
+        "zh-CN": "拉伸强度",
+        "en-US": "Tensile Strength"
+      },
+      "normalized_values": {
+        "zh-CN": "＞60",
+        "en-US": ">60"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "Mpa",
+        "en-US": "MPa"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 528-2009",
+        "en-US": "GB/T 528-2009"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 6,
+          "source_column_count": 4,
+          "item": "拉伸强度",
+          "value": "＞60",
+          "unit": "Mpa",
+          "test_method": "GB/T 528-2009",
+          "source_location": "table[0].row[6]"
+        }
+      },
+      "canonical_field_ids": {}
+    },
+    {
+      "field_id": "performance.row.007",
+      "label_values": {
+        "zh-CN": "断裂伸长率"
+      },
+      "values": {
+        "zh-CN": "＞750"
+      },
+      "unit_values": {
+        "zh-CN": "%"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "source_label_values": {
+        "zh-CN": "断裂伸长率"
+      },
+      "source_values": {
+        "zh-CN": "＞750"
+      },
+      "source_unit_values": {
+        "zh-CN": "%"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "normalized_label_values": {
+        "zh-CN": "断裂伸长率",
+        "en-US": "Elongation at Break"
+      },
+      "normalized_values": {
+        "zh-CN": "＞750",
+        "en-US": ">750"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "%",
+        "en-US": "%"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 528-2009",
+        "en-US": "GB/T 528-2009"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 7,
+          "source_column_count": 4,
+          "item": "断裂伸长率",
+          "value": "＞750",
+          "unit": "%",
+          "test_method": "GB/T 528-2009",
+          "source_location": "table[0].row[7]"
+        }
+      },
+      "canonical_field_ids": {}
+    },
+    {
+      "field_id": "performance.row.008",
+      "label_values": {
+        "zh-CN": "溶剂及含量"
+      },
+      "values": {
+        "zh-CN": "DMAC（15.4%）"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "理论值"
+      },
+      "source_label_values": {
+        "zh-CN": "溶剂及含量"
+      },
+      "source_values": {
+        "zh-CN": "DMAC（15.4%）"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "理论值"
+      },
+      "normalized_label_values": {
+        "zh-CN": "溶剂及含量",
+        "en-US": "Solvent & Content"
+      },
+      "normalized_values": {
+        "zh-CN": "DMAC（15.4%）",
+        "en-US": "DMAC (15.4%)"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "理论值",
+        "en-US": "Theoretical value"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 8,
+          "source_column_count": 4,
+          "item": "溶剂及含量",
+          "value": "DMAC（15.4%）",
+          "unit": "",
+          "test_method": "理论值",
+          "source_location": "table[0].row[8]"
+        }
+      },
+      "canonical_field_ids": {}
+    }
+  ],
+  "performance_table_topology": {
+    "zh-CN": "4-col",
+    "en-US": "4-col"
+  },
+  "performance_extra_rows": [
+    {
+      "field_id": "performance.row.003",
+      "label_values": {
+        "zh-CN": "PH值（25℃）"
+      },
+      "values": {
+        "zh-CN": "7-9"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "source_label_values": {
+        "zh-CN": "PH值（25℃）"
+      },
+      "source_values": {
+        "zh-CN": "7-9"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "normalized_label_values": {
+        "zh-CN": "PH值（25℃）"
+      },
+      "normalized_values": {
+        "zh-CN": "7-9"
+      },
+      "normalized_unit_values": {
+        "zh-CN": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB 6920-86"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 3,
+          "source_column_count": 4,
+          "item": "PH值（25℃）",
+          "value": "7-9",
+          "unit": "",
+          "test_method": "GB 6920-86",
+          "source_location": "table[0].row[3]"
+        }
+      }
+    },
+    {
+      "field_id": "performance.row.005",
+      "label_values": {
+        "zh-CN": "模量（100%）"
+      },
+      "values": {
+        "zh-CN": "＞8"
+      },
+      "unit_values": {
+        "zh-CN": "Mpa"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "source_label_values": {
+        "zh-CN": "模量（100%）"
+      },
+      "source_values": {
+        "zh-CN": "＞8"
+      },
+      "source_unit_values": {
+        "zh-CN": "Mpa"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "normalized_label_values": {
+        "zh-CN": "模量（100%）"
+      },
+      "normalized_values": {
+        "zh-CN": "＞8"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "Mpa"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 5,
+          "source_column_count": 4,
+          "item": "模量（100%）",
+          "value": "＞8",
+          "unit": "Mpa",
+          "test_method": "GB/T 528-2009",
+          "source_location": "table[0].row[5]"
+        }
+      }
+    },
+    {
+      "field_id": "performance.row.006",
+      "label_values": {
+        "zh-CN": "拉伸强度"
+      },
+      "values": {
+        "zh-CN": "＞60"
+      },
+      "unit_values": {
+        "zh-CN": "Mpa"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "source_label_values": {
+        "zh-CN": "拉伸强度"
+      },
+      "source_values": {
+        "zh-CN": "＞60"
+      },
+      "source_unit_values": {
+        "zh-CN": "Mpa"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "normalized_label_values": {
+        "zh-CN": "拉伸强度"
+      },
+      "normalized_values": {
+        "zh-CN": "＞60"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "Mpa"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 6,
+          "source_column_count": 4,
+          "item": "拉伸强度",
+          "value": "＞60",
+          "unit": "Mpa",
+          "test_method": "GB/T 528-2009",
+          "source_location": "table[0].row[6]"
+        }
+      }
+    },
+    {
+      "field_id": "performance.row.007",
+      "label_values": {
+        "zh-CN": "断裂伸长率"
+      },
+      "values": {
+        "zh-CN": "＞750"
+      },
+      "unit_values": {
+        "zh-CN": "%"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "source_label_values": {
+        "zh-CN": "断裂伸长率"
+      },
+      "source_values": {
+        "zh-CN": "＞750"
+      },
+      "source_unit_values": {
+        "zh-CN": "%"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "normalized_label_values": {
+        "zh-CN": "断裂伸长率"
+      },
+      "normalized_values": {
+        "zh-CN": "＞750"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "%"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 528-2009"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 7,
+          "source_column_count": 4,
+          "item": "断裂伸长率",
+          "value": "＞750",
+          "unit": "%",
+          "test_method": "GB/T 528-2009",
+          "source_location": "table[0].row[7]"
+        }
+      }
+    },
+    {
+      "field_id": "performance.row.008",
+      "label_values": {
+        "zh-CN": "溶剂及含量"
+      },
+      "values": {
+        "zh-CN": "DMAC（15.4%）"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "理论值"
+      },
+      "source_label_values": {
+        "zh-CN": "溶剂及含量"
+      },
+      "source_values": {
+        "zh-CN": "DMAC（15.4%）"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "理论值"
+      },
+      "normalized_label_values": {
+        "zh-CN": "溶剂及含量"
+      },
+      "normalized_values": {
+        "zh-CN": "DMAC（15.4%）"
+      },
+      "normalized_unit_values": {
+        "zh-CN": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "理论值"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 8,
+          "source_column_count": 4,
+          "item": "溶剂及含量",
+          "value": "DMAC（15.4%）",
+          "unit": "",
+          "test_method": "理论值",
+          "source_location": "table[0].row[8]"
+        }
+      }
+    }
+  ],
+  "decision_ledger": [
+    {
+      "field_id": "performance.row.001",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "乳液外观"
+      },
+      "source_values": {
+        "zh-CN": "泛蓝光半透明乳液"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[1]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.appearance"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.002",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "固含量"
+      },
+      "source_values": {
+        "zh-CN": "30±2"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[2]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.solid_content"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.003",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "PH值（25℃）"
+      },
+      "source_values": {
+        "zh-CN": "7-9"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[3]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.004",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "粘度（25℃）"
+      },
+      "source_values": {
+        "zh-CN": "＜250"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[4]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.viscosity_25c"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.005",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "模量（100%）"
+      },
+      "source_values": {
+        "zh-CN": "＞8"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[5]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.006",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "拉伸强度"
+      },
+      "source_values": {
+        "zh-CN": "＞60"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[6]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.007",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "断裂伸长率"
+      },
+      "source_values": {
+        "zh-CN": "＞750"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[7]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.008",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "溶剂及含量"
+      },
+      "source_values": {
+        "zh-CN": "DMAC（15.4%）"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[8]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.title",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "水性聚氨酯分散体 PU-202C"
+      },
+      "normalized_values": {
+        "zh-CN": "水性聚氨酯分散体 PU-202C"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.description",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "PU-202C是一种阴离子脂肪族水性聚氨酯分散体，广泛应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。"
+      },
+      "normalized_values": {
+        "zh-CN": "PU-202C是一种阴离子脂肪族水性聚氨酯分散体，广泛应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。"
+      },
+      "provenance": {
+        "zh-CN": [
+          3
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.features",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "成膜通透，光泽度高，膜中硬；\n层间附着力好，不回粘；\n耐水性、耐黄变、耐溶剂性、耐屈挠性、耐刮擦性能优异。"
+      },
+      "normalized_values": {
+        "zh-CN": "成膜通透，光泽度高，膜中硬；\n层间附着力好，不回粘；\n耐水性、耐黄变、耐溶剂性、耐屈挠性、耐刮擦性能优异。"
+      },
+      "provenance": {
+        "zh-CN": [
+          8,
+          9,
+          10
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.application",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "PU-202C广泛的应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。\n可单独使用或复配阴离子乳液使用，添加适量固化剂或硅烷偶联剂可适度提高涂膜耐化学性及耐溶剂性能。"
+      },
+      "normalized_values": {
+        "zh-CN": "PU-202C广泛的应用于服装革、鞋面革、箱包革、柔韧纺织品及塑料的表面涂层，纤维等上浆、纸张印刷等行业。\n可单独使用或复配阴离子乳液使用，添加适量固化剂或硅烷偶联剂可适度提高涂膜耐化学性及耐溶剂性能。"
+      },
+      "provenance": {
+        "zh-CN": [
+          13,
+          14
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.storage",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "PU-202C 水性聚氨酯须密封保存。建议储存在5-35摄氏度条件下储存，严禁冰冻。勿与阳离子物与油漆类相混。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。"
+      },
+      "normalized_values": {
+        "zh-CN": "PU-202C 水性聚氨酯须密封保存。建议储存在5-35摄氏度条件下储存，严禁冰冻。勿与阳离子物与油漆类相混。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。"
+      },
+      "provenance": {
+        "zh-CN": [
+          17
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.appearance",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "泛蓝光半透明乳液"
+      },
+      "normalized_values": {
+        "zh-CN": "泛蓝光半透明乳液"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.solid_content",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "30±2"
+      },
+      "normalized_values": {
+        "zh-CN": "30±2"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.viscosity_25c",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "＜250"
+      },
+      "normalized_values": {
+        "zh-CN": "＜250"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.supply_form",
+      "kind": "text",
+      "source_values": {},
+      "normalized_values": {},
+      "provenance": {},
+      "decision": "hide_no_source",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "源文件无本章节证据；核对确认后整节隐藏。"
+    }
+  ],
+  "source_fidelity": {
+    "schema_version": "1.0.0",
+    "strict_language": "zh-CN",
+    "source_facts_sha256": {
+      "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_01_1_audit\\PU-202C\\audit\\PU-202C tds_CN 冠志_zh-CN.json": "0a85df03eea93759d4b06fd2e8173e6f327f03950da703e6cb3b33d7af8ac61c"
+    },
+    "field_sha256": {
+      "product.title": {
+        "zh-CN": "ead944427136233876e67f82b4e09a258c69be42bc92a1822048ee447cd9623a"
+      },
+      "product.description": {
+        "zh-CN": "7f8001f411feac04695f8eb34e5336603342a8596482b287df21d0b87697ef95"
+      },
+      "product.features": {
+        "zh-CN": "4813fa90ce1323d11a3ff87347ec9d5b072165bea5b00de6b44b8c58a54272c6"
+      },
+      "product.application": {
+        "zh-CN": "41b931b1522c5b8c7fe3c900bd0f6b422e17233b2c26caf19393608aa560cbea"
+      },
+      "product.storage": {
+        "zh-CN": "23897578415a1db7a5fdc98c695a640efe9ad9869244fb4ddca19b94197800b1"
+      },
+      "performance.appearance": {
+        "zh-CN": "e3bbb03c092155b787f53aa7e70fc0d3b9df6d0a72279bc6ddf519c68f8ebddf"
+      },
+      "performance.solid_content": {
+        "zh-CN": "4f3a45c5358c3b6ed52b9650c97d5878a4c749e2c5450f3a9a26dfc157ea7c0e"
+      },
+      "performance.viscosity_25c": {
+        "zh-CN": "d94b08984099c41b6037854dba7ad040755a5c9161600b1eda0f63686a646fac"
+      }
+    },
+    "performance_row_sha256": {
+      "performance.row.001": {
+        "zh-CN": {
+          "label": "95d8ff4a7e302959c8c16807e86ebd1399d5c1edd62525f3d91360931331e179",
+          "value": "e3bbb03c092155b787f53aa7e70fc0d3b9df6d0a72279bc6ddf519c68f8ebddf",
+          "unit": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "test_method": "9342205dd8453cebd74faf06b99d0e0a85139664142d481559f8fa5362f8ed39"
+        }
+      },
+      "performance.row.002": {
+        "zh-CN": {
+          "label": "0f6295bd111b93caebd714569dbcd16484517d5b58c9b0b2a8bfa106e41740f1",
+          "value": "4f3a45c5358c3b6ed52b9650c97d5878a4c749e2c5450f3a9a26dfc157ea7c0e",
+          "unit": "bbf3f11cb5b43e700273a78d12de55e4a7eab741ed2abf13787a4d2dc832b8ec",
+          "test_method": "2e6f5e607438928eb3d98806575c3d03ca63b6b1f2e4fd9f479aa82d72a9699d"
+        }
+      },
+      "performance.row.003": {
+        "zh-CN": {
+          "label": "5e326273178b81e7a66eaa60c796083e4f261afda0e03615836a030a4d166b1e",
+          "value": "4b86cb1e4dcaaca79cd9cd104abfc14705b6506fbe60484026c6f0b781d927e7",
+          "unit": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "test_method": "00bd77205364bbb2f88274a8c7881a19856d4f251494a5b166c91a57945c8c32"
+        }
+      },
+      "performance.row.004": {
+        "zh-CN": {
+          "label": "4a291a86aeee88cd0b06a6b2f7c6e0d6a2639dee1632fc3d55ad7d0bcb9b2585",
+          "value": "d94b08984099c41b6037854dba7ad040755a5c9161600b1eda0f63686a646fac",
+          "unit": "c3868a8450c8d4eacea3cef9478612364bf5b6e88d2611cbabc62b2a2d554bda",
+          "test_method": "a0bdc54585c70e3e3667cfc132e9e3aad7baf1fe4a8483d3906c7bc4effa98f0"
+        }
+      },
+      "performance.row.005": {
+        "zh-CN": {
+          "label": "85408a353ce5a4ad868cf5372ad37966362982663c3842ebcf399d46e031732b",
+          "value": "8544cc38eeec314df48b28e47322d5bda854f66f5049fde7dd5f50d9a4d0715c",
+          "unit": "859c9efcadbae8c80c7d77c0403cba6f65432d18f4b269e9967cbcd6e8331805",
+          "test_method": "0baa814e6aa20e6ea257f533e98f395ec861b37355411f31bef35aa263e58fdf"
+        }
+      },
+      "performance.row.006": {
+        "zh-CN": {
+          "label": "9fbde54d0c8ce955e3c6381bb1734ada24a265a4aaabe5ca647b40e4a6f457f6",
+          "value": "71e71facb0a340d85210bc174b2c5be3db74ccae80b69a91cec5b471a037347b",
+          "unit": "859c9efcadbae8c80c7d77c0403cba6f65432d18f4b269e9967cbcd6e8331805",
+          "test_method": "0baa814e6aa20e6ea257f533e98f395ec861b37355411f31bef35aa263e58fdf"
+        }
+      },
+      "performance.row.007": {
+        "zh-CN": {
+          "label": "089271b706bdfa60cdcc52b77b2944ab7e98072252902c7f90ad06293202da34",
+          "value": "2879de654793559236c08725b1ebb4574fe22ccaabf33470269900a1b2aa5b1b",
+          "unit": "bbf3f11cb5b43e700273a78d12de55e4a7eab741ed2abf13787a4d2dc832b8ec",
+          "test_method": "0baa814e6aa20e6ea257f533e98f395ec861b37355411f31bef35aa263e58fdf"
+        }
+      },
+      "performance.row.008": {
+        "zh-CN": {
+          "label": "8e6477e471210dd86f089a3f9305a30dfb0a5832877ca1dc391737312281b21f",
+          "value": "4810928a81e573b1ace6e270825c3f8a3be900518b9f8be6ca9f33add89576ef",
+          "unit": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "test_method": "2b8903d5e61a191604f8ea9746234d16866d3ae8801cbd4d55e9a7235b177b96"
+        }
+      }
+    }
+  },
+  "blockers": [],
+  "status": "ready",
+  "allowed_source_tokens": [
+    "58±2",
+    "8-10",
+    "150℃30min",
+    "PU-202C",
+    "<1000",
+    "<500",
+    "≈20",
+    "1.0",
+    "DMAC（11.7%）",
+    "667",
+    "40-90",
+    "50±2",
+    "约50",
+    "75;25",
+    "≤3000",
+    "8.0-9.0",
+    "70",
+    "900-1100",
+    ">52",
+    "约 1.0",
+    "<300",
+    "40±2",
+    "6.0-8.0",
+    "7.0-9.5",
+    "200-5000",
+    "≈12",
+    ">900",
+    "4-6",
+    "25",
+    "约 1.06",
+    "1.0-1.1",
+    "25%",
+    "41±2",
+    "1% (NEP)",
+    "33±2",
+    "7-9",
+    "50 ±2",
+    "1000-1200",
+    "2000-8000",
+    "<100",
+    "7.5-8.5",
+    "6000-20000",
+    "≈ 20",
+    "约1.06",
+    "<2000",
+    "<200",
+    "≈450",
+    "≈ 10",
+    "32±2",
+    "约 1.09",
+    "1000-6000",
+    "55±2.5",
+    "-10",
+    "丙酮",
+    "pu-202c",
+    "500-600",
+    "<2",
+    "75±2",
+    "≈ 450",
+    "53±2",
+    "≈10",
+    "35±2",
+    "6-9",
+    "约1.0",
+    ">11",
+    "1.09",
+    "75:25",
+    "150℃ 30min",
+    "<400",
+    "1.06"
+  ]
+}

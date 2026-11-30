@@ -8,6 +8,7 @@
  */
 
 import { verifySentenceCountFidelity } from './sentence-translator.js';
+import { normalizeRoleKey } from './topology-classification-schema.js';
 
 export function cloneFactImmutable(fact) {
   if (!fact || typeof fact !== 'object') {
@@ -214,7 +215,7 @@ export const UNIVERSAL_ROLE_DISPLAY_ZH = Object.freeze({
   VALUE_LINE: '通栏纯值延续行',
   EXPLANATION: '通栏说明行',
   TABLE_HEADER: '多列表格表头',
-  COMPONENT_ROW: '组分数据行',
+  COMPONENT_ROW: '多列数据行',
   OEL_ROW: '接触限值行',
   FULL_WIDTH_STRUCTURED: '通栏结构化大块',
   REGULATION_ITEM: '法规条款行',
@@ -572,7 +573,7 @@ export function auditBilingualSegmentFidelity(cnText = '', enText = '') {
   // 1. 漏翻检查 (CN -> EN 事实指纹守恒)
   for (const cas of cnFp.cas) {
     if (!enFp.cas.includes(cas)) {
-      issues.push({ ruleId: 'OMISSION_FACT_LOSS', message: `漏翻 CAS 号: ${cas}` });
+      issues.push({ ruleId: 'OMISSION_FACT_LOSS', message: `漏译强编码标识符: ${cas}` });
     }
   }
   const strippedCnHead = normCn.replace(/^\s*\d+(?:\.\d+)*\s*/, '');
@@ -588,7 +589,7 @@ export function auditBilingualSegmentFidelity(cnText = '', enText = '') {
   const enBodyFp = extractNumericAndCasFingerprints(strippedEnHead);
   for (const cas of enBodyFp.cas) {
     if (!cnFp.cas.includes(cas)) {
-      issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `多翻外生 CAS 号: ${cas}` });
+      issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `多译外生强编码标识符: ${cas}` });
     }
   }
   for (const num of enBodyFp.numbers) {
@@ -599,7 +600,7 @@ export function auditBilingualSegmentFidelity(cnText = '', enText = '') {
   const enGhsCodes = strippedEnHead.match(/\b[HP]\d{3}(?:\+[HP]\d{3})*\b/g) || [];
   for (const code of enGhsCodes) {
     if (!cn.includes(code)) {
-      issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `多翻外生 GHS 编码: ${code}` });
+      issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `多译外生危害编码: ${code}` });
     }
   }
   if (/^(?:无|无资料|无适用资料|不适用|未分类)[。.:：]?$/.test(cn) && en.length > 80) {
@@ -740,7 +741,39 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
     }
     step3.push(cur);
   }
-  return step3;
+
+  // Pass 4: 仅对真正跨 >=2 视觉行的多行/超宽值执行换行缩进对齐 (Topology-driven Line Capacity)
+  const unwrapMultiLine = policy?.unwrapMultiLineValues !== false;
+  const colWidthDxa = Number(policy?.colWidthDxa ?? 9579);
+  const fontSz = Number(policy?.fontSize ?? 21);
+  const defaultLineCapacity = Math.max(20, Math.floor((colWidthDxa - 840) / (fontSz * 10)));
+  const lineCapacityChars = Number(policy?.inlineValueWrapChars ?? defaultLineCapacity);
+  const visualWidth = (str) => {
+    let w = 0;
+    for (const ch of String(str || '')) {
+      w += ch.charCodeAt(0) > 0x7f ? 1 : 0.5;
+    }
+    return w;
+  };
+  const exceedsSingleVisualLine = (fullLine, val) => {
+    const v = String(val || '').trim();
+    if (!v) return false;
+    if (v.includes('\n')) return true;
+    return visualWidth(fullLine) > lineCapacityChars;
+  };
+  if (!unwrapMultiLine) return step3;
+
+  const step4 = [];
+  for (const cur of step3) {
+    const curKv = !isSeqHeader(cur) ? parseKv(cur) : null;
+    if (curKv && curKv.value && exceedsSingleVisualLine(cur, curKv.value)) {
+      step4.push(`${curKv.label}${curKv.colon}`);
+      step4.push(curKv.value);
+    } else {
+      step4.push(cur);
+    }
+  }
+  return step4;
 }
 
 /**
@@ -1010,4 +1043,411 @@ export function projectColonTextToTopologyRow(text, targetGridType = '2_COL_KV')
   const left = clean.slice(0, splitIdx + 1).trim();
   const right = clean.slice(splitIdx + 1).trim();
   return [left, right];
+}
+
+/**
+ * 依据 L1 user_governance_policies 纯声明式策略对文本执行受控纠偏与标点归一化
+ * (L2 零硬编码：仅消费外部传入的 typoCorrections 映射与 punctuationPolicy，不内置任何业务词)
+ */
+export function applyGovernancePolicyToText(text, policy = {}) {
+  let out = String(text ?? '');
+  if (!out || !policy || typeof policy !== 'object') return out;
+  const corrections = policy.typoCorrections;
+  if (corrections && typeof corrections === 'object') {
+    for (const [wrong, right] of Object.entries(corrections)) {
+      if (wrong && typeof right === 'string' && out.includes(wrong)) {
+        out = out.split(wrong).join(right);
+      }
+    }
+  }
+  const punctMode = policy.punctuationPolicy?.normalizeColon;
+  if (punctMode === 'zh') {
+    out = out.replace(/^([^：:\r\n]{1,45}?):(\s*)/, (_, k, sp) => (
+      /^(?:https?|ftp|\d{1,2})$/i.test(k.trim()) ? `${k}:${sp}` : `${k}：${sp}`
+    ));
+  } else if (punctMode === 'en') {
+    out = out.replace(/^([^：:\r\n]{1,45}?)：(\s*)/, '$1: ');
+  }
+  return out;
+}
+
+/**
+ * 纯结构检测单句/标签内的半角与全角冒号混用，供 Action Ledger 交由 Agent + L1 Policy 裁决
+ */
+export function detectPunctuationMixedIssues(text) {
+  const s = String(text || '').trim();
+  if (!s) return [];
+  const kv = s.match(/^([^：:]{1,45}?)([：:])\s*(.*)$/);
+  if (kv && !/[。；！？!?]/.test(kv[1]) && !/^(?:https?|ftp|\d{1,2})$/i.test(kv[1].trim())) {
+    const hasCjk = /[\u4e00-\u9fff]/.test(s);
+    if (hasCjk && kv[2] === ':') {
+      return [{ type: 'PUNCTUATION_MIXED_COLON', expected: '：', actual: ':', text: s }];
+    }
+    if (!hasCjk && kv[2] === '：') {
+      return [{ type: 'PUNCTUATION_MIXED_COLON', expected: ':', actual: '：', text: s }];
+    }
+    return [];
+  }
+  const semiKv = s.match(/^([^：:；;。！？!?\n]{1,16})([；;])\s*(.+)$/);
+  if (semiKv && semiKv[3].length >= 4) {
+    return [{ type: 'CANDIDATE_KV_WITH_SEMICOLON', expected: '：', actual: semiKv[2], candidateLabel: semiKv[1].trim(), text: s }];
+  }
+  return [];
+}
+
+/**
+ * L2 纯通用结构异常检测（零业务词、零固定章节号）：
+ * 1. 检测任意节内的数字序列断层（如 X.1 后直接跳到 X.3）
+ * 2. 检测在最后一个编号子节之后孤立追加的未归位条目
+ */
+export function detectUniversalSectionAnomalies(lines = [], sectionNumber = null) {
+  const arr = Array.isArray(lines) ? lines.map((l) => String(l || '').trim()).filter(Boolean) : [];
+  const anomalies = [];
+  if (arr.length === 0) return anomalies;
+
+  const seqItems = [];
+  arr.forEach((line, idx) => {
+    const m = line.match(/^(\d+)\.(\d+)(?!\d)/);
+    if (m) {
+      seqItems.push({ major: Number(m[1]), minor: Number(m[2]), idx, line });
+    }
+  });
+
+  if (seqItems.length >= 2) {
+    for (let i = 1; i < seqItems.length; i++) {
+      const prev = seqItems[i - 1];
+      const curr = seqItems[i];
+      if (curr.major === prev.major && curr.minor - prev.minor > 1) {
+        const missingNums = [];
+        for (let k = prev.minor + 1; k < curr.minor; k++) missingNums.push(`${curr.major}.${k}`);
+        anomalies.push({
+          sectionNumber: sectionNumber ?? curr.major,
+          severity: 'RED_WARNING',
+          issue: 'SEQUENCE_GAP_DETECTED',
+          text: `${prev.line} -> ${curr.line}`,
+          reason: `检测到编号序列断层（缺失 ${missingNums.join(', ')}），需 Agent 核实是否遗漏父级编号或存在未归位分组`,
+          resolvedByAgent: false
+        });
+      }
+    }
+  }
+  return anomalies;
+}
+
+/**
+ * 依据 L1 user_label_mappings 执行非标标签归一化与缺失父级分组补全
+ * (L2 零硬编码：完全消费外部数据库映射规则，不内置任何业务词)
+ */
+export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [], sectionHint = '') {
+  const list = Array.isArray(lines) ? lines : [];
+  const mappings = Array.isArray(labelMappings) ? labelMappings.filter((m) => m && m.enabled !== false) : [];
+  if (!list.length || !mappings.length) return list;
+
+  const activeMappings = mappings.filter((m) => !m.sectionHint || !sectionHint || String(m.sectionHint) === String(sectionHint));
+  if (!activeMappings.length) return list;
+
+  const normKey = (s) => String(s || '').replace(/[：:；;\s]/g, '').toLowerCase();
+  const lookup = new Map();
+  for (const m of activeMappings) {
+    const keys = [m.sourceLabel, ...(Array.isArray(m.aliases) ? m.aliases : [])].filter(Boolean);
+    for (const k of keys) {
+      const nk = normKey(k);
+      if (nk && !lookup.has(nk)) lookup.set(nk, m);
+    }
+  }
+
+  const out = [];
+  let activeParentGroup = '';
+  for (const raw of list) {
+    const line = String(raw || '').trim();
+    if (!line) continue;
+    const sepMatch = line.match(/^([^：:；;]{1,45}?)([：:；;])\s*(.*)$/);
+    const candKey = sepMatch ? normKey(sepMatch[1]) : normKey(line);
+    const matched = lookup.get(candKey) || null;
+    if (matched) {
+      if (matched.parentGroup && normKey(activeParentGroup) !== normKey(matched.parentGroup)) {
+        out.push(matched.parentGroup);
+        activeParentGroup = matched.parentGroup;
+      }
+      const val = sepMatch ? (sepMatch[3] || '').trim() : '';
+      const targetLbl = matched.targetLabel;
+      const hasColon = /[：:]$/.test(targetLbl);
+      out.push(val ? `${hasColon ? targetLbl : `${targetLbl}：`}${val}` : targetLbl);
+      if (!val) activeParentGroup = targetLbl;
+    } else {
+      if (sepMatch && !sepMatch[3]) activeParentGroup = line;
+      out.push(line);
+    }
+  }
+  return out;
+}
+
+/**
+ * L2 通用协同分类器：基于通用结构特征生成机械分类提案、置信度与冲突标记
+ * （纯结构判断，禁止硬编码企业名/固定章节/业务词）
+ */
+export function buildMechanicalClassificationProposal(node = {}, l1Context = {}) {
+  const text = String(node?.textCn || node?.text || '').trim();
+  const conflictFlags = [];
+  const punctIssues = text ? detectPunctuationMixedIssues(text) : [];
+  if (punctIssues.length > 0) {
+    conflictFlags.push({
+      code: 'PUNCTUATION_MIXED_CANDIDATE',
+      count: punctIssues.length,
+      message: '检测到疑似标点/分号拼接多条候选标签或值，需 Agent 确认是否拆分'
+    });
+  }
+  if (!text) {
+    conflictFlags.push({ code: 'EMPTY_TEXT', message: '节点文本为空' });
+  }
+  const hasExplicitRole = Boolean(node?.roleParamsKey || node?.role);
+  const confidence = conflictFlags.length > 0 ? 0.65 : (hasExplicitRole ? 0.92 : 0.75);
+  const ruleSources = ['L2_STRUCTURAL_GEOMETRY'];
+  if (l1Context?.l1Applied) ruleSources.push('L1_USER_POLICY_OR_MAPPING');
+
+  return {
+    roleParamsKey: node?.roleParamsKey || node?.role || 'LEAF_KV',
+    hierarchyLevel: Number.isFinite(Number(node?.hierarchyLevel)) ? Number(node.hierarchyLevel) : 0,
+    confidence,
+    ruleSource: ruleSources.join('+'),
+    l1Applied: Boolean(l1Context?.l1Applied),
+    conflictFlags
+  };
+}
+
+/**
+ * 解析 Agent 提交的 Context2.md + 确认参数
+ */
+export function parseAgentContext2Markdown(markdownText = '', confirmedParams = null) {
+  const md = String(markdownText || '');
+  let parsed = confirmedParams && typeof confirmedParams === 'object' ? JSON.parse(JSON.stringify(confirmedParams)) : null;
+
+  if (!parsed && md.trim()) {
+    const commentMatch = md.match(/<!--\s*CONTEXT2_PARAMS:\s*([\s\S]*?)\s*-->/);
+    if (commentMatch) {
+      try {
+        parsed = JSON.parse(commentMatch[1]);
+      } catch {
+        // handled by caller validation
+      }
+    }
+    if (!parsed) {
+      const fenceMatch = md.match(/```json\s*(?:\/\/\s*CONTEXT2_PARAMS[^\n]*\n)?([\s\S]*?)```/i);
+      if (fenceMatch) {
+        try {
+          parsed = JSON.parse(fenceMatch[1]);
+        } catch {
+          // handled by caller validation
+        }
+      }
+    }
+  }
+  return parsed;
+}
+
+/**
+ * 计算分类结构体的纯 JS 确定性指纹（浏览器/Node 通用，零 node:* 依赖），
+ * 用于检测是否对机械预处理结果“原样照抄盖章”。
+ */
+export function computeClassificationStructureDigest(sections = {}, unifiedNodes = {}) {
+  const serializeMap = (obj) => {
+    if (!obj || typeof obj !== 'object') return [];
+    return Object.keys(obj).sort().map((k) => [
+      k,
+      Array.isArray(obj[k])
+        ? obj[k].map((item) => [
+            String(item?.textCn || item?.text || '').trim(),
+            String(item?.roleParamsKey || item?.role || ''),
+            Number(item?.hierarchyLevel ?? 0),
+            Boolean(item?.boldLabel),
+            Boolean(item?.boldValue)
+          ])
+        : []
+    ]);
+  };
+  const payload = JSON.stringify({
+    sections: serializeMap(sections),
+    unifiedNodes: serializeMap(unifiedNodes)
+  });
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < payload.length; i++) {
+    const c = payload.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= (c + i) & 0xff;
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Context 2 双形态正式回传机械门禁：
+ * 严禁机械预处理结果直接流入编辑器；必须由 Agent 逐项确认并回传：
+ * 形态 A: Context2.md + 确认参数
+ * 形态 B: Agent 修改并提交的正式 Context2 结构化结果 (classification JSON)
+ */
+export function verifyAgentContext2Submission({
+  classificationSubmission = null,
+  context2MdText = null,
+  confirmedParams = null
+} = {}) {
+  let submission = classificationSubmission;
+  let submissionMode = 'FORMAL_CONTEXT2_JSON';
+
+  if (context2MdText && String(context2MdText).trim()) {
+    submissionMode = 'CONTEXT2_MD_AND_PARAMS';
+    const mdParsed = parseAgentContext2Markdown(context2MdText, confirmedParams);
+    if (!mdParsed) {
+      return {
+        passed: false,
+        submissionMode,
+        totalItems: 0,
+        confirmedCount: 0,
+        unconfirmedItems: [],
+        hierarchyErrors: [],
+        errors: [{ code: 'CONTEXT2_MD_PARAMS_MISSING', message: 'Context2.md 中缺少可解析的 CONTEXT2_PARAMS 确认参数块' }],
+        resolvedClassification: null,
+        verifiedAt: new Date().toISOString()
+      };
+    }
+    submission = mdParsed;
+  }
+
+  if (!submission || typeof submission !== 'object') {
+    return {
+      passed: false,
+      submissionMode,
+      totalItems: 0,
+      confirmedCount: 0,
+      unconfirmedItems: [],
+      hierarchyErrors: [],
+      errors: [{ code: 'CONTEXT2_AGENT_SUBMISSION_MISSING', message: '未收到 Agent 提交的正式 Context2 结果或 Context2.md' }],
+      resolvedClassification: null,
+      verifiedAt: new Date().toISOString()
+    };
+  }
+
+  const errors = [];
+  const meta = submission.__review_meta__ || {};
+  if (meta.isMechanicalPreprocessingOnly === true && meta.reviewedByAgent !== true) {
+    errors.push({
+      code: 'MECHANICAL_PREPROCESSING_FORBIDDEN',
+      message: '机械预处理结果禁止直接流入编辑器，必须经过 Agent 逐项确认并回传正式结果'
+    });
+  }
+  if (meta.reviewedByAgent !== true) {
+    errors.push({
+      code: 'CONTEXT2_AGENT_REVIEW_REQUIRED',
+      message: '__review_meta__.reviewedByAgent 必须为 true'
+    });
+  }
+
+  const unconfirmedItems = [];
+  const hierarchyErrors = [];
+  let totalItems = 0;
+  let confirmedCount = 0;
+
+  const inspectMap = (mapObj, groupName) => {
+    if (!mapObj || typeof mapObj !== 'object') return;
+    for (const [secKey, arr] of Object.entries(mapObj)) {
+      if (!Array.isArray(arr)) continue;
+      arr.forEach((item, idx) => {
+        totalItems++;
+        const rev = item?.agentReview || {};
+        const isConfirmed = item?.confirmedByAgent === true
+          || rev.confirmedByAgent === true
+          || rev.status === 'CONFIRMED'
+          || rev.status === 'MODIFIED';
+        if (isConfirmed) {
+          confirmedCount++;
+        } else {
+          unconfirmedItems.push({
+            location: `${groupName}.section[${secKey}][${idx}]`,
+            text: String(item?.textCn || item?.text || '').slice(0, 80),
+            status: rev.status || 'PENDING_AGENT_CONFIRM'
+          });
+        }
+        const lvl = Number(item?.hierarchyLevel ?? 0);
+        if (!Number.isFinite(lvl) || lvl < 0 || lvl > 5) {
+          hierarchyErrors.push({
+            location: `${groupName}.section[${secKey}][${idx}]`,
+            hierarchyLevel: item?.hierarchyLevel,
+            message: 'hierarchyLevel 超出合法范围 [0..5]'
+          });
+        }
+      });
+    }
+  };
+
+  inspectMap(submission.sections, 'sections');
+  inspectMap(submission.unifiedNodes, 'unifiedNodes');
+
+  if (unconfirmedItems.length > 0) {
+    errors.push({
+      code: 'CONTEXT2_PER_ITEM_CONFIRMATION_REQUIRED',
+      message: `尚有 ${unconfirmedItems.length} 项未经过 Agent 逐项确认`
+    });
+  }
+  if (hierarchyErrors.length > 0) {
+    errors.push({
+      code: 'CONTEXT2_INVALID_HIERARCHY',
+      message: `存在 ${hierarchyErrors.length} 项非法层级参数`
+    });
+  }
+
+  const policyReviews = Array.isArray(submission.contentPolicyReviews) ? submission.contentPolicyReviews : [];
+  const unresolvedPolicyReviews = policyReviews.filter((r) => r && r.resolvedByAgent !== true);
+  if (unresolvedPolicyReviews.length > 0) {
+    errors.push({
+      code: 'CONTENT_POLICY_REVIEWS_UNRESOLVED',
+      message: `尚有 ${unresolvedPolicyReviews.length} 条 contentPolicyReviews 未由 Agent 逐条消解 (resolvedByAgent !== true)`
+    });
+  }
+
+  if (meta.mechanicalDigest && (policyReviews.length > 0 || meta.hasMechanicalConflicts === true)) {
+    const currentDigest = computeClassificationStructureDigest(submission.sections, submission.unifiedNodes);
+    if (currentDigest === meta.mechanicalDigest) {
+      errors.push({
+        code: 'CONTEXT2_RUBBER_STAMP_DETECTED',
+        message: '检测到对存在冲突的机械预处理包原样照抄盖章（内容/层级与机械预处理完全一致），禁止直接流入编辑器！请由 Agent 实质性审校并修正后再回传。'
+      });
+    }
+  }
+
+  if (meta.sectionDigests && typeof meta.sectionDigests === 'object') {
+    const redSections = new Set(
+      policyReviews
+        .filter((r) => r && r.severity === 'RED_WARNING' && r.sectionNumber !== undefined)
+        .map((r) => String(r.sectionNumber))
+    );
+    for (const secKey of redSections) {
+      const origSecDigest = meta.sectionDigests[secKey];
+      if (!origSecDigest) continue;
+      const curSecDigest = computeClassificationStructureDigest(
+        submission.sections?.[secKey] ? { [secKey]: submission.sections[secKey] } : {},
+        submission.unifiedNodes?.[secKey] ? { [secKey]: submission.unifiedNodes[secKey] } : {}
+      );
+      if (curSecDigest === origSecDigest) {
+        errors.push({
+          code: 'CONTEXT2_RED_WARNING_NO_STRUCTURAL_ACTION',
+          message: `第 ${secKey} 节存在 RED_WARNING 标红告警，但 Agent 仅修改了状态标记而未对该节做任何实质性结构/内容修正，禁止放行！`
+        });
+      }
+    }
+  }
+
+  return {
+    passed: errors.length === 0,
+    submissionMode,
+    totalItems,
+    confirmedCount,
+    unconfirmedItems,
+    unresolvedPolicyReviews,
+    hierarchyErrors,
+    errors,
+    resolvedClassification: submission.sections || submission,
+    resolvedUnifiedNodes: submission.unifiedNodes || null,
+    verifiedAt: new Date().toISOString()
+  };
 }

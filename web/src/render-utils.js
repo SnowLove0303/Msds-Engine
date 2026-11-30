@@ -1,4 +1,4 @@
-import { classifyLabelTier, normalizedSequence } from './docx-engine.js';
+import { classifyLabelTier, normalizedSequence } from './ooxml-io.js';
 
 export const escapeHtml = (value) => String(value ?? '')
   .replaceAll('&', '&amp;')
@@ -129,23 +129,15 @@ export function renderParagraph(paragraph, cell, record, roleStyles = null, isFi
     return `<div style="${sourceParagraphStyle(paragraph, false)}">${runMarkup}</div>`;
   }
 
-  const isSec15 = record?.sectionNumber === 15;
   const isFirstColumn = (cell?.col === 0 || row?.cells?.[0] === cell);
-  const isSec8Note = Boolean(record?.sectionNumber === 8 && /无可用的接触限值信息|No exposure limit|根据EC指令/i.test(paragraph.text || cell?.text || ''));
+  const isSec8Note = cell?.role === 'source-note';
 
-  // Table header identification
-  const isTableHeader = cell?.role === 'table-header' || cell?.fontRole === 'label-header' ||
-    Boolean(row && (
-      /化学品名称.*CAS编号|物质.*依据.*类型/i.test(row.cells.map((c) => c.text).join(' ')) ||
-      (record?.sectionNumber === 3 && row.cells.some((c) => /CAS编号|化学品名称/i.test(c.text)))
-    ));
+  // Table header identification (pure structural role, zero hardcoded section/words)
+  const isTableHeader = cell?.role === 'table-header' || cell?.fontRole === 'label-header' || Boolean(row?.isHeader);
 
   // Value-only single column identification
   const isValueOnly = cell?.role === 'value-only' || cell?.role === 'source-note' || cell?.fontRole === 'value' ||
-    Boolean(row && row.cells.length === 1 && (
-      (record?.sectionNumber === 13 && /必须遵守适用的国标|必需遵守适用的国标|在欧盟领域内废弃|处理方法|废弃/i.test(cell.text || '')) ||
-      (record?.sectionNumber === 15 && !paragraph.text?.trim()?.endsWith('：'))
-    ));
+    Boolean(row && row.cells.length === 1 && !/[：:]$/.test((paragraph.text || '').trim()));
 
   // Empty spacer line in content cell: render as non-collapsing visual line spacer
   const isEmptyParagraph = !(paragraph.text || paragraph.rawText || '').trim() && (!paragraph.runs?.length || paragraph.runs.every((r) => !r.text?.trim() && !r.images?.length));
@@ -153,8 +145,8 @@ export function renderParagraph(paragraph, cell, record, roleStyles = null, isFi
     return `<div class="paragraph-spacer" style="${sourceParagraphStyle(paragraph, isFirstColumn)};min-height:1.2em;line-height:1.2em" aria-hidden="true">&nbsp;</div>`;
   }
 
-  // Sequences extracted only for data rows (Row > 0) in column 0, except Section 15, table headers and value only
-  const sequence = (isSec15 || !isFirstColumn || isTableHeader || isValueOnly) ? null : normalizedSequence(paragraph, cell);
+  // Sequences extracted only for data rows (Row > 0) in column 0, except table headers and value only
+  const sequence = (!isFirstColumn || isTableHeader || isValueOnly) ? null : normalizedSequence(paragraph, cell);
   const tier = isTableHeader
     ? 'header'
     : isSec15
