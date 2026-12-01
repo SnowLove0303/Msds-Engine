@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T12:05:21.478Z",
+  "generatedAt": "2026-12-01T15:21:34.100Z",
   "modelCode": "PA-4902",
   "deliverables": [
     {
@@ -7,7 +7,7 @@
       "topology": {
         "schemaVersion": "2.1.0",
         "templateKey": "CUSTOM_TEMPLATE",
-        "recognizedAt": "2026-12-01T12:05:21.466Z",
+        "recognizedAt": "2026-12-01T15:21:34.088Z",
         "isTopologyDynamic": true,
         "docDefaults": {
           "font": "宋体",
@@ -4054,7 +4054,7 @@
                   "paragraphsCount": 1,
                   "paragraphs": [
                     {
-                      "text": "广州冠志（中文官方标准）",
+                      "text": "广州冠志新材料科技有限公司",
                       "align": "left",
                       "indentLeft": 0,
                       "indentFirstLine": 0,
@@ -4092,7 +4092,7 @@
                       "charSpacing": null
                     }
                   ],
-                  "text": "广州冠志（中文官方标准）",
+                  "text": "广州冠志新材料科技有限公司",
                   "align": "left",
                   "indentLeft": 0,
                   "indentFirstLine": 0,
@@ -4308,7 +4308,7 @@
                   "paragraphsCount": 1,
                   "paragraphs": [
                     {
-                      "text": "",
+                      "text": "广州市黄埔区科学城掬泉路3号广州国际企业孵化器A区1106室",
                       "align": "left",
                       "indentLeft": 0,
                       "indentFirstLine": 0,
@@ -4346,7 +4346,7 @@
                       "charSpacing": null
                     }
                   ],
-                  "text": "",
+                  "text": "广州市黄埔区科学城掬泉路3号广州国际企业孵化器A区1106室",
                   "align": "left",
                   "indentLeft": 0,
                   "indentFirstLine": 0,
@@ -4562,7 +4562,7 @@
                   "paragraphsCount": 1,
                   "paragraphs": [
                     {
-                      "text": "",
+                      "text": "86-20-82567990",
                       "align": "left",
                       "indentLeft": 0,
                       "indentFirstLine": 0,
@@ -4600,7 +4600,7 @@
                       "charSpacing": null
                     }
                   ],
-                  "text": "",
+                  "text": "86-20-82567990",
                   "align": "left",
                   "indentLeft": 0,
                   "indentFirstLine": 0,
@@ -4816,7 +4816,7 @@
                   "paragraphsCount": 1,
                   "paragraphs": [
                     {
-                      "text": "",
+                      "text": "86-20-32214789",
                       "align": "left",
                       "indentLeft": 0,
                       "indentFirstLine": 0,
@@ -4854,7 +4854,7 @@
                       "charSpacing": null
                     }
                   ],
-                  "text": "",
+                  "text": "86-20-32214789",
                   "align": "left",
                   "indentLeft": 0,
                   "indentFirstLine": 0,
@@ -6661,7 +6661,7 @@
                       "paragraphsCount": 1,
                       "paragraphs": [
                         {
-                          "text": "广州冠志（中文官方标准）",
+                          "text": "广州冠志新材料科技有限公司",
                           "align": "left",
                           "indentLeft": 0,
                           "indentFirstLine": 0,
@@ -6699,7 +6699,7 @@
                           "charSpacing": null
                         }
                       ],
-                      "text": "广州冠志（中文官方标准）",
+                      "text": "广州冠志新材料科技有限公司",
                       "align": "left",
                       "indentLeft": 0,
                       "indentFirstLine": 0,
@@ -6923,7 +6923,7 @@
                       "paragraphsCount": 1,
                       "paragraphs": [
                         {
-                          "text": "",
+                          "text": "广州市黄埔区科学城掬泉路3号广州国际企业孵化器A区1106室",
                           "align": "left",
                           "indentLeft": 0,
                           "indentFirstLine": 0,
@@ -6961,7 +6961,7 @@
                           "charSpacing": null
                         }
                       ],
-                      "text": "",
+                      "text": "广州市黄埔区科学城掬泉路3号广州国际企业孵化器A区1106室",
                       "align": "left",
                       "indentLeft": 0,
                       "indentFirstLine": 0,
@@ -7185,7 +7185,7 @@
                       "paragraphsCount": 1,
                       "paragraphs": [
                         {
-                          "text": "",
+                          "text": "86-20-82567990",
                           "align": "left",
                           "indentLeft": 0,
                           "indentFirstLine": 0,
@@ -7223,7 +7223,7 @@
                           "charSpacing": null
                         }
                       ],
-                      "text": "",
+                      "text": "86-20-82567990",
                       "align": "left",
                       "indentLeft": 0,
                       "indentFirstLine": 0,
@@ -7447,7 +7447,7 @@
                       "paragraphsCount": 1,
                       "paragraphs": [
                         {
-                          "text": "",
+                          "text": "86-20-32214789",
                           "align": "left",
                           "indentLeft": 0,
                           "indentFirstLine": 0,
@@ -7485,7 +7485,7 @@
                           "charSpacing": null
                         }
                       ],
-                      "text": "",
+                      "text": "86-20-32214789",
                       "align": "left",
                       "indentLeft": 0,
                       "indentFirstLine": 0,
@@ -56767,7 +56767,7 @@
                 "sz": "24",
                 "szCs": "24",
                 "bold": true,
-                "bCs": false,
+                "bCs": true,
                 "italic": false,
                 "iCs": false,
                 "u": null,
@@ -57113,7 +57113,7 @@
                       "sz": "24",
                       "szCs": "24",
                       "bold": true,
-                      "bCs": false,
+                      "bCs": true,
                       "italic": false,
                       "iCs": false,
                       "u": null,
@@ -57151,7 +57151,7 @@
                   "sz": "24",
                   "szCs": "24",
                   "bold": true,
-                  "bCs": false,
+                  "bCs": true,
                   "italic": false,
                   "iCs": false,
                   "u": null,
@@ -57240,7 +57240,7 @@
                       "sz": "24",
                       "szCs": "24",
                       "bold": true,
-                      "bCs": false,
+                      "bCs": true,
                       "italic": false,
                       "iCs": false,
                       "u": null,
@@ -57278,7 +57278,7 @@
                   "sz": "24",
                   "szCs": "24",
                   "bold": true,
-                  "bCs": false,
+                  "bCs": true,
                   "italic": false,
                   "iCs": false,
                   "u": null,
@@ -58153,7 +58153,7 @@
                           "sz": "24",
                           "szCs": "24",
                           "bold": true,
-                          "bCs": false,
+                          "bCs": true,
                           "italic": false,
                           "iCs": false,
                           "u": null,
@@ -58191,7 +58191,7 @@
                       "sz": "24",
                       "szCs": "24",
                       "bold": true,
-                      "bCs": false,
+                      "bCs": true,
                       "italic": false,
                       "iCs": false,
                       "u": null,
@@ -58288,7 +58288,7 @@
                           "sz": "24",
                           "szCs": "24",
                           "bold": true,
-                          "bCs": false,
+                          "bCs": true,
                           "italic": false,
                           "iCs": false,
                           "u": null,
@@ -58326,7 +58326,7 @@
                       "sz": "24",
                       "szCs": "24",
                       "bold": true,
-                      "bCs": false,
+                      "bCs": true,
                       "italic": false,
                       "iCs": false,
                       "u": null,

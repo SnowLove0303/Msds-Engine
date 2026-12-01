@@ -954,31 +954,33 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
   }
 
   const isEn = options.isEnglish ?? (options.lang === 'en' || engine.language === 'en' || engineOrSession.isEnglish);
-  const entityData = preset.entityData || preset.entity || preset;
+  const entityData = preset.entityData || (typeof preset.entity === 'object' && preset.entity !== null ? preset.entity : preset);
+  const fo = preset.fieldOverrides || {};
+  const hf = preset.headerFooter || {};
 
   const companyName = isEn 
-    ? (entityData.name_en || preset.name_en || preset.name)
-    : (entityData.name_zh || preset.name_zh || preset.name);
+    ? (fo.supplier_name || hf.company || entityData.name_en || preset.name_en || preset.companyName || preset.name)
+    : (fo.supplier_name || hf.company || entityData.name_zh || preset.name_zh || preset.companyName || preset.name);
 
   const shortName = isEn
-    ? (entityData.shortName_en || preset.shortName_en || entityData.shortName || preset.shortName || companyName)
-    : (entityData.shortName_zh || preset.shortName_zh || entityData.shortName || preset.shortName || companyName);
+    ? (entityData.shortName_en || preset.shortName_en || entityData.shortName || preset.shortName || (typeof preset.entity === 'string' ? preset.entity : '') || companyName)
+    : (entityData.shortName_zh || preset.shortName_zh || entityData.shortName || preset.shortName || (typeof preset.entity === 'string' ? preset.entity : '') || companyName);
 
   const address = isEn
-    ? (entityData.address_en || preset.address_en || entityData.address || preset.address || '')
-    : (entityData.address_zh || preset.address_zh || entityData.address || preset.address || '');
+    ? (fo.supplier_address || entityData.address_en || preset.address_en || entityData.address || preset.address || '')
+    : (fo.supplier_address || entityData.address_zh || preset.address_zh || entityData.address || preset.address || '');
 
-  const tel = entityData.tel || preset.tel || '';
-  const fax = entityData.fax || preset.fax || '';
+  const tel = fo.phone || entityData.tel || preset.tel || '';
+  const fax = fo.fax || entityData.fax || preset.fax || '';
   const emergencyPhone = isEn
-    ? (entityData.emergencyTel_en || preset.emergencyTel_en || entityData.emergencyPhone || preset.emergencyPhone || tel)
-    : (entityData.emergencyTel_zh || preset.emergencyTel_zh || entityData.emergencyPhone || preset.emergencyPhone || tel);
+    ? (fo.emergency_phone || entityData.emergencyTel_en || preset.emergencyTel_en || entityData.emergencyPhone || preset.emergencyPhone || tel)
+    : (fo.emergency_phone || entityData.emergencyTel_zh || preset.emergencyTel_zh || entityData.emergencyPhone || preset.emergencyPhone || tel);
 
   const appliedSlots = [];
   const lockedAnchors = new Set();
 
   const setVal = (cell, text, slot, labelText = '') => {
-    if (!cell) return;
+    if (!cell || text === undefined || text === null || String(text).trim() === '') return;
     cell.text = text;
     if (cell.node) {
       if (!cell.editable) cell.editable = true;
@@ -1056,8 +1058,8 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
     updateHeaderFooterData(engine, {
       model: options.modelCode,
       company: companyName,
-      title: options.docTitle || undefined,
-      version: options.docVersion || 'V1.0',
+      title: options.docTitle || hf.title || undefined,
+      version: options.docVersion || hf.version || 'V1.0',
       docCode: options.docCode || options.modelCode || undefined,
       revisionDate: effectiveRevisionDate,
       language: isEn ? 'EN' : 'CN',
