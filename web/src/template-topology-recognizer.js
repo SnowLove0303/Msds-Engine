@@ -400,8 +400,17 @@ function extractParagraphStyle(pNode, docDefaults) {
     return { font: eastAsia, asciiFont: ascii, hAnsiFont: hAnsi, csFont: cs, sz, szCs, bold, bCs, italic, iCs, u, strike, vertAlign, color, highlight, charSpacing };
   };
 
-  const runStyles = runs.map(r => extractRunProps(r.getElementsByTagNameNS(W_NS, 'rPr')?.[0])).filter(Boolean);
-  const firstR = runStyles[0] || extractRunProps(pPr?.getElementsByTagNameNS(W_NS, 'rPr')?.[0]) || {
+  const runEntries = runs.map((r) => {
+    const style = extractRunProps(r.getElementsByTagNameNS(W_NS, 'rPr')?.[0]);
+    if (!style) return null;
+    const rawT = (r.textContent || '').replace(/\s+/g, '');
+    const hasAlphaOrCjk = /[A-Za-z\u4e00-\u9fff]/.test(rawT);
+    const weight = rawT.length * (hasAlphaOrCjk ? 10 : 1);
+    return { style, weight };
+  }).filter(Boolean);
+  const runStyles = runEntries.map((e) => e.style);
+  const dominantEntry = runEntries.reduce((best, cur) => (!best || cur.weight > best.weight ? cur : best), null);
+  const firstR = dominantEntry?.style || extractRunProps(pPr?.getElementsByTagNameNS(W_NS, 'rPr')?.[0]) || {
     font: namedStyle?.font || docDefaults?.font || null,
     asciiFont: namedStyle?.asciiFont || docDefaults?.asciiFont || null,
     hAnsiFont: namedStyle?.hAnsiFont || docDefaults?.hAnsiFont || null,
@@ -411,6 +420,13 @@ function extractParagraphStyle(pNode, docDefaults) {
     bold: false, bCs: false, italic: false, iCs: false, u: null, strike: false, vertAlign: null, color: null, highlight: null, charSpacing: null
   };
   const hasMixedRuns = new Set(runStyles.map(rs => `${rs.bold}|${rs.sz}|${rs.color}|${rs.vertAlign}`)).size > 1;
+  const seqRunMatch = pText.match(/^(\d+(?:\.\d+)+)/);
+  const firstRunText = (runs[0]?.textContent || '').trim();
+  const seqStyle = (seqRunMatch && /^\d/.test(firstRunText))
+    ? extractRunProps(runs[0].getElementsByTagNameNS(W_NS, 'rPr')?.[0])
+    : null;
+  const seqTextLen = seqRunMatch ? seqRunMatch[1].length : null;
+  const seqTabPos = seqRunMatch ? (tabs[0]?.pos || indentLeft || null) : null;
 
   return {
     text: pText,
@@ -429,6 +445,9 @@ function extractParagraphStyle(pNode, docDefaults) {
     numPr,
     separator,
     hasMixedRuns,
+    seqStyle,
+    seqTextLen,
+    seqTabPos,
     ...firstR
   };
 }
@@ -492,7 +511,12 @@ export function inferCellSemanticRole(cellNode, rowIndex, cellIndex, totalRows, 
     return 'SECTION_HEADER';
   }
 
-  if (totalCols === 1) return 'EXPLANATION';
+  if (totalCols === 1 || (styleProto?.gridSpan || 1) > 1) {
+    const singleTxt = (cellNode.textContent || '').trim();
+    if ((styleProto?.paragraphsCount || 1) === 1 && /^\d+(?:\.\d+)+/.test(singleTxt)) return 'SEQUENCED_LABEL';
+    if ((styleProto?.paragraphsCount || 1) === 1 && /[：:]$/.test(singleTxt) && styleProto?.bold) return 'CHILD_LABEL';
+    if (totalCols === 1) return 'EXPLANATION';
+  }
 
   if (totalCols === 2 || isInterleavedKv) {
     if (cellIndex % 2 === 0) {
@@ -508,6 +532,8 @@ export function inferCellSemanticRole(cellNode, rowIndex, cellIndex, totalRows, 
   }
 
   if (totalCols >= 3) {
+    const cText = (cellNode.textContent || '').trim();
+    if (cellIndex === 0 && /^\d+(?:\.\d+)+/.test(cText)) return 'SEQUENCED_LABEL';
     if (styleProto?.bold || styleProto?.tblHeader || (styleProto?.shadingFill && styleProto.shadingFill !== 'auto')) {
       return 'TABLE_HEADER';
     }
@@ -517,7 +543,7 @@ export function inferCellSemanticRole(cellNode, rowIndex, cellIndex, totalRows, 
   return 'VALUE';
 }
 
-export function extractTypographyProfileFromPrototypes(stylePrototypes, indentValues, docDefaults) {
+export function extractTypographyProfileFromPrototypes(stylePrototypes, indentValues, docDefaults, seqStats = null) {
   const sortedIndents = Array.from(indentValues || []).filter(v => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
   const roles = {};
   for (const [role, proto] of Object.entries(stylePrototypes || {})) {
@@ -553,6 +579,11 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
     ? [0, ...sortedIndents.filter(v => v >= 240)]
     : [0, fallbackTier1, fallbackTier1 + fallbackStep, fallbackTier1 + fallbackStep * 2];
   const validTabIndents = sortedIndents.filter(v => v >= 240);
+  const resolvedTierA = seqStats?.tierA || validTabIndents[0] || fallbackTier1;
+  const resolvedTierB = seqStats?.tierB
+    || validTabIndents.find(v => v >= resolvedTierA + 120)
+    || validTabIndents.find(v => v > resolvedTierA)
+    || resolvedTierA + 180;
 
   return {
     fontFamily: refProto?.font || docDefaults?.font || null,
@@ -561,10 +592,12 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
     labelFontSize: stylePrototypes?.CHILD_LABEL?.sz || refProto?.sz || docDefaults?.sz || null,
     headerFontFamily: hdrProto?.font || docDefaults?.font || null,
     headerFontSize: hdrProto?.sz || docDefaults?.sz || null,
+    seqFontFamily: seqStats?.seqStyle?.font || stylePrototypes?.SEQUENCED_LABEL?.font || stylePrototypes?.CHILD_LABEL?.font || docDefaults?.font || null,
+    seqAsciiFontFamily: seqStats?.seqStyle?.asciiFont || stylePrototypes?.SEQUENCED_LABEL?.asciiFont || docDefaults?.asciiFont || null,
+    seqFontSize: seqStats?.seqStyle?.sz || stylePrototypes?.SEQUENCED_LABEL?.sz || docDefaults?.sz || null,
+    seqBold: seqStats?.seqStyle?.bold ?? true,
     tiers: sortedIndents,
-    tabStops: validTabIndents.length > 0
-      ? { tierA: validTabIndents[0], tierB: validTabIndents.find(v => v > validTabIndents[0]) || validTabIndents[0] }
-      : { tierA: fallbackTier1, tierB: fallbackTier1 + 120 },
+    tabStops: { tierA: resolvedTierA, tierB: resolvedTierB },
     outlineAlignmentPolicy: {
       source: hasTemplateTiers ? 'template' : 'topology_fallback',
       seqSeparator: '\t',
@@ -1024,6 +1057,9 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
   const sectionsTopology = [];
   const globalRoleSamples = {};
   const indentCounts = new Map();
+  const seqStyleSamples = [];
+  const seqTierASamples = [];
+  const seqTierBSamples = [];
   const diagnostics = [];
 
   const extractSectionNumber = (titleText, fallbackNum) => {
@@ -1090,6 +1126,13 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
         const role = inferCellSemanticRole(tc, rIdx, cIdx, trNodes.length, tcNodes.length, sNum, styleProto, group.hasExternalTitle, isInterleavedKv);
         if ((role === 'CHILD_LABEL' || role === 'PARENT_LABEL' || role === 'EXPLANATION') && styleProto?.indentLeft >= 100 && styleProto?.indentLeft <= 2000) {
           indentCounts.set(styleProto.indentLeft, (indentCounts.get(styleProto.indentLeft) || 0) + 1);
+        }
+        for (const pMeta of styleProto?.paragraphs || []) {
+          if (pMeta.seqStyle) seqStyleSamples.push(pMeta.seqStyle);
+          if (pMeta.seqTabPos >= 240 && pMeta.seqTabPos <= 2000) {
+            if ((pMeta.seqTextLen || 0) <= 3) seqTierASamples.push(pMeta.seqTabPos);
+            else seqTierBSamples.push(pMeta.seqTabPos);
+          }
         }
 
         if (role && styleProto) {
@@ -1227,7 +1270,22 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
   const filteredIndents = Array.from(indentCounts.entries())
     .filter(([, cnt]) => cnt >= 2 || indentCounts.size <= 3)
     .map(([val]) => val);
-  const typographyProfile = extractTypographyProfileFromPrototypes(stylePrototypes, filteredIndents, docDefaults);
+  const pickNumberMode = (arr) => {
+    if (!arr || arr.length === 0) return null;
+    const counts = new Map();
+    for (const v of arr) counts.set(v, (counts.get(v) || 0) + 1);
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+  };
+  const resolvedSeqTierA = pickNumberMode(seqTierASamples);
+  const resolvedSeqTierB = pickNumberMode(
+    resolvedSeqTierA ? seqTierBSamples.filter(v => v >= resolvedSeqTierA + 60) : seqTierBSamples
+  );
+  const seqStats = {
+    seqStyle: seqStyleSamples.length > 0 ? electModeStylePrototype(seqStyleSamples, docDefaults) : null,
+    tierA: resolvedSeqTierA,
+    tierB: resolvedSeqTierB
+  };
+  const typographyProfile = extractTypographyProfileFromPrototypes(stylePrototypes, filteredIndents, docDefaults, seqStats);
 
   const result = {
     templateKey,

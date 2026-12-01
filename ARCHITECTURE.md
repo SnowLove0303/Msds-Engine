@@ -199,3 +199,12 @@ flowchart TD
 1. **章节数反问**：这里是否隐含假设了“一定有 16 节”或“Section X 一定是某种结构”？（通用层只认动态 $N$ 节，特定章节语义属于 L1 `Domain Pack` / `Template Profile`）
 2. **用户数据与通用层边界反问**：这里是否把具体企业名、产品型号、行业词表或客户偏好写进了 L2？（若是，必须剥离至 L1 `user_config.db`）
 3. **几何常数反问**：这里是否写死了固定宽度、页数、字体或 dxa 常数？（若是，必须由 `EffectiveTopology` 动态提供）
+
+### 排版铁律：大纲缩进与序号父子标签参数（Axiom 88 防再发机制）
+1. **无序号行绝对禁止 `w:hanging > 0`**：在 OOXML 中，`w:left="X" w:hanging="X"` 若无前置 `<w:tab/>`，首行视觉起点会被回退至 `X - X = 0 dxa`（紧贴左框线，视觉上与带序号行齐平）。因此：
+   - **`SEQUENCED_LABEL`**（如 `2.1\t物质...`、`10.1\t化学稳定性：`）：必须同时注入 `<w:tabs><w:tab w:val="left" w:pos="{tabStop}"/></w:tabs>` 与 `<w:ind w:left="{tabStop}" w:hanging="{tabStop}"/>`，其中 `tabStop` 依据序号长度动态取模板 `tabStops.tierA`（$\le 3$ 字符如 `1.1`/`9.1`）或 `tabStops.tierB`（$\ge 4$ 字符如 `10.1`/`14.1`）。
+   - **分列表格 (`kv`) vs 通栏大纲 (`full_width`) 二/三级缩进区分**：
+     - **分列表格 (`kv`)**：二级无序号 `SUB_LABEL`（如 `中文名称：`、`供应商名称：`）取 `indentLeft = tabStops.tierA`、**`hangingDxa = 0`**，与带序号一级标签正文首字垂直齐平。
+     - **通栏大纲 (`full_width`)**：一级标签正文起点在 `tabStops.tierA`；二级 `SUB_LABEL`（如 `GHS危险性类别：`、`预防措施：`）相对一级标签正文起点向右缩进 2 字（`indentLeft = tabStops.tierA + indentStepDxa`、**`hangingDxa = 0`**）；三级及值行 `VALUE_LINE` 相对二级再向右缩进 2 字（`indentLeft = tabStops.tierA + indentStepDxa * 2`、**`hangingDxa = 0`**）。
+2. **序号 Run 与标签正文 Run 分离参数**：`SEQUENCED_LABEL` 的序号 Run（`seqAsciiFontFamily` / `seqFontFamily` / `seqFontSize` / `seqBold`）与标签正文 Run（`labelFontFamily` / `labelFontSize` / `bold`）均由 `template-topology-recognizer.js` 从模板原型动态提取，严禁将序号 Run 的小字号混写为标签正文字号或反之。
+3. **L2 门禁强制拦截**：`universal-mechanical-audit.js` 中 `CLASSIFICATION_HANGING_MISMATCH` 对 `FULL_WIDTH_OUTLINE` 下的 `SUB_LABEL` / `VALUE_LINE` / `SEQUENCED_LABEL` 设为 `severity: 'ERROR'`，由 `web/tests/test_universal_mechanical_audit.mjs` 回归守卫。

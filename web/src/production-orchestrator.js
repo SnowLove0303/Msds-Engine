@@ -645,6 +645,37 @@ export async function produceStandardDeliverables({
     targetLang: activeTargetLang,
     targetLanguages: confirmedReq.languages
   });
+  if (!ctx2Structured.unifiedNodes && ctx2Structured.sections) {
+    ctx2Structured.unifiedNodes = Object.fromEntries(
+      Object.entries(ctx2Structured.sections).map(([s, sec]) => [
+        s,
+        (sec?.items || []).flatMap((item) => {
+          if (item.role === 'FULL_WIDTH_STRUCTURED' && Array.isArray(item.lines)) {
+            return item.lines.map((l) => ({
+              sectionNumber: Number(s),
+              rowIndex: item.rowIndex,
+              lineIndex: l.lineIndex,
+              gridType: 'full_width',
+              textCn: l.textCn,
+              roleParamsKey: l.roleParamsKey || l.role,
+              hierarchyLevel: l.hierarchyLevel ?? 0,
+              boldLabel: Boolean(l.boldLabel),
+              boldValue: Boolean(l.boldValue)
+            }));
+          }
+          return [{
+            sectionNumber: Number(s),
+            rowIndex: item.rowIndex,
+            textCn: item.textCn || `${item.labelCn || ''}${item.valueCn ? ` ${item.valueCn}` : ''}`.trim() || (item.cellsCn || []).join(' | '),
+            roleParamsKey: item.roleParamsKey || item.role,
+            hierarchyLevel: item.hierarchyLevel ?? 0,
+            boldLabel: item.boldLabel,
+            boldValue: item.boldValue
+          }];
+        })
+      ])
+    );
+  }
   const context2 = {
     ...context1,
     ...governed.cn,

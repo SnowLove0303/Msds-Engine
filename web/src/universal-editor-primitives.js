@@ -1096,6 +1096,9 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     tcPr = doc.createElementNS(W_NS, 'w:tcPr');
     tcNode.insertBefore(tcPr, tcNode.firstChild);
   }
+  for (const vm of Array.from(tcPr.childNodes).filter((n) => n.localName === 'vMerge')) {
+    tcPr.removeChild(vm);
+  }
   const gridSpanVal = Number(options.gridSpan || tcs.length || 1);
   if (gridSpanVal > 1) {
     let gs = Array.from(tcPr.childNodes).find((n) => n.localName === 'gridSpan');
@@ -1133,6 +1136,8 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     const seqMatch = trimmed.match(/^(\d+(?:\.\d+)+)\s+(.*)$/);
     const roleKey = lineMeta?.roleParamsKey || (seqMatch ? 'SEQUENCED_LABEL' : (lineMeta?.boldLabel ? 'SUB_LABEL' : 'VALUE_LINE'));
     const unifiedRole = resolveUnifiedRoleParam(roleSource, roleKey, {
+      gridType: 'full_width',
+      isOutline: true,
       hierarchyLevel: lineMeta?.hierarchyLevel,
       boldLabel: lineMeta?.boldLabel,
       boldValue: lineMeta?.boldValue
@@ -1155,9 +1160,22 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
       pPr.appendChild(spacing);
     }
 
-    // 统一类参数驱动缩进：同类的所有节点严格使用相同的 unifiedRole.indentDxa / hangingDxa
-    const classIndent = unifiedRole.indentDxa;
-    const classHanging = unifiedRole.hangingDxa;
+    // 统一类参数驱动缩进：SEQUENCED_LABEL 使用 <w:tabs> + left=hanging=tabStop；无序号 SUB_LABEL / VALUE_LINE 严禁使用 hanging
+    const seqTabStop = seqMatch
+      ? ((seqMatch[1].length >= 4 && unifiedRole.tabStops?.tierB)
+        ? unifiedRole.tabStops.tierB
+        : (unifiedRole.tabStops?.tierA || unifiedRole.indentDxa))
+      : null;
+    const classIndent = seqMatch ? seqTabStop : unifiedRole.indentDxa;
+    const classHanging = seqMatch ? seqTabStop : unifiedRole.hangingDxa;
+    if (seqMatch && seqTabStop && Number(seqTabStop) > 0) {
+      const tabsNode = doc.createElementNS(W_NS, 'w:tabs');
+      const tabNode = doc.createElementNS(W_NS, 'w:tab');
+      tabNode.setAttributeNS(W_NS, 'w:val', 'left');
+      tabNode.setAttributeNS(W_NS, 'w:pos', String(seqTabStop));
+      tabsNode.appendChild(tabNode);
+      pPr.appendChild(tabsNode);
+    }
     if (classIndent !== null && classIndent !== undefined && Number.isFinite(Number(classIndent))) {
       const ind = doc.createElementNS(W_NS, 'w:ind');
       ind.setAttributeNS(W_NS, 'w:left', String(classIndent));
@@ -1172,11 +1190,15 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     const effectiveFontAscii = unifiedRole.fontFamily || fontAscii;
     const effectiveFontEastAsia = unifiedRole.fontFamily || fontEastAsia;
     const effectiveFontSize = String(unifiedRole.fontSize || fontSize);
+    const seqFontAscii = unifiedRole.seqAsciiFontFamily || effectiveFontAscii;
+    const seqFontEastAsia = unifiedRole.seqFontFamily || effectiveFontEastAsia;
+    const seqFontSize = String(unifiedRole.seqFontSize || effectiveFontSize);
     const useBoldLabel = unifiedRole.boldLabel !== null ? Boolean(unifiedRole.boldLabel) : Boolean(lineMeta?.boldLabel);
     const useBoldValue = unifiedRole.boldValue !== null ? Boolean(unifiedRole.boldValue) : Boolean(lineMeta?.boldValue);
+    const useSeqBold = unifiedRole.seqBold !== undefined ? Boolean(unifiedRole.seqBold) : useBoldLabel;
 
     const prefixRuns = seqMatch
-      ? [{ text: seqMatch[1], bold: useBoldLabel }, { tab: true, bold: useBoldLabel }]
+      ? [{ text: seqMatch[1], bold: useSeqBold, isSeq: true }, { tab: true, bold: useSeqBold, isSeq: true }]
       : [];
     const bodyText = seqMatch ? seqMatch[2] : pText;
 
@@ -1201,9 +1223,9 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
       const rNode = doc.createElementNS(W_NS, 'w:r');
       const rPr = doc.createElementNS(W_NS, 'w:rPr');
       const rFonts = doc.createElementNS(W_NS, 'w:rFonts');
-      rFonts.setAttributeNS(W_NS, 'w:ascii', effectiveFontAscii);
-      rFonts.setAttributeNS(W_NS, 'w:hAnsi', effectiveFontAscii);
-      rFonts.setAttributeNS(W_NS, 'w:eastAsia', effectiveFontEastAsia);
+      rFonts.setAttributeNS(W_NS, 'w:ascii', rSpec.isSeq ? seqFontAscii : effectiveFontAscii);
+      rFonts.setAttributeNS(W_NS, 'w:hAnsi', rSpec.isSeq ? seqFontAscii : effectiveFontAscii);
+      rFonts.setAttributeNS(W_NS, 'w:eastAsia', rSpec.isSeq ? seqFontEastAsia : effectiveFontEastAsia);
       rPr.appendChild(rFonts);
 
       if (rSpec.bold) {
@@ -1215,11 +1237,12 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
         rPr.appendChild(b0);
       }
 
+      const runSz = rSpec.isSeq ? seqFontSize : effectiveFontSize;
       const sz = doc.createElementNS(W_NS, 'w:sz');
-      sz.setAttributeNS(W_NS, 'w:val', effectiveFontSize);
+      sz.setAttributeNS(W_NS, 'w:val', runSz);
       rPr.appendChild(sz);
       const szCs = doc.createElementNS(W_NS, 'w:szCs');
-      szCs.setAttributeNS(W_NS, 'w:val', effectiveFontSize);
+      szCs.setAttributeNS(W_NS, 'w:val', runSz);
       rPr.appendChild(szCs);
 
       rNode.appendChild(rPr);

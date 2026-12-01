@@ -866,7 +866,30 @@ export function writeCellValueToSession(session, { sectionNumber, rowIndex, cell
     const firstP = ps[0] || cell.node.appendChild(doc.createElementNS(W_NS, 'w:p'));
     for (let pi = ps.length - 1; pi >= 1; pi--) cell.node.removeChild(ps[pi]);
     Array.from(firstP.getElementsByTagNameNS(W_NS, 'r')).forEach(r => firstP.removeChild(r));
+    const lblProto = session.templateProfile?.stylePrototypes?.CHILD_LABEL || session.templateProfile?.stylePrototypes?.SUB_LABEL || {};
+    const typo = session.templateProfile?.typographyProfile || {};
+    const eaFont = lblProto.font || typo.fontFamily || (session.isEnglish ? 'Arial' : '宋体');
+    const ascFont = lblProto.asciiFont || eaFont;
+    const lblSz = String(lblProto.sz || typo.labelFontSize || (session.isEnglish ? '19' : '24'));
     const run = doc.createElementNS(W_NS, 'w:r');
+    const rPr = doc.createElementNS(W_NS, 'w:rPr');
+    const rFonts = doc.createElementNS(W_NS, 'w:rFonts');
+    setWAttr(rFonts, 'eastAsia', eaFont);
+    setWAttr(rFonts, 'ascii', ascFont);
+    setWAttr(rFonts, 'hAnsi', lblProto.hAnsiFont || ascFont);
+    setWAttr(rFonts, 'cs', lblProto.csFont || ascFont);
+    rPr.appendChild(rFonts);
+    if (bold) {
+      rPr.appendChild(doc.createElementNS(W_NS, 'w:b'));
+      rPr.appendChild(doc.createElementNS(W_NS, 'w:bCs'));
+    }
+    const szNode = doc.createElementNS(W_NS, 'w:sz');
+    setWAttr(szNode, 'val', lblSz);
+    rPr.appendChild(szNode);
+    const szCsNode = doc.createElementNS(W_NS, 'w:szCs');
+    setWAttr(szCsNode, 'val', lblSz);
+    rPr.appendChild(szCsNode);
+    run.appendChild(rPr);
     const t = doc.createElementNS(W_NS, 'w:t');
     t.setAttribute('xml:space', 'preserve');
     t.textContent = String(text ?? '');
@@ -1512,13 +1535,13 @@ export function applyAdaptiveRuler(session, secNum) {
   const record = (session.engine.records || []).find(r => r.sectionNumber === secNum);
   if (!record) return { success: false, reason: `Section ${secNum} not found` };
 
-  let maxDigits = 0;
+  let maxSeqChars = 0;
   for (const row of record.rows || []) {
     const c0Text = (row.cells?.[0]?.text || '').trim();
     const m = c0Text.match(/^(\d+(?:\.\d+)+)/);
     if (m) {
-      const digits = m[1].replace(/\D/g, '');
-      if (digits.length > maxDigits) maxDigits = digits.length;
+      const seqCharLen = m[1].length;
+      if (seqCharLen > maxSeqChars) maxSeqChars = seqCharLen;
     }
   }
 
@@ -1526,8 +1549,8 @@ export function applyAdaptiveRuler(session, secNum) {
   const alignPolicy = session.templateProfile?.typographyProfile?.outlineAlignmentPolicy || session.topology?.typographyProfile?.outlineAlignmentPolicy || null;
   const fallbackTierA = alignPolicy?.indentTiersDxa?.[1] || (session.isEnglish ? 317 : 480);
   const effTierA = ruler.tierA >= 240 ? ruler.tierA : fallbackTierA;
-  const effTierB = ruler.tierB >= 240 ? ruler.tierB : effTierA + 120;
-  const targetIndent = String(maxDigits >= 4 ? effTierB : effTierA);
+  const effTierB = ruler.tierB >= 240 ? ruler.tierB : effTierA + 180;
+  const targetIndent = String(maxSeqChars >= 4 ? effTierB : effTierA);
   const alignSubWithParent = alignPolicy?.subLabelAlignWithParentTextStart !== false;
 
   let seenSequencedParent = false;
@@ -1555,7 +1578,7 @@ export function applyAdaptiveRuler(session, secNum) {
         ind.removeAttribute('w:hangingChars');
         ind.removeAttributeNS(W_NS, 'firstLineChars');
         ind.removeAttribute('w:firstLineChars');
-      } else if (!hasSeqPrefix && seenSequencedParent && alignSubWithParent && c0Txt && (row.cells?.length || 0) >= 2) {
+      } else if (!hasSeqPrefix && seenSequencedParent && alignSubWithParent && c0Txt && (row.cells?.length || 0) === 2) {
         // 无序号子标签（如 中文名称：）与上级序号标签（1.1\t产品名称：）正文首字垂直对齐
         const doc = c0.node.ownerDocument || session.engine.documentXml;
         if (!ind) {
@@ -1575,7 +1598,7 @@ export function applyAdaptiveRuler(session, secNum) {
   }
 
   session.modifiedSections.add(secNum);
-  return { success: true, sectionNumber: secNum, maxDigits, targetIndentDxa: targetIndent };
+  return { success: true, sectionNumber: secNum, maxDigits: maxSeqChars, targetIndentDxa: targetIndent };
 }
 
 /**
@@ -1835,13 +1858,15 @@ export function pruneRowsSafely(session, sectionNumber, rowIndices = []) {
   return { success: true, sectionNumber, deleted, protected: protectedRows };
 }
 
-function setRunStyleNodes(doc, runNode, { fontFamily, fontSize, bold } = {}) {
+function setRunStyleNodes(doc, runNode, { fontFamily, asciiFontFamily, fontSize, bold } = {}) {
   let rPr = runNode.getElementsByTagNameNS(W_NS, 'rPr')?.[0];
   if (!rPr) {
     rPr = doc.createElementNS(W_NS, 'w:rPr');
     runNode.insertBefore(rPr, runNode.firstChild);
   }
-  if (fontFamily) {
+  if (fontFamily || asciiFontFamily) {
+    const eaFont = fontFamily || asciiFontFamily;
+    const ascFont = asciiFontFamily || fontFamily;
     let rFonts = rPr.getElementsByTagNameNS(W_NS, 'rFonts')?.[0];
     if (!rFonts) {
       rFonts = doc.createElementNS(W_NS, 'w:rFonts');
@@ -1851,10 +1876,10 @@ function setRunStyleNodes(doc, runNode, { fontFamily, fontSize, bold } = {}) {
       if (rFonts.hasAttribute(`w:${a}`)) rFonts.removeAttribute(`w:${a}`);
       if (rFonts.hasAttributeNS(W_NS, a)) rFonts.removeAttributeNS(W_NS, a);
     });
-    rFonts.setAttributeNS(W_NS, 'w:ascii', fontFamily);
-    rFonts.setAttributeNS(W_NS, 'w:hAnsi', fontFamily);
-    rFonts.setAttributeNS(W_NS, 'w:eastAsia', fontFamily);
-    rFonts.setAttributeNS(W_NS, 'w:cs', fontFamily);
+    rFonts.setAttributeNS(W_NS, 'w:ascii', ascFont);
+    rFonts.setAttributeNS(W_NS, 'w:hAnsi', ascFont);
+    rFonts.setAttributeNS(W_NS, 'w:eastAsia', eaFont);
+    rFonts.setAttributeNS(W_NS, 'w:cs', ascFont);
   }
   if (fontSize) {
     let sz = rPr.getElementsByTagNameNS(W_NS, 'sz')?.[0];
@@ -1890,17 +1915,19 @@ export const GLOBAL_ROLE_STYLE_TOKENS = {
     return {
       isEnglish: isEn,
       fontFamily: typographyProfile?.fontFamily || (isEn ? 'Arial' : '宋体'),
-      seqFontFamily: typographyProfile?.seqFontFamily || (isEn ? 'Arial' : 'Times New Roman'),
+      asciiFontFamily: typographyProfile?.asciiFontFamily || typographyProfile?.fontFamily || (isEn ? 'Arial' : '宋体'),
+      seqFontFamily: typographyProfile?.seqFontFamily || typographyProfile?.fontFamily || (isEn ? 'Arial' : '宋体'),
+      seqAsciiFontFamily: typographyProfile?.seqAsciiFontFamily || typographyProfile?.asciiFontFamily || typographyProfile?.fontFamily || (isEn ? 'Arial' : 'Times New Roman'),
       labelFontSize: typographyProfile?.labelFontSize || (isEn ? '19' : '24'),
-      seqFontSize: typographyProfile?.seqFontSize || (isEn ? '19' : '21'),
+      seqFontSize: typographyProfile?.seqFontSize || typographyProfile?.valueFontSize || typographyProfile?.labelFontSize || (isEn ? '19' : '21'),
       valueFontSize: typographyProfile?.valueFontSize || (isEn ? '19' : '24'),
-      tabStops: typographyProfile?.tabStops || { tierA: 420, tierB: 560 }
+      tabStops: typographyProfile?.tabStops || { tierA: 420, tierB: 601 }
     };
   },
   getRoleSpec(role, profile) {
     switch (role) {
       case 'SEQ_NUM':
-        return { fontFamily: profile.seqFontFamily, fontSize: profile.seqFontSize, bold: true, jc: 'left' };
+        return { fontFamily: profile.seqFontFamily, asciiFontFamily: profile.seqAsciiFontFamily, fontSize: profile.seqFontSize, bold: true, jc: 'left' };
       case 'LABEL':
         return { fontFamily: profile.fontFamily, fontSize: profile.labelFontSize, bold: true, jc: 'left' };
       case 'BOLD_EXPLANATION':
@@ -2136,12 +2163,12 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
       });
     }
 
-    // 探测本章节最大编号位数 (Tier A: 420 dxa, Tier B: 560 dxa)
+    // 探测本章节最大编号位数 (3字符如 9.1 -> tierA, >=4字符如 9.10 / 10.1 / 14.1 -> tierB)
     let has4DigitSeq = false;
     for (let rIdx = 1; rIdx < record.rows.length; rIdx++) {
       const t = (record.rows[rIdx]?.cells?.[0]?.text || '').trim();
       const sm = t.match(/^(\d+\.\d+)/);
-      if (sm && sm[1].length >= 5) {
+      if (sm && sm[1].length >= 4) {
         has4DigitSeq = true;
         break;
       }
@@ -2182,8 +2209,6 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           }
           vAlignEl.setAttributeNS(W_NS, 'w:val', 'center');
         }
-
-        if (legacyCompat && secNum === 9 && cIdx === 0) continue;
 
         const c0TextTrim = (cells[0]?.text || '').trim();
         const isS8OelExplanationRow = legacyCompat && secNum === 8 && /^(?:工作场所.*控制参数|Workplace\s+component\s+control\s+parameters)/i.test(c0TextTrim);
@@ -2235,9 +2260,9 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           /^(?:其它的规定|其它规定|Other\s*provisions|符合下列法规|Complies\s*with\s*the\s*following|8\.1\b|控制参数|Control\s*parameters|暴露控制|Exposure\s*controls|手部防护|Hand\s*protection)/i.test(rawCellText)
         );
 
-        // B. 编号标签单 <w:tab/> 间隔与 420/560 dxa 悬挂缩进规范化 (跳过 Section 9 已有激光垂线专职处理；覆盖 1-col 与 2-col 编号标签如 S8 8.1/8.2)
+        // B. 编号标签单 <w:tab/> 间隔与模板动态 tabStop 悬挂缩进规范化（覆盖 1-col 与 2-col 编号标签，含 S9 9.1 与 S8 8.1/8.2）
         let formattedFirstP = null;
-        if (cIdx === 0 && (!legacyCompat || secNum !== 9) && !isS8OelDataRow && !isS8OelExplanationRow) {
+        if (cIdx === 0 && !isS8OelDataRow && !isS8OelExplanationRow) {
           const ps = Array.from(cell.node.getElementsByTagNameNS(W_NS, 'p'));
           const firstP = ps[0];
           const pText = (firstP?.textContent || '').replace(/\u00A0/g, ' ').trim();
@@ -2252,6 +2277,12 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
             }
             const oldTabs = Array.from(pPr.getElementsByTagNameNS(W_NS, 'tabs'));
             oldTabs.forEach(n => pPr.removeChild(n));
+            const tabsNode = doc.createElementNS(W_NS, 'w:tabs');
+            const tabNode = doc.createElementNS(W_NS, 'w:tab');
+            setWAttr(tabNode, 'val', 'left');
+            setWAttr(tabNode, 'pos', targetTabDxa);
+            tabsNode.appendChild(tabNode);
+            pPr.appendChild(tabsNode);
 
             let indEl = pPr.getElementsByTagNameNS(W_NS, 'ind')?.[0];
             if (!indEl) {
@@ -2310,6 +2341,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
             }
           } else if (firstP && (
             (isLabelCol && (!legacyCompat || secNum !== 3))
+            || (cells.length === 1 && mustBoldSingleCol && !/^\d+\.\d+/.test(rawCellText))
             || (legacyCompat && secNum === 8 && cells.length === 1 && !isS8OelExplanationRow && !/^\d+\.\d+/.test(rawCellText) && (/[：:]$/.test(rawCellText) || /^(?:手部防护|呼吸系统防护|眼睛防护|身体防护|建议|氟化橡胶|丁基橡胶|丁腈橡胶|Hand protection|Respiratory protection|Eye protection|Body protection|Recommendation|Fluoroelastomer|Butyl rubber|Nitrile rubber)/i.test(rawCellText)))
           )) {
             // 通用未编号标签（覆盖 S1 中文名称/化学品分类/供应商信息、S8 防护子标签/手套明细、S13 处理方法等）：
@@ -2332,9 +2364,10 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           }
         }
 
-        // C. 全局字体与字阶锁 (依据 typographyProfile 严格投影；跳过已重构的 formattedFirstP 的 Run)
+        // C. 全局字体与字阶锁 (依据角色分类原型严格投影；跳过已重构的 formattedFirstP 的 Run)
         const psAll = Array.from(cell.node.getElementsByTagNameNS(W_NS, 'p'));
-        const targetSz = (cIdx === 0) ? profile.labelFontSize : profile.valueFontSize;
+        const isMultiColOrFullWidthBody = cells.length >= 3 || (cells.length === 1 && !mustBoldSingleCol);
+        const targetSz = (cIdx === 0 && !isMultiColOrFullWidthBody) ? profile.labelFontSize : profile.valueFontSize;
         for (const p of psAll) {
           let pPr = p.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
           if (!pPr) {
@@ -2374,9 +2407,13 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           if (p === formattedFirstP) continue;
           const runs = Array.from(p.getElementsByTagNameNS(W_NS, 'r'));
           const isValueCol = (cIdx >= 1 && cells.length === 2);
+          const isSingleColExplanation = (cells.length === 1 && !mustBoldSingleCol && !/^\d+(?:\.\d+)+/.test(rawCellText) && !/[：:]$/.test(rawCellText));
+          if (isSingleColExplanation) {
+            clearParagraphIndent(pPr);
+          }
           const roleBold = (isLabelCol && secNum !== 3) || mustBoldCell || mustBoldSingleCol
             ? true
-            : (isValueCol ? false : undefined);
+            : ((isValueCol || isSingleColExplanation) ? false : undefined);
           for (const r of runs) {
             setRunStyleNodes(doc, r, {
               fontFamily: profile.fontFamily,

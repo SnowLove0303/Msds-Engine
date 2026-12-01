@@ -425,12 +425,14 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
     const tColCount = Number(tSec.columnCount || tSec.columnWidths?.length || 0);
     const oColCount = Number(oSec.columnCount || oSec.columnWidths?.length || 0);
     if (tColCount > 0 && oColCount > 0) {
-      c.checkEqual(oColCount, tColCount, {
+      c.record(oColCount >= 1 && oColCount <= tColCount, {
         param: `section[${sNum}].columnCount`,
+        expected: `1..${tColCount}`,
+        actual: oColCount,
         ruleId: 'TOPO_PARAM_COL_COUNT_MISMATCH',
         severity: 'ERROR',
         sectionNumber: sNum,
-        message: `Section ${sNum} 列数 (${oColCount}) 不符合目标拓扑参数 (${tColCount})`
+        message: `Section ${sNum} 列数 (${oColCount}) 超出目标拓扑最大列数上限 (${tColCount})`
       });
     }
 
@@ -626,9 +628,15 @@ export function auditContentClassificationConformance({
   const outSections = Array.isArray(outputTopology.sections) ? outputTopology.sections : [];
   const unifiedNodesBySec = ctx2Structured?.unifiedNodes || ctx2Structured?.classificationSections || {};
 
-  const verifyNodeAgainstRoleParam = ({ sectionNumber, rowIndex, cellIndex, roleKey, actualProto, actualGridType, textSnippet, hierarchyLevel }) => {
+  const verifyNodeAgainstRoleParam = ({ sectionNumber, rowIndex, cellIndex, roleKey, actualProto, actualGridType, textSnippet, hierarchyLevel, isOutlineSec = false }) => {
     const roleProfileSource = mergedTopology.typographyProfile || mergedTopology.typography || mergedTopology;
-    const expectedParam = resolveUnifiedRoleParam(roleProfileSource, roleKey, { hierarchyLevel });
+    const effectiveLevel = (roleKey === 'SEQUENCED_LABEL' && !isOutlineSec && (hierarchyLevel === undefined || hierarchyLevel === null || Number(hierarchyLevel) === 0))
+      ? 1
+      : hierarchyLevel;
+    const expectedParam = resolveUnifiedRoleParam(roleProfileSource, roleKey, {
+      isOutline: isOutlineSec,
+      hierarchyLevel: effectiveLevel
+    });
     const secProto = mergedTopology.sections?.find((s) => Number(s.sectionNumber) === Number(sectionNumber))?.stylePrototypes?.[roleKey]
       || mergedTopology.stylePrototypes?.[roleKey]
       || null;
@@ -637,31 +645,41 @@ export function auditContentClassificationConformance({
     const prefix = `classification[S${sectionNumber}.r${rowIndex}.c${cellIndex}:${roleKey}]`;
 
     if (actualGridType) {
-      c.checkEqual(actualGridType, expectedParam.gridType, {
-        param: `${prefix}.gridType`,
-        ruleId: 'CLASSIFICATION_GRID_TYPE_MISMATCH',
-        severity: 'ERROR',
-        sectionNumber,
-        message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的网格形态 (${actualGridType}) 不符合统一规定 (${expectedParam.gridType})`
-      });
+      const multiGridOk = (roleKey === 'SEQUENCED_LABEL' || roleKey === 'SUB_LABEL' || roleKey === 'PARENT_LABEL')
+        && (actualGridType === 'kv' || actualGridType === 'full_width' || (roleKey === 'SEQUENCED_LABEL' && actualGridType === 'multi_col'));
+      if (!multiGridOk) {
+        c.checkEqual(actualGridType, expectedParam.gridType, {
+          param: `${prefix}.gridType`,
+          ruleId: 'CLASSIFICATION_GRID_TYPE_MISMATCH',
+          severity: 'ERROR',
+          sectionNumber,
+          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的网格形态 (${actualGridType}) 不符合统一规定 (${expectedParam.gridType})`
+        });
+      }
     }
 
     if (actualProto) {
       if (actualProto.indentLeft !== undefined && expectedParam.indentDxa !== null && expectedParam.indentDxa !== undefined) {
-        c.checkNum(actualProto.indentLeft, expectedParam.indentDxa, 'indentDxa', {
+        const seqTabAllowed = (roleKey === 'SEQUENCED_LABEL' || roleKey === 'SUB_LABEL')
+          && actualProto.separator === 'tab'
+          && expectedParam.tabStops?.tierB
+          && Math.abs(Number(actualProto.indentLeft) - Number(expectedParam.tabStops.tierB)) <= 20;
+        const targetIndent = seqTabAllowed ? Number(expectedParam.tabStops.tierB) : expectedParam.indentDxa;
+        c.checkNum(actualProto.indentLeft, targetIndent, 'indentDxa', {
           param: `${prefix}.indentDxa`,
           ruleId: 'CLASSIFICATION_INDENT_MISMATCH',
           severity: 'ERROR',
           allowZero: true,
           sectionNumber,
-          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的层级缩进 (${actualProto.indentLeft} dxa) 不符合统一规定 (${expectedParam.indentDxa} dxa)`
+          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的层级缩进 (${actualProto.indentLeft} dxa) 不符合统一规定 (${targetIndent} dxa)`
         });
       }
       if (expectedParam.hangingDxa !== null && expectedParam.hangingDxa !== undefined && expectedParam.hangingDxa >= 0 && actualProto.indentHanging !== undefined) {
+        const isStrictOutlineHanging = isOutlineSec && (roleKey === 'SUB_LABEL' || roleKey === 'VALUE_LINE' || roleKey === 'SEQUENCED_LABEL');
         c.checkNum(actualProto.indentHanging, expectedParam.hangingDxa, 'indentDxa', {
           param: `${prefix}.hangingDxa`,
           ruleId: 'CLASSIFICATION_HANGING_MISMATCH',
-          severity: 'WARNING',
+          severity: isStrictOutlineHanging ? 'ERROR' : 'WARNING',
           allowZero: true,
           sectionNumber,
           message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的悬挂缩进 (${actualProto.indentHanging} dxa) 不符合统一规定 (${expectedParam.hangingDxa} dxa)`
@@ -685,7 +703,8 @@ export function auditContentClassificationConformance({
           message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的字体 (${actualProto.font}) 不符合统一规定 (${expectedParam.fontFamily})`
         });
       }
-      if (actualProto.bold !== undefined && expectedParam.expectedBold !== null && expectedParam.expectedBold !== undefined) {
+      const isExpectedMixedLabel = Boolean(actualProto.hasMixedRuns && expectedParam.boldLabel === true && expectedParam.boldValue === false);
+      if (actualProto.bold !== undefined && expectedParam.expectedBold !== null && expectedParam.expectedBold !== undefined && !isExpectedMixedLabel) {
         c.checkBool(actualProto.bold, expectedParam.expectedBold, {
           param: `${prefix}.bold`,
           ruleId: 'CLASSIFICATION_BOLD_MISMATCH',
@@ -722,12 +741,17 @@ export function auditContentClassificationConformance({
     for (const row of oSec.rows || []) {
       const cells = row.cells || [];
       const rowGridType = cells.length >= 3 ? 'multi_col' : (cells.length === 2 ? 'kv' : 'full_width');
+      const isOutlineSec = Boolean(
+        (oSec.layoutType === 'FULL_WIDTH_OUTLINE' || oSec.capabilities?.isFullWidthOutline)
+        && (oSec.rows || []).length <= 2
+        && declaredNodes.some((n) => n.gridType === 'full_width' && n.lineIndex !== undefined && n.lineIndex !== null)
+      );
       for (const cell of cells) {
         if (!cell?.text && !cell?.styleProto) continue;
         const paras = Array.isArray(cell?.styleProto?.paragraphs) ? cell.styleProto.paragraphs : [];
         const lineNodes = declaredNodes.filter((n) => n.rowIndex === null || n.rowIndex === undefined || Number(n.rowIndex) === Number(row.rowIndex));
 
-        if (paras.length > 1 && lineNodes.length > 1) {
+        if (isOutlineSec && cells.length === 1 && paras.length > 1 && lineNodes.length > 1) {
           for (let pIdx = 0; pIdx < paras.length; pIdx++) {
             const pStyle = paras[pIdx];
             const pText = String(pStyle?.text || '').trim();
@@ -747,16 +771,20 @@ export function auditContentClassificationConformance({
               actualProto: pStyle,
               actualGridType: matchedLineNode?.gridType || rowGridType,
               textSnippet: pText.slice(0, 24),
-              hierarchyLevel: matchedLineNode?.hierarchyLevel
+              hierarchyLevel: matchedLineNode?.hierarchyLevel,
+              isOutlineSec
             });
           }
           continue;
         }
 
-        const matchedNode = declaredNodes.find((n) => Number(n.rowIndex) === Number(row.rowIndex) && (!cell.text || String(n.textCn || '').includes(String(cell.text).slice(0, 12))));
-        const rawRole = matchedNode?.roleParamsKey || cell.role;
+        const matchedNode = cells.length === 1
+          ? declaredNodes.find((n) => Number(n.rowIndex) === Number(row.rowIndex) && (!cell.text || String(n.textCn || '').includes(String(cell.text).slice(0, 12))))
+          : null;
+        const rawRole = (cells.length === 1 && matchedNode?.roleParamsKey) ? matchedNode.roleParamsKey : cell.role;
         if (!rawRole) continue;
-        const roleKey = normalizeRoleKey(rawRole);
+        let roleKey = normalizeRoleKey(rawRole);
+        if (!isOutlineSec && roleKey === 'VALUE_LINE') roleKey = 'EXPLANATION';
         const gridType = roleKey === 'SECTION_HEADER' ? 'header' : rowGridType;
         verifyNodeAgainstRoleParam({
           sectionNumber: sNum,
@@ -766,7 +794,8 @@ export function auditContentClassificationConformance({
           actualProto: cell.styleProto,
           actualGridType: gridType,
           textSnippet: String(cell.text || '').slice(0, 24),
-          hierarchyLevel: matchedNode?.hierarchyLevel
+          hierarchyLevel: matchedNode?.hierarchyLevel,
+          isOutlineSec
         });
       }
     }

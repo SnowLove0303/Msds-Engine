@@ -169,6 +169,65 @@ async function main() {
   assert.ok(classBadRes.findings.some((f) => f.ruleId === 'CLASSIFICATION_FONT_FAMILY_MISMATCH'));
   assert.ok(classBadRes.findings.some((f) => f.ruleId === 'CLASSIFICATION_BOLD_MISMATCH'));
 
+  // 2b. Regression guard (Axiom 88): unsequenced SUB_LABEL in FULL_WIDTH_OUTLINE must NEVER have hanging > 0
+  const badOutlineHangingOutput = {
+    sections: [
+      {
+        sectionNumber: 2,
+        layoutType: 'FULL_WIDTH_OUTLINE',
+        capabilities: { isFullWidthOutline: true },
+        rows: [
+          {
+            rowIndex: 1,
+            cells: [
+              {
+                cellIndex: 0,
+                role: 'EXPLANATION',
+                text: '2.1 物质\n警告词：警告',
+                styleProto: {
+                  paragraphs: [
+                    { text: '2.1\t物质', font: 'Arial', sz: '20', indentLeft: 320, indentHanging: 320, bold: true, align: 'left' },
+                    { text: '警告词：警告', font: 'Arial', sz: '20', indentLeft: 320, indentHanging: 320, bold: true, align: 'left' }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  };
+  const outlineHangingRes = auditContentClassificationConformance({
+    outputTopology: badOutlineHangingOutput,
+    effectiveTopology: {
+      typographyProfile: {
+        fontFamily: 'Arial',
+        labelFontSize: '20',
+        valueFontSize: '20',
+        tabStops: { tierA: 320, tierB: 480 },
+        outlineAlignmentPolicy: {
+          indentTiersDxa: [0, 320, 640],
+          indentStepDxa: 320,
+          roleMappings: {
+            SEQUENCED_LABEL: { indentTierIndex: 0, boldLabel: true, seqSeparator: '\t', align: 'left' },
+            SUB_LABEL: { indentTierIndex: 1, boldLabel: true, boldValue: false, align: 'left' }
+          }
+        },
+        roles: {}
+      }
+    },
+    ctx2Structured: {
+      unifiedNodes: {
+        2: [
+          { sectionNumber: 2, rowIndex: 1, lineIndex: 0, gridType: 'full_width', roleParamsKey: 'SEQUENCED_LABEL', hierarchyLevel: 0, boldLabel: true, textCn: '2.1\t物质' },
+          { sectionNumber: 2, rowIndex: 1, lineIndex: 1, gridType: 'full_width', roleParamsKey: 'SUB_LABEL', hierarchyLevel: 1, boldLabel: true, boldValue: false, textCn: '警告词：警告' }
+        ]
+      }
+    }
+  });
+  assert.equal(outlineHangingRes.ok, false);
+  assert.ok(outlineHangingRes.findings.some((f) => f.ruleId === 'CLASSIFICATION_HANGING_MISMATCH' && f.severity === 'ERROR'));
+
   // 3. Content classification & fact fingerprint conservation
   const fpOk = auditDeliverableFingerprintsAndRoles({
     outputPlainText: 'CAS 50-00-0 Pressure 12.5 kPa',

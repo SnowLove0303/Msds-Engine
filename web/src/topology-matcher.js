@@ -387,8 +387,8 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
                 lineMetas: item.lines || [],
                 effectiveTopology: options.effectiveTopology || templateSchema?.topology || null,
                 sourceDocxPath: context2?.sourceFile || null,
-                bold: !(item.role === 'FULL_WIDTH_STRUCTURED') && Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || item.role === 'SEQ_LABEL'),
-                boldSubheaders: !(item.role === 'FULL_WIDTH_STRUCTURED') && Boolean(item.boldLabel && (item.valueCn || item.valueEn) && item.role !== 'SEQ_LABEL'),
+                bold: !(item.role === 'FULL_WIDTH_STRUCTURED' || item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM') && Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || item.role === 'SEQ_LABEL'),
+                boldSubheaders: !(item.role === 'FULL_WIDTH_STRUCTURED' || item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM') && Boolean(item.boldLabel && (item.valueCn || item.valueEn) && item.role !== 'SEQ_LABEL'),
                 indentDxa: item.indentDxa || 0
               }
             });

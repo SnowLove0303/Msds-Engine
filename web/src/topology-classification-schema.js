@@ -25,8 +25,10 @@ const ROLE_ALIAS_MAP = Object.freeze({
   PARENT_HEADER: 'PARENT_LABEL',
   GROUP_HEADER: 'PARENT_LABEL',
   SEQUENCED_LABEL: 'SEQUENCED_LABEL',
+  SEQ_LABEL: 'SEQUENCED_LABEL',
   SUB_LABEL: 'SUB_LABEL',
   CHILD_LABEL: 'SUB_LABEL',
+  SUB_HEADER: 'SUB_LABEL',
   KV_INLINE: 'SUB_LABEL',
   KV_PAIR: 'SUB_LABEL',
   VALUE: 'VALUE',
@@ -35,7 +37,9 @@ const ROLE_ALIAS_MAP = Object.freeze({
   COMPONENT_ROW: 'DATA_ROW',
   OEL_ROW: 'DATA_ROW',
   EXPLANATION: 'EXPLANATION',
-  FULL_WIDTH_STRUCTURED: 'EXPLANATION'
+  FULL_WIDTH_STRUCTURED: 'EXPLANATION',
+  REGULATION_ITEM: 'EXPLANATION',
+  PLAIN_TEXT: 'VALUE_LINE'
 });
 
 const ROLE_GRID_TYPE_MAP = Object.freeze({
@@ -81,20 +85,44 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
     ? Number(overrides.hierarchyLevel)
     : (Number.isFinite(Number(mapping.indentTierIndex)) ? Number(mapping.indentTierIndex) : null);
 
-  const tierIndex = Number.isFinite(Number(mapping.indentTierIndex))
-    ? Number(mapping.indentTierIndex)
-    : (hierarchyLevel !== null && tiers.length > 0 ? Math.min(Math.max(hierarchyLevel, 0), tiers.length - 1) : null);
+  const tierIndex = (roleKey === 'SEQUENCED_LABEL' && Number.isFinite(Number(overrides.hierarchyLevel)))
+    ? (tiers.length > 0 ? Math.min(Math.max(Number(overrides.hierarchyLevel), 0), tiers.length - 1) : Number(overrides.hierarchyLevel))
+    : (Number.isFinite(Number(mapping.indentTierIndex))
+      ? Number(mapping.indentTierIndex)
+      : (hierarchyLevel !== null && tiers.length > 0 ? Math.min(Math.max(hierarchyLevel, 0), tiers.length - 1) : null));
 
-  let indentDxa = Number.isFinite(Number(directProto?.indentDxa))
-    ? Number(directProto.indentDxa)
-    : (tierIndex !== null && Number.isFinite(Number(tiers[tierIndex])) ? Number(tiers[tierIndex]) : null);
+  const tierA = Number(typo.tabStops?.tierA);
+  const isOutlineContext = overrides.isOutline !== undefined ? Boolean(overrides.isOutline) : (overrides.gridType === 'full_width');
   const stepDxa = Number(policy.indentStepDxa);
-  if (roleKey === 'VALUE_LINE' && !directProto && Number.isFinite(stepDxa) && stepDxa > 0) {
-    const subTier = Number(roleMappings.SUB_LABEL?.indentTierIndex ?? 1);
-    const subIndent = Number(roles.SUB_LABEL?.indentDxa ?? roles.CHILD_LABEL?.indentDxa ?? tiers[subTier] ?? 0);
-    if (indentDxa === null || indentDxa <= subIndent || (indentDxa - subIndent) < stepDxa) {
-      indentDxa = subIndent + stepDxa;
+  const dynamicTwoCharDxa = Math.round(Number(typo.labelFontSize || typo.valueFontSize || 21) * 10 * 2);
+  const safeStepDxa = (Number.isFinite(stepDxa) && stepDxa > 0) ? stepDxa : dynamicTwoCharDxa;
+
+  let indentDxa = (roleKey === 'SEQUENCED_LABEL' && Number.isFinite(Number(overrides.hierarchyLevel)) && tierIndex !== null && Number.isFinite(Number(tiers[tierIndex])))
+    ? Number(tiers[tierIndex])
+    : (Number.isFinite(Number(directProto?.indentDxa))
+      ? Number(directProto.indentDxa)
+      : (tierIndex !== null && Number.isFinite(Number(tiers[tierIndex])) ? Number(tiers[tierIndex]) : null));
+  if (roleKey === 'SEQUENCED_LABEL' && Number.isFinite(tierA) && tierA > 0) {
+    if (!Number.isFinite(indentDxa) || indentDxa <= 0) {
+      indentDxa = tierA;
     }
+  } else if (roleKey === 'SUB_LABEL' && Number.isFinite(tierA) && tierA > 0) {
+    // 分列表格 (kv): 二级标签与一级标签正文首字垂直齐平 (tierA)
+    // 通栏大纲 (full_width): 一级标签正文在 tierA，二级标签相对一级标签正文首字向右缩进 2 字 (tierA + indentStepDxa)
+    indentDxa = isOutlineContext ? (tierA + safeStepDxa) : tierA;
+  } else if (roleKey === 'VALUE_LINE' && !directProto) {
+    const baseTierA = (Number.isFinite(tierA) && tierA > 0)
+      ? tierA
+      : Number(roles.SUB_LABEL?.indentDxa ?? roles.CHILD_LABEL?.indentDxa ?? tiers[1] ?? 0);
+    // 通栏三级及值行：相对二级标签再向右缩进 2 字 (tierA + indentStepDxa * 2)
+    indentDxa = baseTierA + safeStepDxa * 2;
+  }
+
+  let hangingDxa = Number.isFinite(Number(directProto?.hangingDxa)) ? Number(directProto.hangingDxa) : null;
+  if (roleKey === 'SEQUENCED_LABEL') {
+    hangingDxa = Number.isFinite(indentDxa) && indentDxa > 0 ? indentDxa : (hangingDxa ?? 0);
+  } else if (roleKey === 'SUB_LABEL' || roleKey === 'VALUE_LINE') {
+    hangingDxa = 0;
   }
 
   const isLabelRole = roleKey === 'SECTION_HEADER'
@@ -118,8 +146,13 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
     hierarchyLevel,
     indentTierIndex: tierIndex,
     indentDxa,
-    hangingDxa: Number.isFinite(Number(directProto?.hangingDxa)) ? Number(directProto.hangingDxa) : null,
+    hangingDxa,
     seqSeparator: mapping.seqSeparator ?? directProto?.separator ?? policy.seqSeparator ?? null,
+    seqFontFamily: typo.seqFontFamily ?? fontRefProto?.font ?? typo.fontFamily ?? null,
+    seqAsciiFontFamily: typo.seqAsciiFontFamily ?? fontRefProto?.asciiFont ?? typo.asciiFontFamily ?? null,
+    seqFontSize: typo.seqFontSize ?? typo.valueFontSize ?? null,
+    seqBold: typo.seqBold ?? true,
+    tabStops: typo.tabStops || null,
     boldLabel,
     boldValue,
     expectedBold,
