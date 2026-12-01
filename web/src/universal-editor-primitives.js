@@ -1,5 +1,5 @@
 import { W_NS, DocxEngineError, writeCellValue, updateHeaderFooterData } from './ooxml-io.js';
-import { buildEffectiveTopology, resolveUnifiedRoleParam } from './topology-classification-schema.js';
+import { buildEffectiveTopology, resolveUnifiedRoleParam, computeSafeSeqTabStopDxa } from './topology-classification-schema.js';
 
 /**
  * 通用排版默认设计令牌 (Single Source of Truth Fallback)
@@ -1114,6 +1114,10 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
   }
 
   const rawParagraphs = Array.isArray(content) ? content : String(content ?? '').split(/\r?\n/);
+  const hasSequencedParent = rawParagraphs.some((item) => {
+    const t = (typeof item === 'string' ? item : String(item?.text || '')).trim();
+    return /^\d+(?:\.\d+)+\s+/.test(t);
+  });
   const fontAscii = effectiveTopo.typography?.asciiFontFamily || tokens.TABLE_VALUE.asciiFont;
   const fontEastAsia = effectiveTopo.typography?.fontFamily || tokens.TABLE_VALUE.font;
   const fontSize = String(effectiveTopo.typography?.valueFontSize || tokens.TABLE_VALUE.sz);
@@ -1138,6 +1142,7 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     const unifiedRole = resolveUnifiedRoleParam(roleSource, roleKey, {
       gridType: 'full_width',
       isOutline: true,
+      hasSequencedParent,
       hierarchyLevel: lineMeta?.hierarchyLevel,
       boldLabel: lineMeta?.boldLabel,
       boldValue: lineMeta?.boldValue
@@ -1150,21 +1155,26 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
       pPr.appendChild(jc);
     }
 
-    if (docLineSpacing || (unifiedRole.hierarchyLevel === 0 && pIdx > 0 && spaceBeforeDxa)) {
+    const effectiveSpaceBefore = spaceBeforeDxa || (unifiedRole.spaceBeforeDxa ? String(unifiedRole.spaceBeforeDxa) : null);
+    const isParentBlockStart = (unifiedRole.roleKey === 'SEQUENCED_LABEL' || unifiedRole.roleKey === 'PARENT_LABEL' || unifiedRole.hierarchyLevel === 0) && pIdx > 0;
+    if (docLineSpacing || (isParentBlockStart && effectiveSpaceBefore)) {
       const spacing = doc.createElementNS(W_NS, 'w:spacing');
       if (docLineSpacing) spacing.setAttributeNS(W_NS, 'w:line', docLineSpacing);
       if (docLineRule) spacing.setAttributeNS(W_NS, 'w:lineRule', docLineRule);
-      if (unifiedRole.hierarchyLevel === 0 && pIdx > 0 && spaceBeforeDxa) {
-        spacing.setAttributeNS(W_NS, 'w:before', spaceBeforeDxa);
+      if (isParentBlockStart && effectiveSpaceBefore) {
+        spacing.setAttributeNS(W_NS, 'w:before', effectiveSpaceBefore);
       }
       pPr.appendChild(spacing);
     }
 
     // 统一类参数驱动缩进：SEQUENCED_LABEL 使用 <w:tabs> + left=hanging=tabStop；无序号 SUB_LABEL / VALUE_LINE 严禁使用 hanging
     const seqTabStop = seqMatch
-      ? ((seqMatch[1].length >= 4 && unifiedRole.tabStops?.tierB)
-        ? unifiedRole.tabStops.tierB
-        : (unifiedRole.tabStops?.tierA || unifiedRole.indentDxa))
+      ? computeSafeSeqTabStopDxa({
+          seqText: seqMatch[1],
+          tabStops: unifiedRole.tabStops,
+          seqFontSize: unifiedRole.seqFontSize || unifiedRole.fontSize,
+          fallbackIndentDxa: unifiedRole.indentDxa
+        })
       : null;
     const classIndent = seqMatch ? seqTabStop : unifiedRole.indentDxa;
     const classHanging = seqMatch ? seqTabStop : unifiedRole.hangingDxa;

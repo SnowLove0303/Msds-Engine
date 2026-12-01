@@ -63,6 +63,34 @@ export function normalizeRoleKey(rawRole, fallback = 'VALUE_LINE') {
 }
 
 /**
+ * 依据模板动态 tabStops 与序号物理宽度包络计算安全制表位（防制表符溢出跳步）
+ * 零硬编码：完全基于模板提取的 tabStops.tierA/tierB 与 seqFontSize 计算。
+ */
+export function computeSafeSeqTabStopDxa({ seqText = '', tabStops = null, seqFontSize = null, fallbackIndentDxa = null } = {}) {
+  const cleanSeq = String(seqText || '').trim();
+  const len = cleanSeq.length;
+  const digitCount = cleanSeq.replace(/\D/g, '').length;
+  const tier2 = Number(tabStops?.tier2 ?? tabStops?.tierA);
+  const tier3 = Number(tabStops?.tier3 ?? tabStops?.tierB ?? tabStops?.tierA);
+  const tier4 = Number(tabStops?.tier4 ?? tabStops?.tierB ?? tabStops?.tierA);
+  let baseStop = null;
+  if (digitCount >= 4 && Number.isFinite(tier4) && tier4 > 0) {
+    baseStop = tier4;
+  } else if (digitCount === 3 && Number.isFinite(tier3) && tier3 > 0) {
+    baseStop = tier3;
+  } else if (Number.isFinite(tier2) && tier2 > 0) {
+    baseStop = tier2;
+  } else if (Number.isFinite(Number(fallbackIndentDxa))) {
+    baseStop = Number(fallbackIndentDxa);
+  }
+  const sz = Number(seqFontSize);
+  if (!Number.isFinite(sz) || sz <= 0 || len === 0) return baseStop;
+  const minEnvelopeDxa = Math.round((len * 0.42 + 0.25) * (sz / 2) * 20);
+  if (baseStop === null) return minEnvelopeDxa;
+  return Math.max(baseStop, minEnvelopeDxa);
+}
+
+/**
  * 从 Template Profile 解析指定角色的统一对象类参数 (TopologyRoleParam)
  */
 export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VALUE_LINE', overrides = {}) {
@@ -93,6 +121,7 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
 
   const tierA = Number(typo.tabStops?.tierA);
   const isOutlineContext = overrides.isOutline !== undefined ? Boolean(overrides.isOutline) : (overrides.gridType === 'full_width');
+  const hasSeqParent = overrides.hasSequencedParent !== false;
   const stepDxa = Number(policy.indentStepDxa);
   const dynamicTwoCharDxa = Math.round(Number(typo.labelFontSize || typo.valueFontSize || 21) * 10 * 2);
   const safeStepDxa = (Number.isFinite(stepDxa) && stepDxa > 0) ? stepDxa : dynamicTwoCharDxa;
@@ -106,22 +135,28 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
     if (!Number.isFinite(indentDxa) || indentDxa <= 0) {
       indentDxa = tierA;
     }
-  } else if (roleKey === 'SUB_LABEL' && Number.isFinite(tierA) && tierA > 0) {
+  } else if (roleKey === 'PARENT_LABEL' && isOutlineContext) {
+    indentDxa = 0;
+  } else if (roleKey === 'SUB_LABEL' && (Number.isFinite(tierA) && tierA > 0 || isOutlineContext)) {
     // 分列表格 (kv): 二级标签与一级标签正文首字垂直齐平 (tierA)
-    // 通栏大纲 (full_width): 一级标签正文在 tierA，二级标签相对一级标签正文首字向右缩进 2 字 (tierA + indentStepDxa)
-    indentDxa = isOutlineContext ? (tierA + safeStepDxa) : tierA;
+    // 通栏大纲 (full_width): 有序号父级时相对 tierA 右缩 indentStepDxa；无序号父级（父级在 0）时右缩 indentStepDxa
+    if (isOutlineContext) {
+      indentDxa = hasSeqParent && Number.isFinite(tierA) && tierA > 0 ? (tierA + safeStepDxa) : safeStepDxa;
+    } else {
+      indentDxa = tierA;
+    }
   } else if (roleKey === 'VALUE_LINE' && !directProto) {
-    const baseTierA = (Number.isFinite(tierA) && tierA > 0)
-      ? tierA
-      : Number(roles.SUB_LABEL?.indentDxa ?? roles.CHILD_LABEL?.indentDxa ?? tiers[1] ?? 0);
-    // 通栏三级及值行：相对二级标签再向右缩进 2 字 (tierA + indentStepDxa * 2)
-    indentDxa = baseTierA + safeStepDxa * 2;
+    const baseAnchor = hasSeqParent
+      ? ((Number.isFinite(tierA) && tierA > 0) ? tierA : Number(roles.SUB_LABEL?.indentDxa ?? roles.CHILD_LABEL?.indentDxa ?? tiers[1] ?? 0))
+      : 0;
+    // 通栏三级及值行：相对父级起点右缩 2 * indentStepDxa
+    indentDxa = baseAnchor + safeStepDxa * 2;
   }
 
   let hangingDxa = Number.isFinite(Number(directProto?.hangingDxa)) ? Number(directProto.hangingDxa) : null;
   if (roleKey === 'SEQUENCED_LABEL') {
     hangingDxa = Number.isFinite(indentDxa) && indentDxa > 0 ? indentDxa : (hangingDxa ?? 0);
-  } else if (roleKey === 'SUB_LABEL' || roleKey === 'VALUE_LINE') {
+  } else if (roleKey === 'PARENT_LABEL' || roleKey === 'SUB_LABEL' || roleKey === 'VALUE_LINE') {
     hangingDxa = 0;
   }
 
@@ -140,6 +175,14 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
   const expectedBold = isLabelRole ? boldLabel : boldValue;
 
   const fontRefProto = directProto || typoFallbackProto;
+  const resolvedFontSize = fontRefProto?.sz ?? (isLabelRole ? typo.labelFontSize : typo.valueFontSize) ?? null;
+  const parsedLabelSz = Number(resolvedFontSize ?? typo.labelFontSize ?? typo.valueFontSize);
+  const seqSpaceBeforeDxa = ((roleKey === 'SEQUENCED_LABEL' || roleKey === 'PARENT_LABEL') && isOutlineContext)
+    ? (policy.spaceBeforeDxa !== undefined && policy.spaceBeforeDxa !== null
+      ? Number(policy.spaceBeforeDxa)
+      : (Number.isFinite(parsedLabelSz) && parsedLabelSz > 0 ? Math.round(parsedLabelSz * 10) : null))
+    : null;
+
   return {
     roleKey,
     gridType: overrides.gridType || ROLE_GRID_TYPE_MAP[roleKey] || null,
@@ -147,6 +190,7 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
     indentTierIndex: tierIndex,
     indentDxa,
     hangingDxa,
+    spaceBeforeDxa: seqSpaceBeforeDxa,
     seqSeparator: mapping.seqSeparator ?? directProto?.separator ?? policy.seqSeparator ?? null,
     seqFontFamily: typo.seqFontFamily ?? fontRefProto?.font ?? typo.fontFamily ?? null,
     seqAsciiFontFamily: typo.seqAsciiFontFamily ?? fontRefProto?.asciiFont ?? typo.asciiFontFamily ?? null,
@@ -158,7 +202,7 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
     expectedBold,
     align: overrides.align ?? mapping.align ?? fontRefProto?.align ?? null,
     fontFamily: fontRefProto?.font ?? typo.fontFamily ?? null,
-    fontSize: fontRefProto?.sz ?? (isLabelRole ? typo.labelFontSize : typo.valueFontSize) ?? null
+    fontSize: resolvedFontSize
   };
 }
 
@@ -212,12 +256,16 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
   const hasPolicyAlign = policyOutline.alignMode !== undefined;
   const hasPolicyFwAlign = policyOutline.fullWidthAlignMode !== undefined;
   const hasPolicyKvAlign = policyOutline.multiColKvAlignMode !== undefined;
-  const hasPolicyStep = policyOutline.indentStepDxa !== undefined;
+  const hasPolicyStep = policyOutline.indentStepDxa !== undefined || policyOutline.indentStepChars !== undefined;
   const hasPolicyWrap = policyOutline.unwrapMultiLineValues !== undefined;
 
   const rawColWidth = policyOutline.colWidthDxa ?? base.geometryProfile?.standardTableWidthDxa ?? null;
   const colWidthDxa = rawColWidth !== null && Number.isFinite(Number(rawColWidth)) ? Number(rawColWidth) : null;
-  const rawIndentStep = policyOutline.indentStepDxa ?? rawOutline.indentStepDxa ?? null;
+  const labelCharSz = Number(typo.labelFontSize ?? typo.valueFontSize ?? fontSize);
+  const computedCharsStepDxa = (policyOutline.indentStepChars !== undefined && Number.isFinite(Number(policyOutline.indentStepChars)) && Number(policyOutline.indentStepChars) > 0 && Number.isFinite(labelCharSz) && labelCharSz > 0)
+    ? Math.round(labelCharSz * 10 * Number(policyOutline.indentStepChars))
+    : null;
+  const rawIndentStep = policyOutline.indentStepDxa ?? computedCharsStepDxa ?? rawOutline.indentStepDxa ?? null;
   const indentStepDxa = rawIndentStep !== null && Number.isFinite(Number(rawIndentStep)) ? Number(rawIndentStep) : null;
   const alignMode = policyOutline.alignMode ?? rawOutline.alignMode ?? null;
   const multiColKvAlignMode = policyOutline.multiColKvAlignMode ?? rawOutline.multiColKvAlignMode ?? null;

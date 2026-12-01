@@ -645,6 +645,29 @@ export async function produceStandardDeliverables({
     targetLang: activeTargetLang,
     targetLanguages: confirmedReq.languages
   });
+  const activeSubmission = classificationSubmission || effectiveFacts?.classificationSubmission || null;
+  if (activeSubmission?.sections && ctx2Structured.sections) {
+    for (const [s, subNodes] of Object.entries(activeSubmission.sections)) {
+      if (!Array.isArray(subNodes) || subNodes.length === 0) continue;
+      const items = ctx2Structured.sections?.[s]?.items;
+      if (!Array.isArray(items)) continue;
+      const fw = items.find(i => i.role === 'FULL_WIDTH_STRUCTURED');
+      const fwSubNodes = subNodes.filter(n => n.gridType === 'full_width' || n.lineIndex !== undefined);
+      if (fw && fwSubNodes.length > 0 && fwSubNodes.every(n => n.textCn)) {
+        fw.lines = fwSubNodes.map((n, idx) => ({
+          lineIndex: n.lineIndex ?? (idx + 1),
+          role: n.roleParamsKey || n.role,
+          roleParamsKey: n.roleParamsKey || n.role,
+          hierarchyLevel: n.hierarchyLevel ?? 0,
+          boldLabel: Boolean(n.boldLabel),
+          boldValue: Boolean(n.boldValue),
+          textCn: n.textCn,
+          ...(n.textEn ? { textEn: n.textEn } : {})
+        }));
+        fw.textCn = fw.lines.map(l => l.textCn).join('\n');
+      }
+    }
+  }
   if (!ctx2Structured.unifiedNodes && ctx2Structured.sections) {
     ctx2Structured.unifiedNodes = Object.fromEntries(
       Object.entries(ctx2Structured.sections).map(([s, sec]) => [

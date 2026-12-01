@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { JSDOM } from 'jsdom';
 import { getUserTemplateById, getDefaultUserTemplate, getUserPresetById, listUserPresets, listUserTemplates } from './user-config-db.js';
 import { verifyFactFingerprints } from './context-universal-governor.js';
+import { computeSafeSeqTabStopDxa } from './topology-classification-schema.js';
 
 const __teFilename = fileURLToPath(import.meta.url);
 const __teDirname = path.dirname(__teFilename);
@@ -1536,21 +1537,29 @@ export function applyAdaptiveRuler(session, secNum) {
   if (!record) return { success: false, reason: `Section ${secNum} not found` };
 
   let maxSeqChars = 0;
+  let maxSeqText = '';
   for (const row of record.rows || []) {
     const c0Text = (row.cells?.[0]?.text || '').trim();
     const m = c0Text.match(/^(\d+(?:\.\d+)+)/);
     if (m) {
       const seqCharLen = m[1].length;
-      if (seqCharLen > maxSeqChars) maxSeqChars = seqCharLen;
+      if (seqCharLen > maxSeqChars) {
+        maxSeqChars = seqCharLen;
+        maxSeqText = m[1];
+      }
     }
   }
 
-  const ruler = session.templateProfile?.typographyProfile?.tabStops || { tierA: 0, tierB: 0 };
+  const ruler = session.templateProfile?.typographyProfile?.tabStops || null;
   const alignPolicy = session.templateProfile?.typographyProfile?.outlineAlignmentPolicy || session.topology?.typographyProfile?.outlineAlignmentPolicy || null;
-  const fallbackTierA = alignPolicy?.indentTiersDxa?.[1] || (session.isEnglish ? 317 : 480);
-  const effTierA = ruler.tierA >= 240 ? ruler.tierA : fallbackTierA;
-  const effTierB = ruler.tierB >= 240 ? ruler.tierB : effTierA + 180;
-  const targetIndent = String(maxSeqChars >= 4 ? effTierB : effTierA);
+  const seqSz = session.templateProfile?.typographyProfile?.seqFontSize || session.templateProfile?.typographyProfile?.labelFontSize || null;
+  const computedIndent = computeSafeSeqTabStopDxa({
+    seqText: maxSeqText,
+    tabStops: ruler,
+    seqFontSize: seqSz,
+    fallbackIndentDxa: alignPolicy?.indentTiersDxa?.[1] || null
+  });
+  const targetIndent = String(computedIndent || 0);
   const alignSubWithParent = alignPolicy?.subLabelAlignWithParentTextStart !== false;
 
   let seenSequencedParent = false;
@@ -1914,14 +1923,14 @@ export const GLOBAL_ROLE_STYLE_TOKENS = {
   getProfile(isEn = false, typographyProfile = null) {
     return {
       isEnglish: isEn,
-      fontFamily: typographyProfile?.fontFamily || (isEn ? 'Arial' : '宋体'),
-      asciiFontFamily: typographyProfile?.asciiFontFamily || typographyProfile?.fontFamily || (isEn ? 'Arial' : '宋体'),
-      seqFontFamily: typographyProfile?.seqFontFamily || typographyProfile?.fontFamily || (isEn ? 'Arial' : '宋体'),
-      seqAsciiFontFamily: typographyProfile?.seqAsciiFontFamily || typographyProfile?.asciiFontFamily || typographyProfile?.fontFamily || (isEn ? 'Arial' : 'Times New Roman'),
-      labelFontSize: typographyProfile?.labelFontSize || (isEn ? '19' : '24'),
-      seqFontSize: typographyProfile?.seqFontSize || typographyProfile?.valueFontSize || typographyProfile?.labelFontSize || (isEn ? '19' : '21'),
-      valueFontSize: typographyProfile?.valueFontSize || (isEn ? '19' : '24'),
-      tabStops: typographyProfile?.tabStops || { tierA: 420, tierB: 601 }
+      fontFamily: typographyProfile?.fontFamily || null,
+      asciiFontFamily: typographyProfile?.asciiFontFamily || typographyProfile?.fontFamily || null,
+      seqFontFamily: typographyProfile?.seqFontFamily || typographyProfile?.fontFamily || null,
+      seqAsciiFontFamily: typographyProfile?.seqAsciiFontFamily || typographyProfile?.asciiFontFamily || typographyProfile?.fontFamily || null,
+      labelFontSize: typographyProfile?.labelFontSize || typographyProfile?.valueFontSize || null,
+      seqFontSize: typographyProfile?.seqFontSize || typographyProfile?.valueFontSize || typographyProfile?.labelFontSize || null,
+      valueFontSize: typographyProfile?.valueFontSize || typographyProfile?.labelFontSize || null,
+      tabStops: typographyProfile?.tabStops || null
     };
   },
   getRoleSpec(role, profile) {
@@ -1967,6 +1976,26 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
     }
   }
 
+  // 全局分栏表格统一制表位：扫描全篇多列表格中的最长序号，保证全篇分栏表格标签正文首字落在同一条垂直线上
+  let globalMultiColMaxSeq = '';
+  for (const rec of session.engine.records || []) {
+    if (!Array.isArray(rec.rows)) continue;
+    const isMultiColSec = rec.rows.some((r, idx) => idx > 0 && (r.cells || []).length >= 2);
+    if (!isMultiColSec) continue;
+    for (let rIdx = 1; rIdx < rec.rows.length; rIdx++) {
+      const t = (rec.rows[rIdx]?.cells?.[0]?.text || '').trim();
+      const sm = t.match(/^(\d+(?:\.\d+)+)/);
+      if (sm && sm[1].length > globalMultiColMaxSeq.length) {
+        globalMultiColMaxSeq = sm[1];
+      }
+    }
+  }
+  const globalMultiColTabDxa = computeSafeSeqTabStopDxa({
+    seqText: globalMultiColMaxSeq,
+    tabStops: profile.tabStops,
+    seqFontSize: profile.seqFontSize || profile.labelFontSize
+  }) || profile.tabStops?.tierA || 0;
+
   for (const record of session.engine.records || []) {
     const secNum = record.sectionNumber;
     if (!Array.isArray(record.rows)) continue;
@@ -2005,14 +2034,31 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
       setWAttr(tblW, 'w', stdWidthDxa);
       setWAttr(tblW, 'type', 'dxa');
 
-      // 统一所有章节 tblGrid 总宽为 stdWidthDxa（消除 Table 8 9860 dxa 等异类列网格，保留首列标签宽度）
+    // 统一所有章节 tblGrid 总宽为 stdWidthDxa，并将所有 2 列 KV 表统一至 stdTwoColDxa（消除 S09/S10/S12/S13/S14 3504 dxa 与 S01-S07 3519 dxa 分隔线错位）
       if (secNum !== 11) {
         const tblGridAll = tblNode.getElementsByTagNameNS(W_NS, 'tblGrid')?.[0];
         if (tblGridAll) {
           const gcs = Array.from(tblGridAll.getElementsByTagNameNS(W_NS, 'gridCol'));
           const gcWidths = gcs.map(gc => Number(gc.getAttributeNS(W_NS, 'w') || gc.getAttribute('w:w') || 0));
           const gcSum = gcWidths.reduce((a, b) => a + b, 0);
-          if (gcs.length > 0 && gcSum > 0 && gcSum !== stdWidthDxa) {
+          if (gcs.length === 2 && Array.isArray(stdTwoColDxa) && stdTwoColDxa.length === 2) {
+            setWAttr(gcs[0], 'w', stdTwoColDxa[0]);
+            setWAttr(gcs[1], 'w', stdTwoColDxa[1]);
+            for (const r of record.rows) {
+              const rCells = r.cells || [];
+              if (rCells.length === 2) {
+                for (let ci = 0; ci < 2; ci++) {
+                  const tcPr = rCells[ci]?.node?.getElementsByTagNameNS(W_NS, 'tcPr')?.[0];
+                  const tcW = tcPr?.getElementsByTagNameNS(W_NS, 'tcW')?.[0];
+                  if (tcW) setWAttr(tcW, 'w', stdTwoColDxa[ci]);
+                }
+              } else if (rCells.length === 1) {
+                const tcPr = rCells[0]?.node?.getElementsByTagNameNS(W_NS, 'tcPr')?.[0];
+                const tcW = tcPr?.getElementsByTagNameNS(W_NS, 'tcW')?.[0];
+                if (tcW) setWAttr(tcW, 'w', stdWidthDxa);
+              }
+            }
+          } else if (gcs.length > 0 && gcSum > 0 && gcSum !== stdWidthDxa) {
             const diff = stdWidthDxa - gcSum;
             const lastIdx = gcs.length - 1;
             const newLastW = Math.max(400, gcWidths[lastIdx] + diff);
@@ -2163,17 +2209,23 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
       });
     }
 
-    // 探测本章节最大编号位数 (3字符如 9.1 -> tierA, >=4字符如 9.10 / 10.1 / 14.1 -> tierB)
-    let has4DigitSeq = false;
+    // 多列表格统一消费全篇 globalMultiColTabDxa，单列通栏消费自身最长序号动态包络
+    const isMultiColRecord = record.rows.some((r, idx) => idx > 0 && (r.cells || []).length >= 2);
+    let maxSeqStr = '';
     for (let rIdx = 1; rIdx < record.rows.length; rIdx++) {
       const t = (record.rows[rIdx]?.cells?.[0]?.text || '').trim();
-      const sm = t.match(/^(\d+\.\d+)/);
-      if (sm && sm[1].length >= 4) {
-        has4DigitSeq = true;
-        break;
+      const sm = t.match(/^(\d+(?:\.\d+)+)/);
+      if (sm && sm[1].length > maxSeqStr.length) {
+        maxSeqStr = sm[1];
       }
     }
-    const targetTabDxa = has4DigitSeq ? profile.tabStops.tierB : profile.tabStops.tierA;
+    const targetTabDxa = isMultiColRecord
+      ? globalMultiColTabDxa
+      : (computeSafeSeqTabStopDxa({
+          seqText: maxSeqStr,
+          tabStops: profile.tabStops,
+          seqFontSize: profile.seqFontSize || profile.labelFontSize
+        }) || profile.tabStops?.tierA || 0);
 
     for (let rIdx = 1; rIdx < record.rows.length; rIdx++) {
       const row = record.rows[rIdx];
@@ -2407,13 +2459,16 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           if (p === formattedFirstP) continue;
           const runs = Array.from(p.getElementsByTagNameNS(W_NS, 'r'));
           const isValueCol = (cIdx >= 1 && cells.length === 2);
-          const isSingleColExplanation = (cells.length === 1 && !mustBoldSingleCol && !/^\d+(?:\.\d+)+/.test(rawCellText) && !/[：:]$/.test(rawCellText));
+          const isMultiParaOutlineCell = (cells.length === 1 && psAll.length > 1);
+          const isSingleColExplanation = (!isMultiParaOutlineCell && cells.length === 1 && !mustBoldSingleCol && !/^\d+(?:\.\d+)+/.test(rawCellText) && !/[：:]$/.test(rawCellText));
           if (isSingleColExplanation) {
             clearParagraphIndent(pPr);
           }
-          const roleBold = (isLabelCol && secNum !== 3) || mustBoldCell || mustBoldSingleCol
-            ? true
-            : ((isValueCol || isSingleColExplanation) ? false : undefined);
+          const roleBold = isMultiParaOutlineCell
+            ? undefined
+            : ((isLabelCol && secNum !== 3) || mustBoldCell || mustBoldSingleCol
+              ? true
+              : ((isValueCol || isSingleColExplanation) ? false : undefined));
           for (const r of runs) {
             setRunStyleNodes(doc, r, {
               fontFamily: profile.fontFamily,

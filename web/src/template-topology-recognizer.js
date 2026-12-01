@@ -425,6 +425,7 @@ function extractParagraphStyle(pNode, docDefaults) {
   const seqStyle = (seqRunMatch && /^\d/.test(firstRunText))
     ? extractRunProps(runs[0].getElementsByTagNameNS(W_NS, 'rPr')?.[0])
     : null;
+  const seqDigitsLen = seqRunMatch ? seqRunMatch[1].replace(/\D/g, '').length : null;
   const seqTextLen = seqRunMatch ? seqRunMatch[1].length : null;
   const seqTabPos = seqRunMatch ? (tabs[0]?.pos || indentLeft || null) : null;
 
@@ -446,6 +447,7 @@ function extractParagraphStyle(pNode, docDefaults) {
     separator,
     hasMixedRuns,
     seqStyle,
+    seqDigitsLen,
     seqTextLen,
     seqTabPos,
     ...firstR
@@ -570,20 +572,27 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
 
   const refProto = stylePrototypes?.VALUE || stylePrototypes?.CHILD_LABEL || stylePrototypes?.DATA_ROW || stylePrototypes?.EXPLANATION || null;
   const hdrProto = stylePrototypes?.SECTION_HEADER || stylePrototypes?.TABLE_HEADER || refProto;
-  const baseFontSz = Number(stylePrototypes?.CHILD_LABEL?.sz || refProto?.sz || docDefaults?.sz || 21);
-  const twoCharStepDxa = Math.round(baseFontSz * 10 * 2);
+  const baseFontSz = Number(stylePrototypes?.CHILD_LABEL?.sz || refProto?.sz || docDefaults?.sz || 0);
+  const twoCharStepDxa = baseFontSz > 0 ? Math.round(baseFontSz * 10 * 2) : null;
   const fallbackTier1 = twoCharStepDxa;
   const fallbackStep = twoCharStepDxa;
   const hasTemplateTiers = sortedIndents.filter(v => v >= 240).length >= 2;
   const effectiveTiers = hasTemplateTiers
     ? [0, ...sortedIndents.filter(v => v >= 240)]
-    : [0, fallbackTier1, fallbackTier1 + fallbackStep, fallbackTier1 + fallbackStep * 2];
+    : (fallbackTier1 ? [0, fallbackTier1, fallbackTier1 + fallbackStep, fallbackTier1 + fallbackStep * 2] : [0]);
   const validTabIndents = sortedIndents.filter(v => v >= 240);
-  const resolvedTierA = seqStats?.tierA || validTabIndents[0] || fallbackTier1;
-  const resolvedTierB = seqStats?.tierB
-    || validTabIndents.find(v => v >= resolvedTierA + 120)
-    || validTabIndents.find(v => v > resolvedTierA)
-    || resolvedTierA + 180;
+  const seqFontSzNum = Number(seqStats?.seqStyle?.sz || stylePrototypes?.SEQUENCED_LABEL?.sz || baseFontSz || 0);
+  const fourCharEnvelopeDxa = seqFontSzNum > 0 ? Math.round((4 * 0.42 + 0.25) * (seqFontSzNum / 2) * 20) : null;
+  const fiveCharEnvelopeDxa = seqFontSzNum > 0 ? Math.round((5 * 0.42 + 0.25) * (seqFontSzNum / 2) * 20) : null;
+  const resolvedTier2 = seqStats?.tier2 || seqStats?.tierA || validTabIndents[0] || fallbackTier1 || null;
+  const resolvedTier3 = seqStats?.tier3
+    || (resolvedTier2 ? validTabIndents.find(v => v > resolvedTier2) : null)
+    || (resolvedTier2 && fourCharEnvelopeDxa ? Math.max(resolvedTier2, fourCharEnvelopeDxa) : resolvedTier2);
+  const resolvedTier4 = seqStats?.tier4
+    || (resolvedTier2 ? validTabIndents.find(v => v > resolvedTier2) : null)
+    || (resolvedTier3 && fiveCharEnvelopeDxa ? Math.max(resolvedTier3, fiveCharEnvelopeDxa) : resolvedTier3);
+  const resolvedTierA = resolvedTier2;
+  const resolvedTierB = resolvedTier3;
 
   return {
     fontFamily: refProto?.font || docDefaults?.font || null,
@@ -597,7 +606,13 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
     seqFontSize: seqStats?.seqStyle?.sz || stylePrototypes?.SEQUENCED_LABEL?.sz || docDefaults?.sz || null,
     seqBold: seqStats?.seqStyle?.bold ?? true,
     tiers: sortedIndents,
-    tabStops: { tierA: resolvedTierA, tierB: resolvedTierB },
+    tabStops: {
+      tierA: resolvedTierA,
+      tierB: resolvedTierB,
+      tier2: resolvedTier2,
+      tier3: resolvedTier3,
+      tier4: resolvedTier4
+    },
     outlineAlignmentPolicy: {
       source: hasTemplateTiers ? 'template' : 'topology_fallback',
       seqSeparator: '\t',
@@ -1058,8 +1073,9 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
   const globalRoleSamples = {};
   const indentCounts = new Map();
   const seqStyleSamples = [];
-  const seqTierASamples = [];
-  const seqTierBSamples = [];
+  const seq2DigitSamples = [];
+  const seq3DigitSamples = [];
+  const seq4DigitSamples = [];
   const diagnostics = [];
 
   const extractSectionNumber = (titleText, fallbackNum) => {
@@ -1130,8 +1146,10 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
         for (const pMeta of styleProto?.paragraphs || []) {
           if (pMeta.seqStyle) seqStyleSamples.push(pMeta.seqStyle);
           if (pMeta.seqTabPos >= 240 && pMeta.seqTabPos <= 2000) {
-            if ((pMeta.seqTextLen || 0) <= 3) seqTierASamples.push(pMeta.seqTabPos);
-            else seqTierBSamples.push(pMeta.seqTabPos);
+            const dLen = pMeta.seqDigitsLen || 0;
+            if (dLen <= 2) seq2DigitSamples.push(pMeta.seqTabPos);
+            else if (dLen === 3) seq3DigitSamples.push(pMeta.seqTabPos);
+            else seq4DigitSamples.push(pMeta.seqTabPos);
           }
         }
 
@@ -1270,20 +1288,28 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
   const filteredIndents = Array.from(indentCounts.entries())
     .filter(([, cnt]) => cnt >= 2 || indentCounts.size <= 3)
     .map(([val]) => val);
-  const pickNumberMode = (arr) => {
+  const electedSeqStyle = seqStyleSamples.length > 0 ? electModeStylePrototype(seqStyleSamples, docDefaults) : null;
+  const seqSzNum = Number(electedSeqStyle?.sz || docDefaults?.sz || 0);
+  // 少数服从多数 + 最小合适间隔原则：排除小于物理最小包络的窄间隔后，优先取众数，并列或相近时取最小合适值
+  const electCompactMajority = (arr, approxCharLen) => {
     if (!arr || arr.length === 0) return null;
+    const minEnv = seqSzNum > 0 ? Math.round((approxCharLen * 0.42 + 0.25) * (seqSzNum / 2) * 20) : 0;
+    const valid = arr.filter(v => v >= minEnv);
+    const pool = valid.length > 0 ? valid : arr;
     const counts = new Map();
-    for (const v of arr) counts.set(v, (counts.get(v) || 0) + 1);
+    for (const v of pool) counts.set(v, (counts.get(v) || 0) + 1);
     return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
   };
-  const resolvedSeqTierA = pickNumberMode(seqTierASamples);
-  const resolvedSeqTierB = pickNumberMode(
-    resolvedSeqTierA ? seqTierBSamples.filter(v => v >= resolvedSeqTierA + 60) : seqTierBSamples
-  );
+  const resolvedTier2 = electCompactMajority(seq2DigitSamples, 3);
+  const resolvedTier3 = electCompactMajority(seq3DigitSamples, 4);
+  const resolvedTier4 = electCompactMajority(seq4DigitSamples, 5);
   const seqStats = {
-    seqStyle: seqStyleSamples.length > 0 ? electModeStylePrototype(seqStyleSamples, docDefaults) : null,
-    tierA: resolvedSeqTierA,
-    tierB: resolvedSeqTierB
+    seqStyle: electedSeqStyle,
+    tier2: resolvedTier2,
+    tier3: resolvedTier3,
+    tier4: resolvedTier4,
+    tierA: resolvedTier2,
+    tierB: resolvedTier3
   };
   const typographyProfile = extractTypographyProfileFromPrototypes(stylePrototypes, filteredIndents, docDefaults, seqStats);
 

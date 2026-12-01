@@ -628,13 +628,14 @@ export function auditContentClassificationConformance({
   const outSections = Array.isArray(outputTopology.sections) ? outputTopology.sections : [];
   const unifiedNodesBySec = ctx2Structured?.unifiedNodes || ctx2Structured?.classificationSections || {};
 
-  const verifyNodeAgainstRoleParam = ({ sectionNumber, rowIndex, cellIndex, roleKey, actualProto, actualGridType, textSnippet, hierarchyLevel, isOutlineSec = false }) => {
+  const verifyNodeAgainstRoleParam = ({ sectionNumber, rowIndex, cellIndex, roleKey, actualProto, actualGridType, textSnippet, hierarchyLevel, isOutlineSec = false, hasSequencedParent = true }) => {
     const roleProfileSource = mergedTopology.typographyProfile || mergedTopology.typography || mergedTopology;
     const effectiveLevel = (roleKey === 'SEQUENCED_LABEL' && !isOutlineSec && (hierarchyLevel === undefined || hierarchyLevel === null || Number(hierarchyLevel) === 0))
       ? 1
       : hierarchyLevel;
     const expectedParam = resolveUnifiedRoleParam(roleProfileSource, roleKey, {
       isOutline: isOutlineSec,
+      hasSequencedParent,
       hierarchyLevel: effectiveLevel
     });
     const secProto = mergedTopology.sections?.find((s) => Number(s.sectionNumber) === Number(sectionNumber))?.stylePrototypes?.[roleKey]
@@ -660,8 +661,8 @@ export function auditContentClassificationConformance({
 
     if (actualProto) {
       if (actualProto.indentLeft !== undefined && expectedParam.indentDxa !== null && expectedParam.indentDxa !== undefined) {
-        const seqTabAllowed = (roleKey === 'SEQUENCED_LABEL' || roleKey === 'SUB_LABEL')
-          && actualProto.separator === 'tab'
+        const seqTabAllowed = !isOutlineSec
+          && (roleKey === 'SEQUENCED_LABEL' || roleKey === 'SUB_LABEL')
           && expectedParam.tabStops?.tierB
           && Math.abs(Number(actualProto.indentLeft) - Number(expectedParam.tabStops.tierB)) <= 20;
         const targetIndent = seqTabAllowed ? Number(expectedParam.tabStops.tierB) : expectedParam.indentDxa;
@@ -743,7 +744,6 @@ export function auditContentClassificationConformance({
       const rowGridType = cells.length >= 3 ? 'multi_col' : (cells.length === 2 ? 'kv' : 'full_width');
       const isOutlineSec = Boolean(
         (oSec.layoutType === 'FULL_WIDTH_OUTLINE' || oSec.capabilities?.isFullWidthOutline)
-        && (oSec.rows || []).length <= 2
         && declaredNodes.some((n) => n.gridType === 'full_width' && n.lineIndex !== undefined && n.lineIndex !== null)
       );
       for (const cell of cells) {
@@ -751,7 +751,8 @@ export function auditContentClassificationConformance({
         const paras = Array.isArray(cell?.styleProto?.paragraphs) ? cell.styleProto.paragraphs : [];
         const lineNodes = declaredNodes.filter((n) => n.rowIndex === null || n.rowIndex === undefined || Number(n.rowIndex) === Number(row.rowIndex));
 
-        if (isOutlineSec && cells.length === 1 && paras.length > 1 && lineNodes.length > 1) {
+        if (cells.length === 1 && paras.length > 1 && lineNodes.length > 1 && (isOutlineSec || lineNodes.some(n => n.gridType === 'full_width'))) {
+          const hasSeqParentInCell = paras.some((p) => /^\d+(?:\.\d+)+\s*/.test(String(p?.text || '').trim()));
           for (let pIdx = 0; pIdx < paras.length; pIdx++) {
             const pStyle = paras[pIdx];
             const pText = String(pStyle?.text || '').trim();
@@ -772,7 +773,8 @@ export function auditContentClassificationConformance({
               actualGridType: matchedLineNode?.gridType || rowGridType,
               textSnippet: pText.slice(0, 24),
               hierarchyLevel: matchedLineNode?.hierarchyLevel,
-              isOutlineSec
+              isOutlineSec: true,
+              hasSequencedParent: hasSeqParentInCell
             });
           }
           continue;

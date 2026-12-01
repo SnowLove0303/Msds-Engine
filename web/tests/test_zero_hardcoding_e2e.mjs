@@ -60,7 +60,9 @@ try {
   assert.equal(profile.sections[3].layoutType, 'FULL_WIDTH_OUTLINE', '第 4 节应被动态识别为通栏大纲');
   assert.equal(profile.typographyProfile.fontFamily, 'Calibri');
   assert.equal(profile.typographyProfile.valueFontSize, '20');
-  assert.deepEqual(profile.typographyProfile.tabStops, { tierA: 360, tierB: 720 });
+  assert.equal(profile.typographyProfile.tabStops.tierA, 360);
+  assert.equal(profile.typographyProfile.tabStops.tier2, 360);
+  assert.equal(profile.typographyProfile.tabStops.tier4, 720);
   console.log('✅ PASS: 拓扑识别成功从异构模板提取 6 章节、Calibri 10pt 与 360/720 dxa 参数');
 
   // 3. 参数化编辑器按提取出的 profile 与 stylePrototypes 复用渲染

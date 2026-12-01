@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
+import { computeSafeSeqTabStopDxa } from '../src/topology-classification-schema.js';
+import { resolveSectionGridStrategy } from '../src/topology-matcher.js';
 import {
   auditWorkflowStageCompliance,
   auditSourceContextCoverage,
@@ -227,6 +229,42 @@ async function main() {
   });
   assert.equal(outlineHangingRes.ok, false);
   assert.ok(outlineHangingRes.findings.some((f) => f.ruleId === 'CLASSIFICATION_HANGING_MISMATCH' && f.severity === 'ERROR'));
+
+  // 2c. Dynamic digit-count sequence tab-stop + compact majority envelope protection
+  assert.equal(computeSafeSeqTabStopDxa({ seqText: '2.1', tabStops: { tier2: 420, tier3: 420, tier4: 565 }, seqFontSize: '21' }), 420);
+  assert.equal(computeSafeSeqTabStopDxa({ seqText: '10.1', tabStops: { tier2: 420, tier3: 420, tier4: 565 }, seqFontSize: '21' }), 420);
+  assert.equal(computeSafeSeqTabStopDxa({ seqText: '11.10', tabStops: { tier2: 420, tier3: 420 }, seqFontSize: '21' }), 494);
+  assert.equal(computeSafeSeqTabStopDxa({ seqText: '10.1', tabStops: { tier2: 360 }, seqFontSize: '18' }), 360);
+
+  // 2d. Section-agnostic full-width vs 2-col KV layout strategy routing
+  assert.equal(
+    resolveSectionGridStrategy({
+      tplSec: { layoutType: 'FULL_WIDTH_OUTLINE', capabilities: { isFullWidthOutline: true } },
+      c2Items: [{ role: 'FULL_WIDTH_STRUCTURED', lines: [{ textCn: '2.1 A' }] }]
+    }),
+    'FULL_WIDTH_OUTLINE'
+  );
+  assert.equal(
+    resolveSectionGridStrategy({
+      tplSec: { layoutType: 'KV_TWO_COL', capabilities: { hasTwoColKv: true } },
+      c2Items: [{ role: 'EXPLANATION', textCn: 'Intro.' }, { role: 'FULL_WIDTH_STRUCTURED', lines: [{ textCn: 'Item A' }] }]
+    }),
+    'HYBRID'
+  );
+  assert.equal(
+    resolveSectionGridStrategy({
+      tplSec: { layoutType: 'KV_TWO_COL', capabilities: { hasTwoColKv: true } },
+      c2Items: [{ role: 'SEQ_LABEL', labelCn: '11.1 Oral:', valueCn: 'LD50 > 2000' }]
+    }),
+    'KV_TWO_COL'
+  );
+  assert.equal(
+    resolveSectionGridStrategy({
+      tplSec: { layoutType: 'KV_TWO_COL', capabilities: { hasTwoColKv: true } },
+      c2Items: [{ role: 'EXPLANATION', textCn: 'No data available.' }]
+    }),
+    'FULL_WIDTH_EXPLANATION'
+  );
 
   // 3. Content classification & fact fingerprint conservation
   const fpOk = auditDeliverableFingerprintsAndRoles({

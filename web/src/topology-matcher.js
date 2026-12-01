@@ -90,6 +90,47 @@ export function applyOptionalContentMappingAndDbFill(context2, options = {}) {
 }
 
 /**
+ * 通用章节分列 vs 通栏结构仲裁器 (100% 章节无关、零业务词)
+ * 依据 Context 2 内容结构特征与模板能力，决定任意章节走 MULTI_COL_GRID / FULL_WIDTH_OUTLINE / HYBRID / KV_TWO_COL / FULL_WIDTH_EXPLANATION。
+ */
+export function resolveSectionGridStrategy({ tplSec = {}, c2Items = [] } = {}) {
+  const items = Array.isArray(c2Items) ? c2Items : [];
+  const hasMultiColData = items.some(i =>
+    (i.role === 'COMPONENT_ROW' || i.role === 'OEL_ROW')
+    && Boolean(i.cellsCn?.[1] || i.cellsCn?.[2] || i.cellsEn?.[1] || i.cellsEn?.[2])
+  );
+  if (hasMultiColData && tplSec.capabilities?.hasMultiColGrid) {
+    return 'MULTI_COL_GRID';
+  }
+
+  const hasFwStructured = items.some(i => i.role === 'FULL_WIDTH_STRUCTURED');
+  const hasStandaloneKv = items.some(i =>
+    (i.role === 'SEQ_LABEL' || i.role === 'SUB_LABEL')
+    && Boolean(i.valueCn || i.valueEn || i.labelCn || i.labelEn)
+    && i.placement?.gridType !== '1_COL_MERGED'
+  );
+  const hasExplanation = items.some(i => i.role === 'EXPLANATION' || i.role === 'REGULATION_ITEM');
+
+  if (hasFwStructured) {
+    if (!hasStandaloneKv && !hasExplanation && (tplSec.capabilities?.isFullWidthOutline || tplSec.layoutType === 'FULL_WIDTH_OUTLINE' || tplSec.layoutType === 'FULL_WIDTH')) {
+      return 'FULL_WIDTH_OUTLINE';
+    }
+    return 'HYBRID';
+  }
+
+  if (tplSec.capabilities?.isFullWidthOutline || tplSec.layoutType === 'FULL_WIDTH_OUTLINE') {
+    return 'FULL_WIDTH_OUTLINE';
+  }
+  if (hasStandaloneKv && (tplSec.capabilities?.hasTwoColKv || tplSec.layoutType === 'KV_TWO_COL' || tplSec.layoutType === 'HYBRID')) {
+    return 'KV_TWO_COL';
+  }
+  if (hasExplanation && !hasStandaloneKv) {
+    return 'FULL_WIDTH_EXPLANATION';
+  }
+  return tplSec.layoutType || 'KV_TWO_COL';
+}
+
+/**
  * 将 Context 2 与目标模板 Schema 编译为确定性编辑器操作序列 (operations[])
  * 默认 mode = PURE_TOPOLOGY_SOURCE_INHERITED (不做内容替换、不做数据库补齐)
  */
@@ -151,12 +192,9 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
 
     pushOp({ op: 'clearSectionValues', sectionNumber: s });
 
-    // 1. 能力驱动通栏大纲结构 (FULL_WIDTH_OUTLINE)
-    const isFullWidthOutline = Boolean(
-      tplSec.capabilities?.isFullWidthOutline ||
-      tplSec.layoutType === 'FULL_WIDTH_OUTLINE' ||
-      (tplSec.layoutType === 'FULL_WIDTH' && c2Items.some(i => i.role === 'FULL_WIDTH_STRUCTURED'))
-    );
+    // 1. 通用分列 vs 通栏仲裁：仅当仲裁为纯通栏大纲 (FULL_WIDTH_OUTLINE) 时走单格全写；HYBRID / KV_TWO_COL / MULTI_COL_GRID 走下方逐行拓扑编译
+    const sectionStrategy = resolveSectionGridStrategy({ tplSec, c2Items });
+    const isFullWidthOutline = sectionStrategy === 'FULL_WIDTH_OUTLINE';
     if (isFullWidthOutline) {
       const fwItem = c2Items.find(i => i.role === 'FULL_WIDTH_STRUCTURED');
       let content = fwItem ? getItemTexts(fwItem, lang).text : c2Items.map(i => getItemTexts(i, lang).text).filter(Boolean).join('\n');
@@ -413,7 +451,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
         const content = getItemTexts(item, lang).text;
         if (targetRow) {
           usedTplRows.add(targetRow.rowIndex);
-          pushOp({ op: 'morphToFullWidth', sectionNumber: s, rowIndex: targetRow.rowIndex, content, options: { isFullWidthOutline: true, lineMetas: item.lines || [], sourceDocxPath: context2?.sourceFile || null } });
+          pushOp({ op: 'morphToFullWidth', sectionNumber: s, rowIndex: targetRow.rowIndex, content, options: { isFullWidthOutline: true, lineMetas: item.lines || [], effectiveTopology: options.effectiveTopology || templateSchema?.topology || null, sourceDocxPath: context2?.sourceFile || null } });
           secMerges++;
           secWrites++;
         } else {

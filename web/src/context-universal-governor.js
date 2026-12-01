@@ -725,9 +725,16 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
     step2.push(cur);
   }
 
-  // Pass 3: 分号并列枚举拆行
+  // Pass 3: 分号并列枚举拆行 + 同行分号多键值拆行 (如 K1：V1；K2：V2)
   const step3 = [];
   for (const cur of step2) {
+    const multiKvParts = !isSeqHeader(cur)
+      ? cur.split(/[；;]\s*(?=[^；;：:]{1,16}[：:])/).map(x => x.trim()).filter(Boolean)
+      : [cur];
+    if (multiKvParts.length > 1) {
+      step3.push(...multiKvParts);
+      continue;
+    }
     if (splitThreshold >= 2 && !isSeqHeader(cur)) {
       const kv = parseKv(cur);
       if (kv && kv.value) {
