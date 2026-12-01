@@ -790,8 +790,11 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
     otherInfo: { revisionInfo: null, disclaimer: null, references: null, rawText: null } // Section 16
   };
 
-  // 初始化 1~16 章节标准槽位
-  for (let s = 1; s <= 16; s++) {
+  // 初始化动态章节槽位（默认按 Domain Pack 章节数或 16 节）
+  const initSectionIds = Array.isArray(opts?.sectionIds) && opts.sectionIds.length
+    ? opts.sectionIds
+    : Array.from({ length: Number(opts?.expectedSectionsCount || 16) }, (_, idx) => idx + 1);
+  for (const s of initSectionIds) {
     facts.sections[s] = {
       sectionNumber: s,
       title: null,
@@ -808,7 +811,7 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
 
   // 临时存储 DOM 原始行供专用解析器提取语义，不存入最终输出 facts
   const secRawRowsMap = new Map();
-  for (let s = 1; s <= 16; s++) secRawRowsMap.set(s, []);
+  for (const s of initSectionIds) secRawRowsMap.set(s, []);
 
   // 1. 遍历并切分记录行，支持单表格中多章节共存及“段落标题+表格/文本”混合拓扑分离
   let currentSecNum = null;
@@ -914,8 +917,13 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
           typography: extractCellTypography(cell)
         }));
 
-        // 针对 Section 2 复合单单元格执行多行多层级段落穿透拆解
-        if (currentSecNum === 2 && targetSec.rows.length > 0 && structMeta.type === STRUCTURE_TYPES.FULL_WIDTH) {
+        // 针对纯通栏大纲容器的复合单单元格执行多行多层级段落穿透拆解（豁免多列表格的通栏附注行）
+        if (
+          targetSec.rows.length > 0
+          && structMeta.type === STRUCTURE_TYPES.FULL_WIDTH
+          && targetSec.structureSummary.multiColumnCount === 0
+          && targetSec.rows.every(r => (r.cells || []).length === 1)
+        ) {
           const c0 = (row.cells?.[0]?.text || '').trim();
           const lines = c0.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
           if (lines.length > 1 && /GHS|物质或混合物|危险/i.test(c0)) {
@@ -987,30 +995,31 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
     }
   }
 
-  // 2. 深入 16 章节语义解析 (使用隔离的 secRawRowsMap)
-  for (let s = 1; s <= 16; s++) {
+  // 2. 深入各章节语义解析 (表驱动分派 + 动态章节集合遍历)
+  const SECTION_PARSERS = {
+    1: parseSection1,
+    2: parseSection2,
+    3: parseSection3,
+    4: parseSection4,
+    5: parseSection5,
+    6: parseSection6,
+    7: parseSection7,
+    8: parseSection8,
+    9: parseSection9,
+    10: parseSection10,
+    11: parseSection11,
+    12: parseSection12,
+    13: parseSection13,
+    14: parseSection14,
+    15: parseSection15,
+    16: parseSection16
+  };
+  const sectionKeys = Array.from(secRawRowsMap.keys()).sort((a, b) => a - b);
+  for (const s of sectionKeys) {
     const rawRows = secRawRowsMap.get(s) || [];
     const secData = facts.sections[s];
     const mockRecord = { sectionNumber: s, title: secData.title, rows: rawRows };
-
-    switch (s) {
-      case 1: parseSection1(mockRecord, facts); break;
-      case 2: parseSection2(mockRecord, facts, engine); break;
-      case 3: parseSection3(mockRecord, facts); break;
-      case 4: parseSection4(mockRecord, facts); break;
-      case 5: parseSection5(mockRecord, facts); break;
-      case 6: parseSection6(mockRecord, facts); break;
-      case 7: parseSection7(mockRecord, facts); break;
-      case 8: parseSection8(mockRecord, facts); break;
-      case 9: parseSection9(mockRecord, facts); break;
-      case 10: parseSection10(mockRecord, facts); break;
-      case 11: parseSection11(mockRecord, facts); break;
-      case 12: parseSection12(mockRecord, facts); break;
-      case 13: parseSection13(mockRecord, facts); break;
-      case 14: parseSection14(mockRecord, facts); break;
-      case 15: parseSection15(mockRecord, facts); break;
-      case 16: parseSection16(mockRecord, facts); break;
-    }
+    SECTION_PARSERS[s]?.(mockRecord, facts, engine);
   }
 
   // 兜底从源文件名推导型号
@@ -1028,7 +1037,7 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
   const c1Joined = [];
   const coveredSections = [];
   const emptySections = [];
-  for (let s = 1; s <= 16; s++) {
+  for (const s of sectionKeys) {
     const sec = facts.sections[s];
     if (sec && sec.rowsCount > 0) {
       coveredSections.push(s);
@@ -1845,8 +1854,9 @@ export function serializeFactsToMarkdown(facts) {
   }
   md += '\n';
 
-  md += '## 四、16 章节全量原始网格与段落结构 (16 Sections Raw Grid & Text)\n\n';
-  for (let s = 1; s <= 16; s++) {
+  md += '## 四、各章节全量原始网格与段落结构 (Raw Grid & Text)\n\n';
+  const secNumsToRender = Object.keys(facts.sections || {}).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  for (const s of secNumsToRender) {
     const sec = facts.sections?.[s];
     const sTitle = sec?.title || ('Section ' + s);
     md += '### 第 ' + s + ' 部分：' + sTitle + '\n\n';

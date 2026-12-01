@@ -40,6 +40,11 @@
     ],
     "mcp-server.js": [
       "templateKey\\s*\\|\\|\\s*'CN_Guanzhi'"
+    ],
+    "ooxml-io.js": [
+      "PEA-4139",
+      "水溶性羟基聚丙烯酸酯",
+      "乙二醇丁醚"
     ]
   }
 }

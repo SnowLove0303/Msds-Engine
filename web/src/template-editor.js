@@ -3,9 +3,25 @@ import path from 'path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'url';
 import { JSDOM } from 'jsdom';
-import { getUserTemplateById, getDefaultUserTemplate, getUserPresetById, listUserPresets, listUserTemplates, getValidTempTopologyCache, saveTempTopologyCache } from './user-config-db.js';
 import { verifyFactFingerprints } from './context-universal-governor.js';
 import { computeSafeSeqTabStopDxa } from './topology-classification-schema.js';
+
+let _l1ConfigProvider = null;
+
+export function registerL1ConfigProvider(provider) {
+  _l1ConfigProvider = provider || null;
+}
+
+async function ensureL1Provider(explicitProvider = null) {
+  if (explicitProvider) {
+    _l1ConfigProvider = explicitProvider;
+    return explicitProvider;
+  }
+  if (_l1ConfigProvider) return _l1ConfigProvider;
+  const mod = await import('./user-config-db.js');
+  _l1ConfigProvider = mod;
+  return mod;
+}
 
 const __teFilename = fileURLToPath(import.meta.url);
 const __teDirname = path.dirname(__teFilename);
@@ -48,11 +64,10 @@ import {
 import { buildEffectiveTopology } from './topology-classification-schema.js';
 import { recognizeTemplateTopology, buildTemplateProfile, TOPOLOGY_SCHEMA_VERSION } from './template-topology-recognizer.js';
 import { defaultTopologySlot } from './topology-plugin-slot.js';
-import { resolveUserGovernanceContext } from './user-config-db.js';
 
 export function resolveDefaultTemplate(language = 'zh', customTemplatesDir = null) {
   const isEn = /^(?:en|english)$/i.test(String(language || 'zh').trim());
-  const defaultUserTpl = getDefaultUserTemplate(isEn ? 'en' : 'zh');
+  const defaultUserTpl = _l1ConfigProvider?.getDefaultUserTemplate?.(isEn ? 'en' : 'zh');
   if (defaultUserTpl?.id) return defaultUserTpl.id;
   const tplDir = customTemplatesDir || TEMPLATES_DIR;
   if (!fs.existsSync(tplDir)) return null;
@@ -68,7 +83,7 @@ function resolveTemplateFile(fileName) {
 function buildDynamicTemplateLibrary() {
   const lib = {};
   try {
-    const dbTemplates = listUserTemplates() || [];
+    const dbTemplates = _l1ConfigProvider?.listUserTemplates?.() || [];
     for (const tpl of dbTemplates) {
       if (!tpl?.id) continue;
       const fp = tpl.filePath && fs.existsSync(tpl.filePath)
@@ -109,7 +124,7 @@ export const TEMPLATE_LIBRARY = buildDynamicTemplateLibrary();
 
 function loadDynamicCompanyPresets() {
   try {
-    const dbPresets = listUserPresets() || [];
+    const dbPresets = _l1ConfigProvider?.listUserPresets?.() || [];
     const out = {};
     for (const p of dbPresets) {
       if (p?.id) out[p.id] = p;
@@ -331,7 +346,7 @@ function resolveUserTemplateRecord(templateKey) {
   if (!templateKey || typeof templateKey !== 'string') return null;
   if (TEMPLATE_LIBRARY[templateKey] || fs.existsSync(templateKey)) return null;
   try {
-    const rec = getUserTemplateById(templateKey, { includeBlob: true });
+    const rec = _l1ConfigProvider?.getUserTemplateById?.(templateKey, { includeBlob: true });
     return rec && rec.docxBuffer ? rec : null;
   } catch {
     return null;
@@ -340,7 +355,7 @@ function resolveUserTemplateRecord(templateKey) {
 
 function resolveDefaultTemplateKeyOrFirst() {
   try {
-    const def = getDefaultUserTemplate();
+    const def = _l1ConfigProvider?.getDefaultUserTemplate?.();
     if (def?.id) return def.id;
   } catch {
     // ignore DB fallback
@@ -583,6 +598,7 @@ export function buildEditorProfileFromTopology(topologyBundle) {
  * 支持传入 templateKey/路径，或直接传入 topologyBundle / topologySlot / docxBuffer 驱动纯动态拓扑编辑
  */
 export async function createWorkSession(templateKeyOrOptions = null, workingDir = null) {
+  await ensureL1Provider(typeof templateKeyOrOptions === 'object' ? templateKeyOrOptions?.l1Provider : null);
   let templateKey = templateKeyOrOptions || resolveDefaultTemplateKeyOrFirst();
   let modelCode = null;
   let topologyBundle = null;
@@ -630,7 +646,7 @@ export async function createWorkSession(templateKeyOrOptions = null, workingDir 
       if (userTopo && userTopo.schemaVersion === TOPOLOGY_SCHEMA_VERSION && resolved.userRec?.sha256 === tplSha256) {
         topologyBundle = userTopo;
       } else {
-        const cached = getValidTempTopologyCache({ templateSha256: tplSha256, schemaVersion: TOPOLOGY_SCHEMA_VERSION });
+        const cached = _l1ConfigProvider?.getValidTempTopologyCache?.({ templateSha256: tplSha256, schemaVersion: TOPOLOGY_SCHEMA_VERSION });
         if (cached?.topology) {
           topologyBundle = cached.topology;
         } else {
@@ -638,7 +654,7 @@ export async function createWorkSession(templateKeyOrOptions = null, workingDir 
           const prof = bp ? buildTemplateProfile(bp) : null;
           if (prof) {
             topologyBundle = prof;
-            saveTempTopologyCache({
+            _l1ConfigProvider?.saveTempTopologyCache?.({
               templateSha256: tplSha256,
               schemaVersion: TOPOLOGY_SCHEMA_VERSION,
               templateName: tplInfo.name || tplInfo.key,
@@ -1041,9 +1057,9 @@ export function applyCompanyPreset(session, presetKey, options = {}) {
     preset = presetKey;
   } else if (typeof presetKey === 'string') {
     // 从专用用户配置库 user_config.db (user_presets) 检索
-    preset = getUserPresetById(presetKey);
+    preset = _l1ConfigProvider?.getUserPresetById?.(presetKey) || null;
     if (!preset) {
-      const userPresets = listUserPresets();
+      const userPresets = _l1ConfigProvider?.listUserPresets?.() || [];
       preset = userPresets.find(p => p.id === presetKey || p.name === presetKey || p.entity === presetKey) || null;
     }
     if (!preset && COMPANY_PRESETS[presetKey]) {
@@ -1059,7 +1075,7 @@ export function applyCompanyPreset(session, presetKey, options = {}) {
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const dd = String(now.getDate()).padStart(2, '0');
   const todayStr = isEn ? `${yyyy}-${mm}-${dd}` : `${yyyy}年${mm}月${dd}日`;
-  const govPolicy = session.userPolicy || resolveUserGovernanceContext({}, session.userConfigDbPath || null)?.policy || {};
+  const govPolicy = session.userPolicy || _l1ConfigProvider?.resolveUserGovernanceContext?.({}, session.userConfigDbPath || null)?.policy || {};
   const result = bindEntityPresetToDocument(session.engine, preset, {
     isEnglish: isEn,
     modelCode: session.modelCode,
@@ -1291,7 +1307,7 @@ export function morphToFullWidth(session, secNum, rowIdx, content = '', options 
   } else {
     renderFullWidthRow(record, rowIdx, content, {
       isEnglish: session.isEnglish,
-      isSection2: Boolean(record.rows?.slice(1).every(r => (r.cells || []).length === 1)),
+      borderMode: record.rows?.slice(1).every(r => (r.cells || []).length === 1) ? 'outer_only' : 'all',
       ...options
     });
   }
@@ -1856,7 +1872,7 @@ export function pruneRowsSafely(session, sectionNumber, rowIndices = []) {
     || session.context2?.sections?.[sectionNumber]?.items
     || session.context2?.sections?.[sectionNumber]
     || [];
-  const l1Pol = session.userPolicy || resolveUserGovernanceContext()?.policy || {};
+  const l1Pol = session.userPolicy || _l1ConfigProvider?.resolveUserGovernanceContext?.()?.policy || {};
   const parentPats = l1Pol?.sourceAdapterRules?.parentHeaderPatterns || [];
 
   const deleted = [];
@@ -2453,7 +2469,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           if (tplRow && (tplRow.cells || []).length === 1 && tplRow.cells?.[0]?.styleProto?.bold === true) {
             return true;
           }
-          const l1Policy = session.userPolicy || resolveUserGovernanceContext()?.policy || {};
+          const l1Policy = session.userPolicy || _l1ConfigProvider?.resolveUserGovernanceContext?.()?.policy || {};
           const userPats = l1Policy?.subLabelPatterns || [];
           return Array.isArray(userPats) && userPats.some((pat) => { try { return new RegExp(pat, 'i').test(rawCellText); } catch { return false; } });
         })();
