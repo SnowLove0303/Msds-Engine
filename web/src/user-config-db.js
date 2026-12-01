@@ -894,7 +894,15 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
     .filter((r) => scopeRank(r) > 0)
     .sort((a, b) => scopeRank(b) - scopeRank(a));
 
-  let mergedPolicy = {};
+  let mergedPolicy = {
+    entitySlotMatchers: [
+      { slot: 'COMPANY_NAME', field: 'companyName', patterns: ['供应商名称', 'Company\\s*name', 'Manufacturer', 'Name\\s*of\\s*supplier', '制造商'] },
+      { slot: 'COMPANY_ADDRESS', field: 'address', patterns: ['供应商地址', '地址', 'Address'] },
+      { slot: 'EMERGENCY_TEL', field: 'emergencyPhone', patterns: ['应急电话', '应急咨询电话', 'Emergency\\s*telephone', 'Emergency\\s*phone'] },
+      { slot: 'COMPANY_TEL', field: 'tel', patterns: ['电话', 'Telephone', 'Phone', '\\bTel\\b'] },
+      { slot: 'COMPANY_FAX', field: 'fax', patterns: ['传真', 'Fax'] }
+    ]
+  };
   for (const row of policyRows.filter((r) => scopeRank(r) > 0).sort((a, b) => scopeRank(a) - scopeRank(b))) {
     mergedPolicy = { ...mergedPolicy, ...(row.policy || {}) };
   }

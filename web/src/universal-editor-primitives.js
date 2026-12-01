@@ -997,24 +997,31 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
 
   // 1. 注入首节实体元数据表 (动态定位正文首个含 >=2 列的表格，排除页眉页脚，零 sectionNumber===1 硬编码)
   const bodyTables = (engine.records || []).filter(r => r.kind === 'table' && (!r.part || /document\.xml/i.test(r.part)));
+  const slotMatchers = Array.isArray(options.slotMatchers)
+    ? options.slotMatchers
+    : (Array.isArray(preset?.slotMatchers) ? preset.slotMatchers : []);
+  const fieldValues = { companyName, address, emergencyPhone, tel, fax };
   const s1 = options.entityRecord || bodyTables.find(r => r.rows?.some(row => row.cells?.length >= 2));
-  if (s1 && Array.isArray(s1.rows)) {
+  if (s1 && Array.isArray(s1.rows) && slotMatchers.length > 0) {
     for (const row of s1.rows) {
       const labelCell = row.cells?.[0];
       const valCell = row.cells?.[1];
       if (!valCell) continue;
 
       const lbl = (labelCell?.text || labelCell?.labelText || '').trim();
-      if (/供应商名称|Company\s*name|Manufacturer|Name\s*of\s*supplier|制造商/i.test(lbl)) {
-        setVal(valCell, companyName, 'COMPANY_NAME', lbl);
-      } else if (/供应商地址|地址|Address/i.test(lbl)) {
-        setVal(valCell, address, 'COMPANY_ADDRESS', lbl);
-      } else if (/应急电话|应急咨询电话|Emergency\s*telephone|Emergency\s*phone/i.test(lbl)) {
-        setVal(valCell, emergencyPhone, 'EMERGENCY_TEL', lbl);
-      } else if (/电话|Telephone|Phone|\bTel\b/i.test(lbl)) {
-        setVal(valCell, tel, 'COMPANY_TEL', lbl);
-      } else if (/传真|Fax/i.test(lbl)) {
-        setVal(valCell, fax, 'COMPANY_FAX', lbl);
+      for (const matcher of slotMatchers) {
+        const pats = Array.isArray(matcher?.patterns) ? matcher.patterns : [];
+        const hit = pats.some((pat) => {
+          try {
+            return new RegExp(pat, 'i').test(lbl);
+          } catch {
+            return false;
+          }
+        });
+        if (hit) {
+          setVal(valCell, fieldValues[matcher.field] ?? matcher.value, matcher.slot, lbl);
+          break;
+        }
       }
     }
   }
@@ -1057,7 +1064,9 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
       entity: shortName,
       shortName
     });
-  } catch (e) {}
+  } catch (err) {
+    console.warn('[bindEntityPresetToDocument] updateHeaderFooterData failed:', err?.message || err);
+  }
 
   if (engine.headerFooterData || engine.updateHeaderFooterData) {
     const hfUpdates = {

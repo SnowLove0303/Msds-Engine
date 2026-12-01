@@ -10,7 +10,16 @@ const originalConsoleError = console.error;
 console.log = (...args) => process.stderr.write(args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ') + '\n');
 console.error = (...args) => process.stderr.write(args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ') + '\n');
 
+import { getDefaultUserTemplate, listUserTemplates } from './user-config-db.js';
 import { recognizeSourceDocx, serializeFactsToMarkdown } from './msds-source-semantic-adapter.js';
+
+function resolveDefaultTemplateKey(explicitKey = null) {
+  if (explicitKey) return explicitKey;
+  const def = getDefaultUserTemplate();
+  if (def?.id) return def.id;
+  const all = listUserTemplates();
+  return all?.[0]?.id || null;
+}
 import { getMcpVisionInstructions, SYSTEM_VISION_CORE } from './system-vision.js';
 import { buildStructuredContext2, serializeContext2ToMarkdown, saveTranslationsToMemory } from './context-governor.js';
 import { compileTopologyOps, formatTopologyPlanMarkdown } from './topology-matcher.js';
@@ -463,12 +472,12 @@ export async function handleToolCall(name, args) {
       translations = JSON.parse(fs.readFileSync(args.translationsJsonPath, 'utf8'));
     }
     const ctx2 = buildStructuredContext2(context1, { translations });
-    const schema = await inspectTemplateSchema(args.templateKey || 'CN_Guanzhi');
+    const schema = await inspectTemplateSchema(resolveDefaultTemplateKey(args.templateKey));
     const compiled = compileTopologyOps(ctx2, schema, { presetKey: args.presetKey });
     let execResult = null;
     if (args.execute && args.outputPath) {
       execResult = await handleToolCall('msds_execute_editor_ops', {
-        templateKey: args.templateKey || 'CN_Guanzhi',
+        templateKey: resolveDefaultTemplateKey(args.templateKey),
         outputPath: args.outputPath,
         operations: compiled.operations
       });
@@ -596,13 +605,13 @@ export async function handleToolCall(name, args) {
           sectionNumber: s,
           type: 'MISSING_CONTENT',
           detail: `第 ${s} 节源事实包含 ${sText.length} 字，产出文档仅有 ${oText.length} 字，疑似发生事实丢失`,
-          suggestedAction: s === 2 ? '执行 Recipe B/通栏合并 (writeFullWidth) 补齐防范规程' : '使用 writeCell/writeRichText 补填内容'
+          suggestedAction: oSec?.layoutType === 'FULL_WIDTH' ? '执行 Recipe B/通栏合并 (writeFullWidth) 补齐内容' : '使用 writeCell/writeRichText 补填内容'
         });
-      } else if (s === 3 && Math.abs((sSec?.rowsCount || 0) - (oSec?.rowsCount || 0)) > 2) {
+      } else if (sSec?.layoutType === 'MULTI_COLUMN' && Math.abs((sSec?.rowsCount || 0) - (oSec?.rowsCount || 0)) > 2) {
         actionableGaps.push({
-          sectionNumber: 3,
-          type: 'COMPONENT_COUNT_MISMATCH',
-          detail: `第 3 节组分行数不匹配: 源文件 ${sSec?.rowsCount || 0} 行 vs 产出物 ${oSec?.rowsCount || 0} 行`,
+          sectionNumber: s,
+          type: 'ROW_COUNT_MISMATCH',
+          detail: `第 ${s} 节多列表行数不匹配: 源文件 ${sSec?.rowsCount || 0} 行 vs 产出物 ${oSec?.rowsCount || 0} 行`,
           suggestedAction: '执行 Recipe B (insertRow/deleteRow) 动态平衡组分行数'
         });
       }
@@ -703,7 +712,11 @@ export async function handleToolCall(name, args) {
       await rollbackSession(session, initialCheckpointId);
       // 若生成了中间损坏文件，彻底销毁清理
       if (fs.existsSync(args.outputPath)) {
-        try { fs.unlinkSync(args.outputPath); } catch (_) {}
+        try {
+          fs.unlinkSync(args.outputPath);
+        } catch (unlinkErr) {
+          console.warn('[MCP Transaction Auto-Rollback] unlink failed:', unlinkErr?.message || unlinkErr);
+        }
       }
       throw new Error(`[MCP Transaction Auto-Rollback] 操作执行异常已自动回滚并销毁半成品: ${err.message}`);
     }
@@ -740,12 +753,12 @@ export async function handleToolCall(name, args) {
   }
 
   if (name === 'msds_get_section_topology') {
-    const session = await createWorkSession(args.docxPath || args.templateKey || 'CN_Guanzhi');
+    const session = await createWorkSession(args.docxPath || resolveDefaultTemplateKey(args.templateKey));
     return getSectionTopology(session, args.sectionNumber);
   }
 
   if (name === 'msds_morph_section_topology') {
-    const session = await createWorkSession(args.docxPath || args.templateKey || 'CN_Guanzhi');
+    const session = await createWorkSession(args.docxPath || resolveDefaultTemplateKey(args.templateKey));
     const secNum = args.sectionNumber;
     const action = args.action;
     const p = args.params || {};
@@ -780,7 +793,7 @@ export async function handleToolCall(name, args) {
   }
 
   if (name === 'msds_apply_typography_ruler') {
-    const session = await createWorkSession(args.docxPath || args.templateKey || 'CN_Guanzhi');
+    const session = await createWorkSession(args.docxPath || resolveDefaultTemplateKey(args.templateKey));
     const secNum = args.sectionNumber || 0;
     const rule = args.rule;
 
@@ -817,7 +830,7 @@ export async function handleToolCall(name, args) {
   }
 
   if (name === 'msds_validate_topology_invariants') {
-    const session = await createWorkSession(args.docxPath || args.templateKey || 'CN_Guanzhi');
+    const session = await createWorkSession(args.docxPath || resolveDefaultTemplateKey(args.templateKey));
     const res = validateTopologicalInvariants(session, args.sectionNumber !== undefined ? args.sectionNumber : null);
     return {
       passed: res.valid,

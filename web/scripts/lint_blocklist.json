@@ -33,6 +33,13 @@
     "context-governor.js": [
       "STANDARD_SECTION_TITLE_EN\\s*=\\s*\\{",
       "STANDARD_LABEL_EN\\s*=\\s*\\{"
+    ],
+    "audit-planner.js": [
+      "msds_CN\\s*冠志",
+      "msds_EN\\s*Guanzhi"
+    ],
+    "mcp-server.js": [
+      "templateKey\\s*\\|\\|\\s*'CN_Guanzhi'"
     ]
   }
 }

@@ -1059,10 +1059,12 @@ export function applyCompanyPreset(session, presetKey, options = {}) {
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const dd = String(now.getDate()).padStart(2, '0');
   const todayStr = isEn ? `${yyyy}-${mm}-${dd}` : `${yyyy}年${mm}月${dd}日`;
+  const govPolicy = session.userPolicy || resolveUserGovernanceContext({}, session.userConfigDbPath || null)?.policy || {};
   const result = bindEntityPresetToDocument(session.engine, preset, {
     isEnglish: isEn,
     modelCode: session.modelCode,
-    revisionDate: todayStr
+    revisionDate: todayStr,
+    slotMatchers: govPolicy.entitySlotMatchers || preset?.slotMatchers || []
   });
 
   stampDocumentIdentity(session.engine, { companyName: result.companyName, shortName: result.shortName });

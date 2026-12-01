@@ -13,23 +13,18 @@ export function planAuditTargets(modelCode, sourceFacts = {}, options = {}) {
   const isHazardous = sourceFacts.ghs?.isHazardous ?? true;
   const isEnglish = options.isEnglish || false;
 
+  const expectedFiles = Array.isArray(options.expectedFiles)
+    ? options.expectedFiles
+    : [];
+
   const contract = {
     modelCode: model,
     createdAt: new Date().toISOString(),
     isHazardous,
     targets: {
       global: {
-        canonicalDeliverablesCount: 8,
-        expectedFiles: [
-          `${model} msds_CN 冠志.docx`,
-          `${model} msds_CN 冠志.pdf`,
-          `${model} msds_CN 国彩.docx`,
-          `${model} msds_CN 国彩.pdf`,
-          `${model} msds_EN Guanzhi.docx`,
-          `${model} msds_EN Guanzhi.pdf`,
-          `${model} msds_EN Guocai.docx`,
-          `${model} msds_EN Guocai.pdf`,
-        ],
+        canonicalDeliverablesCount: options.canonicalDeliverablesCount ?? expectedFiles.length,
+        expectedFiles,
         zeroJunkFiles: true,
         maxTimestampDifferenceSeconds: 300,
         pdfPreambleFontSizePt: 9.5,
@@ -44,7 +39,9 @@ export function planAuditTargets(modelCode, sourceFacts = {}, options = {}) {
         expectedTrsCount: 2,
         expectedTcsCount: 1,
         gridSpan: '2',
-        widthDxa: '9795',
+        widthDxa: options.effectiveTopology?.geometryProfile?.standardTableWidthDxa
+          ? String(options.effectiveTopology.geometryProfile.standardTableWidthDxa)
+          : null,
         signalWord: sourceFacts.ghs?.signalWord || '危险',
         categoriesCount: sourceFacts.ghs?.categories?.length || 0,
         categories: sourceFacts.ghs?.categories || [],
@@ -149,9 +146,11 @@ export async function verifyAuditContract(targetDir, contract) {
   }
 
   // 4. G-41 ~ G-46 中英文 16 章节 1:1 双向物理对账门禁 (Universal 16-Section Bilingual Fidelity Gate)
-  const cnDocx = path.join(targetDir, `${model} msds_CN 冠志.docx`);
-  const enDocx = path.join(targetDir, `${model} msds_EN Guanzhi.docx`);
-  if (fs.existsSync(cnDocx) && fs.existsSync(enDocx)) {
+  const cnFile = contract.targets.global.expectedFiles.find((f) => /_CN[_\s]/i.test(f) && f.endsWith('.docx'));
+  const enFile = contract.targets.global.expectedFiles.find((f) => /_EN[_\s]/i.test(f) && f.endsWith('.docx'));
+  const cnDocx = contract.targets.global.cnDocxPath || (cnFile ? path.join(targetDir, cnFile) : null);
+  const enDocx = contract.targets.global.enDocxPath || (enFile ? path.join(targetDir, enFile) : null);
+  if (cnDocx && enDocx && fs.existsSync(cnDocx) && fs.existsSync(enDocx)) {
     try {
       const biRes = await audit16SectionsBilingualFidelity(cnDocx, enDocx);
       assert(biRes.success, `G-41~G-46 中英文 16 章节 1:1 逐句逐槽位双向物理对账终审门禁 (Passes: ${biRes.passes}/${biRes.totalAssertions})`, biRes.failures);
