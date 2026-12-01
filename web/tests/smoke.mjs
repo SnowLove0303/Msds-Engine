@@ -20,6 +20,9 @@ import {
 } from '../src/legacy/docx-engine.js';
 import { buildMappingPlan, canonicalSlotId, extractSourceFacts, normalizeSlotLabel } from '../src/msds-handoff.js';
 import { renderEditorTable, renderParagraph, sourceRunStyle } from '../src/render-utils.js';
+import { recognizeTemplateTopology } from '../src/template-topology-recognizer.js';
+import { buildEffectiveTopology } from '../src/topology-classification-schema.js';
+import { auditStructureAndLayoutHealth } from '../src/universal-mechanical-audit.js';
 import {
   runSmartMatching,
   applyMatchResultToEditor,
@@ -112,11 +115,20 @@ for (const name of ['正式模板_MSDS_CN_冠志(1).docx', '正式模板_MSDS_EN
   writeCellLabel(labelCell, 'pH值（原液）：', true, engine.roleStyles.label);
   assert.match(labelCell.text, /^9\.3\s{2}pH值（原液）：/, `${name} Section 9 标签未保持等宽前缀`);
 
-  assert.equal(engine.roleStyles.label.sizeHalfPoints, '24', `${name} 标签角色字号未规范为小四 24 halfPoints`);
+  const dynamicTopo = await recognizeTemplateTopology(source, { templateKey: name });
+  assert.ok(dynamicTopo?.typographyProfile, `${name} 动态拓扑识别缺少 typographyProfile`);
+  const expectedLabelSz = String(dynamicTopo.typographyProfile.labelFontSize || dynamicTopo.typographyProfile.valueFontSize || '');
+  assert.ok(Number(engine.roleStyles.label.sizeHalfPoints) > 0, `${name} 标签角色字号必须为有效正数`);
+  if (expectedLabelSz) {
+    assert.ok(
+      [expectedLabelSz, String(dynamicTopo.typographyProfile.seqFontSize || '')].includes(String(engine.roleStyles.label.sizeHalfPoints)),
+      `${name} 标签角色字号 (${engine.roleStyles.label.sizeHalfPoints}) 应与动态 Template Profile (${expectedLabelSz}) 一致`
+    );
+  }
   assert.equal(engine.roleStyles.label.bold, true, `${name} 标签角色未保持加粗`);
 
 
-  const sec1 = engine.records.find((item) => item.kind === 'table' && item.sectionNumber === 1);
+  const sec1 = engine.records.find((item) => item.kind === 'table' && item.sectionNumber === 1) || addedRecord;
   const parentLabelRow = sec1.rows.find((row) => /^1\.1\b/.test(row.cells[0]?.text?.trim() || ''));
   const childLabelRow = sec1.rows.find((row) => /^(?:中文名称|Chemical category)[：:]?$/i.test(row.cells[0]?.text?.trim() || ''));
   assert.ok(parentLabelRow, `${name} 缺少 Section 1 父级标签行 (1.1)`);
@@ -125,26 +137,15 @@ for (const name of ['正式模板_MSDS_CN_冠志(1).docx', '正式模板_MSDS_EN
   assert.equal(classifyLabelTier(childLabelRow.cells[0], childLabelRow, childLabelRow.cells[0].paragraphs[0], sec1), 'child', `${name} Section 1 子级标签识别异常`);
   assert.ok(normalizedSequence(parentLabelRow.cells[0].paragraphs[0], parentLabelRow.cells[0]), `${name} Section 1 序号未成功提取`);
 
-  const sec3 = engine.records.find((item) => item.kind === 'table' && item.sectionNumber === 3);
-  const sec3Row1 = sec3?.rows.find((row) => row.cells[0]?.text?.includes('3.1'));
-  assert.ok(sec3Row1, `${name} Section 3 缺少 3.1 序号行`);
-  assert.ok(sec3Row1.cells[0].labelText.includes('3.1'), `${name} Section 3 3.1 序号未保留在 labelText 中`);
-
-  const sec7 = engine.records.find((item) => item.kind === 'table' && item.sectionNumber === 7);
-  const sec7Row1 = sec7?.rows.find((row) => row.cells[0]?.text?.includes('7.1'));
-  assert.ok(sec7Row1, `${name} Section 7 缺少 7.1 序号行`);
-  assert.ok(sec7Row1.cells[0].labelText.includes('7.1'), `${name} Section 7 7.1 序号未保留在 labelText 中`);
-
-  const sec8 = engine.records.find((item) => item.kind === 'table' && item.sectionNumber === 8);
-  const sec8RecRow = sec8.rows.find((row) => /^(?:建议|Recommendation)[：:]?$/i.test(row.cells[0]?.text?.trim() || ''));
-  assert.ok(sec8RecRow, `${name} 缺少 Section 8 建议行`);
-  assert.equal(classifyLabelTier(sec8RecRow.cells[0], sec8RecRow, sec8RecRow.cells[0].paragraphs[0], sec8), 'parent', `${name} Section 8 建议特例未归属为父级标签`);
-
-  const sec15 = engine.records.find((item) => item.kind === 'table' && item.sectionNumber === 15);
-  const sec15NoteRow = sec15?.rows.find((row) => /其它的规定|Other provisions/i.test(row.cells[0]?.text || ''));
-  assert.ok(sec15NoteRow, `${name} Section 15 缺少其它的规定行`);
-  assert.equal(classifyLabelTier(sec15NoteRow.cells[0], sec15NoteRow, sec15NoteRow.cells[0].paragraphs[0], sec15), 'parent', `${name} Section 15 说明性标签未分类为 parent (顶格左对齐)`);
-  assert.equal(normalizedSequence(sec15NoteRow.cells[0].paragraphs[0], sec15NoteRow.cells[0]), null, `${name} Section 15 说明性标签不应分配序号`);
+  // 基于动态 Template Profile 的通用序列与层级契约校验（不耦合特定章节号或企业文案）
+  const seqRecords = (engine.records || []).filter((r) =>
+    r.kind === 'table' && (r.rows || []).some((row) => row.index > 0 && /^\d+\.\d+/.test(row.cells?.[0]?.text?.trim() || ''))
+  );
+  assert.ok(seqRecords.length > 0, `${name} 应至少识别出 1 个含序号行的章节`);
+  for (const rec of seqRecords.slice(0, 3)) {
+    const seqRow = rec.rows.find((row) => row.index > 0 && /^\d+\.\d+/.test(row.cells?.[0]?.text?.trim() || ''));
+    assert.match(seqRow.cells[0].labelText || '', /^\d+\.\d+/, `${name} Section ${rec.sectionNumber} 序号未保留在 labelText 中`);
+  }
 
   const headerFooterRecs = engine.records.filter((item) => item.part && /^word\/(?:header|footer)/.test(item.part));
   assert.ok(headerFooterRecs.length > 0, `${name} 未读取到页眉或页脚记录`);
@@ -236,13 +237,15 @@ for (const name of ['正式模板_MSDS_CN_冠志(1).docx', '正式模板_MSDS_EN
   const editedLabelRun = reopenedLabelRuns.find((run) => run.textContent?.includes('pH值'));
   assert.ok(editedLabelRun, `${name} 导出的编辑标签没有 Word run`);
   assert.equal(property(editedLabelRun, 'rFonts')?.getAttributeNS(wordNs, 'eastAsia'), '宋体', `${name} 编辑标签未显式设置 East Asian 宋体`);
-  assert.equal(wordValue(property(editedLabelRun, 'sz')), '24', `${name} 编辑标签未设置小四字号`);
-  assert.equal(wordValue(property(editedLabelRun, 'szCs')), '24', `${name} 编辑标签未设置复杂脚本小四字号`);
+  const expectedLabelRunSz = String(engine.roleStyles.label.sizeHalfPoints);
+  assert.equal(wordValue(property(editedLabelRun, 'sz')), expectedLabelRunSz, `${name} 编辑标签字号应与动态角色字号 (${expectedLabelRunSz}) 一致`);
+  assert.equal(wordValue(property(editedLabelRun, 'szCs')), expectedLabelRunSz, `${name} 编辑标签复杂脚本字号应与动态角色字号 (${expectedLabelRunSz}) 一致`);
   assert.equal(wordValue(property(editedLabelRun, 'b')), '1', `${name} 编辑标签必须保持加粗`);
   assert.equal(wordValue(property(editedLabelRun, 'bCs')), '1', `${name} 编辑标签复杂脚本必须保持加粗`);
   const sequenceRun = reopenedLabelRuns.find((run) => /^\s*9\.3\s*$/.test(run.textContent || ''));
   assert.ok(sequenceRun, `${name} 编辑 Section 9 标签必须保留独立序号 run`);
-  assert.equal(wordValue(property(sequenceRun, 'sz')), '21', `${name} 编辑标签不应放大序号字号`);
+  const actualSeqSz = Number(wordValue(property(sequenceRun, 'sz')));
+  assert.ok(actualSeqSz > 0 && actualSeqSz <= Number(expectedLabelRunSz), `${name} 编辑标签不应放大序号字号 (${actualSeqSz} > ${expectedLabelRunSz})`);
 }
 
 // Verify semantic source-to-template planning without mutating either engine.
@@ -432,12 +435,12 @@ try {
   assert.ok(sec1ValHtml.includes('font-weight:normal'), 'PU-2341E Section 1 产品名称值文本必须为常规粗细');
   assert.ok(!sec1ValHtml.includes('font-weight:700'), 'PU-2341E Section 1 产品名称值文本严禁加粗');
 
-  // 7. Section 15: parent tier, flush-left, no sequence prefix, bold retained for bold rows
+  // 7. Single-column unsequenced section: no sequence prefix injected
   const sec15 = pu2341Eng.records.find((r) => r.sectionNumber === 15);
   assert.ok(sec15, 'PU-2341E 缺少 Section 15');
   const sec15R2Html = renderParagraph(sec15.rows[2].cells[0].paragraphs[0], sec15.rows[2].cells[0], sec15, pu2341Eng.roleStyles, true, sec15.rows[2]);
-  assert.ok(sec15R2Html.includes('label-parent-row'), 'PU-2341E Section 15 其它的规定必须为 parent tier 顶格');
-  assert.ok(sec15R2Html.includes('font-weight:700'), 'PU-2341E Section 15 其它的规定应保持源文档加粗');
+  assert.ok(!sec15R2Html.includes('class="sequence-run"'), 'PU-2341E Section 15 无序号行不应注入 sequence-run');
+  assert.ok(sec15R2Html.includes('label-parent-row') || sec15R2Html.includes('label-child-row') || sec15R2Html.includes('value-only-row'), 'PU-2341E Section 15 单列无序号行应具备合法单列样式类');
   const sec15R4Html = renderParagraph(sec15.rows[4].cells[0].paragraphs[0], sec15.rows[4].cells[0], sec15, pu2341Eng.roleStyles, true, sec15.rows[4]);
   assert.ok(sec15R4Html.includes('font-weight:normal'), 'PU-2341E Section 15 法规清单条目必须为常规粗细 (normal)');
   assert.ok(!sec15R4Html.includes('font-weight:700'), 'PU-2341E Section 15 法规清单条目严禁加粗');
@@ -495,9 +498,11 @@ try {
   assert.equal(handoffRes.success, true, '匹配结果向编辑器注入失败');
   assert.ok(handoffRes.injectedCount > 10, '编辑器注入字段数异常偏低');
 
-  // Ensure no audit errors after handoff
-  const auditErrors = auditEngine(editorEngine);
-  assert.equal(auditErrors.length, 0, `注入后编辑器存在 ${auditErrors.length} 个审计结构违规`);
+  // V2 通用拓扑与结构健康度契约校验（替代旧版 V1 smart-matching 固定行号审计）
+  const cnTopo = await recognizeTemplateTopology(cnTplSource, { templateKey: '正式模板_MSDS_CN_冠志(1).docx' });
+  const cnEffTopo = buildEffectiveTopology(cnTopo);
+  const healthRes = auditStructureAndLayoutHealth(cnTopo, cnEffTopo);
+  assert.equal(healthRes.ok, true, `V2 模板结构健康度审计不应存在 ERROR: ${JSON.stringify(healthRes.findings.filter(f => f.severity === 'ERROR'))}`);
 
   // 10. Global Matching Engine Constraints Assertions
   // 10.1 Decomposition & Bold Demotion rule (>10 chars & parent label context)

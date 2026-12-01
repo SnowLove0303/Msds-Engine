@@ -2660,6 +2660,10 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
             }
             if (cursor < rawT.length) parts.push({ txt: rawT.slice(cursor), va: null });
             if (parts.length > 1) {
+              const bEl = rPrNode?.getElementsByTagNameNS(W_NS, 'b')?.[0];
+              const bVal = bEl ? (bEl.getAttributeNS(W_NS, 'val') || bEl.getAttribute('w:val')) : null;
+              const originalBold = bEl ? (bVal !== '0' && bVal !== 'false') : false;
+              const effectiveSubBold = roleBold !== undefined ? roleBold : originalBold;
               for (const part of parts) {
                 const cloneR = doc.createElementNS(W_NS, 'w:r');
                 const cloneT = doc.createElementNS(W_NS, 'w:t');
@@ -2669,7 +2673,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
                 setRunStyleNodes(doc, cloneR, {
                   fontFamily: profile.fontFamily,
                   fontSize: targetSz,
-                  bold: roleBold
+                  bold: effectiveSubBold
                 });
                 if (part.va) {
                   let crPr = cloneR.getElementsByTagNameNS(W_NS, 'rPr')?.[0];

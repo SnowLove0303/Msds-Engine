@@ -591,9 +591,16 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
   const fallbackTier1 = twoCharStepDxa;
   const fallbackStep = twoCharStepDxa;
   const hasTemplateTiers = sortedIndents.filter(v => v >= 240).length >= 2;
-  const effectiveTiers = hasTemplateTiers
+  const baseTiers = hasTemplateTiers
     ? [0, ...sortedIndents.filter(v => v >= 240)]
-    : (fallbackTier1 ? [0, fallbackTier1, fallbackTier1 + fallbackStep, fallbackTier1 + fallbackStep * 2] : [0]);
+    : (fallbackTier1 ? [0, fallbackTier1] : [0]);
+  const effectiveTiers = [...baseTiers];
+  if (fallbackStep && fallbackStep > 0) {
+    while (effectiveTiers.length < 5) {
+      const last = effectiveTiers[effectiveTiers.length - 1] || 0;
+      effectiveTiers.push(last + fallbackStep);
+    }
+  }
   const validTabIndents = sortedIndents.filter(v => v >= 240);
   const seqFontSzNum = Number(seqStats?.seqStyle?.sz || stylePrototypes?.SEQUENCED_LABEL?.sz || baseFontSz || 0);
   const fourCharEnvelopeDxa = seqFontSzNum > 0 ? Math.round((4 * 0.42 + 0.25) * (seqFontSzNum / 2) * 20) : null;

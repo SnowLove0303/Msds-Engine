@@ -149,13 +149,11 @@ export function renderParagraph(paragraph, cell, record, roleStyles = null, isFi
   const sequence = (!isFirstColumn || isTableHeader || isValueOnly) ? null : normalizedSequence(paragraph, cell);
   const tier = isTableHeader
     ? 'header'
-    : isSec15
-      ? 'parent'
-      : isValueOnly
-        ? 'value'
-        : classifyLabelTier(cell, row, paragraph, record);
+    : isValueOnly
+      ? 'value'
+      : classifyLabelTier(cell, row, paragraph, record);
 
-  const isDataLabelRow = isFirstColumn && !isTableHeader && !isValueOnly && !isSec15 && (row ? row.index > 0 : (cell?.row !== 0)) && (Boolean(sequence) || tier === 'parent' || tier === 'child' || Boolean(cell?.labelText) || /^[^\n：:]{1,100}[：:]/.test(paragraph.text || cell?.text || ''));
+  const isDataLabelRow = isFirstColumn && !isTableHeader && !isValueOnly && (row ? row.index > 0 : (cell?.row !== 0)) && (Boolean(sequence) || tier === 'parent' || tier === 'child' || Boolean(cell?.labelText) || /^[^\n：:]{1,100}[：:]/.test(paragraph.text || cell?.text || ''));
 
   let stripRemaining = sequence?.stripLength || 0;
   const effectiveRoleStyles = roleStyles;
@@ -176,8 +174,6 @@ export function renderParagraph(paragraph, cell, record, roleStyles = null, isFi
     if (isTableHeader) {
       roleStyle = effectiveRoleStyles?.label || { sizeHalfPoints: '24' };
       forceBold = true;
-    } else if (isSec15) {
-      roleStyle = (run.bold ? effectiveRoleStyles?.label : effectiveRoleStyles?.value) || { sizeHalfPoints: '24' };
     } else if (isValueOnly) {
       roleStyle = effectiveRoleStyles?.value || { sizeHalfPoints: '24' };
       forceNormal = true;
@@ -193,11 +189,9 @@ export function renderParagraph(paragraph, cell, record, roleStyles = null, isFi
   const sequenceStyle = sequence ? `${sourceRunStyle(paragraph.runs?.[0], { ...(effectiveRoleStyles?.label || {}), sizeHalfPoints: '24' }, false, true)};white-space:pre` : '';
   const tierClass = isTableHeader
     ? 'table-header-row'
-    : isSec15
-      ? 'label-parent-row'
-      : isValueOnly
-        ? 'value-only-row'
-        : tier === 'parent' ? 'label-parent-row' : tier === 'child' ? 'label-child-row' : tier === 'title' ? 'label-title-row' : '';
+    : isValueOnly
+      ? 'value-only-row'
+      : tier === 'parent' ? 'label-parent-row' : tier === 'child' ? 'label-child-row' : tier === 'title' ? 'label-title-row' : '';
 
   if (isDataLabelRow) {
     if (sequence) {

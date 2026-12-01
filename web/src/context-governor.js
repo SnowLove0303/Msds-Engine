@@ -909,22 +909,25 @@ export function buildStructuredContext2(context1, options = {}) {
           .map((l) => applyGovernancePolicyToText(l, userGov?.policy));
 
         // 注入从 Section 3 迁移的附注（若存在迁移附注且机械无法确定其精确父级归位，标红交由 Agent 裁决）
-        const migratedExtraLines = [];
-        if (polymerNote && !effectiveS2Lines.some((l) => l.includes(polymerNote.split(/\r?\n/)[0]?.trim() || '__NONE__'))) {
+        const migratedRawLines = [];
+        if (polymerNote && !labelMappedS2.some((l) => l.includes(polymerNote.split(/\r?\n/)[0]?.trim() || '__NONE__'))) {
           polymerNote.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).forEach((x) => {
-            if (!effectiveS2Lines.includes(x)) {
-              effectiveS2Lines.push(x);
-              migratedExtraLines.push(x);
-            }
+            if (!labelMappedS2.includes(x)) migratedRawLines.push(x);
           });
         }
         for (const sn of saltNotes) {
           sn.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).forEach((x) => {
-            if (!effectiveS2Lines.includes(x)) {
-              effectiveS2Lines.push(x);
-              migratedExtraLines.push(x);
-            }
+            if (!labelMappedS2.includes(x) && !migratedRawLines.includes(x)) migratedRawLines.push(x);
           });
+        }
+        const normalizedMigrated = normalizeOutlineLines(migratedRawLines, outlinePolicy)
+          .map((l) => applyGovernancePolicyToText(l, userGov?.policy));
+        const migratedExtraLines = [];
+        for (const x of normalizedMigrated) {
+          if (!effectiveS2Lines.includes(x)) {
+            effectiveS2Lines.push(x);
+            migratedExtraLines.push(x);
+          }
         }
         if (migratedExtraLines.length > 0) {
           contentPolicyReviews.push({
@@ -1174,7 +1177,7 @@ export function buildStructuredContext2(context1, options = {}) {
           });
         }
 
-        const detailLines = [];
+        const rawDetailLines = [];
         for (const r of rows.slice(1)) {
           const txt = (r.cells || []).map(c => c.text || '').join('\n').trim();
           if (!txt) continue;
@@ -1183,18 +1186,25 @@ export function buildStructuredContext2(context1, options = {}) {
             for (const sRe of stripIntroRes) line = line.replace(sRe, '');
             line = line.trim();
             if (!line || (S11_INTRO_RE && S11_INTRO_RE.test(line))) return;
-            const isComp = !S11_COMP_EXCLUDE_RE || !S11_COMP_EXCLUDE_RE.test(line);
-            const idx = detailLines.length + 1;
-            detailLines.push({
-              lineIndex: idx,
-              role: isComp ? 'COMPONENT_HEADER' : 'ENDPOINT_KV',
-              boldLabel: true,
-              boldValue: false,
-              textCn: line,
-              textEn: resolveEn(line, translateChemicalTerm(line), `S11:L${idx}`)
-            });
+            rawDetailLines.push(line);
           });
         }
+        const s11OutlinePolicy = options?.outlinePolicy || userGov?.policy?.outlineAlignment || {};
+        const normalizedDetailLines = normalizeOutlineLines(rawDetailLines, {
+          ...s11OutlinePolicy,
+          foldSingleValueGroup: false
+        });
+        const detailLines = normalizedDetailLines.map((line, idx) => {
+          const isComp = !S11_COMP_EXCLUDE_RE || !S11_COMP_EXCLUDE_RE.test(line);
+          return {
+            lineIndex: idx + 1,
+            role: isComp ? 'COMPONENT_HEADER' : 'ENDPOINT_KV',
+            boldLabel: true,
+            boldValue: false,
+            textCn: line,
+            textEn: resolveEn(line, translateChemicalTerm(line), `S11:L${idx + 1}`)
+          };
+        });
         if (detailLines.length > 0) {
           if (toxRules?.ingredientDataIntroCn) {
             items.push({

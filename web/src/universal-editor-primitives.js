@@ -1133,7 +1133,59 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     tcNode.removeChild(p);
   }
 
-  const rawParagraphs = Array.isArray(content) ? content : String(content ?? '').split(/\r?\n/);
+  const rawParagraphsInput = Array.isArray(content) ? content : String(content ?? '').split(/\r?\n/);
+  const splitThreshold = Number(outlinePolicy?.splitSemicolonEnumThreshold ?? 2);
+  const normLineKey = (s) => String(s || '').replace(/[\s：:]+/g, '');
+  const findLineMeta = (trimmed, pIdx, totalLen) => {
+    if (!Array.isArray(options.lineMetas)) return null;
+    const normTrimmed = normLineKey(trimmed);
+    return options.lineMetas.find((m) => String(m.textCn || '').trim() === trimmed || String(m.textEn || '').trim() === trimmed)
+      || options.lineMetas.find((m) => normLineKey(m.textCn) === normTrimmed || normLineKey(m.textEn) === normTrimmed)
+      || (options.lineMetas.length === totalLen ? options.lineMetas[pIdx] : null);
+  };
+  const expandedParagraphs = [];
+  for (let pIdx = 0; pIdx < rawParagraphsInput.length; pIdx++) {
+    const pItem = rawParagraphsInput[pIdx];
+    if (pItem && typeof pItem === 'object' && pItem.isDrawing) {
+      expandedParagraphs.push({ item: pItem, meta: null });
+      continue;
+    }
+    const pText = typeof pItem === 'string' ? pItem : String(pItem?.text || '');
+    const trimmed = pText.trim();
+    const meta = findLineMeta(trimmed, pIdx, rawParagraphsInput.length);
+    const isSeq = /^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(trimmed);
+    if (!isSeq && splitThreshold >= 2) {
+      const multiKv = trimmed.split(/[；;]\s*(?=[^；;：:]{1,20}[：:])/).map((x) => x.trim()).filter(Boolean);
+      if (multiKv.length > 1) {
+        for (const kvPart of multiKv) {
+          expandedParagraphs.push({ item: kvPart, meta: meta ? { ...meta, textCn: kvPart, textEn: kvPart } : null });
+        }
+        continue;
+      }
+      const kvM = trimmed.match(/^([^：:]{1,45}?)([：:])\s*(.+)$/);
+      if (kvM && !/[。！？!?]/.test(kvM[1]) && !/^(?:https?|ftp)$/i.test(kvM[1].trim())) {
+        const enumParts = kvM[3].split(/[；;]/).map((x) => x.trim()).filter(Boolean);
+        if (enumParts.length >= splitThreshold) {
+          const headLine = `${kvM[1].trim()}${kvM[2]}`;
+          const baseLvl = Number.isFinite(Number(meta?.hierarchyLevel)) ? Number(meta.hierarchyLevel) : 1;
+          expandedParagraphs.push({
+            item: headLine,
+            meta: meta ? { ...meta, textCn: headLine, textEn: headLine, hierarchyLevel: baseLvl, boldLabel: true } : { roleParamsKey: 'SUB_LABEL', hierarchyLevel: baseLvl, boldLabel: true, boldValue: false }
+          });
+          for (const ep of enumParts) {
+            expandedParagraphs.push({
+              item: ep,
+              meta: { roleParamsKey: 'VALUE_LINE', hierarchyLevel: baseLvl + 1, boldLabel: false, boldValue: false, textCn: ep, textEn: ep }
+            });
+          }
+          continue;
+        }
+      }
+    }
+    expandedParagraphs.push({ item: pItem, meta });
+  }
+
+  const rawParagraphs = expandedParagraphs.map((e) => e.item);
   const hasSequencedParent = rawParagraphs.some((item) => {
     const t = (typeof item === 'string' ? item : String(item?.text || '')).trim();
     return /^\d+(?:\.\d+)+\s+/.test(t);
@@ -1149,13 +1201,7 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     const pNode = doc.createElementNS(W_NS, 'w:p');
     const pPr = doc.createElementNS(W_NS, 'w:pPr');
 
-    const normLineKey = (s) => String(s || '').replace(/[\s：:]+/g, '');
-    const normTrimmed = normLineKey(trimmed);
-    const lineMeta = Array.isArray(options.lineMetas)
-      ? (options.lineMetas.find((m) => String(m.textCn || '').trim() === trimmed || String(m.textEn || '').trim() === trimmed)
-        || options.lineMetas.find((m) => normLineKey(m.textCn) === normTrimmed || normLineKey(m.textEn) === normTrimmed)
-        || (options.lineMetas.length === rawParagraphs.length ? options.lineMetas[pIdx] : null))
-      : null;
+    const lineMeta = expandedParagraphs[pIdx]?.meta || null;
 
     const seqMatch = trimmed.match(/^(\d+(?:\.\d+)+)\s+(.*)$/);
     const roleKey = lineMeta?.roleParamsKey || (seqMatch ? 'SEQUENCED_LABEL' : (lineMeta?.boldLabel ? 'SUB_LABEL' : 'VALUE_LINE'));

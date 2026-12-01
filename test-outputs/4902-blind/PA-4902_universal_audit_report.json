@@ -1,13 +1,13 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-01T09:14:21.799Z",
+  "generatedAt": "2026-12-01T12:05:21.478Z",
   "modelCode": "PA-4902",
   "summary": {
     "deliverablesCount": 2,
     "docxCount": 1,
     "pdfCount": 1,
     "errorCount": 0,
-    "warningCount": 86
+    "warningCount": 87
   },
   "stageAudit": {
     "ok": true,
@@ -49,7 +49,7 @@
       "completeness": "9/9",
       "topologyParamOk": true,
       "classificationOk": true,
-      "checkedClassificationNodes": 209,
+      "checkedClassificationNodes": 214,
       "fingerprintOk": true,
       "findings": [
         {
@@ -281,11 +281,6 @@
           "message": "section[16].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
         },
         {
-          "ruleId": "TOPO_PARAM_INDENT_DRIFT",
-          "severity": "WARNING",
-          "message": "检测到未在目标拓扑缩进阶梯 [0, 420, 456, 457, 459, 597, 599, 601] 内的缩进参数: 480 dxa"
-        },
-        {
           "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
           "severity": "WARNING",
           "message": "stylePrototypes.SEQUENCED_LABEL.rowHeightDxa (244) 偏离目标拓扑 (265)"
@@ -397,25 +392,37 @@
           "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
           "severity": "WARNING",
           "sectionNumber": 2,
-          "message": "classification[S2.r1.p10.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+          "message": "classification[S2.r1.p3.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
         },
         {
           "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
           "severity": "WARNING",
           "sectionNumber": 2,
-          "message": "classification[S2.r1.p10.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+          "message": "classification[S2.r1.p3.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
         },
         {
           "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
           "severity": "WARNING",
           "sectionNumber": 2,
-          "message": "classification[S2.r1.p12.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+          "message": "classification[S2.r1.p14.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
         },
         {
           "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
           "severity": "WARNING",
           "sectionNumber": 2,
-          "message": "classification[S2.r1.p12.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+          "message": "classification[S2.r1.p14.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 2,
+          "message": "classification[S2.r1.p19.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 2,
+          "message": "classification[S2.r1.p19.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
         },
         {
           "ruleId": "CLASSIFICATION_ALIGN_MISMATCH",
@@ -556,7 +563,7 @@
   "pdfAudits": [
     {
       "file": "PA-4902_ZH_冠志.pdf",
-      "sizeBytes": 234628,
+      "sizeBytes": 234415,
       "validPdfHeader": true,
       "hasEofMarker": true,
       "viaStandardConverter": true,
@@ -794,11 +801,6 @@
       "message": "section[16].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
     },
     {
-      "ruleId": "TOPO_PARAM_INDENT_DRIFT",
-      "severity": "WARNING",
-      "message": "检测到未在目标拓扑缩进阶梯 [0, 420, 456, 457, 459, 597, 599, 601] 内的缩进参数: 480 dxa"
-    },
-    {
       "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
       "severity": "WARNING",
       "message": "stylePrototypes.SEQUENCED_LABEL.rowHeightDxa (244) 偏离目标拓扑 (265)"
@@ -910,25 +912,37 @@
       "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
       "severity": "WARNING",
       "sectionNumber": 2,
-      "message": "classification[S2.r1.p10.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+      "message": "classification[S2.r1.p3.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
     },
     {
       "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
       "severity": "WARNING",
       "sectionNumber": 2,
-      "message": "classification[S2.r1.p10.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+      "message": "classification[S2.r1.p3.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
     },
     {
       "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
       "severity": "WARNING",
       "sectionNumber": 2,
-      "message": "classification[S2.r1.p12.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+      "message": "classification[S2.r1.p14.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
     },
     {
       "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
       "severity": "WARNING",
       "sectionNumber": 2,
-      "message": "classification[S2.r1.p12.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+      "message": "classification[S2.r1.p14.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 2,
+      "message": "classification[S2.r1.p19.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 2,
+      "message": "classification[S2.r1.p19.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
     },
     {
       "ruleId": "CLASSIFICATION_ALIGN_MISMATCH",
@@ -1064,7 +1078,7 @@
     }
   ],
   "deliverables": [
-    "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\test-outputs\\4902-blind\\PA-4902_ZH_冠志.docx",
-    "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\test-outputs\\4902-blind\\PA-4902_ZH_冠志.pdf"
+    "F:\\MSDS-Engine\\test-outputs\\4902-blind\\PA-4902_ZH_冠志.docx",
+    "F:\\MSDS-Engine\\test-outputs\\4902-blind\\PA-4902_ZH_冠志.pdf"
   ]
 }

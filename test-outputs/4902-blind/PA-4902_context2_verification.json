@@ -2,8 +2,8 @@
   "modelCode": "PA-4902",
   "passed": true,
   "submissionMode": "FORMAL_CONTEXT2_JSON",
-  "totalItems": 175,
-  "confirmedCount": 175,
+  "totalItems": 181,
+  "confirmedCount": 181,
   "unconfirmedItems": [],
   "unresolvedPolicyReviews": [],
   "hierarchyErrors": [],
@@ -12,7 +12,7 @@
     "2": [
       {
         "sectionNumber": 2,
-        "rowIndex": null,
+        "rowIndex": 1,
         "lineIndex": 1,
         "gridType": "full_width",
         "roleParamsKey": "SEQUENCED_LABEL",
@@ -58,7 +58,7 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
+        "rowIndex": 1,
         "lineIndex": 2,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
@@ -104,7 +104,7 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
+        "rowIndex": 1,
         "lineIndex": 3,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
@@ -150,14 +150,60 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
+        "rowIndex": 1,
         "lineIndex": 4,
+        "gridType": "full_width",
+        "roleParamsKey": "SEQUENCED_LABEL",
+        "hierarchyLevel": 0,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "2.2 标签要素：无",
+        "roleParam": {
+          "roleKey": "SEQUENCED_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 0,
+          "indentTierIndex": null,
+          "indentDxa": null,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "SUB_LABEL",
+          "hierarchyLevel": 1,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Restored 2.2 sequence prefix via L1 label mapping"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 5,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
         "boldLabel": true,
         "boldValue": false,
-        "textCn": "请注意以下物质：",
+        "textCn": "警告词：警告",
         "roleParam": {
           "roleKey": "SUB_LABEL",
           "gridType": "full_width",
@@ -188,108 +234,243 @@
           "conflictFlags": []
         },
         "agentReview": {
+          "status": "CONFIRMED",
+          "confirmedByAgent": true,
+          "note": "Confirmed by Agent"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 6,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "请注意以下物质：N,N-二甲基乙醇胺，中和剂，已键合为盐，质量浓度小于1.0%",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 900,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "SUB_LABEL",
+          "hierarchyLevel": 1,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
           "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Migrated S3 GHS classification note anchored under 2.1"
+          "note": "Combined label+value under 2.2"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 7,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "GHS分类：",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 900,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "SUB_LABEL",
+          "hierarchyLevel": 2,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Anchor GHS分类 under 2.2; enum split handled universally"
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
         "rowIndex": null,
-        "lineIndex": 5,
+        "lineIndex": 8,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
         "boldLabel": false,
         "boldValue": false,
-        "textCn": "N,N-二甲基乙醇胺，中和剂，已键合为盐，质量浓度小于1.0%",
+        "textCn": "依然液体3 H226",
         "roleParam": {
           "roleKey": "VALUE_LINE",
           "gridType": "full_width",
           "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 840,
+          "indentDxa": 1380,
           "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
           "boldLabel": false,
           "boldValue": false,
-          "expectedBold": false,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
+          "expectedBold": false
         },
         "agentReview": {
           "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Migrated S3 GHS classification note anchored under 2.1"
+          "note": "Split GHS enum item (1:N)"
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
         "rowIndex": null,
-        "lineIndex": 6,
+        "lineIndex": 9,
         "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
+        "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
-        "boldLabel": true,
+        "boldLabel": false,
         "boldValue": false,
-        "textCn": "GHS分类：依然液体3 H226；急性毒性4 吸入性 H332；急性毒性4 经皮H312；皮肤腐蚀1B H314；特异性靶器官系统毒性（一次接触）3 H335",
+        "textCn": "急性毒性4 吸入性 H332",
         "roleParam": {
-          "roleKey": "SUB_LABEL",
+          "roleKey": "VALUE_LINE",
           "gridType": "full_width",
           "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": 1380,
           "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
+          "boldLabel": false,
           "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SUB_LABEL",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
+          "expectedBold": false
         },
         "agentReview": {
           "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Migrated S3 GHS classification note anchored under 2.1"
+          "note": "Split GHS enum item (1:N)"
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
         "rowIndex": null,
-        "lineIndex": 7,
+        "lineIndex": 10,
+        "gridType": "full_width",
+        "roleParamsKey": "VALUE_LINE",
+        "hierarchyLevel": 2,
+        "boldLabel": false,
+        "boldValue": false,
+        "textCn": "急性毒性4 经皮H312",
+        "roleParam": {
+          "roleKey": "VALUE_LINE",
+          "gridType": "full_width",
+          "hierarchyLevel": 2,
+          "indentDxa": 1380,
+          "hangingDxa": 0,
+          "boldLabel": false,
+          "boldValue": false,
+          "expectedBold": false
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Split GHS enum item (1:N)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": null,
+        "lineIndex": 11,
+        "gridType": "full_width",
+        "roleParamsKey": "VALUE_LINE",
+        "hierarchyLevel": 2,
+        "boldLabel": false,
+        "boldValue": false,
+        "textCn": "皮肤腐蚀1B H314",
+        "roleParam": {
+          "roleKey": "VALUE_LINE",
+          "gridType": "full_width",
+          "hierarchyLevel": 2,
+          "indentDxa": 1380,
+          "hangingDxa": 0,
+          "boldLabel": false,
+          "boldValue": false,
+          "expectedBold": false
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Split GHS enum item (1:N)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": null,
+        "lineIndex": 12,
+        "gridType": "full_width",
+        "roleParamsKey": "VALUE_LINE",
+        "hierarchyLevel": 2,
+        "boldLabel": false,
+        "boldValue": false,
+        "textCn": "特异性靶器官系统毒性（一次接触）3 H335",
+        "roleParam": {
+          "roleKey": "VALUE_LINE",
+          "gridType": "full_width",
+          "hierarchyLevel": 2,
+          "indentDxa": 1380,
+          "hangingDxa": 0,
+          "boldLabel": false,
+          "boldValue": false,
+          "expectedBold": false
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Split GHS enum item (1:N)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 13,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -335,7 +516,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": null,
-        "lineIndex": 8,
+        "lineIndex": 14,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -346,134 +527,23 @@
           "roleKey": "VALUE_LINE",
           "gridType": "full_width",
           "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 840,
+          "indentDxa": 1380,
           "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
           "boldLabel": false,
           "boldValue": false,
-          "expectedBold": false,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Migrated S3 GHS classification note anchored under 2.1"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 9,
-        "gridType": "full_width",
-        "roleParamsKey": "PARENT_LABEL",
-        "hierarchyLevel": 0,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "标签要素：无",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 420,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SUB_LABEL",
-          "hierarchyLevel": 1,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Promoted to PARENT_LABEL (L0) representing 2.2 label elements (source omitted 2.2 prefix)"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 10,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "警告词：警告",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 420,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SUB_LABEL",
-          "hierarchyLevel": 1,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
+          "expectedBold": false
         },
         "agentReview": {
           "status": "CONFIRMED",
           "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
+          "note": "Threshold >= 5% endpoint"
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 11,
+        "rowIndex": 1,
+        "lineIndex": 15,
         "gridType": "full_width",
         "roleParamsKey": "SEQUENCED_LABEL",
         "hierarchyLevel": 0,
@@ -518,8 +588,8 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 12,
+        "rowIndex": 1,
+        "lineIndex": 16,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -564,8 +634,146 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 13,
+        "rowIndex": 1,
+        "lineIndex": 17,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "物理化学危险：对水体、土壤可造成一定的污染。",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 900,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "SUB_LABEL",
+          "hierarchyLevel": 2,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Moved under 2.3 危险性说明"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 18,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "健康危害：无",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 900,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "SUB_LABEL",
+          "hierarchyLevel": 2,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Moved under 2.3 危险性说明"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 19,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "环境危害：无危险物质释放，防止进入下水道，以防聚合物沉积阻塞下水道。",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 900,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "SUB_LABEL",
+          "hierarchyLevel": 2,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Moved under 2.3 危险性说明"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 20,
         "gridType": "full_width",
         "roleParamsKey": "SEQUENCED_LABEL",
         "hierarchyLevel": 0,
@@ -610,8 +818,8 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 14,
+        "rowIndex": 1,
+        "lineIndex": 21,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -656,8 +864,8 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 15,
+        "rowIndex": 1,
+        "lineIndex": 22,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -702,8 +910,8 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 16,
+        "rowIndex": 1,
+        "lineIndex": 23,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -748,8 +956,8 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 17,
+        "rowIndex": 1,
+        "lineIndex": 24,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -794,8 +1002,8 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 18,
+        "rowIndex": 1,
+        "lineIndex": 25,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -840,8 +1048,8 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 19,
+        "rowIndex": 1,
+        "lineIndex": 26,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -886,8 +1094,8 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 20,
+        "rowIndex": 1,
+        "lineIndex": 27,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 2,
@@ -899,7 +1107,7 @@
           "gridType": "full_width",
           "hierarchyLevel": 2,
           "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": 1380,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -924,16 +1132,16 @@
           "conflictFlags": []
         },
         "agentReview": {
-          "status": "CONFIRMED",
+          "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
+          "note": "Nested L2 under 事故响应："
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 21,
+        "rowIndex": 1,
+        "lineIndex": 28,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 2,
@@ -945,7 +1153,7 @@
           "gridType": "full_width",
           "hierarchyLevel": 2,
           "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": 1380,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -970,16 +1178,16 @@
           "conflictFlags": []
         },
         "agentReview": {
-          "status": "CONFIRMED",
+          "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
+          "note": "Nested L2 under 事故响应："
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 22,
+        "rowIndex": 1,
+        "lineIndex": 29,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 2,
@@ -991,7 +1199,7 @@
           "gridType": "full_width",
           "hierarchyLevel": 2,
           "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": 1380,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -1016,16 +1224,16 @@
           "conflictFlags": []
         },
         "agentReview": {
-          "status": "CONFIRMED",
+          "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
+          "note": "Nested L2 under 事故响应："
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 23,
+        "rowIndex": 1,
+        "lineIndex": 30,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 2,
@@ -1037,7 +1245,7 @@
           "gridType": "full_width",
           "hierarchyLevel": 2,
           "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": 1380,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -1062,16 +1270,16 @@
           "conflictFlags": []
         },
         "agentReview": {
-          "status": "CONFIRMED",
+          "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
+          "note": "Nested L2 under 事故响应："
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 24,
+        "rowIndex": 1,
+        "lineIndex": 31,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 2,
@@ -1083,7 +1291,7 @@
           "gridType": "full_width",
           "hierarchyLevel": 2,
           "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": 1380,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -1108,16 +1316,16 @@
           "conflictFlags": []
         },
         "agentReview": {
-          "status": "CONFIRMED",
+          "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
+          "note": "Nested L2 under 事故响应："
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 25,
+        "rowIndex": 1,
+        "lineIndex": 32,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -1162,8 +1370,8 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 26,
+        "rowIndex": 1,
+        "lineIndex": 33,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -1208,8 +1416,8 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 27,
+        "rowIndex": 1,
+        "lineIndex": 34,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -1254,8 +1462,8 @@
       },
       {
         "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 28,
+        "rowIndex": 1,
+        "lineIndex": 35,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -1297,163 +1505,25 @@
           "note": "Confirmed by Agent"
         },
         "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 29,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "物理化学危险：对水体、土壤可造成一定的污染。",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 420,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SUB_LABEL",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Aligned to L1 under Section 2 (not nested under Disposal)"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 30,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "健康危害：无",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 420,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SUB_LABEL",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Aligned to L1 under Section 2 (not nested under Disposal)"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": null,
-        "lineIndex": 31,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "环境危害：无危险物质释放，防止进入下水道，以防聚合物沉积阻塞下水道。",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 420,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SUB_LABEL",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Aligned to L1 under Section 2 (not nested under Disposal)"
-        },
-        "confirmedByAgent": true
       }
     ],
     "11": [
       {
         "sectionNumber": 11,
-        "rowIndex": null,
+        "rowIndex": 3,
         "lineIndex": 1,
         "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
+        "roleParamsKey": "PARENT_LABEL",
+        "hierarchyLevel": 0,
         "boldLabel": true,
         "boldValue": false,
         "textCn": "水溶性羟基聚丙烯酸酯",
         "roleParam": {
-          "roleKey": "SUB_LABEL",
+          "roleKey": "PARENT_LABEL",
           "gridType": "full_width",
-          "hierarchyLevel": 1,
+          "hierarchyLevel": 0,
           "indentTierIndex": null,
-          "indentDxa": 480,
+          "indentDxa": 0,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -1480,20 +1550,20 @@
         "agentReview": {
           "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
+          "note": "Restored PARENT_LABEL (L0, 0 dxa) for component header"
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 11,
-        "rowIndex": null,
+        "rowIndex": 3,
         "lineIndex": 2,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
         "boldLabel": true,
         "boldValue": false,
-        "textCn": "毒性：无资料；刺激性：无资料",
+        "textCn": "毒性：无资料",
         "roleParam": {
           "roleKey": "SUB_LABEL",
           "gridType": "full_width",
@@ -1526,198 +1596,14 @@
         "agentReview": {
           "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
+          "note": "Endpoint KV under component (L1, 480 dxa)"
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 11,
-        "rowIndex": null,
+        "rowIndex": 3,
         "lineIndex": 3,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "乙二醇丁醚：",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 480,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 11,
-        "rowIndex": null,
-        "lineIndex": 4,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "毒性：经皮（鼠）LD50：＞2000 mg/kg",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 480,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 11,
-        "rowIndex": null,
-        "lineIndex": 5,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "吸入（鼠）LD50：＞1997.718 mg/l/8hE",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 480,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 11,
-        "rowIndex": null,
-        "lineIndex": 6,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "经口（鼠）LD50：＞2000 mg/kg",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 480,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 11,
-        "rowIndex": null,
-        "lineIndex": 7,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -1756,7 +1642,237 @@
         "agentReview": {
           "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
+          "note": "Endpoint KV under component (L1, 480 dxa)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 11,
+        "rowIndex": 3,
+        "lineIndex": 4,
+        "gridType": "full_width",
+        "roleParamsKey": "PARENT_LABEL",
+        "hierarchyLevel": 0,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "乙二醇丁醚：",
+        "roleParam": {
+          "roleKey": "PARENT_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 0,
+          "indentTierIndex": null,
+          "indentDxa": 0,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "VALUE_LINE",
+          "hierarchyLevel": 0,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Restored PARENT_LABEL (L0, 0 dxa) for component header"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 11,
+        "rowIndex": 3,
+        "lineIndex": 5,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "毒性：经皮（鼠）LD50：＞2000 mg/kg",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 480,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "VALUE_LINE",
+          "hierarchyLevel": 0,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Endpoint KV under component (L1, 480 dxa)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 11,
+        "rowIndex": 3,
+        "lineIndex": 6,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "吸入（鼠）LD50：＞1997.718 mg/l/8hE",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 480,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "VALUE_LINE",
+          "hierarchyLevel": 0,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Endpoint KV under component (L1, 480 dxa)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 11,
+        "rowIndex": 3,
+        "lineIndex": 7,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "经口（鼠）LD50：＞2000 mg/kg",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 480,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "VALUE_LINE",
+          "hierarchyLevel": 0,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Endpoint KV under component (L1, 480 dxa)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 11,
+        "rowIndex": 3,
+        "lineIndex": 8,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "刺激性：无资料",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 480,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "VALUE_LINE",
+          "hierarchyLevel": 0,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Endpoint KV under component (L1, 480 dxa)"
         },
         "confirmedByAgent": true
       }
@@ -2228,52 +2344,6 @@
     "2": [
       {
         "sectionNumber": 2,
-        "rowIndex": 0,
-        "lineIndex": null,
-        "gridType": "header",
-        "roleParamsKey": "SECTION_HEADER",
-        "hierarchyLevel": 0,
-        "boldLabel": null,
-        "boldValue": null,
-        "textCn": "2.危险性概述",
-        "roleParam": {
-          "roleKey": "SECTION_HEADER",
-          "gridType": "header",
-          "hierarchyLevel": 0,
-          "indentTierIndex": null,
-          "indentDxa": null,
-          "hangingDxa": null,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": null,
-          "boldValue": null,
-          "expectedBold": null,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SECTION_HEADER",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "CONFIRMED",
-          "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
         "rowIndex": 1,
         "lineIndex": 1,
         "gridType": "full_width",
@@ -2415,17 +2485,17 @@
         "rowIndex": 1,
         "lineIndex": 4,
         "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
+        "roleParamsKey": "SEQUENCED_LABEL",
+        "hierarchyLevel": 0,
         "boldLabel": true,
         "boldValue": false,
-        "textCn": "请注意以下物质：",
+        "textCn": "2.2 标签要素：无",
         "roleParam": {
-          "roleKey": "SUB_LABEL",
+          "roleKey": "SEQUENCED_LABEL",
           "gridType": "full_width",
-          "hierarchyLevel": 1,
+          "hierarchyLevel": 0,
           "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": null,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -2452,7 +2522,7 @@
         "agentReview": {
           "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Migrated S3 GHS classification note anchored under 2.1"
+          "note": "Restored 2.2 sequence prefix via L1 label mapping"
         },
         "confirmedByAgent": true
       },
@@ -2460,236 +2530,6 @@
         "sectionNumber": 2,
         "rowIndex": 1,
         "lineIndex": 5,
-        "gridType": "full_width",
-        "roleParamsKey": "VALUE_LINE",
-        "hierarchyLevel": 2,
-        "boldLabel": false,
-        "boldValue": false,
-        "textCn": "N,N-二甲基乙醇胺，中和剂，已键合为盐，质量浓度小于1.0%",
-        "roleParam": {
-          "roleKey": "VALUE_LINE",
-          "gridType": "full_width",
-          "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 840,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": false,
-          "boldValue": false,
-          "expectedBold": false,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Migrated S3 GHS classification note anchored under 2.1"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": 1,
-        "lineIndex": 6,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 2,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "GHS分类：依然液体3 H226；急性毒性4 吸入性 H332；急性毒性4 经皮H312；皮肤腐蚀1B H314；特异性靶器官系统毒性（一次接触）3 H335",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 420,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SUB_LABEL",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Migrated S3 GHS classification note anchored under 2.1"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": 1,
-        "lineIndex": 7,
-        "gridType": "full_width",
-        "roleParamsKey": "VALUE_LINE",
-        "hierarchyLevel": 2,
-        "boldLabel": false,
-        "boldValue": false,
-        "textCn": "特定阈值浓度≥5%",
-        "roleParam": {
-          "roleKey": "VALUE_LINE",
-          "gridType": "full_width",
-          "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 840,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": false,
-          "boldValue": false,
-          "expectedBold": false,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Migrated S3 GHS classification note anchored under 2.1"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": 1,
-        "lineIndex": 8,
-        "gridType": "full_width",
-        "roleParamsKey": "VALUE_LINE",
-        "hierarchyLevel": 2,
-        "boldLabel": false,
-        "boldValue": false,
-        "textCn": "特异性靶器官系统毒性（一次接触）3 H335",
-        "roleParam": {
-          "roleKey": "VALUE_LINE",
-          "gridType": "full_width",
-          "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 840,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": false,
-          "boldValue": false,
-          "expectedBold": false,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Migrated S3 GHS classification note anchored under 2.1"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": 1,
-        "lineIndex": 9,
-        "gridType": "full_width",
-        "roleParamsKey": "PARENT_LABEL",
-        "hierarchyLevel": 0,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "标签要素：无",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 420,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SUB_LABEL",
-          "hierarchyLevel": 1,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Promoted to PARENT_LABEL (L0) representing 2.2 label elements (source omitted 2.2 prefix)"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": 1,
-        "lineIndex": 10,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -2735,7 +2575,307 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
+        "lineIndex": 6,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "请注意以下物质：N,N-二甲基乙醇胺，中和剂，已键合为盐，质量浓度小于1.0%",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 900,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "SUB_LABEL",
+          "hierarchyLevel": 1,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Combined label+value under 2.2"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 7,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "GHS分类：",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 900,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "SUB_LABEL",
+          "hierarchyLevel": 2,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Anchor GHS分类 under 2.2; enum split handled universally"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": null,
+        "lineIndex": 8,
+        "gridType": "full_width",
+        "roleParamsKey": "VALUE_LINE",
+        "hierarchyLevel": 2,
+        "boldLabel": false,
+        "boldValue": false,
+        "textCn": "依然液体3 H226",
+        "roleParam": {
+          "roleKey": "VALUE_LINE",
+          "gridType": "full_width",
+          "hierarchyLevel": 2,
+          "indentDxa": 1380,
+          "hangingDxa": 0,
+          "boldLabel": false,
+          "boldValue": false,
+          "expectedBold": false
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Split GHS enum item (1:N)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": null,
+        "lineIndex": 9,
+        "gridType": "full_width",
+        "roleParamsKey": "VALUE_LINE",
+        "hierarchyLevel": 2,
+        "boldLabel": false,
+        "boldValue": false,
+        "textCn": "急性毒性4 吸入性 H332",
+        "roleParam": {
+          "roleKey": "VALUE_LINE",
+          "gridType": "full_width",
+          "hierarchyLevel": 2,
+          "indentDxa": 1380,
+          "hangingDxa": 0,
+          "boldLabel": false,
+          "boldValue": false,
+          "expectedBold": false
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Split GHS enum item (1:N)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": null,
+        "lineIndex": 10,
+        "gridType": "full_width",
+        "roleParamsKey": "VALUE_LINE",
+        "hierarchyLevel": 2,
+        "boldLabel": false,
+        "boldValue": false,
+        "textCn": "急性毒性4 经皮H312",
+        "roleParam": {
+          "roleKey": "VALUE_LINE",
+          "gridType": "full_width",
+          "hierarchyLevel": 2,
+          "indentDxa": 1380,
+          "hangingDxa": 0,
+          "boldLabel": false,
+          "boldValue": false,
+          "expectedBold": false
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Split GHS enum item (1:N)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": null,
         "lineIndex": 11,
+        "gridType": "full_width",
+        "roleParamsKey": "VALUE_LINE",
+        "hierarchyLevel": 2,
+        "boldLabel": false,
+        "boldValue": false,
+        "textCn": "皮肤腐蚀1B H314",
+        "roleParam": {
+          "roleKey": "VALUE_LINE",
+          "gridType": "full_width",
+          "hierarchyLevel": 2,
+          "indentDxa": 1380,
+          "hangingDxa": 0,
+          "boldLabel": false,
+          "boldValue": false,
+          "expectedBold": false
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Split GHS enum item (1:N)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": null,
+        "lineIndex": 12,
+        "gridType": "full_width",
+        "roleParamsKey": "VALUE_LINE",
+        "hierarchyLevel": 2,
+        "boldLabel": false,
+        "boldValue": false,
+        "textCn": "特异性靶器官系统毒性（一次接触）3 H335",
+        "roleParam": {
+          "roleKey": "VALUE_LINE",
+          "gridType": "full_width",
+          "hierarchyLevel": 2,
+          "indentDxa": 1380,
+          "hangingDxa": 0,
+          "boldLabel": false,
+          "boldValue": false,
+          "expectedBold": false
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Split GHS enum item (1:N)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 13,
+        "gridType": "full_width",
+        "roleParamsKey": "VALUE_LINE",
+        "hierarchyLevel": 2,
+        "boldLabel": false,
+        "boldValue": false,
+        "textCn": "特定阈值浓度≥5%",
+        "roleParam": {
+          "roleKey": "VALUE_LINE",
+          "gridType": "full_width",
+          "hierarchyLevel": 2,
+          "indentTierIndex": null,
+          "indentDxa": 840,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": false,
+          "boldValue": false,
+          "expectedBold": false,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "VALUE_LINE",
+          "hierarchyLevel": 2,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Migrated S3 GHS classification note anchored under 2.1"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": null,
+        "lineIndex": 14,
+        "gridType": "full_width",
+        "roleParamsKey": "VALUE_LINE",
+        "hierarchyLevel": 2,
+        "boldLabel": false,
+        "boldValue": false,
+        "textCn": "特异性靶器官系统毒性（一次接触）3 H335",
+        "roleParam": {
+          "roleKey": "VALUE_LINE",
+          "gridType": "full_width",
+          "hierarchyLevel": 2,
+          "indentDxa": 1380,
+          "hangingDxa": 0,
+          "boldLabel": false,
+          "boldValue": false,
+          "expectedBold": false
+        },
+        "agentReview": {
+          "status": "CONFIRMED",
+          "confirmedByAgent": true,
+          "note": "Threshold >= 5% endpoint"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 15,
         "gridType": "full_width",
         "roleParamsKey": "SEQUENCED_LABEL",
         "hierarchyLevel": 0,
@@ -2781,7 +2921,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 12,
+        "lineIndex": 16,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -2827,7 +2967,145 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 13,
+        "lineIndex": 17,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "物理化学危险：对水体、土壤可造成一定的污染。",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 900,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "SUB_LABEL",
+          "hierarchyLevel": 2,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Moved under 2.3 危险性说明"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 18,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "健康危害：无",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 900,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "SUB_LABEL",
+          "hierarchyLevel": 2,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Moved under 2.3 危险性说明"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 19,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "环境危害：无危险物质释放，防止进入下水道，以防聚合物沉积阻塞下水道。",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 900,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "SUB_LABEL",
+          "hierarchyLevel": 2,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Moved under 2.3 危险性说明"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 2,
+        "rowIndex": 1,
+        "lineIndex": 20,
         "gridType": "full_width",
         "roleParamsKey": "SEQUENCED_LABEL",
         "hierarchyLevel": 0,
@@ -2873,7 +3151,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 14,
+        "lineIndex": 21,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -2919,7 +3197,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 15,
+        "lineIndex": 22,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -2965,7 +3243,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 16,
+        "lineIndex": 23,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -3011,7 +3289,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 17,
+        "lineIndex": 24,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -3057,7 +3335,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 18,
+        "lineIndex": 25,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -3103,7 +3381,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 19,
+        "lineIndex": 26,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -3149,7 +3427,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 20,
+        "lineIndex": 27,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 2,
@@ -3161,7 +3439,7 @@
           "gridType": "full_width",
           "hierarchyLevel": 2,
           "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": 1380,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -3186,16 +3464,16 @@
           "conflictFlags": []
         },
         "agentReview": {
-          "status": "CONFIRMED",
+          "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
+          "note": "Nested L2 under 事故响应："
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 21,
+        "lineIndex": 28,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 2,
@@ -3207,7 +3485,7 @@
           "gridType": "full_width",
           "hierarchyLevel": 2,
           "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": 1380,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -3232,16 +3510,16 @@
           "conflictFlags": []
         },
         "agentReview": {
-          "status": "CONFIRMED",
+          "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
+          "note": "Nested L2 under 事故响应："
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 22,
+        "lineIndex": 29,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 2,
@@ -3253,7 +3531,7 @@
           "gridType": "full_width",
           "hierarchyLevel": 2,
           "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": 1380,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -3278,16 +3556,16 @@
           "conflictFlags": []
         },
         "agentReview": {
-          "status": "CONFIRMED",
+          "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
+          "note": "Nested L2 under 事故响应："
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 23,
+        "lineIndex": 30,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 2,
@@ -3299,7 +3577,7 @@
           "gridType": "full_width",
           "hierarchyLevel": 2,
           "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": 1380,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -3324,16 +3602,16 @@
           "conflictFlags": []
         },
         "agentReview": {
-          "status": "CONFIRMED",
+          "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
+          "note": "Nested L2 under 事故响应："
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 24,
+        "lineIndex": 31,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 2,
@@ -3345,7 +3623,7 @@
           "gridType": "full_width",
           "hierarchyLevel": 2,
           "indentTierIndex": null,
-          "indentDxa": 420,
+          "indentDxa": 1380,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -3370,16 +3648,16 @@
           "conflictFlags": []
         },
         "agentReview": {
-          "status": "CONFIRMED",
+          "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
+          "note": "Nested L2 under 事故响应："
         },
         "confirmedByAgent": true
       },
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 25,
+        "lineIndex": 32,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -3425,7 +3703,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 26,
+        "lineIndex": 33,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -3471,7 +3749,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 27,
+        "lineIndex": 34,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -3517,7 +3795,7 @@
       {
         "sectionNumber": 2,
         "rowIndex": 1,
-        "lineIndex": 28,
+        "lineIndex": 35,
         "gridType": "full_width",
         "roleParamsKey": "VALUE_LINE",
         "hierarchyLevel": 2,
@@ -3557,144 +3835,6 @@
           "status": "CONFIRMED",
           "confirmedByAgent": true,
           "note": "Confirmed by Agent"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": 1,
-        "lineIndex": 29,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "物理化学危险：对水体、土壤可造成一定的污染。",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 420,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SUB_LABEL",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Aligned to L1 under Section 2 (not nested under Disposal)"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": 1,
-        "lineIndex": 30,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "健康危害：无",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 420,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SUB_LABEL",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Aligned to L1 under Section 2 (not nested under Disposal)"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 2,
-        "rowIndex": 1,
-        "lineIndex": 31,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "环境危害：无危险物质释放，防止进入下水道，以防聚合物沉积阻塞下水道。",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 2,
-          "indentTierIndex": null,
-          "indentDxa": 420,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SUB_LABEL",
-          "hierarchyLevel": 2,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Aligned to L1 under Section 2 (not nested under Disposal)"
         },
         "confirmedByAgent": true
       }
@@ -6570,158 +6710,20 @@
     "11": [
       {
         "sectionNumber": 11,
-        "rowIndex": 0,
-        "lineIndex": null,
-        "gridType": "header",
-        "roleParamsKey": "SECTION_HEADER",
-        "hierarchyLevel": 0,
-        "boldLabel": null,
-        "boldValue": null,
-        "textCn": "11.毒性资料",
-        "roleParam": {
-          "roleKey": "SECTION_HEADER",
-          "gridType": "header",
-          "hierarchyLevel": 0,
-          "indentTierIndex": null,
-          "indentDxa": null,
-          "hangingDxa": null,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": null,
-          "boldValue": null,
-          "expectedBold": null,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "SECTION_HEADER",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "CONFIRMED",
-          "confirmedByAgent": true,
-          "note": "Confirmed by Agent"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 11,
-        "rowIndex": 1,
-        "lineIndex": null,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "该产品无可用的毒理学研究。",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 480,
-          "hangingDxa": null,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "EXPLANATION",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 11,
-        "rowIndex": 2,
-        "lineIndex": null,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "下面是这些成分的毒理学数据。",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 480,
-          "hangingDxa": null,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "EXPLANATION",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 11,
         "rowIndex": 3,
         "lineIndex": 1,
         "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
+        "roleParamsKey": "PARENT_LABEL",
+        "hierarchyLevel": 0,
         "boldLabel": true,
         "boldValue": false,
         "textCn": "水溶性羟基聚丙烯酸酯",
         "roleParam": {
-          "roleKey": "SUB_LABEL",
+          "roleKey": "PARENT_LABEL",
           "gridType": "full_width",
-          "hierarchyLevel": 1,
+          "hierarchyLevel": 0,
           "indentTierIndex": null,
-          "indentDxa": 480,
+          "indentDxa": 0,
           "hangingDxa": 0,
           "spaceBeforeDxa": null,
           "seqSeparator": null,
@@ -6748,7 +6750,7 @@
         "agentReview": {
           "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
+          "note": "Restored PARENT_LABEL (L0, 0 dxa) for component header"
         },
         "confirmedByAgent": true
       },
@@ -6761,7 +6763,7 @@
         "hierarchyLevel": 1,
         "boldLabel": true,
         "boldValue": false,
-        "textCn": "毒性：无资料；刺激性：无资料",
+        "textCn": "毒性：无资料",
         "roleParam": {
           "roleKey": "SUB_LABEL",
           "gridType": "full_width",
@@ -6794,7 +6796,7 @@
         "agentReview": {
           "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
+          "note": "Endpoint KV under component (L1, 480 dxa)"
         },
         "confirmedByAgent": true
       },
@@ -6802,190 +6804,6 @@
         "sectionNumber": 11,
         "rowIndex": 3,
         "lineIndex": 3,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "乙二醇丁醚：",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 480,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 11,
-        "rowIndex": 3,
-        "lineIndex": 4,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "毒性：经皮（鼠）LD50：＞2000 mg/kg",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 480,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 11,
-        "rowIndex": 3,
-        "lineIndex": 5,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "吸入（鼠）LD50：＞1997.718 mg/l/8hE",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 480,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 11,
-        "rowIndex": 3,
-        "lineIndex": 6,
-        "gridType": "full_width",
-        "roleParamsKey": "SUB_LABEL",
-        "hierarchyLevel": 1,
-        "boldLabel": true,
-        "boldValue": false,
-        "textCn": "经口（鼠）LD50：＞2000 mg/kg",
-        "roleParam": {
-          "roleKey": "SUB_LABEL",
-          "gridType": "full_width",
-          "hierarchyLevel": 1,
-          "indentTierIndex": null,
-          "indentDxa": 480,
-          "hangingDxa": 0,
-          "spaceBeforeDxa": null,
-          "seqSeparator": null,
-          "seqFontFamily": null,
-          "seqAsciiFontFamily": null,
-          "seqFontSize": null,
-          "seqBold": true,
-          "tabStops": null,
-          "boldLabel": true,
-          "boldValue": false,
-          "expectedBold": true,
-          "align": null,
-          "fontFamily": null,
-          "fontSize": null
-        },
-        "mechanicalProposal": {
-          "roleParamsKey": "VALUE_LINE",
-          "hierarchyLevel": 0,
-          "confidence": 0.92,
-          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
-          "l1Applied": false,
-          "conflictFlags": []
-        },
-        "agentReview": {
-          "status": "MODIFIED",
-          "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
-        },
-        "confirmedByAgent": true
-      },
-      {
-        "sectionNumber": 11,
-        "rowIndex": 3,
-        "lineIndex": 7,
         "gridType": "full_width",
         "roleParamsKey": "SUB_LABEL",
         "hierarchyLevel": 1,
@@ -7024,7 +6842,237 @@
         "agentReview": {
           "status": "MODIFIED",
           "confirmedByAgent": true,
-          "note": "Reclassified from VALUE_LINE to SUB_LABEL (L1, 480 dxa) for S11 component/endpoint lines"
+          "note": "Endpoint KV under component (L1, 480 dxa)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 11,
+        "rowIndex": 3,
+        "lineIndex": 4,
+        "gridType": "full_width",
+        "roleParamsKey": "PARENT_LABEL",
+        "hierarchyLevel": 0,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "乙二醇丁醚：",
+        "roleParam": {
+          "roleKey": "PARENT_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 0,
+          "indentTierIndex": null,
+          "indentDxa": 0,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "VALUE_LINE",
+          "hierarchyLevel": 0,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Restored PARENT_LABEL (L0, 0 dxa) for component header"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 11,
+        "rowIndex": 3,
+        "lineIndex": 5,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "毒性：经皮（鼠）LD50：＞2000 mg/kg",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 480,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "VALUE_LINE",
+          "hierarchyLevel": 0,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Endpoint KV under component (L1, 480 dxa)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 11,
+        "rowIndex": 3,
+        "lineIndex": 6,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "吸入（鼠）LD50：＞1997.718 mg/l/8hE",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 480,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "VALUE_LINE",
+          "hierarchyLevel": 0,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Endpoint KV under component (L1, 480 dxa)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 11,
+        "rowIndex": 3,
+        "lineIndex": 7,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "经口（鼠）LD50：＞2000 mg/kg",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 480,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "VALUE_LINE",
+          "hierarchyLevel": 0,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Endpoint KV under component (L1, 480 dxa)"
+        },
+        "confirmedByAgent": true
+      },
+      {
+        "sectionNumber": 11,
+        "rowIndex": 3,
+        "lineIndex": 8,
+        "gridType": "full_width",
+        "roleParamsKey": "SUB_LABEL",
+        "hierarchyLevel": 1,
+        "boldLabel": true,
+        "boldValue": false,
+        "textCn": "刺激性：无资料",
+        "roleParam": {
+          "roleKey": "SUB_LABEL",
+          "gridType": "full_width",
+          "hierarchyLevel": 1,
+          "indentTierIndex": null,
+          "indentDxa": 480,
+          "hangingDxa": 0,
+          "spaceBeforeDxa": null,
+          "seqSeparator": null,
+          "seqFontFamily": null,
+          "seqAsciiFontFamily": null,
+          "seqFontSize": null,
+          "seqBold": true,
+          "tabStops": null,
+          "boldLabel": true,
+          "boldValue": false,
+          "expectedBold": true,
+          "align": null,
+          "fontFamily": null,
+          "fontSize": null
+        },
+        "mechanicalProposal": {
+          "roleParamsKey": "VALUE_LINE",
+          "hierarchyLevel": 0,
+          "confidence": 0.92,
+          "ruleSource": "L2_STRUCTURAL_GEOMETRY",
+          "l1Applied": false,
+          "conflictFlags": []
+        },
+        "agentReview": {
+          "status": "MODIFIED",
+          "confirmedByAgent": true,
+          "note": "Endpoint KV under component (L1, 480 dxa)"
         },
         "confirmedByAgent": true
       }
@@ -8098,5 +8146,5 @@
       }
     ]
   },
-  "verifiedAt": "2026-12-01T09:13:50.418Z"
+  "verifiedAt": "2026-12-01T12:04:35.777Z"
 }

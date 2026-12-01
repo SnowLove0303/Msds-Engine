@@ -144,7 +144,8 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
     // 分列表格 (kv): 二级标签与一级标签正文首字垂直齐平 (tierA)
     // 通栏大纲 (full_width): 有序号父级时相对 tierA 右缩 indentStepDxa；无序号父级（父级在 0）时右缩 indentStepDxa
     if (isOutlineContext) {
-      indentDxa = hasSeqParent && Number.isFinite(tierA) && tierA > 0 ? (tierA + safeStepDxa) : safeStepDxa;
+      const lvl = Number.isFinite(hierarchyLevel) && hierarchyLevel >= 1 ? hierarchyLevel : 1;
+      indentDxa = hasSeqParent && Number.isFinite(tierA) && tierA > 0 ? (tierA + lvl * safeStepDxa) : (lvl * safeStepDxa);
     } else {
       indentDxa = tierA;
     }

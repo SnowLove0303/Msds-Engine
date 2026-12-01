@@ -1044,6 +1044,28 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
           message: `[S${sNum} r${rIdx}] 表体行高 (${rowH || 'none'} dxa, hRule=${hRule || 'none'}) 偏离标准单行最小行高 (${expectedRowHeightDxa} dxa, hRule=atLeast)`
         });
       }
+      if (cells.length === 1) {
+        const splitThreshold = Number(effectiveTopology?.typographyProfile?.outlineAlignmentPolicy?.splitSemicolonEnumThreshold ?? 2);
+        if (splitThreshold >= 2) {
+          for (const pMeta of (cells[0]?.styleProto?.paragraphs || [])) {
+            const pt = String(pMeta?.text || '').trim();
+            if (!pt || /^\d+(?:\.\d+)+/.test(pt)) continue;
+            const kvM = pt.match(/^([^：:]{1,45}?)([：:])\s*(.+)$/);
+            if (kvM && !/[。！？!?]/.test(kvM[1]) && !/^(?:https?|ftp)$/i.test(kvM[1].trim())) {
+              const parts = kvM[3].split(/[；;]/).map((x) => x.trim()).filter(Boolean);
+              if (parts.length >= splitThreshold) {
+                checks.push({ param: `layout[S${sNum}.r${rIdx}].semicolonSplit`, ok: false });
+                findings.push({
+                  ruleId: 'LAYOUT_UNSPLIT_SEMICOLON_ENUM',
+                  severity: 'WARNING',
+                  sectionNumber: sNum,
+                  message: `[S${sNum} r${rIdx}] 通栏段落存在 ${parts.length} 个分号枚举项未按阈值 (${splitThreshold}) 拆行: "${pt.slice(0, 40)}..."`
+                });
+              }
+            }
+          }
+        }
+      }
       if (cells.length === 2) {
         const valTxt = String(cells[1]?.text || '').trim();
         if (valTxt && !valTxt.includes('\n') && valTxt.length < 60 && rowH > 450 && hRule !== 'atLeast') {
@@ -1057,6 +1079,19 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
         }
       }
     }
+  }
+
+  const unresolvedReds = Array.isArray(ctx2Structured?.contentPolicyReviews)
+    ? ctx2Structured.contentPolicyReviews.filter((r) => r && r.severity === 'RED_WARNING' && r.resolvedByAgent !== true)
+    : [];
+  for (const r of unresolvedReds) {
+    checks.push({ param: `context2[S${r.sectionNumber}].${r.issue || 'RED_WARNING'}`, ok: false });
+    findings.push({
+      ruleId: 'CONTEXT2_UNRESOLVED_RED_WARNING',
+      severity: 'WARNING',
+      sectionNumber: r.sectionNumber,
+      message: `[S${r.sectionNumber}] Context 2 存在未消解标红告警 (${r.issue}): ${String(r.reason || r.text || '').slice(0, 80)}`
+    });
   }
 
   return {
