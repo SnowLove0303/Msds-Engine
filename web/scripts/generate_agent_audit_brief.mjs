@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import JSZip from 'jszip';
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>');

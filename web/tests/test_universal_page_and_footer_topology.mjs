@@ -11,7 +11,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
 
 import JSZip from 'jszip';
 import { recognizeTemplateTopology } from '../src/template-topology-recognizer.js';
-import { loadDocx, updateHeaderFooterData } from '../src/docx-engine.js';
+import { loadDocx, updateHeaderFooterData } from '../src/legacy/docx-engine.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

@@ -307,7 +307,18 @@ async function main() {
       }
     ]
   };
-  const structBad = auditStructureAndLayoutHealth(badStructLayoutOut, effectiveTopo);
+  const structBad = auditStructureAndLayoutHealth(
+    badStructLayoutOut,
+    effectiveTopo,
+    {
+      unifiedNodes: {
+        15: [
+          { textCn: 'Other provisions:', roleParamsKey: 'SUB_LABEL' },
+          { textCn: 'Disposal:', roleParamsKey: 'SUB_LABEL' }
+        ]
+      }
+    }
+  );
   assert.equal(structBad.ok, false);
   assert.ok(structBad.findings.some((f) => f.ruleId === 'STRUCT_ORPHAN_SUBLABEL_UNSTYLED' && f.message.includes('Other provisions:')));
   assert.ok(structBad.findings.some((f) => f.ruleId === 'STRUCT_ORPHAN_SUBLABEL_UNSTYLED' && f.message.includes('Disposal:')));

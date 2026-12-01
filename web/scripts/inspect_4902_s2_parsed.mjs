@@ -1,5 +1,5 @@
-import { loadDocx } from '../src/docx-engine.js';
-import { parseSection2FromSource } from '../src/pipeline-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
+import { parseSection2FromSource } from '../src/legacy/pipeline-engine.js';
 import { JSDOM } from 'jsdom';
 import fs from 'fs';
 

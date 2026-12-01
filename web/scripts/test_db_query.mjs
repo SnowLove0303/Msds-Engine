@@ -1,4 +1,4 @@
-import { getBenchmarkSpecsByCategory } from '../src/msds-db.js';
+import { getBenchmarkSpecsByCategory } from '../src/legacy/msds-db.js';
 
 const res = getBenchmarkSpecsByCategory('02-1');
 console.log('Category:', res?.categoryName);

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
 import JSZip from 'jszip';
 import { DOMParser } from '@xmldom/xmldom';
-import { validateCasChecksum } from '../src/cas-validator.js';
+import { validateCasChecksum } from '../src/legacy/cas-validator.js';
 
 /**
  * 双极双层全景机械深度审计套件 (Bipolar Bilayer Deep Audit Suite)

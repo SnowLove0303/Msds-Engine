@@ -7,7 +7,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   globalThis.XMLSerializer = dom.window.XMLSerializer;
 }
 
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 async function dumpDocx(filePath, label) {
   const buf = fs.readFileSync(filePath);

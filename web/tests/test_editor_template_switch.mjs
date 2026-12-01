@@ -10,7 +10,7 @@ import {
   loadDocx,
   TEMPLATE_BASELINES,
   renumberRecord,
-} from '../src/docx-engine.js';
+} from '../src/legacy/docx-engine.js';
 
 // 验证 resolveBaseline 规则与映射保真度
 function resolveBaseline(idOrName) {

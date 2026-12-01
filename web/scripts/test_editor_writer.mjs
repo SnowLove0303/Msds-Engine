@@ -5,7 +5,7 @@ import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 globalThis.DOMParser = DOMParser;
 globalThis.XMLSerializer = XMLSerializer;
 
-import { writeDeliverableViaEditor } from '../src/editor-writer.js';
+import { writeDeliverableViaEditor } from '../src/legacy/editor-writer.js';
 
 console.log('🧪 开始运行 editor-writer 单元测试...');
 

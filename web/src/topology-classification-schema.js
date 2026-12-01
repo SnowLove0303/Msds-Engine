@@ -132,10 +132,13 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
       ? Number(directProto.indentDxa)
       : (tierIndex !== null && Number.isFinite(Number(tiers[tierIndex])) ? Number(tiers[tierIndex]) : null));
   if (roleKey === 'SEQUENCED_LABEL' && Number.isFinite(tierA) && tierA > 0) {
-    if (!Number.isFinite(indentDxa) || indentDxa <= 0) {
+    if (!Number.isFinite(indentDxa) || indentDxa <= 0 || Number(hierarchyLevel || 0) <= 1) {
       indentDxa = tierA;
     }
   } else if (roleKey === 'PARENT_LABEL' && isOutlineContext) {
+    indentDxa = 0;
+  } else if (roleKey === 'SUB_LABEL' && overrides.isPureFullWidthUnsequenced) {
+    // 纯单列无序号容器：无序号/分栏基准可对齐，子标签顶格 0 dxa（保留加粗）
     indentDxa = 0;
   } else if (roleKey === 'SUB_LABEL' && (Number.isFinite(tierA) && tierA > 0 || isOutlineContext)) {
     // 分列表格 (kv): 二级标签与一级标签正文首字垂直齐平 (tierA)
@@ -200,7 +203,7 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
     boldLabel,
     boldValue,
     expectedBold,
-    align: overrides.align ?? mapping.align ?? fontRefProto?.align ?? null,
+    align: overrides.align ?? ((roleKey === 'TABLE_HEADER' || roleKey === 'DATA_ROW') ? 'center' : (mapping.align ?? fontRefProto?.align ?? null)),
     fontFamily: fontRefProto?.font ?? typo.fontFamily ?? null,
     fontSize: resolvedFontSize
   };

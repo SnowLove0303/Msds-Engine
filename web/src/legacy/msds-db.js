@@ -8,7 +8,7 @@ const __filename = typeof nodeUrl.fileURLToPath === 'function' ? nodeUrl.fileURL
 const __dirname = typeof path.dirname === 'function' && __filename ? path.dirname(__filename) : '';
 const DatabaseSync = nodeSqlite.DatabaseSync;
 
-const DATA_DIR = path.resolve(__dirname, '../data');
+const DATA_DIR = path.resolve(__dirname, '../../data');
 const DOCS_DIR = path.resolve(DATA_DIR, 'docs');
 const DB_PATH = path.resolve(DATA_DIR, 'msds_repo.db');
 

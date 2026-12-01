@@ -8,7 +8,7 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { updateHeaderFooterData, W_NS } from '../src/docx-engine.js';
+import { updateHeaderFooterData, W_NS } from '../src/legacy/docx-engine.js';
 
 console.log('Testing Task 3 (REQ-03) Footer Page Number Font Size Correction...');
 

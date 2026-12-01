@@ -3,7 +3,7 @@ import path from 'path';
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 global.DOMParser = DOMParser;
 global.XMLSerializer = XMLSerializer;
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 async function inspectDocS8(filePath, label) {
   if (!fs.existsSync(filePath)) {

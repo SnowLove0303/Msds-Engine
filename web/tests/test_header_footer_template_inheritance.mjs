@@ -9,7 +9,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   globalThis.XMLSerializer = dom.window.XMLSerializer;
 }
 
-import { loadDocx, updateHeaderFooterData, W_NS } from '../src/docx-engine.js';
+import { loadDocx, updateHeaderFooterData, W_NS } from '../src/legacy/docx-engine.js';
 import { applyGlobalTypographyProjection } from '../src/universal-editor-primitives.js';
 
 async function testHeaderFooterInheritance() {

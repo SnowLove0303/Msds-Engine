@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises';
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 import { JSDOM } from 'jsdom';
 
 const dom = new JSDOM();

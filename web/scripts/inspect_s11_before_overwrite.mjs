@@ -6,8 +6,8 @@ const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-const { loadDocx } = await import('../src/docx-engine.js');
-const { runSmartMatching, applyMatchResultToEditor } = await import('../src/smart-matching.js');
+const { loadDocx } = await import('../src/legacy/docx-engine.js');
+const { runSmartMatching, applyMatchResultToEditor } = await import('../src/legacy/smart-matching.js');
 
 async function test() {
   const p = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/源文件材料/1-1 单组份水性聚氨酯树脂 PU/PU-608/PU-608 msds_CN 冠志.docx';

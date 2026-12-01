@@ -17,7 +17,7 @@ import {
   renumberRecord,
   writeCellLabel,
   writeCellValue,
-} from '../src/docx-engine.js';
+} from '../src/legacy/docx-engine.js';
 import { buildMappingPlan, canonicalSlotId, extractSourceFacts, normalizeSlotLabel } from '../src/msds-handoff.js';
 import { renderEditorTable, renderParagraph, sourceRunStyle } from '../src/render-utils.js';
 import {
@@ -34,7 +34,7 @@ import {
   isSubstantiveNegativeFinding,
   detectSlotConflicts,
   resolveSlotBySemantics,
-} from '../src/smart-matching.js';
+} from '../src/legacy/smart-matching.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.resolve(here, '..');

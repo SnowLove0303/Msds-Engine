@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { inspectTemplateSchema, createWorkSession } from '../src/template-editor.js';
-import { resolveDefaultTemplate } from '../src/editor-writer.js';
+import { inspectTemplateSchema, createWorkSession, resolveDefaultTemplate } from '../src/template-editor.js';
 
 test('inspectTemplateSchema and createWorkSession resolve physical EN template path identically', async () => {
   const enPath = resolveDefaultTemplate('en');

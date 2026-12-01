@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { recognizeSourceDocx } from '../src/msds-source-semantic-adapter.js';
 import { governContext } from '../src/context-governor.js';
-import { writeDeliverableViaEditor } from '../src/editor-writer.js';
+import { writeDeliverableViaEditor } from '../src/legacy/editor-writer.js';
 import { convertBatchDocxToPdf } from '../src/pdf-converter.js';
 
 const __filename = fileURLToPath(import.meta.url);

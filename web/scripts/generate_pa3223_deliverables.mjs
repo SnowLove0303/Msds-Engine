@@ -9,7 +9,7 @@ const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-const { executeEightDeliverablesPipeline } = await import('../src/pipeline-engine.js');
+const { executeEightDeliverablesPipeline } = await import('../src/legacy/pipeline-engine.js');
 
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);

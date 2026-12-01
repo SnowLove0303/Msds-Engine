@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 import {
   SECTION_SLOT_REGISTRY,
   stripNumberingPrefix,
@@ -17,7 +17,7 @@ import {
   isLabelLengthAcceptable,
   resolveSlotBySemantics,
   sanitizeTypographyAndSymbols,
-} from '../src/smart-matching.js';
+} from '../src/legacy/smart-matching.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;

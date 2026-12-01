@@ -165,11 +165,11 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     operations.push({ op: 'applyPreset', presetKey: options.presetKey, modelCode: context2.modelCode || null });
   }
 
-  const PRESET_LOCKED_ANCHORS = new Set([
-    '供应商信息', '供应商名称', '供应商地址', '联系电话', '传真', '应急电话', '应急咨询电话',
-    'supplierinformation', 'suppliername', 'supplieraddress', 'tel', 'fax', 'emergencytelephone', 'emergencyphone', 'companyname',
-    ...(Array.isArray(options.presetProtectedAnchors) ? options.presetProtectedAnchors : [])
-  ]);
+  const PRESET_LOCKED_ANCHORS = new Set(
+    (Array.isArray(options.presetProtectedAnchors) ? options.presetProtectedAnchors : [])
+      .map((a) => String(a || '').replace(/[\s\t:：.．、()（）]/g, '').toLowerCase())
+      .filter(Boolean)
+  );
 
   const pushOp = (opObj) => {
     operations.push(opObj);

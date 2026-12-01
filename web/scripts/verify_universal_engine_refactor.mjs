@@ -4,7 +4,7 @@ globalThis.XMLSerializer = XMLSerializer;
 
 import { recognizeSourceDocx } from '../src/msds-source-semantic-adapter.js';
 import { governContext } from '../src/context-governor.js';
-import { matchContext1ToTemplateTopology } from '../src/smart-matching.js';
+import { matchContext1ToTemplateTopology } from '../src/legacy/smart-matching.js';
 import assert from 'assert';
 
 async function runVerification() {

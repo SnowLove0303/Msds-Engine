@@ -18,8 +18,8 @@ globalThis.XMLSerializer = dom.window.XMLSerializer;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const { loadDocx } = await import('../src/docx-engine.js');
-const { runSmartMatching, applyMatchResultToEditor } = await import('../src/smart-matching.js');
+const { loadDocx } = await import('../src/legacy/docx-engine.js');
+const { runSmartMatching, applyMatchResultToEditor } = await import('../src/legacy/smart-matching.js');
 
 async function runBenchmark() {
   console.log('[Benchmark] 开始执行 OS-1030 标杆样例智能匹配验证...');

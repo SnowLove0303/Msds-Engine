@@ -3,7 +3,7 @@ import { JSDOM } from 'jsdom';
 const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
-const { loadDocx } = await import('../src/docx-engine.js');
+const { loadDocx } = await import('../src/legacy/docx-engine.js');
 
 async function main() {
   const buf = await fs.readFile('F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/TDS MSDS 重写版/01-1 单组份水性聚氨酯树脂 PU/PU-2346A/PU-2346A msds_CN 冠志.docx');

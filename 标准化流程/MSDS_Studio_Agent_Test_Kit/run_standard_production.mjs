@@ -323,6 +323,7 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
       process.exit(1);
     }
     customFacts.classification = clsObj.sections || clsObj;
+    customFacts.classificationSubmission = clsObj.sections ? clsObj : { sections: clsObj };
   }
 
   console.log(`============================================================`);

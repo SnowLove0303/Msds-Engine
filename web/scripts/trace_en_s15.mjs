@@ -6,8 +6,8 @@ import {
   buildBaseEnglishEngine,
   generateDocxBufferFromEngine,
   TEMPLATES_DIR
-} from '../src/pipeline-engine.js';
-import { runSmartMatching } from '../src/smart-matching.js';
+} from '../src/legacy/pipeline-engine.js';
+import { runSmartMatching } from '../src/legacy/smart-matching.js';
 import { extractSourceFacts } from '../src/source-extractor.js';
 import { DOMParser } from '@xmldom/xmldom';
 import JSZip from 'jszip';

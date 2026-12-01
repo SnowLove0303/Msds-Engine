@@ -11,8 +11,8 @@ import {
   buildBaseChineseEngine,
   buildBaseEnglishEngine,
   derivePresetEngines
-} from '../src/pipeline-engine.js';
-import { enforceTableStandardBorders, renumberRecord } from '../src/docx-engine.js';
+} from '../src/legacy/pipeline-engine.js';
+import { enforceTableStandardBorders, renumberRecord } from '../src/legacy/docx-engine.js';
 
 const modelCode = 'OS-9547 PGDA80';
 const sourceDocxPath = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/源文件材料/6-2 水性封闭型异氰酸酯固化剂 BL/OS-9547PGDA80/OS-9547 PGDA80 msds_CN 冠志.docx';

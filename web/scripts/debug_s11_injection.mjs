@@ -5,8 +5,8 @@ const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-const { loadDocx } = await import('../src/docx-engine.js');
-const { runSmartMatching } = await import('../src/smart-matching.js');
+const { loadDocx } = await import('../src/legacy/docx-engine.js');
+const { runSmartMatching } = await import('../src/legacy/smart-matching.js');
 
 async function debugS11Injection() {
   const userSourcePath = "F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/PU-202A/PU-202A msds_CN 冠志.docx";

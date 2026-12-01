@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { createWorkSession } from '../src/template-editor.js';
-import { updateHeaderFooterData } from '../src/docx-engine.js';
+import { updateHeaderFooterData } from '../src/legacy/docx-engine.js';
 import { JSDOM } from 'jsdom';
 
 console.log('=== Running test_header_footer_fix.mjs ===');

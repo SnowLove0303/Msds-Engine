@@ -4,7 +4,7 @@ import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 globalThis.DOMParser = DOMParser;
 globalThis.XMLSerializer = XMLSerializer;
 
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 const docxPath = path.resolve('output/test_workflow_decoupling/OS-8970_test_CN_Guanzhi.docx');
 const buf = fs.readFileSync(docxPath);

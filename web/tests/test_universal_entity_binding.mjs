@@ -1,9 +1,9 @@
-import { createWorkSession, applyCompanyPreset } from '../src/template-editor.js';
+import { createWorkSession, applyCompanyPreset, resolveDefaultTemplate } from '../src/template-editor.js';
 import { bindEntityPresetToDocument } from '../src/universal-editor-primitives.js';
 
 async function runTests() {
   console.log('=== Test 1: Testing Universal Entity Preset Binding (Chinese) ===');
-  const sessionCn = await createWorkSession({ templateKey: 'CN_Guanzhi', modelCode: 'WH-TEST' });
+  const sessionCn = await createWorkSession({ templateKey: resolveDefaultTemplate('zh'), modelCode: 'WH-TEST' });
 
   const customWanhua = {
     id: 'preset_wanhua',
@@ -45,7 +45,7 @@ async function runTests() {
   }
 
   console.log('\n=== Test 2: Testing Universal Entity Preset Binding (English) ===');
-  const sessionEn = await createWorkSession({ templateKey: 'EN_Guanzhi', modelCode: 'WH-TEST' });
+  const sessionEn = await createWorkSession({ templateKey: resolveDefaultTemplate('en'), modelCode: 'WH-TEST' });
   const resEn = applyCompanyPreset(sessionEn, customWanhua);
   console.log('Applied custom Wanhua preset (EN):', resEn);
   if (!resEn.success || resEn.companyName !== 'Wanhua Chemical Group Co., Ltd.') {

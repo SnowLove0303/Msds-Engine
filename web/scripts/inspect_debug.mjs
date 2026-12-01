@@ -5,8 +5,8 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-const { loadDocx } = await import('../src/docx-engine.js');
-const { SECTION_SLOT_REGISTRY, resolveSlotBySemantics, safeColonSplit, sanitizeTypographyAndSymbols } = await import('../src/smart-matching.js');
+const { loadDocx } = await import('../src/legacy/docx-engine.js');
+const { SECTION_SLOT_REGISTRY, resolveSlotBySemantics, safeColonSplit, sanitizeTypographyAndSymbols } = await import('../src/legacy/smart-matching.js');
 
 async function main() {
   const buf = fs.readFileSync('F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/源文件材料/2-1 单组份水性丙烯酸乳液 PA/PA-3653/PA-3653 MSDS（冠志）.docx');

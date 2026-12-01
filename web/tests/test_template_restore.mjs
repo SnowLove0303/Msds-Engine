@@ -9,7 +9,7 @@ import {
   addRowAfter,
   restoreSectionToTemplate,
   renumberRecord,
-} from '../src/docx-engine.js';
+} from '../src/legacy/docx-engine.js';
 
 console.log('=== MSDS-Engine 模板恢复 (整份恢复 & 选定 Section 恢复) 自动化回归测试 ===\n');
 

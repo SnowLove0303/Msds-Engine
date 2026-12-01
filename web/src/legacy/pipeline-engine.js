@@ -1,5 +1,5 @@
 import { getBenchmarkSpecsByCategory } from './msds-db.js';
-import { translateChemicalTerm, CHEMICAL_TRANSLATION_DICT, translateSection3Notes } from './context-governor.js';
+import { translateChemicalTerm, CHEMICAL_TRANSLATION_DICT, translateSection3Notes } from '../context-governor.js';
 import fsSync from 'node:fs';
 
 /**
@@ -96,9 +96,9 @@ import {
   DEFAULT_TYPOGRAPHY_TOKENS as MSDS_DESIGN_TOKENS,
   applyGlobalTypographyProjection,
   bindEntityPresetToDocument
-} from './universal-editor-primitives.js';
+} from '../universal-editor-primitives.js';
 import { getPresetById, listPresets, getDefaultPreset } from './msds-db.js';
-import { convertBatchDocxToPdf } from './pdf-converter.js';
+import { convertBatchDocxToPdf } from '../pdf-converter.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { discoverAvailableTemplates, resolveDefaultTemplate } from '../src/editor-writer.js';
+import { discoverAvailableTemplates, resolveDefaultTemplate } from '../src/legacy/editor-writer.js';
 
 console.log('=== Running test_template_discovery.mjs ===');
 

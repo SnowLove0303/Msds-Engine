@@ -205,6 +205,12 @@ for (const l2File of PURIFIED_L2_CORE) {
       message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码纸张/列宽/Tab 倍率魔数兜底！`,
       remediation: '改为从 templateProfile / measureWidthFromSession() / computeSafeSeqTabStopDxa() 动态获取。'
     },
+    {
+      id: 'LINT-L2-NO-HEURISTIC-SUBLABEL',
+      pattern: /\[：:\]\$\/\.test\([^)]+\)\s*&&[^;\n]*\.length\s*<=/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁用“冒号结尾 + 长度阈值”启发式猜测子题头！`,
+      remediation: '改为消费 Context2 审批角色 + 母版固有物理样式 + L1 user_config.db 用户策略。'
+    },
     ...(l2File === 'context-universal-governor.js' ? [{
       id: 'LINT-L2-NO-HARDCODED-LOCALE',
       pattern: /['"](?:Arial|宋体|Times New Roman)['"]/,
@@ -244,7 +250,23 @@ scanLines(path.join(SRC_DIR, 'template-editor.js'), [
     id: 'LINT-L2-NO-HARDCODED-LOCALE',
     pattern: /氟化橡胶|丁基橡胶|丁腈橡胶|其它的规定|符合下列法规|处理方法/,
     message: 'template-editor.js 严禁回流已清理的具体业务词正则！',
-    remediation: '改为基于结构特征（冒号结尾/网格列数）判定。'
+    remediation: '改为基于结构特征或 L1 用户策略判定。'
+  },
+  {
+    id: 'LINT-L2-NO-HEURISTIC-SUBLABEL',
+    pattern: /\[：:\]\$\/\.test\([^)]+\)\s*&&[^;\n]*\.length\s*<=/,
+    message: 'template-editor.js 严禁用“冒号结尾 + 长度阈值”启发式猜测子题头！',
+    remediation: '改为消费 Context2 审批角色 + 母版固有物理样式 + L1 user_config.db 用户策略。'
+  }
+]);
+
+// 针对 context-governor.js 施加已下沉 L1 词表防回流守卫
+scanLines(path.join(SRC_DIR, 'context-governor.js'), [
+  {
+    id: 'LINT-L2-NO-HARDCODED-LOCALE',
+    pattern: /其它的规定|符合下列法规要求|不含有职业接触限值/,
+    message: 'context-governor.js 严禁回流已下沉至 L1 user_config.db 的引导语/标签词表！',
+    remediation: '改为读取 resolveUserGovernanceContext().policy.sourceAdapterRules。'
   }
 ]);
 

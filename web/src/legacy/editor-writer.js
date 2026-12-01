@@ -14,7 +14,7 @@ import {
   applyCompanyPreset,
   applyTopologyTypographyLock,
   TEMPLATE_LIBRARY
-} from './template-editor.js';
+} from '../template-editor.js';
 import {
   enforceTableStandardBorders,
   enableCrossPageBreaksForAllSections,
@@ -24,9 +24,9 @@ import {
   deleteRow,
   W_NS
 } from './docx-engine.js';
-import { applyGlobalTypographyProjection, renderUniversalFullWidthRow } from './universal-editor-primitives.js';
+import { applyGlobalTypographyProjection, renderUniversalFullWidthRow } from '../universal-editor-primitives.js';
 import { enforceStructuralTypographyInvariants } from './pipeline-engine.js';
-import { translateChemicalTerm, translateSection3Notes } from './context-governor.js';
+import { translateChemicalTerm, translateSection3Notes } from '../context-governor.js';
 
 /**
  * 模板资产自省探测 (Discover Available Templates - REQ-TPL-DISCOVERY-01)

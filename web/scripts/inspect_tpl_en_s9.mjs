@@ -5,7 +5,7 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 const dir = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/web/public/templates';
 const files = fs.readdirSync(dir);

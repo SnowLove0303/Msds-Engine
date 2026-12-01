@@ -10,7 +10,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   globalThis.XMLSerializer = dom.window.XMLSerializer;
 }
 
-import { loadDocx, W_NS } from '../src/docx-engine.js';
+import { loadDocx, W_NS } from '../src/legacy/docx-engine.js';
 import { applyGlobalTypographyProjection, DEFAULT_TYPOGRAPHY_TOKENS as MSDS_DESIGN_TOKENS } from '../src/universal-editor-primitives.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

@@ -1,6 +1,6 @@
 import { recognizeSourceDocx } from '../src/msds-source-semantic-adapter.js';
-import { runSmartMatching } from '../src/smart-matching.js';
-import { loadDocx } from '../src/docx-engine.js';
+import { runSmartMatching } from '../src/legacy/smart-matching.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 import fs from 'fs';
 
 async function test() {

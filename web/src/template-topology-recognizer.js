@@ -28,6 +28,8 @@ const R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationship
 const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
 
+export const TOPOLOGY_SCHEMA_VERSION = '2.1.0';
+
 export function buildStructuralSlotKey(sectionNumber, rowIndex, cellIndex) {
   return `sec${sectionNumber}_r${rowIndex}_c${cellIndex}`;
 }
@@ -182,7 +184,8 @@ export async function extractDocumentStyleDefaults(zip, parser = new DOMParser()
     settings: { evenAndOddHeaders: false, defaultTabStopDxa: null, characterSpacingControl: null },
     numbering: {},
     stylesMap: {},
-    tableStylesMap: {}
+    tableStylesMap: {},
+    warnings: []
   };
 
   // 1.1 word/theme/theme1.xml
@@ -203,7 +206,9 @@ export async function extractDocumentStyleDefaults(zip, parser = new DOMParser()
           if (srgb || sysClr) defaults.theme.colors[child.localName] = srgb || sysClr;
         }
       }
-    } catch {}
+    } catch (err) {
+      defaults.warnings.push({ part: 'word/theme/theme1.xml', code: 'OPTIONAL_PART_PARSE_FAILED', message: err?.message || String(err) });
+    }
   }
 
   // 1.2 word/settings.xml
@@ -217,7 +222,9 @@ export async function extractDocumentStyleDefaults(zip, parser = new DOMParser()
       if (defTab) defaults.settings.defaultTabStopDxa = Number(getAttr(defTab, 'val')) || null;
       const charSp = stDoc.getElementsByTagNameNS(W_NS, 'characterSpacingControl')?.[0];
       if (charSp) defaults.settings.characterSpacingControl = getAttr(charSp, 'val');
-    } catch {}
+    } catch (err) {
+      defaults.warnings.push({ part: 'word/settings.xml', code: 'OPTIONAL_PART_PARSE_FAILED', message: err?.message || String(err) });
+    }
   }
 
   // 1.3 word/numbering.xml
@@ -249,7 +256,9 @@ export async function extractDocumentStyleDefaults(zip, parser = new DOMParser()
           defaults.numbering[numId] = abstractMap[abRef];
         }
       }
-    } catch {}
+    } catch (err) {
+      defaults.warnings.push({ part: 'word/numbering.xml', code: 'OPTIONAL_PART_PARSE_FAILED', message: err?.message || String(err) });
+    }
   }
 
   // 1.4 word/styles.xml (docDefaults + basedOn 继承 + tblStylePr)
@@ -338,7 +347,9 @@ export async function extractDocumentStyleDefaults(zip, parser = new DOMParser()
       for (const id of Object.keys(rawStyles)) {
         defaults.stylesMap[id] = resolveChain(id);
       }
-    } catch {}
+    } catch (err) {
+      defaults.warnings.push({ part: 'word/styles.xml', code: 'OPTIONAL_PART_PARSE_FAILED', message: err?.message || String(err) });
+    }
   }
 
   return defaults;
@@ -523,9 +534,12 @@ export function inferCellSemanticRole(cellNode, rowIndex, cellIndex, totalRows, 
   if (totalCols === 2 || isInterleavedKv) {
     if (cellIndex % 2 === 0) {
       const text = (cellNode.textContent || '').trim();
+      if (/^\d+(?:\.\d+)+/.test(text)) {
+        return 'SEQUENCED_LABEL';
+      }
       const hasIndent = Number(styleProto?.indentLeft || 0) > 0 || Number(styleProto?.indentHanging || 0) > 0;
       const hasSep = styleProto?.separator === 'tab' || /[：:]$/.test(text);
-      if (hasIndent || hasSep || /^\d+\.\d+/.test(text)) {
+      if (hasIndent || hasSep) {
         return 'CHILD_LABEL';
       }
       return styleProto?.bold ? 'PARENT_LABEL' : 'CHILD_LABEL';
@@ -1140,7 +1154,7 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
         }
 
         const role = inferCellSemanticRole(tc, rIdx, cIdx, trNodes.length, tcNodes.length, sNum, styleProto, group.hasExternalTitle, isInterleavedKv);
-        if ((role === 'CHILD_LABEL' || role === 'PARENT_LABEL' || role === 'EXPLANATION') && styleProto?.indentLeft >= 100 && styleProto?.indentLeft <= 2000) {
+        if ((role === 'CHILD_LABEL' || role === 'PARENT_LABEL' || role === 'SEQUENCED_LABEL' || role === 'EXPLANATION') && styleProto?.indentLeft >= 100 && styleProto?.indentLeft <= 2000) {
           indentCounts.set(styleProto.indentLeft, (indentCounts.get(styleProto.indentLeft) || 0) + 1);
         }
         for (const pMeta of styleProto?.paragraphs || []) {
@@ -1313,12 +1327,79 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
   };
   const typographyProfile = extractTypographyProfileFromPrototypes(stylePrototypes, filteredIndents, docDefaults, seqStats);
 
+  // 选举全篇标准单行最小行高 (众数选举，过滤掉明显小于字体高度的畸形碎片值)
+  const valSzNum = Number(typographyProfile?.valueFontSize || docDefaults?.sz || 18);
+  const minSaneRowH = Math.round((valSzNum / 2) * 20 * 0.75);
+  const rowHeightCounts = new Map();
+  for (const sec of sectionsTopology) {
+    for (const r of sec.rows || []) {
+      if (Number(r.rowIndex || 0) === 0) continue;
+      const rh = Number(r.cells?.[0]?.styleProto?.rowHeightDxa || 0);
+      if (rh >= minSaneRowH && rh <= 600) {
+        rowHeightCounts.set(rh, (rowHeightCounts.get(rh) || 0) + 1);
+      }
+    }
+  }
+  const electedRowHeightDxa = rowHeightCounts.size > 0
+    ? Array.from(rowHeightCounts.entries()).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0]
+    : null;
+
+  // 选举全篇标准表格内边距 (众数选举 tblCellMar)
+  const cellMarginCounts = new Map();
+  for (const sec of sectionsTopology) {
+    const cm = sec.cellMargins;
+    if (cm && (cm.top !== undefined || cm.bottom !== undefined || cm.left !== undefined || cm.right !== undefined)) {
+      const key = `${cm.top ?? 0}:${cm.bottom ?? 0}:${cm.left ?? 0}:${cm.right ?? 0}`;
+      cellMarginCounts.set(key, { count: (cellMarginCounts.get(key)?.count || 0) + 1, cm });
+    }
+  }
+  const electedCellMargins = cellMarginCounts.size > 0
+    ? Array.from(cellMarginCounts.values()).sort((a, b) => b.count - a.count)[0].cm
+    : null;
+
+  // 选举全篇标准化表宽与 2 列网格宽度 (众数选举)
+  const tblWidthCounts = new Map();
+  const twoColGridCounts = new Map();
+  const insideBorderCounts = new Map();
+  for (const sec of sectionsTopology) {
+    const tw = Number(sec.tableWidth || 0);
+    if (tw > 0) tblWidthCounts.set(tw, (tblWidthCounts.get(tw) || 0) + 1);
+    if (Array.isArray(sec.columnWidths) && sec.columnWidths.length === 2) {
+      const k = `${sec.columnWidths[0]}:${sec.columnWidths[1]}`;
+      twoColGridCounts.set(k, { count: (twoColGridCounts.get(k)?.count || 0) + 1, widths: sec.columnWidths });
+    }
+    const ih = sec.borders?.insideH?.val;
+    const iv = sec.borders?.insideV?.val;
+    if (ih || iv) {
+      const bk = `${ih || 'none'}:${iv || 'none'}`;
+      insideBorderCounts.set(bk, { count: (insideBorderCounts.get(bk)?.count || 0) + 1, insideH: ih || 'none', insideV: iv || 'none' });
+    }
+  }
+  const electedTableWidthDxa = tblWidthCounts.size > 0
+    ? Array.from(tblWidthCounts.entries()).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0]
+    : null;
+  const electedTwoColGridDxa = twoColGridCounts.size > 0
+    ? Array.from(twoColGridCounts.values()).sort((a, b) => b.count - a.count)[0].widths
+    : null;
+  const electedInsideBorders = insideBorderCounts.size > 0
+    ? Array.from(insideBorderCounts.values()).sort((a, b) => b.count - a.count)[0]
+    : null;
+
   const result = {
+    schemaVersion: TOPOLOGY_SCHEMA_VERSION,
     templateKey,
     recognizedAt: new Date().toISOString(),
     isTopologyDynamic: true,
     docDefaults,
     pageFormat,
+    geometryProfile: {
+      standardTableWidthDxa: electedTableWidthDxa,
+      standardTwoColGridDxa: electedTwoColGridDxa,
+      standardRowHeightDxa: electedRowHeightDxa,
+      rowHeightRule: electedRowHeightDxa ? 'atLeast' : null,
+      standardCellMargins: electedCellMargins,
+      standardInsideBorders: electedInsideBorders ? { insideH: electedInsideBorders.insideH, insideV: electedInsideBorders.insideV } : null
+    },
     typographyProfile,
     stylePrototypes,
     headerFooterTopology,
@@ -1344,12 +1425,13 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
 export function buildTemplateProfile(blueprint) {
   if (!blueprint) return null;
   const profile = {
-    schemaVersion: '2.0.0',
+    schemaVersion: TOPOLOGY_SCHEMA_VERSION,
     templateKey: blueprint.templateKey,
     recognizedAt: blueprint.recognizedAt,
     sectionsCount: blueprint.sectionsCount,
     docDefaults: blueprint.docDefaults || null,
     pageFormat: blueprint.pageFormat,
+    geometryProfile: blueprint.geometryProfile || null,
     typographyProfile: blueprint.typographyProfile || null,
     stylePrototypes: blueprint.stylePrototypes || {},
     headerFooterTopology: blueprint.headerFooterTopology || blueprint.footerTopology || null,

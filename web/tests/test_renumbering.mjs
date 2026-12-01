@@ -9,7 +9,7 @@ import {
   deleteRow,
   renumberRecord,
   auditEngine,
-} from '../src/docx-engine.js';
+} from '../src/legacy/docx-engine.js';
 
 console.log('=== MSDS-Engine 增删行自动重新排序回归测试 ===\n');
 

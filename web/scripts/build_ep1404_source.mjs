@@ -6,7 +6,7 @@ const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-const { loadDocx, writeCellValue, deleteRow } = await import('../src/docx-engine.js');
+const { loadDocx, writeCellValue, deleteRow } = await import('../src/legacy/docx-engine.js');
 
 const templateSource = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/源文件材料/4-1 水性环氧树脂 EP/EP-1736/EP-1736 msds_CN 冠志.docx';
 const targetDir = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/源文件材料/4-1 水性环氧树脂 EP/EP-1404';

@@ -19,7 +19,7 @@ const {
   applySemanticOverrides,
   updateHeaderFooterData,
   SYSTEM_BUILTIN_PRESETS,
-} = await import('../src/docx-engine.js');
+} = await import('../src/legacy/docx-engine.js');
 
 console.log('[Scenario Test] 开始模拟用户全流程：冠志底稿(111) + 国彩覆写(222) -> 双文件同步导出');
 

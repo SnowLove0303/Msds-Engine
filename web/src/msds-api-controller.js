@@ -3,8 +3,13 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
-import { loadDocx } from './docx-engine.js';
-import { runSmartMatching, applyMatchResultToEditor } from './smart-matching.js';
+import {
+  loadDocx,
+  writeCellValue,
+  updateHeaderFooterData,
+  suppressOversizedRowHeights
+} from './ooxml-io.js';
+import { runSmartMatching, applyMatchResultToEditor } from './legacy/smart-matching.js';
 import JSZip from 'jszip';
 import {
   createBatch,
@@ -29,7 +34,7 @@ import {
   saveNamingPattern,
   setDefaultNamingPattern,
   deleteNamingPattern,
-} from './msds-db.js';
+} from './legacy/msds-db.js';
 import {
   saveUserTemplate,
   listUserTemplates,
@@ -66,11 +71,8 @@ import {
   renumberRecord,
   applySemanticOverrides,
   findCellBySemanticKey,
-  writeCellValue,
-  updateHeaderFooterData,
   harmonizeTableLabels,
-  suppressOversizedRowHeights,
-} from './docx-engine.js';
+} from './legacy/docx-engine.js';
 
 function tableRecords(engine) {
   return (engine?.records || []).filter((r) => r.kind === 'table');
@@ -88,7 +90,7 @@ import {
   derivePresetEngines,
   batchExportDeliverables,
   executeEightDeliverablesPipeline
-} from './pipeline-engine.js';
+} from './legacy/pipeline-engine.js';
 
 if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>');

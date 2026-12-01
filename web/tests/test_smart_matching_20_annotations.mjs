@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
-import { loadDocx } from '../src/docx-engine.js';
-import { runSmartMatching, applyMatchResultToEditor } from '../src/smart-matching.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
+import { runSmartMatching, applyMatchResultToEditor } from '../src/legacy/smart-matching.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;

@@ -5,8 +5,8 @@ const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-const { buildBaseChineseEngine } = await import('../src/pipeline-engine.js');
-const { W_NS } = await import('../src/docx-engine.js');
+const { buildBaseChineseEngine } = await import('../src/legacy/pipeline-engine.js');
+const { W_NS } = await import('../src/legacy/docx-engine.js');
 
 const sourcePath = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/PU-202A/PU-202A msds_CN 冠志.docx';
 const sourceBuffer = await fs.readFile(sourcePath);

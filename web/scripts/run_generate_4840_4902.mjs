@@ -1,4 +1,4 @@
-import { executeEightDeliverablesPipeline } from '../src/pipeline-engine.js';
+import { executeEightDeliverablesPipeline } from '../src/legacy/pipeline-engine.js';
 import { JSDOM } from 'jsdom';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');

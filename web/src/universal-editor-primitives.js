@@ -1,4 +1,4 @@
-import { W_NS, DocxEngineError, writeCellValue, updateHeaderFooterData } from './ooxml-io.js';
+import { W_NS, DocxEngineError, writeCellValue, updateHeaderFooterData, refreshCellText, parseParagraph } from './ooxml-io.js';
 import { buildEffectiveTopology, resolveUnifiedRoleParam, computeSafeSeqTabStopDxa } from './topology-classification-schema.js';
 
 /**
@@ -271,6 +271,8 @@ export function writeRichTextToCell(cell, runs = [], options = {}) {
   }
 
   tcNode.appendChild(p);
+  cell.paragraphs = [parseParagraph(p)];
+  refreshCellText(cell);
   return { success: true };
 }
 
@@ -429,10 +431,12 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
               szCs.setAttribute('w:val', secHeaderToken.szCs);
               if (!szCs.parentNode) rPr.appendChild(szCs);
               let rFonts = rPr.getElementsByTagNameNS(W_NS, 'rFonts')[0] || doc.createElementNS(W_NS, 'w:rFonts');
-              rFonts.setAttribute('w:ascii', isEnglish ? 'Arial' : 'Times New Roman');
-              rFonts.setAttribute('w:hAnsi', isEnglish ? 'Arial' : 'Times New Roman');
-              rFonts.setAttribute('w:eastAsia', isEnglish ? 'Arial' : '宋体');
-              rFonts.setAttribute('w:cs', isEnglish ? 'Arial' : 'Times New Roman');
+              const hdrAscii = typographyProfile?.asciiFontFamily || typographyProfile?.fontFamily || secHeaderToken.asciiFont;
+              const hdrEa = typographyProfile?.fontFamily || secHeaderToken.font;
+              rFonts.setAttribute('w:ascii', hdrAscii);
+              rFonts.setAttribute('w:hAnsi', hdrAscii);
+              rFonts.setAttribute('w:eastAsia', hdrEa);
+              rFonts.setAttribute('w:cs', hdrAscii);
               if (!rFonts.parentNode) rPr.appendChild(rFonts);
             }
           }
@@ -470,10 +474,12 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
               szCs.setAttribute('w:val', tblHeaderToken.szCs);
               if (!szCs.parentNode) rPr.appendChild(szCs);
               let rFonts = rPr.getElementsByTagNameNS(W_NS, 'rFonts')[0] || doc.createElementNS(W_NS, 'w:rFonts');
-              rFonts.setAttribute('w:ascii', isEnglish ? 'Arial' : 'Times New Roman');
-              rFonts.setAttribute('w:hAnsi', isEnglish ? 'Arial' : 'Times New Roman');
-              rFonts.setAttribute('w:eastAsia', isEnglish ? 'Arial' : '宋体');
-              rFonts.setAttribute('w:cs', isEnglish ? 'Arial' : 'Times New Roman');
+              const hdrAscii = typographyProfile?.asciiFontFamily || typographyProfile?.fontFamily || secHeaderToken.asciiFont;
+              const hdrEa = typographyProfile?.fontFamily || secHeaderToken.font;
+              rFonts.setAttribute('w:ascii', hdrAscii);
+              rFonts.setAttribute('w:hAnsi', hdrAscii);
+              rFonts.setAttribute('w:eastAsia', hdrEa);
+              rFonts.setAttribute('w:cs', hdrAscii);
               if (!rFonts.parentNode) rPr.appendChild(rFonts);
             }
           }
@@ -620,7 +626,7 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
                 const rf1 = doc.createElementNS(W_NS, 'w:rFonts');
                 rf1.setAttribute('w:ascii', targetSeqFont);
                 rf1.setAttribute('w:hAnsi', targetSeqFont);
-                rf1.setAttribute('w:eastAsia', isEnglish ? 'Arial' : '宋体');
+                rf1.setAttribute('w:eastAsia', targetFont || targetSeqFont);
                 rf1.setAttribute('w:cs', targetSeqFont);
                 rPr1.appendChild(rf1);
                 rPr1.appendChild(doc.createElementNS(W_NS, 'w:b'));
@@ -969,21 +975,29 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
     : (entityData.emergencyTel_zh || preset.emergencyTel_zh || entityData.emergencyPhone || preset.emergencyPhone || tel);
 
   const appliedSlots = [];
+  const lockedAnchors = new Set();
 
-  const setVal = (cell, text, slot) => {
+  const setVal = (cell, text, slot, labelText = '') => {
     if (!cell) return;
     cell.text = text;
     if (cell.node) {
       if (!cell.editable) cell.editable = true;
       try {
         writeCellValue(cell, text);
-      } catch (e) {}
+      } catch (e) {
+      console.warn('[universal-editor-primitives] updateHeaderFooterData failed:', e?.message || e);
+    }
+    }
+    if (labelText) {
+      const norm = String(labelText).replace(/[\s\t:：.．、()（）]/g, '').toLowerCase();
+      if (norm) lockedAnchors.add(norm);
     }
     appliedSlots.push({ slot, value: text });
   };
 
-  // 1. 注入首节实体元数据表 (动态定位首个含 >=2 列的表格，零 sectionNumber===1 硬编码)
-  const s1 = options.entityRecord || (engine.records || []).find(r => r.kind === 'table' && r.rows?.some(row => row.cells?.length >= 2));
+  // 1. 注入首节实体元数据表 (动态定位正文首个含 >=2 列的表格，排除页眉页脚，零 sectionNumber===1 硬编码)
+  const bodyTables = (engine.records || []).filter(r => r.kind === 'table' && (!r.part || /document\.xml/i.test(r.part)));
+  const s1 = options.entityRecord || bodyTables.find(r => r.rows?.some(row => row.cells?.length >= 2));
   if (s1 && Array.isArray(s1.rows)) {
     for (const row of s1.rows) {
       const labelCell = row.cells?.[0];
@@ -992,22 +1006,21 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
 
       const lbl = (labelCell?.text || labelCell?.labelText || '').trim();
       if (/供应商名称|Company\s*name|Manufacturer|Name\s*of\s*supplier|制造商/i.test(lbl)) {
-        setVal(valCell, companyName, 'COMPANY_NAME');
+        setVal(valCell, companyName, 'COMPANY_NAME', lbl);
       } else if (/供应商地址|地址|Address/i.test(lbl)) {
-        setVal(valCell, address, 'COMPANY_ADDRESS');
+        setVal(valCell, address, 'COMPANY_ADDRESS', lbl);
       } else if (/应急电话|应急咨询电话|Emergency\s*telephone|Emergency\s*phone/i.test(lbl)) {
-        setVal(valCell, emergencyPhone, 'EMERGENCY_TEL');
+        setVal(valCell, emergencyPhone, 'EMERGENCY_TEL', lbl);
       } else if (/电话|Telephone|Phone|\bTel\b/i.test(lbl)) {
-        setVal(valCell, tel, 'COMPANY_TEL');
+        setVal(valCell, tel, 'COMPANY_TEL', lbl);
       } else if (/传真|Fax/i.test(lbl)) {
-        setVal(valCell, fax, 'COMPANY_FAX');
+        setVal(valCell, fax, 'COMPANY_FAX', lbl);
       }
     }
   }
 
-  // 2. 注入末节免责声明落款 (动态取末个表格，零 sectionNumber===16 与企业正则硬编码)
-  const tableRecs = (engine.records || []).filter(r => r.kind === 'table');
-  const s16 = options.disclaimerRecord || tableRecs[tableRecs.length - 1];
+  // 2. 注入末节免责声明落款 (动态取正文末个表格，零 sectionNumber===16 与企业正则硬编码)
+  const s16 = options.disclaimerRecord || bodyTables[bodyTables.length - 1];
   if (s16 && Array.isArray(s16.rows) && companyName) {
     const customPattern = preset?.replaceCompanyPattern ? new RegExp(preset.replaceCompanyPattern, 'g') : null;
     for (const row of s16.rows) {
@@ -1066,7 +1079,8 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
     companyName,
     shortName,
     appliedSlotsCount: appliedSlots.length,
-    appliedSlots
+    appliedSlots,
+    lockedAnchors: Array.from(lockedAnchors)
   };
 }
 

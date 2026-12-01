@@ -8,7 +8,7 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { updateHeaderFooterData, W_NS } from '../src/docx-engine.js';
+import { updateHeaderFooterData, W_NS } from '../src/legacy/docx-engine.js';
 import { recognizeFooterTopology } from '../src/template-topology-recognizer.js';
 
 console.log('Testing Task 2 (REQ-02) Footer Y-Axis Alignment & Topology Recognition...');

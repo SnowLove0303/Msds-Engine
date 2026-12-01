@@ -9,7 +9,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   globalThis.XMLSerializer = dom.window.XMLSerializer;
 }
 
-import { executeAdaptiveDeliverablesPipeline, executeEightDeliverablesPipeline } from '../src/pipeline-engine.js';
+import { executeAdaptiveDeliverablesPipeline, executeEightDeliverablesPipeline } from '../src/legacy/pipeline-engine.js';
 import { runBipolarBilayerAudit } from '../scripts/audit_bipolar_bilayer.mjs';
 
 const SAMPLE_DIR = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/PU-202A';

@@ -3,8 +3,8 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { buildEnglishFacts, standardizeEnglishTypographyAndLabels } from '../src/pipeline-engine.js';
-import { loadDocx } from '../src/docx-engine.js';
+import { buildEnglishFacts, standardizeEnglishTypographyAndLabels } from '../src/legacy/pipeline-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 import fs from 'fs';
 
 const modelCode = 'OS-9547 PGDA80';

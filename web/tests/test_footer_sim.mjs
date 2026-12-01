@@ -8,7 +8,7 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { W_NS } from '../src/docx-engine.js';
+import { W_NS } from '../src/legacy/docx-engine.js';
 
 function setRunProps(doc, rNode, { fontSize = null, bold = null, color = null, fontFamily = null }) {
   if (!rNode) return;

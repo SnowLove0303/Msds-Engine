@@ -12,7 +12,7 @@ import {
   runUniversalDeliverableAudit,
   produceStandardDeliverables
 } from '../src/production-orchestrator.js';
-import { saveNamingPattern, deleteNamingPattern } from '../src/msds-db.js';
+import { saveNamingPattern, deleteNamingPattern } from '../src/legacy/msds-db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');

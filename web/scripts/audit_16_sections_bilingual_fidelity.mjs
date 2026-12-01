@@ -9,7 +9,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   globalThis.XMLSerializer = dom.window.XMLSerializer;
 }
 
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 /**
  * 16-Section 中英文逐句逐槽位 1:1 双向物理对账终极审计套件 (Universal 16-Section Bilingual Fidelity Auditor)

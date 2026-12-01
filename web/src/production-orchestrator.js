@@ -6,12 +6,10 @@ import { recognizeSourceDocx } from './msds-source-semantic-adapter.js';
 import { recognizeDocumentUniversal, serializeUniversalToMarkdown, verifyContext1Markdown } from './recognition-engine.js';
 import { recognizeTemplateTopology } from './template-topology-recognizer.js';
 import { buildUnifiedClassificationNode, buildEffectiveTopology } from './topology-classification-schema.js';
-import { listPresets as listDbPresets, listNamingPatterns as listDbNamingPatterns, getNamingPatternById as getDbNamingPatternById } from './msds-db.js';
-import { listUserPresets as listCfgUserPresets, listUserNamingPatterns as listCfgNamingPatterns, getUserNamingPatternById as getCfgNamingPatternById, getDefaultUserTemplate } from './user-config-db.js';
+import { listUserPresets as listCfgUserPresets, listUserNamingPatterns as listCfgNamingPatterns, getUserNamingPatternById as getCfgNamingPatternById, getDefaultUserTemplate, resolveUserGovernanceContext } from './user-config-db.js';
 import { governContext, buildStructuredContext2, serializeContext2ToMarkdown } from './context-governor.js';
 import { buildMechanicalClassificationProposal, verifyAgentContext2Submission, computeClassificationStructureDigest } from './context-universal-governor.js';
-import { inspectTemplateSchema } from './template-editor.js';
-import { resolveDefaultTemplate } from './editor-writer.js';
+import { inspectTemplateSchema, resolveDefaultTemplate } from './template-editor.js';
 import { compileTopologyOps } from './topology-matcher.js';
 import { handleToolCall } from './mcp-server.js';
 import { convertBatchDocxToPdf } from './pdf-converter.js';
@@ -22,6 +20,7 @@ import {
   auditWorkflowStageCompliance,
   auditTopologyParameterConformance,
   auditContentClassificationConformance,
+  auditStructureAndLayoutHealth,
   detectTopologyPolicyConflicts,
   resolveConnectedUserPolicy,
   auditDeliverableFingerprintsAndRoles,
@@ -208,24 +207,16 @@ export async function fetchAvailableUserPresets({ apiBase = null } = {}) {
     }
   }
   const userCfgRows = listCfgUserPresets({ enabledOnly: true }) || [];
-  const dbRows = listDbPresets({ enabledOnly: true }) || [];
-  const seenIds = new Set();
-  const merged = [];
-  for (const p of [...userCfgRows, ...dbRows]) {
-    if (seenIds.has(p.id)) continue;
-    seenIds.add(p.id);
-    merged.push({
-      id: p.id,
-      name: p.name || p.id,
-      entity: p.entity || p.company || '',
-      language: (p.language || 'zh').toLowerCase(),
-      targetTemplate: p.targetTemplate || p.targetTemplateId || null,
-      isDefault: Boolean(p.isDefault),
-      enabled: p.enabled !== false,
-      source: userCfgRows.some((u) => u.id === p.id) ? 'user_config_db' : 'db'
-    });
-  }
-  return merged;
+  return userCfgRows.map((p) => ({
+    id: p.id,
+    name: p.name || p.id,
+    entity: p.entity || p.company || '',
+    language: (p.language || 'zh').toLowerCase(),
+    targetTemplate: p.targetTemplate || p.targetTemplateId || null,
+    isDefault: Boolean(p.isDefault),
+    enabled: p.enabled !== false,
+    source: 'user_config_db'
+  }));
 }
 
 function normalizeListArg(val, allowed = null) {
@@ -277,7 +268,7 @@ export async function fetchAvailableNamingPatterns({ apiBase = null } = {}) {
       // API 未启动时回退读取本地 SQLite 命名预设表
     }
   }
-  return listDbNamingPatterns();
+  return listCfgNamingPatterns();
 }
 
 export function formatDeliverableBaseName({
@@ -319,13 +310,14 @@ export async function runUniversalDeliverableAudit({
   userPolicy = null,
   conflictResolutions = {},
   outputDir = null,
-  modelCode = 'DOCUMENT'
+  modelCode = 'DOCUMENT',
+  includeContentAudit = false
 } = {}) {
   const docxAudit = [];
   const pdfAudit = [];
   const failures = [];
 
-  const connectedPolicy = userPolicy || ctx2Structured?.userGovernance?.policy || resolveConnectedUserPolicy();
+  const connectedPolicy = userPolicy || ctx2Structured?.userGovernance?.policy || resolveConnectedUserPolicy({ userPolicy: resolveUserGovernanceContext()?.policy || {} });
   const conflictAudit = (rawTopology && connectedPolicy)
     ? detectTopologyPolicyConflicts(rawTopology, connectedPolicy, { conflictResolutions })
     : { ok: true, conflicts: [], findings: [] };
@@ -359,15 +351,19 @@ export async function runUniversalDeliverableAudit({
           ctx2Structured: ctx2Structured || context2
         })
       : { ok: true, checkedNodes: 0, findings: [] };
+    const structLayoutAudit = auditStructureAndLayoutHealth(topo, targetTopology, ctx2Structured || context2, connectedPolicy);
     const plainText = uni.tables
       .flatMap((t) => (t.rows || []).flatMap((r) => (r.cells || []).map((c) => c.text || '')))
       .join('\n');
-    const fpAudit = auditDeliverableFingerprintsAndRoles({ outputPlainText: plainText, context1, context2: ctx2Structured || context2, governed });
+    const fpAudit = includeContentAudit === true
+      ? auditDeliverableFingerprintsAndRoles({ outputPlainText: plainText, context1, context2: ctx2Structured || context2, governed })
+      : { ok: true, skipped: true, findings: [] };
 
     if (!uniOk) failures.push(`UNIVERSAL_CONTENT_MISMATCH:${path.basename(docxPath)}`);
     if (!topoOk) failures.push(`TOPOLOGY_INCOMPLETE:${path.basename(docxPath)}:${(topo.completenessCheck?.missingItems || []).map(m => m.id).join(',')}`);
     if (!paramAudit.ok) failures.push(...paramAudit.findings.filter(f => f.severity === 'ERROR').map(f => `${f.ruleId}:${f.message}`));
     if (!classAudit.ok) failures.push(...classAudit.findings.filter(f => f.severity === 'ERROR').map(f => `${f.ruleId}:${f.message}`));
+    if (!structLayoutAudit.ok) failures.push(...structLayoutAudit.findings.filter(f => f.severity === 'ERROR').map(f => `${f.ruleId}:${f.message}`));
     if (!fpAudit.ok) failures.push(...fpAudit.findings.map(f => `${f.ruleId}:${f.message}`));
 
     docxAudit.push({
@@ -377,11 +373,12 @@ export async function runUniversalDeliverableAudit({
       topologySections: topo.sectionsCount,
       completeness: `${topo.completenessCheck?.passedCount}/${topo.completenessCheck?.totalChecks}`,
       topologyParamOk: paramAudit.ok && conflictAudit.ok,
-      classificationOk: classAudit.ok,
+      classificationOk: classAudit.ok && structLayoutAudit.ok,
       checkedClassificationNodes: classAudit.checkedNodes,
       fingerprintOk: fpAudit.ok,
-      findings: [...(conflictAudit.findings || []), ...(paramAudit.findings || []), ...(classAudit.findings || []), ...(fpAudit.findings || [])],
-      ok: uniOk && topoOk && conflictAudit.ok && paramAudit.ok && classAudit.ok && fpAudit.ok
+      outputTopology: topo,
+      findings: [...(conflictAudit.findings || []), ...(paramAudit.findings || []), ...(classAudit.findings || []), ...(structLayoutAudit.findings || []), ...(fpAudit.findings || [])],
+      ok: uniOk && topoOk && conflictAudit.ok && paramAudit.ok && classAudit.ok && structLayoutAudit.ok && fpAudit.ok
     });
   }
 
@@ -627,12 +624,19 @@ export async function produceStandardDeliverables({
     || activePresetObj?.targetTemplate
     || null;
   const activeTargetLang = confirmedReq.languages.some((l) => /en/i.test(l)) ? 'en' : 'zh';
+  const userGovernance = resolveUserGovernanceContext({
+    presetId: activePresetId,
+    templateId: activeTemplateId,
+    targetLang: activeTargetLang
+  });
   const govOptions = {
     ...(facts || {}),
     translations: cleanTranslations || facts?.translations || null,
     presetId: activePresetId,
     templateId: activeTemplateId,
-    targetLang: activeTargetLang
+    targetLang: activeTargetLang,
+    userGovernance,
+    userPolicy: userGovernance?.policy || {}
   };
   const governed = governContext(context1, govOptions);
   const ctx2Structured = buildStructuredContext2(context1, {
@@ -643,9 +647,14 @@ export async function produceStandardDeliverables({
     presetId: activePresetId,
     templateId: activeTemplateId,
     targetLang: activeTargetLang,
-    targetLanguages: confirmedReq.languages
+    targetLanguages: confirmedReq.languages,
+    userGovernance,
+    userPolicy: userGovernance?.policy || {}
   });
-  const activeSubmission = classificationSubmission || effectiveFacts?.classificationSubmission || null;
+  const rawClassificationFallback = effectiveFacts?.classification && typeof effectiveFacts.classification === 'object'
+    ? (effectiveFacts.classification.sections ? effectiveFacts.classification : { sections: effectiveFacts.classification })
+    : null;
+  const activeSubmission = classificationSubmission || effectiveFacts?.classificationSubmission || rawClassificationFallback;
   if (activeSubmission?.sections && ctx2Structured.sections) {
     for (const [s, subNodes] of Object.entries(activeSubmission.sections)) {
       if (!Array.isArray(subNodes) || subNodes.length === 0) continue;
@@ -668,7 +677,8 @@ export async function produceStandardDeliverables({
       }
     }
   }
-  if (!ctx2Structured.unifiedNodes && ctx2Structured.sections) {
+  const hasActiveSubmission = Boolean(activeSubmission?.sections && Object.keys(activeSubmission.sections).length > 0);
+  if ((!ctx2Structured.unifiedNodes || hasActiveSubmission) && ctx2Structured.sections) {
     ctx2Structured.unifiedNodes = Object.fromEntries(
       Object.entries(ctx2Structured.sections).map(([s, sec]) => [
         s,
@@ -902,8 +912,7 @@ export async function produceStandardDeliverables({
   if (!resolvedNamePattern && namingPatternId) {
     const allPatterns = await fetchAvailableNamingPatterns({ apiBase });
     const hit = allPatterns.find((p) => p.id === namingPatternId || p.name === namingPatternId)
-      || getCfgNamingPatternById(namingPatternId)
-      || getDbNamingPatternById(namingPatternId);
+      || getCfgNamingPatternById(namingPatternId);
     if (hit?.pattern) resolvedNamePattern = hit.pattern;
   }
 

@@ -10,8 +10,37 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   globalThis.XMLSerializer = dom.window.XMLSerializer;
 }
 
-import { loadDocx, extractAdaptiveRevisionDate } from './docx-engine.js';
-import { decomposeCellPairToFacts, isLabelLike } from './smart-matching.js';
+import { loadDocx, extractAdaptiveRevisionDate } from './ooxml-io.js';
+
+function decomposeCellPairToFacts(c0, c1) {
+  const splitLines = (cell) => String(cell?.text || '')
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const c0Lines = splitLines(c0);
+  const c1Lines = splitLines(c1);
+  if (c0Lines.length === 0 && c1Lines.length === 0) return [];
+  if (c0Lines.length > 1 && c0Lines.length === c1Lines.length) {
+    return c0Lines.map((lbl, idx) => ({ label: lbl, value: c1Lines[idx] }));
+  }
+  if (c0Lines.length === 1 && c1Lines.length >= 1) {
+    return [{ label: c0Lines[0], value: c1Lines.join('\n') }];
+  }
+  if (c0Lines.length > 1 && c1Lines.length === 0) {
+    return c0Lines.map((line) => {
+      const m = line.match(/^([^：:]{1,40}[：:])\s*(.*)$/);
+      return m ? { label: m[1].trim(), value: m[2].trim() || '—' } : { label: '', value: line };
+    });
+  }
+  return [{ label: c0Lines.join('\n'), value: c1Lines.join('\n') }];
+}
+
+function matchAnyL1Pattern(text, patterns) {
+  if (!text || !Array.isArray(patterns) || patterns.length === 0) return false;
+  return patterns.some((pat) => {
+    try { return new RegExp(pat, 'i').test(text); } catch { return false; }
+  });
+}
 
 /**
  * 通用多段落单元格键值对解析包装器 (Universal Multi-Paragraph Cell-Pair Wrapper)
@@ -48,12 +77,13 @@ export const SEMANTIC_TYPES = Object.freeze({
  * 多维特征行语义分类器 (Multidimensional Row Semantic Classifier)
  * 依据加粗、冒号、序号模式、列数与句式多维特征精准判别行属性，杜绝将说明行或值误判为标签
  */
-export function classifyRowSemanticType(row, secNum, rowIndex = 0) {
+export function classifyRowSemanticType(row, secNum, rowIndex = 0, l1Policy = null) {
   const cells = row.cells || [];
   const cellCount = cells.length;
   const c0Text = (cells[0]?.text || '').trim();
   const c1Text = (cells[1]?.text || '').trim();
   const fullText = cells.map(c => (c.text || '').trim()).join(' ');
+  const adapterRules = l1Policy?.sourceAdapterRules || {};
 
   // 1. 章节大标题 (支持容差前缀 v1. 匹配)
   const headerMatch = detectSectionHeaderInRow(row);
@@ -76,16 +106,16 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0) {
     };
   }
 
-  // 3. Section 3 组分数据行 (多列网格且包含 CAS 或浓度)
-  if (secNum === 3 && cellCount >= 3 && rowIndex >= 2) {
+  // 3. 多列数据行 (三列及以上非表头数据行，零章节号特判)
+  if (cellCount >= 3 && rowIndex >= 2) {
     return {
       rowType: SEMANTIC_TYPES.COMPONENT_DATA,
       label: c0Text || '未命名组分',
-      value: `CAS: ${c1Text || '—'} | 浓度: ${cells[2]?.text || '—'}`
+      value: cells.slice(1).map((c) => (c.text || '').trim() || '—').join(' | ')
     };
   }
 
-  // 4. 左列为空、右列有内容的行 (如 Section 5 行 4: 烟尘警告叙述)
+  // 4. 左列为空、右列有内容的行
   if (!c0Text && c1Text) {
     return {
       rowType: SEMANTIC_TYPES.EXPLANATION,
@@ -96,9 +126,8 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0) {
 
   // 5. 单列行 / 通栏行
   if (cellCount === 1 || (cellCount === 2 && !c1Text)) {
-    // 检查前置引导语 (如 Section 11 "类似产品的风险评估数据："、Section 15 "其它的规定："、"符合下列法规要求：")
-    const isPreambleGuidance = /^(?:类似产品的风险评估数据|其它的规定|其它规定|其他规定|符合下列法规要求|相关法律法规|免责声明)[：:]?$/i.test(c0Text);
-    if (isPreambleGuidance) {
+    // 引导语：优先由 L1 user_config.db (sourceAdapterRules.preamblePatterns) 声明
+    if (matchAnyL1Pattern(c0Text, adapterRules.preamblePatterns)) {
       return {
         rowType: SEMANTIC_TYPES.EXPLANATION,
         label: '—',
@@ -125,9 +154,9 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0) {
       };
     }
 
-    // 检查是否为父级标签 (如 Section 8 "手部防护：", "建议：")
-    const isParentHeader = /^(?:手部防护|分类题头|建议|分类标准|防护指南|通用要求|防护措施|工程控制)[：:]?$/i.test(c0Text) ||
-                           (secNum === 8 && /^手部防护[：:]?$/i.test(c0Text));
+    // 父级标签：由 L1 user_config.db (parentHeaderPatterns) 或源单元格物理加粗样式判定
+    const isParentHeader = matchAnyL1Pattern(c0Text, adapterRules.parentHeaderPatterns)
+      || (cells[0]?.typography?.isBold === true && !c1Text && c0Text.length <= 45);
     if (isParentHeader) {
       return {
         rowType: SEMANTIC_TYPES.PARENT_LABEL,
@@ -142,7 +171,7 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0) {
       const lbl = colonMatch[1].trim();
       const val = colonMatch[2].trim();
       const isSeq = /^\d+\./.test(lbl);
-      const isParent = /^(?:手部防护|分类题头|建议|分类标准|防护指南|通用要求)[：:]?$/i.test(lbl);
+      const isParent = matchAnyL1Pattern(lbl, adapterRules.parentHeaderPatterns);
       return {
         rowType: isSeq ? SEMANTIC_TYPES.SEQ_LABEL : (isParent ? SEMANTIC_TYPES.PARENT_LABEL : SEMANTIC_TYPES.CHILD_LABEL),
         label: lbl,
@@ -150,8 +179,8 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0) {
       };
     }
 
-    // 检查是否为法规条目 (GB/T, 国务院令, etc.)
-    if (/^GB[\/T\s\d]|国务院令/i.test(c0Text)) {
+    // 独立条目值：由 L1 user_config.db (valuePatterns) 声明
+    if (matchAnyL1Pattern(c0Text, adapterRules.valuePatterns)) {
       return {
         rowType: SEMANTIC_TYPES.VALUE,
         label: '—',
@@ -159,7 +188,7 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0) {
       };
     }
 
-    // 典型说明行特征 (法规免责声明、长句叙述、非危险说明)
+    // 默认单列说明行
     return {
       rowType: SEMANTIC_TYPES.EXPLANATION,
       label: '—',
@@ -169,9 +198,9 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0) {
 
   // 6. 双列标准行 (cells.length === 2 且 c0Text, c1Text 均有值)
   if (cellCount === 2) {
-    // 特殊情况：左侧为长句说明且无冒号，无加粗 (如 "该产品无可用的毒理学研究。")
-    const isLeftLongNarrative = (c0Text.length > 15 && !/[:：]$/.test(c0Text) && !cells[0]?.typography?.isBold) ||
-                                /无可用的毒理学研究|无可用的接触限值|不易生物降解/i.test(c0Text);
+    // 左侧为长句说明且无冒号、无加粗，或命中 L1 narrativePatterns
+    const isLeftLongNarrative = (c0Text.length > 15 && !/[:：]$/.test(c0Text) && !cells[0]?.typography?.isBold)
+      || matchAnyL1Pattern(c0Text, adapterRules.narrativePatterns);
     if (isLeftLongNarrative) {
       return {
         rowType: SEMANTIC_TYPES.EXPLANATION,
@@ -180,9 +209,8 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0) {
       };
     }
 
-    // 检查左侧是否为章节引导语
-    const isPreamble = /^(?:类似产品的风险评估数据|其它的规定|其它规定|其他规定|符合下列法规要求)[：:]?$/i.test(c0Text);
-    if (isPreamble) {
+    // 左侧为引导语（由 L1 preamblePatterns 声明）
+    if (matchAnyL1Pattern(c0Text, adapterRules.preamblePatterns)) {
       return {
         rowType: SEMANTIC_TYPES.EXPLANATION,
         label: '—',
@@ -199,12 +227,10 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0) {
       };
     }
 
-    // 检查是否为父级分类题头
-    const isParentHeader = /^(?:手部防护|分类题头|建议|分类标准|防护指南|通用要求|防护措施|工程控制)[：:]?$/i.test(c0Text) ||
-                           (secNum === 8 && /手部防护|建议/i.test(c0Text));
+    // 父级分类题头：由 L1 parentHeaderPatterns 声明
+    const isParentHeader = matchAnyL1Pattern(c0Text, adapterRules.parentHeaderPatterns);
 
-    // 普通标签 (如 中文名称：, 供应商名称：, 手套材料：)
-    // 严格检查 c0Text.length > 0 且具有标签形态
+    // 普通标签（依据源细胞物理加粗样式、冒号或短标签结构）
     const isLabel = c0Text.length > 0 && (/[:：]$/.test(c0Text) || cells[0]?.typography?.isBold || c0Text.length <= 15);
     if (isLabel) {
       return {

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const originalPath = path.resolve(__dirname, '../src/msds-db.js');
+const originalPath = path.resolve(__dirname, '../src/legacy/msds-db.js');
 const proposedPath = path.resolve(__dirname, '../data/proposed_msds-db.js');
 
 let content = fs.readFileSync(originalPath, 'utf8');

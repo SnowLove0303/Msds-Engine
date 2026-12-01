@@ -137,28 +137,30 @@ function closeVersionModal() {
 
 import { renderAsync } from 'docx-preview';
 import {
+  classifyLabelTier,
+  DocxEngineError,
+  extractHeaderFooterData,
+  loadDocx,
+  normalizedSequence,
+  portableModel,
+  restoreSectionToTemplate,
+  updateHeaderFooterData,
+  writeCellLabel,
+  writeCellValue,
+  clearCellValue,
+  clearSectionValues,
+  deleteRow,
+} from './ooxml-io.js';
+import {
   addNoteRowAfter,
   addRowAfter,
   moveRowUp,
   moveRowDown,
   auditEngine,
   buildExportDocxName,
-  extractHeaderFooterData,
-  updateHeaderFooterData,
   cellRole,
-  classifyLabelTier,
-  deleteRow,
-  DocxEngineError,
-  loadDocx,
-  normalizedSequence,
-  portableModel,
   recordById,
   renumberRecord,
-  restoreSectionToTemplate,
-  writeCellLabel,
-  writeCellValue,
-  clearCellValue,
-  clearSectionValues,
   applyPresetPriorityOverlay,
   PresetStore,
   DraftStore,
@@ -168,7 +170,7 @@ import {
   applySemanticOverrides,
   SYSTEM_BUILTIN_PRESETS,
   TEMPLATE_BASELINES,
-} from './docx-engine.js';
+} from './legacy/docx-engine.js';
 import {
   escapeHtml,
   twipsToPx,
@@ -189,7 +191,7 @@ import {
 import {
   runSmartMatching,
   applyMatchResultToEditor,
-} from './smart-matching.js';
+} from './legacy/smart-matching.js';
 import JSZip from 'jszip';
 import {
   initReviewSession,

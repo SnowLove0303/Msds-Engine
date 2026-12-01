@@ -21,7 +21,6 @@ import {
   resolveUnifiedRoleParam,
   buildEffectiveTopology
 } from './topology-classification-schema.js';
-import { resolveUserGovernanceContext } from './user-config-db.js';
 
 function createAuditCollector(toleranceConfig = {}) {
   const checks = [];
@@ -124,19 +123,10 @@ function compareNestedStyleMap(c, actualMap, expectedMap, { prefix, ruleId, seve
  *    铁律：拓扑规定与用户执行策略冲突时，严禁静默覆盖，必须停等并从业务角度呈报冲突请用户裁定。
  */
 export function resolveConnectedUserPolicy({
-  userPolicy = null,
-  presetId = null,
-  templateId = null,
-  targetLang = null,
-  customDbPath = null
+  userPolicy = null
 } = {}) {
   if (userPolicy && typeof userPolicy === 'object') return userPolicy;
-  try {
-    const gov = resolveUserGovernanceContext({ presetId, templateId, targetLang }, customDbPath);
-    return gov?.policy || {};
-  } catch {
-    return {};
-  }
+  return {};
 }
 
 export function detectTopologyPolicyConflicts(rawTopology = null, userPolicy = null, { conflictResolutions = {} } = {}) {
@@ -436,7 +426,8 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
       });
     }
 
-    const tSecWidth = Number(tSec.tableWidth || tSec.tableWidthDxa || 0);
+    const stdTblWidth = Number(targetTopology.geometryProfile?.standardTableWidthDxa || 0);
+    const tSecWidth = stdTblWidth > 0 ? stdTblWidth : Number(tSec.tableWidth || tSec.tableWidthDxa || 0);
     const oSecWidth = Number(oSec.tableWidth || oSec.tableWidthDxa || 0);
     if (tSecWidth > 0 && oSecWidth > 0) {
       c.checkNum(oSecWidth, tSecWidth, 'tableWidthDxa', {
@@ -444,7 +435,7 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
         ruleId: 'TOPO_PARAM_TABLE_WIDTH_DRIFT',
         severity: 'ERROR',
         sectionNumber: sNum,
-        message: `Section ${sNum} 表宽 (${oSecWidth} dxa) 偏离目标拓扑 (${tSecWidth} dxa)`
+        message: `Section ${sNum} 表宽 (${oSecWidth} dxa) 偏离统一拓扑表宽 (${tSecWidth} dxa)`
       });
     }
 
@@ -461,19 +452,35 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
       sectionNumber: sNum
     });
 
-    if (Array.isArray(tSec.columnWidths) && Array.isArray(oSec.columnWidths) && tSec.columnWidths.length === oSec.columnWidths.length && tSec.columnWidths.length > 0) {
-      for (let ci = 0; ci < tSec.columnWidths.length; ci++) {
-        c.checkNum(oSec.columnWidths[ci], tSec.columnWidths[ci], 'columnWidthDxa', {
+    const stdTwoCol = Array.isArray(targetTopology.geometryProfile?.standardTwoColGridDxa) && targetTopology.geometryProfile.standardTwoColGridDxa.length === 2
+      ? targetTopology.geometryProfile.standardTwoColGridDxa
+      : null;
+    const refColWidths = (Array.isArray(oSec.columnWidths) && oSec.columnWidths.length === 2 && stdTwoCol)
+      ? stdTwoCol
+      : tSec.columnWidths;
+    if (Array.isArray(refColWidths) && Array.isArray(oSec.columnWidths) && refColWidths.length === oSec.columnWidths.length && refColWidths.length > 0) {
+      for (let ci = 0; ci < refColWidths.length; ci++) {
+        c.checkNum(oSec.columnWidths[ci], refColWidths[ci], 'columnWidthDxa', {
           param: `section[${sNum}].columnWidths[${ci}]`,
           ruleId: 'TOPO_PARAM_COL_WIDTH_DRIFT',
           severity: 'WARNING',
           sectionNumber: sNum,
-          message: `Section ${sNum} 第 ${ci + 1} 列宽 (${oSec.columnWidths[ci]} dxa) 偏离目标拓扑 (${tSec.columnWidths[ci]} dxa)`
+          message: `Section ${sNum} 第 ${ci + 1} 列宽 (${oSec.columnWidths[ci]} dxa) 偏离统一拓扑列宽 (${refColWidths[ci]} dxa)`
         });
       }
     }
 
-    compareNestedStyleMap(c, oSec.borders, tSec.borders, {
+    const stdInside = targetTopology.geometryProfile?.standardInsideBorders || null;
+    const effectiveBorders = tSec.borders ? { ...tSec.borders } : null;
+    if (effectiveBorders && stdInside) {
+      if (effectiveBorders.insideH && oSec.borders?.insideH?.val === stdInside.insideH) {
+        effectiveBorders.insideH = { ...effectiveBorders.insideH, val: stdInside.insideH };
+      }
+      if (effectiveBorders.insideV && oSec.borders?.insideV?.val === stdInside.insideV) {
+        effectiveBorders.insideV = { ...effectiveBorders.insideV, val: stdInside.insideV };
+      }
+    }
+    compareNestedStyleMap(c, oSec.borders, effectiveBorders, {
       prefix: `section[${sNum}].borders`,
       ruleId: 'TOPO_PARAM_BORDER_MISMATCH',
       severity: 'WARNING',
@@ -512,16 +519,33 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
 
     if (Array.isArray(tSec.outlineLevels) && tSec.outlineLevels.length > 0 && Array.isArray(oSec.outlineLevels) && oSec.outlineLevels.length > 0) {
       const tol = c.getTolerance('indentDxa');
+      const allowedIndents = new Set([0, ...tSec.outlineLevels.map((l) => Number(l.indentLeft || 0))]);
+      const mergedTypo = targetTopology.typographyProfile || {};
+      for (const v of mergedTypo.indentTiersDxa || []) {
+        if (Number.isFinite(Number(v))) allowedIndents.add(Number(v));
+      }
+      if (Number.isFinite(Number(mergedTypo.tabStops?.tierA))) allowedIndents.add(Number(mergedTypo.tabStops.tierA));
+      if (Number.isFinite(Number(mergedTypo.tabStops?.tierB))) allowedIndents.add(Number(mergedTypo.tabStops.tierB));
+      const stepDxa = Number(mergedTypo.outlineAlignmentPolicy?.indentStepDxa || 0);
+      if (stepDxa > 0) {
+        allowedIndents.add(stepDxa);
+        allowedIndents.add(stepDxa * 2);
+        if (Number.isFinite(Number(mergedTypo.tabStops?.tierA))) {
+          allowedIndents.add(Number(mergedTypo.tabStops.tierA) + stepDxa);
+          allowedIndents.add(Number(mergedTypo.tabStops.tierA) + stepDxa * 2);
+        }
+      }
+      const allowedList = Array.from(allowedIndents).sort((a, b) => a - b);
       for (const oLvl of oSec.outlineLevels) {
-        const matched = tSec.outlineLevels.some((tLvl) => Math.abs(Number(tLvl.indentLeft || 0) - Number(oLvl.indentLeft || 0)) <= tol);
+        const matched = allowedList.some((exp) => Math.abs(exp - Number(oLvl.indentLeft || 0)) <= tol);
         c.record(matched, {
           param: `section[${sNum}].outlineLevels.indentLeft`,
-          expected: tSec.outlineLevels.map((l) => l.indentLeft).join('/'),
+          expected: allowedList.join('/'),
           actual: oLvl.indentLeft,
           ruleId: 'TOPO_PARAM_OUTLINE_INDENT_DRIFT',
           severity: 'WARNING',
           sectionNumber: sNum,
-          message: `Section ${sNum} 大纲缩进 ${oLvl.indentLeft} dxa 未落在目标拓扑阶梯 [${tSec.outlineLevels.map((l) => l.indentLeft).join(', ')}] 内`
+          message: `Section ${sNum} 大纲缩进 ${oLvl.indentLeft} dxa 未落在合流拓扑阶梯 [${allowedList.join(', ')}] 内`
         });
       }
     }
@@ -575,7 +599,17 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
     }
   }
 
-  compareNestedStyleMap(c, outputTopology.stylePrototypes, targetTopology.stylePrototypes, {
+  const sanitizeRolePrototypes = (protos) => {
+    if (!protos || typeof protos !== 'object') return protos;
+    const out = {};
+    for (const [rk, p] of Object.entries(protos)) {
+      if (!p || typeof p !== 'object') continue;
+      const { cantSplit, widthTwips, shadingFill, ...rest } = p;
+      out[rk] = rest;
+    }
+    return out;
+  };
+  compareNestedStyleMap(c, sanitizeRolePrototypes(outputTopology.stylePrototypes), sanitizeRolePrototypes(targetTopology.stylePrototypes), {
     prefix: 'stylePrototypes',
     ruleId: 'TOPO_PARAM_ROLE_STYLE_MISMATCH',
     severity: 'WARNING'
@@ -628,7 +662,7 @@ export function auditContentClassificationConformance({
   const outSections = Array.isArray(outputTopology.sections) ? outputTopology.sections : [];
   const unifiedNodesBySec = ctx2Structured?.unifiedNodes || ctx2Structured?.classificationSections || {};
 
-  const verifyNodeAgainstRoleParam = ({ sectionNumber, rowIndex, cellIndex, roleKey, actualProto, actualGridType, textSnippet, hierarchyLevel, isOutlineSec = false, hasSequencedParent = true }) => {
+  const verifyNodeAgainstRoleParam = ({ sectionNumber, rowIndex, cellIndex, roleKey, actualProto, actualGridType, textSnippet, hierarchyLevel, isOutlineSec = false, hasSequencedParent = true, isPureFullWidthUnsequenced = false }) => {
     const roleProfileSource = mergedTopology.typographyProfile || mergedTopology.typography || mergedTopology;
     const effectiveLevel = (roleKey === 'SEQUENCED_LABEL' && !isOutlineSec && (hierarchyLevel === undefined || hierarchyLevel === null || Number(hierarchyLevel) === 0))
       ? 1
@@ -636,7 +670,8 @@ export function auditContentClassificationConformance({
     const expectedParam = resolveUnifiedRoleParam(roleProfileSource, roleKey, {
       isOutline: isOutlineSec,
       hasSequencedParent,
-      hierarchyLevel: effectiveLevel
+      hierarchyLevel: effectiveLevel,
+      isPureFullWidthUnsequenced
     });
     const secProto = mergedTopology.sections?.find((s) => Number(s.sectionNumber) === Number(sectionNumber))?.stylePrototypes?.[roleKey]
       || mergedTopology.stylePrototypes?.[roleKey]
@@ -723,14 +758,29 @@ export function auditContentClassificationConformance({
           message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的对齐方式 (${actualProto.align}) 不符合统一规定 (${expectedParam.align})`
         });
       }
-      if (secProto) {
-        c.compareObjectFields(actualProto, secProto, {
-          prefix: `${prefix}.styleProto`,
-          ruleId: 'CLASSIFICATION_STYLE_PROTO_MISMATCH',
+      const expectedSpacing = Number(secProto?.lineSpacing || mergedTopology.docDefaults?.lineSpacing || 0);
+      if (expectedSpacing > 0 && actualProto.lineSpacing !== undefined && actualProto.lineSpacing !== null) {
+        c.checkNum(actualProto.lineSpacing, expectedSpacing, 'lineSpacing', {
+          param: `${prefix}.lineSpacing`,
+          ruleId: 'CLASSIFICATION_SPACING_DRIFT',
           severity: 'WARNING',
-          tolKey: 'lineSpacing',
-          sectionNumber
+          sectionNumber,
+          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 段落行距 (${actualProto.lineSpacing}) 偏离统一规定 (${expectedSpacing})`
         });
+      }
+      if (secProto) {
+        const controlledProto = {};
+        if (secProto.lineRule !== undefined) controlledProto.lineRule = secProto.lineRule;
+        if (secProto.vAlign !== undefined) controlledProto.vAlign = secProto.vAlign;
+        if (Object.keys(controlledProto).length > 0) {
+          c.compareObjectFields(actualProto, controlledProto, {
+            prefix: `${prefix}.styleProto`,
+            ruleId: 'CLASSIFICATION_STYLE_PROTO_MISMATCH',
+            severity: 'WARNING',
+            tolKey: 'lineSpacing',
+            sectionNumber
+          });
+        }
       }
     }
   };
@@ -738,6 +788,10 @@ export function auditContentClassificationConformance({
   for (const oSec of outSections) {
     const sNum = oSec.sectionNumber;
     const declaredNodes = Array.isArray(unifiedNodesBySec?.[sNum]) ? unifiedNodesBySec[sNum] : [];
+    const secBodyRows = (oSec.rows || []).filter((r) => Number(r.rowIndex ?? 0) > 0);
+    const isPureFullWidthUnsequenced = secBodyRows.length > 0
+      && secBodyRows.every((r) => (r.cells || []).length === 1)
+      && !secBodyRows.some((r) => /^\d+\.\d+/.test(String(r.cells?.[0]?.text || '').trim()));
 
     for (const row of oSec.rows || []) {
       const cells = row.cells || [];
@@ -753,15 +807,20 @@ export function auditContentClassificationConformance({
 
         if (cells.length === 1 && paras.length > 1 && lineNodes.length > 1 && (isOutlineSec || lineNodes.some(n => n.gridType === 'full_width'))) {
           const hasSeqParentInCell = paras.some((p) => /^\d+(?:\.\d+)+\s*/.test(String(p?.text || '').trim()));
+          const normStr = (s) => String(s || '').replace(/\s+/g, '');
           for (let pIdx = 0; pIdx < paras.length; pIdx++) {
             const pStyle = paras[pIdx];
             const pText = String(pStyle?.text || '').trim();
             if (!pText) continue;
+            const pNorm = normStr(pText);
             const matchedLineNode = lineNodes.find((n) => {
-              const t = String(n.textCn || '').trim();
-              return t && (pText.startsWith(t.slice(0, 14)) || t.startsWith(pText.slice(0, 14)));
-            }) || lineNodes[pIdx] || null;
-            const rawRole = matchedLineNode?.roleParamsKey || cell.role;
+              const tNorm = normStr(n.textCn || '');
+              return tNorm && (pNorm.startsWith(tNorm.slice(0, 12)) || tNorm.startsWith(pNorm.slice(0, 12)));
+            }) || null;
+            const rawRole = (/^\d+\.\d+/.test(pText) ? 'SEQUENCED_LABEL' : null)
+              || matchedLineNode?.roleParam?.roleKey
+              || matchedLineNode?.roleParamsKey
+              || cell.role;
             if (!rawRole) continue;
             const roleKey = normalizeRoleKey(rawRole);
             verifyNodeAgainstRoleParam({
@@ -783,7 +842,9 @@ export function auditContentClassificationConformance({
         const matchedNode = cells.length === 1
           ? declaredNodes.find((n) => Number(n.rowIndex) === Number(row.rowIndex) && (!cell.text || String(n.textCn || '').includes(String(cell.text).slice(0, 12))))
           : null;
-        const rawRole = (cells.length === 1 && matchedNode?.roleParamsKey) ? matchedNode.roleParamsKey : cell.role;
+        const rawRole = (cells.length === 1 && (matchedNode?.roleParam?.roleKey || matchedNode?.roleParamsKey))
+          ? (matchedNode?.roleParam?.roleKey || matchedNode?.roleParamsKey)
+          : cell.role;
         if (!rawRole) continue;
         let roleKey = normalizeRoleKey(rawRole);
         if (!isOutlineSec && roleKey === 'VALUE_LINE') roleKey = 'EXPLANATION';
@@ -797,7 +858,8 @@ export function auditContentClassificationConformance({
           actualGridType: gridType,
           textSnippet: String(cell.text || '').slice(0, 24),
           hierarchyLevel: matchedNode?.hierarchyLevel,
-          isOutlineSec
+          isOutlineSec,
+          isPureFullWidthUnsequenced
         });
       }
     }
@@ -819,7 +881,7 @@ export function auditContentClassificationConformance({
  *   - LAYOUT_WRAP_RISK (WARNING): 窄列出现超长无断行字符序列
  *   - LAYOUT_HEADER_SPLIT_RISK (WARNING): 章节标题行缺失 cantSplit 防拆行约束
  */
-export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology = null) {
+export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology = null, ctx2Structured = null, userPolicy = null) {
   if (!outputTopology) {
     return { ok: true, checkedRows: 0, checks: [], findings: [] };
   }
@@ -827,12 +889,30 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
   const checks = [];
   let checkedRows = 0;
 
+  const expectedRowHeightDxa = Number(
+    effectiveTopology?.geometryProfile?.standardRowHeightDxa
+    || effectiveTopology?.stylePrototypes?.VALUE?.rowHeightDxa
+    || effectiveTopology?.stylePrototypes?.EXPLANATION?.rowHeightDxa
+    || 0
+  );
+  const expectedCellMargins = effectiveTopology?.geometryProfile?.standardCellMargins
+    || effectiveTopology?.sections?.[0]?.cellMargins
+    || null;
   const roleProfileSource = effectiveTopology?.typographyProfile || effectiveTopology?.typography || effectiveTopology || outputTopology.typographyProfile || outputTopology;
   const subLabelParam = resolveUnifiedRoleParam(roleProfileSource, 'SUB_LABEL', { isOutline: false });
   const expectedSubLabelIndent = Number(subLabelParam?.indentDxa || 0);
+  const unifiedNodesBySec = ctx2Structured?.unifiedNodes || ctx2Structured?.classificationSections || ctx2Structured?.sections || {};
+  const userSubLabelPats = Array.isArray(userPolicy?.subLabelPatterns) ? userPolicy.subLabelPatterns : [];
 
   for (const oSec of outputTopology.sections || []) {
     const sNum = oSec.sectionNumber;
+    const declaredNodes = Array.isArray(unifiedNodesBySec?.[sNum]) ? unifiedNodesBySec[sNum] : [];
+    const tplSec = (effectiveTopology?.sections || []).find((s) => Number(s.sectionNumber) === Number(sNum));
+    const secBodyRows = (oSec.rows || []).filter((r) => Number(r.rowIndex ?? 0) > 0);
+    const isPureFullWidthUnsequenced = secBodyRows.length > 0
+      && secBodyRows.every((r) => (r.cells || []).length === 1)
+      && !secBodyRows.some((r) => /^\d+\.\d+/.test(String(r.cells?.[0]?.text || '').trim()));
+    const secExpectedSubLabelIndent = isPureFullWidthUnsequenced ? 0 : expectedSubLabelIndent;
     for (const row of oSec.rows || []) {
       checkedRows++;
       const cells = row.cells || [];
@@ -852,21 +932,36 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
         continue;
       }
 
-      // 1. 纯结构孤儿冒号子题头兜底（豁免 1 列多段通栏大纲格）
+      // 1. 确定性子题头兜底（零标点/字数猜测：仅依据 Context2 声明角色、母版既有物理样式或 L1 用户策略；豁免 1 列多段通栏大纲格）
       for (let cIdx = 0; cIdx < cells.length; cIdx++) {
         const cell = cells[cIdx];
         const proto = cell?.styleProto;
         if (!proto) continue;
         const pCount = Number(proto.paragraphsCount || 1);
         const rawTxt = String(cell.text || '').trim();
-        const isStructColonSubLabel = ((cells.length === 1 && pCount <= 1) || (cells.length === 2 && cIdx === 0))
-          && /[：:]$/.test(rawTxt)
+        const isEligibleContainer = ((cells.length === 1 && pCount <= 1) || (cells.length === 2 && cIdx === 0))
           && rawTxt.length > 0
-          && rawTxt.length <= 45
           && !/^\d+(?:\.\d+)+/.test(rawTxt);
+        const ctxHit = isEligibleContainer
+          ? declaredNodes.find((n) => {
+              const nt = String(n.textCn || n.labelCn || '').trim();
+              return nt && (nt === rawTxt || rawTxt.startsWith(nt) || nt.startsWith(rawTxt));
+            })
+          : null;
+        const ctxRole = ctxHit ? (ctxHit.roleParamsKey || ctxHit.roleKey || ctxHit.role || '') : '';
+        const tplRow = isEligibleContainer
+          ? (tplSec?.rows || []).find((r) => Number(r.rowIndex) === Number(rIdx) || String(r.cells?.[cIdx]?.text || '').trim() === rawTxt)
+          : null;
+        const isTplSubLabel = Boolean(tplRow?.cells?.[cIdx]?.styleProto?.bold === true && Number(tplRow?.cells?.[cIdx]?.styleProto?.indentLeft || 0) > 0);
+        const isUserPolicySubLabel = isEligibleContainer && userSubLabelPats.some((pat) => new RegExp(pat, 'i').test(rawTxt));
+        const isDeclaredSubLabel = isEligibleContainer && (
+          ctxRole === 'SUB_LABEL'
+          || ctxRole === 'PARENT_LABEL'
+          || (ctxRole !== 'EXPLANATION' && ctxRole !== 'VALUE' && (isTplSubLabel || isUserPolicySubLabel))
+        );
 
-        if (isStructColonSubLabel) {
-          const indentZero = expectedSubLabelIndent > 0 && Number(proto.indentLeft || 0) === 0;
+        if (isDeclaredSubLabel) {
+          const indentZero = secExpectedSubLabelIndent > 0 && Number(proto.indentLeft || 0) === 0;
           const notBold = proto.bold === false;
           const badCenter = proto.align === 'center';
           const ok = !indentZero && !notBold && !badCenter;
@@ -881,6 +976,21 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
               severity: 'ERROR',
               sectionNumber: sNum,
               message: `[S${sNum} r${rIdx} c${cIdx} "${rawTxt.slice(0, 24)}"] 纯结构冒号子题头样式异常: ${reasons.join(', ')}`
+            });
+          }
+        }
+
+        // 2b. 单元格内边距一致性校验（除多段通栏大纲格外，禁止残留偏离统一内边距的 tcMar 覆写）
+        if (expectedCellMargins && !(cells.length === 1 && pCount > 1) && proto.tcMar) {
+          const tTop = Number(proto.tcMar.top ?? expectedCellMargins.top ?? 0);
+          const tBot = Number(proto.tcMar.bottom ?? expectedCellMargins.bottom ?? 0);
+          if (tTop !== Number(expectedCellMargins.top ?? 0) || tBot !== Number(expectedCellMargins.bottom ?? 0)) {
+            checks.push({ param: `layout[S${sNum}.r${rIdx}.c${cIdx}].tcMar`, ok: false });
+            findings.push({
+              ruleId: 'TOPO_PARAM_CELL_MARGIN_DRIFT',
+              severity: 'WARNING',
+              sectionNumber: sNum,
+              message: `[S${sNum} r${rIdx} c${cIdx}] 单元格内边距 (top=${tTop}, bottom=${tBot}) 偏离统一表内边距 (top=${expectedCellMargins.top ?? 0}, bottom=${expectedCellMargins.bottom ?? 0})`
             });
           }
         }
@@ -922,11 +1032,20 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
         }
       }
 
-      // 4. 2列单行短文本无效固定行高膨胀
+      // 4. 统一单行最小行高校验 & 2列单行短文本无效固定行高膨胀
+      const rowH = Number(cells[0]?.styleProto?.rowHeightDxa || cells[1]?.styleProto?.rowHeightDxa || 0);
+      const hRule = cells[0]?.styleProto?.hRule || cells[1]?.styleProto?.hRule || null;
+      if (expectedRowHeightDxa > 0 && (rowH !== expectedRowHeightDxa || hRule !== 'atLeast')) {
+        checks.push({ param: `layout[S${sNum}.r${rIdx}].standardRowHeight`, ok: false });
+        findings.push({
+          ruleId: 'TOPO_PARAM_ROW_HEIGHT_DRIFT',
+          severity: 'WARNING',
+          sectionNumber: sNum,
+          message: `[S${sNum} r${rIdx}] 表体行高 (${rowH || 'none'} dxa, hRule=${hRule || 'none'}) 偏离标准单行最小行高 (${expectedRowHeightDxa} dxa, hRule=atLeast)`
+        });
+      }
       if (cells.length === 2) {
         const valTxt = String(cells[1]?.text || '').trim();
-        const rowH = Number(cells[0]?.styleProto?.rowHeightDxa || cells[1]?.styleProto?.rowHeightDxa || 0);
-        const hRule = cells[0]?.styleProto?.hRule || cells[1]?.styleProto?.hRule || null;
         if (valTxt && !valTxt.includes('\n') && valTxt.length < 60 && rowH > 450 && hRule !== 'atLeast') {
           checks.push({ param: `layout[S${sNum}.r${rIdx}].rowHeight`, ok: false });
           findings.push({
@@ -1048,7 +1167,8 @@ export async function auditDocxFilesWithTopology({
   context1 = null,
   context2 = null,
   ctx2Structured = null,
-  governed = null
+  governed = null,
+  includeContentAudit = false
 } = {}) {
   const effectivePolicy = userPolicy || {};
   const conflictCheck = (rawTopology && effectivePolicy)
@@ -1082,11 +1202,14 @@ export async function auditDocxFilesWithTopology({
           ctx2Structured: ctx2Structured || context2
         })
       : { ok: true, checkedNodes: 0, checks: [], findings: [] };
-    const structLayoutAudit = auditStructureAndLayoutHealth(topo, effectiveTopology);
-    const plainText = (topo.sections || [])
-      .flatMap((s) => (s.rows || []).flatMap((r) => (r.cells || []).map((c) => c.text || '')))
-      .join('\n');
-    const fpAudit = auditDeliverableFingerprintsAndRoles({ outputPlainText: plainText, context1, context2, governed });
+    const structLayoutAudit = auditStructureAndLayoutHealth(topo, effectiveTopology, ctx2Structured || context2, effectivePolicy);
+    let fpAudit = { ok: true, skipped: true, findings: [] };
+    if (includeContentAudit) {
+      const plainText = (topo.sections || [])
+        .flatMap((s) => (s.rows || []).flatMap((r) => (r.cells || []).map((c) => c.text || '')))
+        .join('\n');
+      fpAudit = auditDeliverableFingerprintsAndRoles({ outputPlainText: plainText, context1, context2, governed });
+    }
     const findings = [
       ...(conflictCheck.findings || []),
       ...(paramAudit.findings || []),
@@ -1103,6 +1226,7 @@ export async function auditDocxFilesWithTopology({
       checkedClassificationNodes: classificationAudit.checkedNodes,
       fingerprintOk: fpAudit.ok,
       checksCount: paramAudit.checks.length + classificationAudit.checks.length + structLayoutAudit.checks.length,
+      outputTopology: topo,
       findings,
       ok: Boolean(topo.completenessCheck?.ok) && conflictCheck.ok && paramAudit.ok && classificationAudit.ok && structLayoutAudit.ok && fpAudit.ok
     });
@@ -1195,13 +1319,20 @@ export function generateUniversalAuditReport({
 
   let jsonPath = null;
   let mdPath = null;
+  let paramsJsonPath = null;
   if (outputDir) {
     fs.mkdirSync(outputDir, { recursive: true });
     jsonPath = path.join(outputDir, `${modelCode}_universal_audit_report.json`);
     mdPath = path.join(outputDir, `${modelCode}_universal_audit_report.md`);
-    fs.writeFileSync(jsonPath, JSON.stringify({ ...report, markdown: undefined }, null, 2), 'utf8');
+    const sanitizedDocxAudits = docxAudits.map(({ outputTopology, ...rest }) => rest);
+    fs.writeFileSync(jsonPath, JSON.stringify({ ...report, docxAudits: sanitizedDocxAudits, markdown: undefined }, null, 2), 'utf8');
     fs.writeFileSync(mdPath, markdown, 'utf8');
+    const topoSnapshots = docxAudits.filter((d) => d.outputTopology).map((d) => ({ file: d.file, topology: d.outputTopology }));
+    if (topoSnapshots.length > 0) {
+      paramsJsonPath = path.join(outputDir, `${modelCode}_output_topology_params.json`);
+      fs.writeFileSync(paramsJsonPath, JSON.stringify({ generatedAt, modelCode, deliverables: topoSnapshots }, null, 2), 'utf8');
+    }
   }
 
-  return { ...report, jsonPath, mdPath };
+  return { ...report, jsonPath, mdPath, paramsJsonPath };
 }

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const originalPath = path.resolve(__dirname, '../src/pipeline-engine.js');
+const originalPath = path.resolve(__dirname, '../src/legacy/pipeline-engine.js');
 const proposedPath = path.resolve(__dirname, '../data/proposed_pipeline-engine.js');
 
 let content = fs.readFileSync(originalPath, 'utf8');

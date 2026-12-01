@@ -1,4 +1,4 @@
-import { buildBaseChineseEngine } from '../src/pipeline-engine.js';
+import { buildBaseChineseEngine } from '../src/legacy/pipeline-engine.js';
 import { JSDOM } from 'jsdom';
 import fs from 'fs';
 

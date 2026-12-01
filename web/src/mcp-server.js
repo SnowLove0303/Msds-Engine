@@ -14,7 +14,7 @@ import { recognizeSourceDocx, serializeFactsToMarkdown } from './msds-source-sem
 import { getMcpVisionInstructions, SYSTEM_VISION_CORE } from './system-vision.js';
 import { buildStructuredContext2, serializeContext2ToMarkdown, saveTranslationsToMemory } from './context-governor.js';
 import { compileTopologyOps, formatTopologyPlanMarkdown } from './topology-matcher.js';
-import { loadDocx } from './docx-engine.js';
+import { loadDocx } from './ooxml-io.js';
 import {
   createWorkSession,
   saveSession,
@@ -684,7 +684,9 @@ export async function handleToolCall(name, args) {
     if (srcOpPath && fs.existsSync(srcOpPath)) {
       try {
         session.sourceEngine = await loadDocx(fs.readFileSync(srcOpPath), path.basename(srcOpPath));
-      } catch {}
+      } catch (err) {
+        console.warn('[mcp-server] Failed to preload sourceDocxPath:', srcOpPath, err?.message || err);
+      }
     }
     const initialCheckpointId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     await createCheckpoint(session, initialCheckpointId);

@@ -13,7 +13,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   globalThis.XMLSerializer = dom.window.XMLSerializer;
 }
 
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 import { verifySentenceCountFidelity } from '../src/sentence-translator.js';
 import { auditTranslationDualDisplay } from './audit_translation_dual_display.mjs';
 import { lintSourceGrounding } from './lint_source_grounding.mjs';
@@ -23,7 +23,7 @@ import {
   verifyChemicalCasCoherence,
   auditSection3CasList,
   auditSection2HazardousCasCoherence
-} from '../src/cas-validator.js';
+} from '../src/legacy/cas-validator.js';
 
 /**
  * MSDS Studio 工业级集中式中央主审计套件 (Universal Master MSDS Audit Suite)

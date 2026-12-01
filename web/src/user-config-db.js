@@ -17,8 +17,87 @@ export function getUserConfigDb(customDbPath = null) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
   initUserConfigSchema(db);
+  if (!customDbPath) {
+    migrateLegacyRepoConfigsIfNeeded(db);
+  }
   dbInstances.set(dbPath, db);
   return db;
+}
+
+/**
+ * 幂等迁移旧版 msds_repo.db 中的 presets / naming_patterns 到 V2 user_config.db（仅当默认库表为空时触发一次）
+ */
+function migrateLegacyRepoConfigsIfNeeded(db) {
+  const legacyDbPath = path.resolve(DEFAULT_DATA_DIR, 'msds_repo.db');
+  if (!fs.existsSync(legacyDbPath)) return;
+  let legacyDb = null;
+  try {
+    const presetCount = Number(db.prepare('SELECT COUNT(1) AS cnt FROM user_presets').get()?.cnt || 0);
+    const namingCount = Number(db.prepare('SELECT COUNT(1) AS cnt FROM user_naming_patterns').get()?.cnt || 0);
+    if (presetCount > 0 && namingCount > 0) return;
+
+    legacyDb = new DatabaseSync(legacyDbPath, { readOnly: true });
+    const now = Date.now();
+
+    if (presetCount === 0) {
+      const hasPresets = legacyDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='presets'").get();
+      if (hasPresets) {
+        const cols = new Set(legacyDb.prepare('PRAGMA table_info(presets)').all().map((c) => c.name));
+        const rows = legacyDb.prepare('SELECT * FROM presets').all();
+        const insertPreset = db.prepare(`
+          INSERT OR IGNORE INTO user_presets (
+            id, name, entity, language, target_template_id,
+            header_footer_json, field_overrides_json, enabled, is_default, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const r of rows) {
+          if (!r?.id || !r?.name) continue;
+          insertPreset.run(
+            r.id,
+            r.name,
+            r.entity || '',
+            r.language || 'zh',
+            (cols.has('target_template') ? r.target_template : '') || '',
+            (cols.has('header_footer_json') ? r.header_footer_json : '{}') || '{}',
+            (cols.has('field_overrides_json') ? r.field_overrides_json : '{}') || '{}',
+            cols.has('enabled_for_export') ? (r.enabled_for_export ? 1 : 0) : 1,
+            cols.has('is_default') ? (r.is_default ? 1 : 0) : 0,
+            Number(r.updated_at || now),
+            Number(r.updated_at || now)
+          );
+        }
+      }
+    }
+
+    if (namingCount === 0) {
+      const hasNaming = legacyDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='naming_patterns'").get();
+      if (hasNaming) {
+        const rows = legacyDb.prepare('SELECT * FROM naming_patterns').all();
+        const insertNaming = db.prepare(`
+          INSERT OR IGNORE INTO user_naming_patterns (id, name, pattern, description, is_default, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const r of rows) {
+          if (!r?.id || !r?.name || !r?.pattern) continue;
+          insertNaming.run(
+            r.id,
+            r.name,
+            r.pattern,
+            r.description || '',
+            r.is_default ? 1 : 0,
+            Number(r.created_at || now),
+            Number(r.updated_at || now)
+          );
+        }
+      }
+    }
+  } catch {
+    // 旧库不存在或只读打开失败时静默跳过，不影响 V2 主库启动
+  } finally {
+    if (legacyDb) {
+      try { legacyDb.close(); } catch {}
+    }
+  }
 }
 
 export function closeUserConfigDb(customDbPath = null) {
@@ -50,6 +129,18 @@ export function initUserConfigSchema(db) {
       updated_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_utpl_default ON user_templates(is_default, updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS topology_temp_cache (
+      cache_key TEXT PRIMARY KEY,
+      template_sha256 TEXT NOT NULL,
+      schema_version TEXT NOT NULL,
+      template_name TEXT DEFAULT '',
+      topology_json TEXT NOT NULL,
+      effective_topology_json TEXT DEFAULT '{}',
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_topo_temp_sha_ver ON topology_temp_cache(template_sha256, schema_version);
 
     CREATE TABLE IF NOT EXISTS user_presets (
       id TEXT PRIMARY KEY,
@@ -248,6 +339,89 @@ export function deleteUserTemplate(id, customDbPath = null) {
   const db = getUserConfigDb(customDbPath);
   db.prepare('DELETE FROM user_templates WHERE id = ?').run(id);
   return { deleted: true, id };
+}
+
+export function saveTempTopologyCache({
+  templateSha256,
+  schemaVersion,
+  templateName = '',
+  topology = null,
+  effectiveTopology = null,
+  ttlMs = 1000 * 60 * 60 * 24
+} = {}, customDbPath = null) {
+  if (!templateSha256 || !schemaVersion || !topology) {
+    throw new Error('saveTempTopologyCache 需要 templateSha256、schemaVersion 与 topology');
+  }
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const expiresAt = now + Math.max(1000, Number(ttlMs) || 86400000);
+  const cacheKey = `${templateSha256}:${schemaVersion}`;
+  const topoJson = JSON.stringify(topology);
+  const effJson = JSON.stringify(effectiveTopology || {});
+  db.prepare(`
+    INSERT INTO topology_temp_cache (cache_key, template_sha256, schema_version, template_name, topology_json, effective_topology_json, created_at, expires_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(cache_key) DO UPDATE SET
+      template_name = excluded.template_name,
+      topology_json = excluded.topology_json,
+      effective_topology_json = excluded.effective_topology_json,
+      expires_at = excluded.expires_at
+  `).run(cacheKey, templateSha256, schemaVersion, templateName, topoJson, effJson, now, expiresAt);
+  return { cacheKey, templateSha256, schemaVersion, expiresAt };
+}
+
+export function getValidTempTopologyCache({
+  templateSha256,
+  schemaVersion
+} = {}, customDbPath = null) {
+  if (!templateSha256 || !schemaVersion) return null;
+  const db = getUserConfigDb(customDbPath);
+  const cacheKey = `${templateSha256}:${schemaVersion}`;
+  const row = db.prepare('SELECT * FROM topology_temp_cache WHERE cache_key = ?').get(cacheKey);
+  if (!row) return null;
+  if (Number(row.expires_at || 0) <= Date.now()) {
+    db.prepare('DELETE FROM topology_temp_cache WHERE cache_key = ?').run(cacheKey);
+    return null;
+  }
+  try {
+    return {
+      cacheKey: row.cache_key,
+      templateSha256: row.template_sha256,
+      schemaVersion: row.schema_version,
+      templateName: row.template_name,
+      topology: JSON.parse(row.topology_json || '{}'),
+      effectiveTopology: JSON.parse(row.effective_topology_json || '{}'),
+      createdAt: row.created_at,
+      expiresAt: row.expires_at
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function promoteTempTopologyToUserTemplate({
+  templateSha256,
+  schemaVersion,
+  id = null,
+  name,
+  language = 'zh',
+  fileName = 'promoted-topology.docx',
+  docxBuffer = null,
+  isDefault = false
+} = {}, customDbPath = null) {
+  const cached = getValidTempTopologyCache({ templateSha256, schemaVersion }, customDbPath);
+  if (!cached) {
+    throw new Error(`未找到有效临时拓扑缓存 (${templateSha256}:${schemaVersion})，请先重新识别模板`);
+  }
+  return saveUserTemplate({
+    id,
+    name: name || cached.templateName || fileName,
+    language,
+    fileName,
+    docxBuffer,
+    topology: cached.topology,
+    isDefault
+  }, customDbPath);
 }
 
 // =========================================================================

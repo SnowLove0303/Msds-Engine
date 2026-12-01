@@ -7,8 +7,8 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { loadDocx } from '../src/docx-engine.js';
-import { runSmartMatching, applyMatchResultToEditor, runAutomatedAudits, cleanSlateTemplate } from '../src/smart-matching.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
+import { runSmartMatching, applyMatchResultToEditor, runAutomatedAudits, cleanSlateTemplate } from '../src/legacy/smart-matching.js';
 
 console.log('=================================================================');
 console.log('MSDS STUDIO 全量 42 项问题闭环清零与结构规范自动化回归测试套件');

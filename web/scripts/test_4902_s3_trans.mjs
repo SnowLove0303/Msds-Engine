@@ -1,5 +1,5 @@
-import { loadDocx } from '../src/docx-engine.js';
-import { extractSection3ExemptionNotes } from '../src/smart-matching.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
+import { extractSection3ExemptionNotes } from '../src/legacy/smart-matching.js';
 import { translateSection3Notes } from '../src/context-governor.js';
 import { JSDOM } from 'jsdom';
 import fs from 'fs';
