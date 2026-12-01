@@ -345,15 +345,21 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
     TABLE_HEADER: normalizeToken(profileRoles.TABLE_HEADER || profileRoles.SECTION_HEADER, fallbackTokens.TABLE_HEADER),
     PREAMBLE: normalizeToken(profileRoles.EXPLANATION, fallbackTokens.PREAMBLE)
   };
-  const twoCharFallback = Math.round(Number(defaultSz || 21) * 10 * 2);
+  const twoCharFallback = defaultSz ? Math.round(Number(defaultSz) * 10 * 2) : null;
   const baseTabDxa = docDefaults?.settings?.defaultTabStopDxa || twoCharFallback;
   const rawTierA = typographyProfile?.tabStops?.tierA ?? typographyProfile?.tiers?.[0] ?? baseTabDxa;
-  const tierA = rawTierA >= 240 ? rawTierA : baseTabDxa;
-  const rawTierB = typographyProfile?.tabStops?.tierB ?? typographyProfile?.tiers?.[1] ?? tierA;
-  const tierB = rawTierB >= 240 ? rawTierB : Math.round(tierA * 1.33);
+  const tierA = (rawTierA && rawTierA >= 240) ? rawTierA : baseTabDxa;
+  const seqSzForEnvelope = typographyProfile?.seqFontSize || typographyProfile?.labelFontSize || defaultSz;
+  const computedTierB = computeSafeSeqTabStopDxa({
+    seqText: '10.1',
+    tabStops: typographyProfile?.tabStops,
+    seqFontSize: seqSzForEnvelope,
+    fallbackIndentDxa: tierA
+  });
+  const tierB = computedTierB || tierA;
   const ruler = { tierA, tierB };
-  const targetFont = tokens.TABLE_VALUE.font;
-  const targetSz = tokens.TABLE_VALUE.sz;
+  const targetFont = typographyProfile?.fontFamily || tokens.TABLE_VALUE.font;
+  const targetSz = typographyProfile?.valueFontSize || tokens.TABLE_VALUE.sz;
   const targetAscii = typographyProfile?.asciiFontFamily || tokens.TABLE_VALUE.asciiFont || targetFont;
 
   // 1. 页眉页脚样式基座只读公理 (REQ-TOPO-HF-INHERIT-01)
@@ -543,11 +549,11 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false, typog
         const labelCell = cells[0];
         const labelText = (labelCell.textContent || '').trim();
         if (labelText) {
-          const targetLblSz = tokens.LABEL_BOLD.sz; // '19' (EN) / '24' (CN)
-          const targetLblFont = isEnglish ? 'Arial' : '宋体';
-          const targetLblAscii = isEnglish ? 'Arial' : 'Times New Roman';
-          const targetSeqSz = isEnglish ? tokens.LABEL_SEQ.sz : (isTierB ? tokens.LABEL_SEQ_TIER_B.sz : tokens.LABEL_SEQ.sz); // '19' (EN) / '21'|'19' (CN)
-          const targetSeqFont = isEnglish ? 'Arial' : 'Times New Roman';
+          const targetLblSz = typographyProfile?.labelFontSize || tokens.LABEL_BOLD.sz;
+          const targetLblFont = typographyProfile?.fontFamily || tokens.LABEL_BOLD.font;
+          const targetLblAscii = typographyProfile?.asciiFontFamily || tokens.LABEL_BOLD.asciiFont;
+          const targetSeqSz = typographyProfile?.seqFontSize || (isTierB ? tokens.LABEL_SEQ_TIER_B.sz : tokens.LABEL_SEQ.sz);
+          const targetSeqFont = typographyProfile?.seqAsciiFontFamily || typographyProfile?.seqFontFamily || tokens.LABEL_SEQ.asciiFont;
 
           const ps = Array.from(labelCell.getElementsByTagNameNS(W_NS, 'p'));
           for (const p of ps) {

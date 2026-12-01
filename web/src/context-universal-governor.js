@@ -749,12 +749,16 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
     step3.push(cur);
   }
 
-  // Pass 4: 仅对真正跨 >=2 视觉行的多行/超宽值执行换行缩进对齐 (Topology-driven Line Capacity)
+  // Pass 4: 仅对真正跨 >=2 视觉行的多行/超宽值执行换行缩进对齐 (Topology-driven Line Capacity, 零魔数兜底)
   const unwrapMultiLine = policy?.unwrapMultiLineValues !== false;
-  const colWidthDxa = Number(policy?.colWidthDxa ?? 9579);
-  const fontSz = Number(policy?.fontSize ?? 21);
-  const defaultLineCapacity = Math.max(20, Math.floor((colWidthDxa - 840) / (fontSz * 10)));
-  const lineCapacityChars = Number(policy?.inlineValueWrapChars ?? defaultLineCapacity);
+  const colWidthDxa = policy?.colWidthDxa !== undefined && policy?.colWidthDxa !== null ? Number(policy.colWidthDxa) : null;
+  const fontSz = policy?.fontSize !== undefined && policy?.fontSize !== null ? Number(policy.fontSize) : null;
+  const defaultLineCapacity = (Number.isFinite(colWidthDxa) && colWidthDxa > 0 && Number.isFinite(fontSz) && fontSz > 0)
+    ? Math.max(20, Math.floor((colWidthDxa - Math.round(fontSz * 10 * 3.5)) / (fontSz * 10)))
+    : null;
+  const lineCapacityChars = policy?.inlineValueWrapChars !== undefined && policy?.inlineValueWrapChars !== null
+    ? Number(policy.inlineValueWrapChars)
+    : defaultLineCapacity;
   const visualWidth = (str) => {
     let w = 0;
     for (const ch of String(str || '')) {
@@ -766,6 +770,7 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
     const v = String(val || '').trim();
     if (!v) return false;
     if (v.includes('\n')) return true;
+    if (!Number.isFinite(lineCapacityChars) || lineCapacityChars <= 0) return false;
     return visualWidth(fullLine) > lineCapacityChars;
   };
   if (!unwrapMultiLine) return step3;

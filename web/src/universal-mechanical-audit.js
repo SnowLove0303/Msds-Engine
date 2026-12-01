@@ -812,6 +812,143 @@ export function auditContentClassificationConformance({
 }
 
 /**
+ * 4b. 无前置分类依赖的纯物理结构兜底与版面健康度巡检
+ *   - STRUCT_ORPHAN_SUBLABEL_UNSTYLED (ERROR): 单段冒号子题头（1列单段或2列首格）缩进/加粗/对齐异常
+ *   - STRUCT_GRID_ALIGN_DRIFT (WARNING): 多列数据网格未居中
+ *   - LAYOUT_EXCESSIVE_ROW_HEIGHT (WARNING): 2列单行短文本残留过高固定行高
+ *   - LAYOUT_WRAP_RISK (WARNING): 窄列出现超长无断行字符序列
+ *   - LAYOUT_HEADER_SPLIT_RISK (WARNING): 章节标题行缺失 cantSplit 防拆行约束
+ */
+export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology = null) {
+  if (!outputTopology) {
+    return { ok: true, checkedRows: 0, checks: [], findings: [] };
+  }
+  const findings = [];
+  const checks = [];
+  let checkedRows = 0;
+
+  const roleProfileSource = effectiveTopology?.typographyProfile || effectiveTopology?.typography || effectiveTopology || outputTopology.typographyProfile || outputTopology;
+  const subLabelParam = resolveUnifiedRoleParam(roleProfileSource, 'SUB_LABEL', { isOutline: false });
+  const expectedSubLabelIndent = Number(subLabelParam?.indentDxa || 0);
+
+  for (const oSec of outputTopology.sections || []) {
+    const sNum = oSec.sectionNumber;
+    for (const row of oSec.rows || []) {
+      checkedRows++;
+      const cells = row.cells || [];
+      const rIdx = Number(row.rowIndex ?? 0);
+
+      if (rIdx === 0) {
+        const headerMissingCantSplit = row.cantSplit === false;
+        checks.push({ param: `layout[S${sNum}.r0].cantSplit`, ok: !headerMissingCantSplit });
+        if (headerMissingCantSplit) {
+          findings.push({
+            ruleId: 'LAYOUT_HEADER_SPLIT_RISK',
+            severity: 'WARNING',
+            sectionNumber: sNum,
+            message: `[S${sNum} r0] 章节标题行缺少 w:cantSplit 防拆行约束，存在跨页撕裂风险`
+          });
+        }
+        continue;
+      }
+
+      // 1. 纯结构孤儿冒号子题头兜底（豁免 1 列多段通栏大纲格）
+      for (let cIdx = 0; cIdx < cells.length; cIdx++) {
+        const cell = cells[cIdx];
+        const proto = cell?.styleProto;
+        if (!proto) continue;
+        const pCount = Number(proto.paragraphsCount || 1);
+        const rawTxt = String(cell.text || '').trim();
+        const isStructColonSubLabel = ((cells.length === 1 && pCount <= 1) || (cells.length === 2 && cIdx === 0))
+          && /[：:]$/.test(rawTxt)
+          && rawTxt.length > 0
+          && rawTxt.length <= 45
+          && !/^\d+(?:\.\d+)+/.test(rawTxt);
+
+        if (isStructColonSubLabel) {
+          const indentZero = expectedSubLabelIndent > 0 && Number(proto.indentLeft || 0) === 0;
+          const notBold = proto.bold === false;
+          const badCenter = proto.align === 'center';
+          const ok = !indentZero && !notBold && !badCenter;
+          checks.push({ param: `struct[S${sNum}.r${rIdx}.c${cIdx}].subLabel`, ok });
+          if (!ok) {
+            const reasons = [];
+            if (indentZero) reasons.push(`indentLeft=0 (期望>${0})`);
+            if (notBold) reasons.push('bold=false');
+            if (badCenter) reasons.push('align=center');
+            findings.push({
+              ruleId: 'STRUCT_ORPHAN_SUBLABEL_UNSTYLED',
+              severity: 'ERROR',
+              sectionNumber: sNum,
+              message: `[S${sNum} r${rIdx} c${cIdx} "${rawTxt.slice(0, 24)}"] 纯结构冒号子题头样式异常: ${reasons.join(', ')}`
+            });
+          }
+        }
+
+        // 2. 窄列长串撑破风险
+        const widthTwips = Number(cell.widthTwips || proto.widthTwips || 0);
+        if (widthTwips > 0 && rawTxt) {
+          const maxTokenLen = Math.max(0, ...rawTxt.split(/\s+/).map((t) => t.length));
+          const approxCapacity = Math.floor(widthTwips / 110);
+          if (maxTokenLen >= 24 && maxTokenLen > approxCapacity) {
+            checks.push({ param: `layout[S${sNum}.r${rIdx}.c${cIdx}].wrapRisk`, ok: false });
+            findings.push({
+              ruleId: 'LAYOUT_WRAP_RISK',
+              severity: 'WARNING',
+              sectionNumber: sNum,
+              message: `[S${sNum} r${rIdx} c${cIdx}] 存在连续 ${maxTokenLen} 字符无空格长串，超出列宽 (${widthTwips} dxa) 约容上限 (${approxCapacity})，存在撑破/异常折行风险`
+            });
+          }
+        }
+      }
+
+      // 3. 多列网格对齐漂移
+      if (cells.length >= 3) {
+        const nonEmptyCells = cells.filter((c) => String(c.text || '').trim().length > 0);
+        const isGroupRow = cells.slice(1).every((c) => !String(c.text || '').trim());
+        if (nonEmptyCells.length >= 2 && !isGroupRow) {
+          for (let cIdx = 0; cIdx < cells.length; cIdx++) {
+            const align = cells[cIdx]?.styleProto?.align;
+            if (align && align !== 'center') {
+              checks.push({ param: `struct[S${sNum}.r${rIdx}.c${cIdx}].gridAlign`, ok: false });
+              findings.push({
+                ruleId: 'STRUCT_GRID_ALIGN_DRIFT',
+                severity: 'WARNING',
+                sectionNumber: sNum,
+                message: `[S${sNum} r${rIdx} c${cIdx}] 多列网格单元格对齐 (${align}) 偏离居中`
+              });
+            }
+          }
+        }
+      }
+
+      // 4. 2列单行短文本无效固定行高膨胀
+      if (cells.length === 2) {
+        const valTxt = String(cells[1]?.text || '').trim();
+        const rowH = Number(cells[0]?.styleProto?.rowHeightDxa || cells[1]?.styleProto?.rowHeightDxa || 0);
+        const hRule = cells[0]?.styleProto?.hRule || cells[1]?.styleProto?.hRule || null;
+        if (valTxt && !valTxt.includes('\n') && valTxt.length < 60 && rowH > 450 && hRule !== 'atLeast') {
+          checks.push({ param: `layout[S${sNum}.r${rIdx}].rowHeight`, ok: false });
+          findings.push({
+            ruleId: 'LAYOUT_EXCESSIVE_ROW_HEIGHT',
+            severity: 'WARNING',
+            sectionNumber: sNum,
+            message: `[S${sNum} r${rIdx}] 2列单行短文本残留过高固定行高 (${rowH} dxa, hRule=${hRule || 'exact'})，建议清理以消除空白`
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    ok: findings.filter((f) => f.severity === 'ERROR').length === 0,
+    checkedRows,
+    checks,
+    findings
+  };
+}
+
+/**
  * 5. 内容分类与事实指纹守恒审计
  */
 export function auditDeliverableFingerprintsAndRoles({ outputPlainText = '', context1 = null, context2 = null, governed = null } = {}) {
@@ -945,6 +1082,7 @@ export async function auditDocxFilesWithTopology({
           ctx2Structured: ctx2Structured || context2
         })
       : { ok: true, checkedNodes: 0, checks: [], findings: [] };
+    const structLayoutAudit = auditStructureAndLayoutHealth(topo, effectiveTopology);
     const plainText = (topo.sections || [])
       .flatMap((s) => (s.rows || []).flatMap((r) => (r.cells || []).map((c) => c.text || '')))
       .join('\n');
@@ -953,6 +1091,7 @@ export async function auditDocxFilesWithTopology({
       ...(conflictCheck.findings || []),
       ...(paramAudit.findings || []),
       ...(classificationAudit.findings || []),
+      ...(structLayoutAudit.findings || []),
       ...(fpAudit.findings || [])
     ];
     results.push({
@@ -960,12 +1099,12 @@ export async function auditDocxFilesWithTopology({
       topologySections: topo.sectionsCount,
       completeness: `${topo.completenessCheck?.passedCount ?? 0}/${topo.completenessCheck?.totalChecks ?? 0}`,
       topologyParamOk: paramAudit.ok && conflictCheck.ok,
-      classificationOk: classificationAudit.ok,
+      classificationOk: classificationAudit.ok && structLayoutAudit.ok,
       checkedClassificationNodes: classificationAudit.checkedNodes,
       fingerprintOk: fpAudit.ok,
-      checksCount: paramAudit.checks.length + classificationAudit.checks.length,
+      checksCount: paramAudit.checks.length + classificationAudit.checks.length + structLayoutAudit.checks.length,
       findings,
-      ok: Boolean(topo.completenessCheck?.ok) && conflictCheck.ok && paramAudit.ok && classificationAudit.ok && fpAudit.ok
+      ok: Boolean(topo.completenessCheck?.ok) && conflictCheck.ok && paramAudit.ok && classificationAudit.ok && structLayoutAudit.ok && fpAudit.ok
     });
   }
   return results;

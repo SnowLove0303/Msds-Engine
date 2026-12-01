@@ -195,10 +195,22 @@ for (const l2File of PURIFIED_L2_CORE) {
   scanLines(path.join(SRC_DIR, l2File), [
     {
       id: 'LINT-L2-NO-SECTION-HARDCODE',
-      pattern: /(?:sectionNumber|record\?\.sectionNumber|\bs)\s*===\s*\d+\b/,
-      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码具体章节号特判 (sectionNumber === N)！`,
+      pattern: /(?:if\s*\([^)]*|\?\s*.*|&&\s*|\(\s*)(?:secNum|sectionNumber|record\?\.sectionNumber|\bs)\s*[!=]==?\s*\d+\b/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码具体章节号特判分支 (secNum/sectionNumber === N)！`,
       remediation: '改为消费拓扑角色 (role / gridType / EffectiveTopology) 或由 L1 用户数据层注入。'
     },
+    {
+      id: 'LINT-L2-NO-MAGIC-LAYOUT',
+      pattern: /(?:\|\|\s*(?:9781|9579|3519|6262)\b|\b9579\b|Math\.round\([^)]*\*\s*1\.33\b)/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码纸张/列宽/Tab 倍率魔数兜底！`,
+      remediation: '改为从 templateProfile / measureWidthFromSession() / computeSafeSeqTabStopDxa() 动态获取。'
+    },
+    ...(l2File === 'context-universal-governor.js' ? [{
+      id: 'LINT-L2-NO-HARDCODED-LOCALE',
+      pattern: /['"](?:Arial|宋体|Times New Roman)['"]/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码字体字面量回退！`,
+      remediation: '改为从 typographyProfile 动态读取。'
+    }] : []),
     {
       id: 'LINT-L2-NO-BRAND-HARDCODE',
       pattern: /冠志|国彩|Guanzhi|Guocai/,
@@ -213,6 +225,28 @@ for (const l2File of PURIFIED_L2_CORE) {
     }] : [])
   ]);
 }
+
+// 针对尚含 legacyCompat 历史通道的 template-editor.js 单独施加防回流守卫（零章节特判分支 + 零魔数兜底 + 零已清理业务词回归）
+scanLines(path.join(SRC_DIR, 'template-editor.js'), [
+  {
+    id: 'LINT-L2-NO-SECTION-HARDCODE',
+    pattern: /(?:if\s*\([^)]*|\?\s*.*|&&\s*|\(\s*)\bsecNum\s*[!=]==?\s*\d+\b/,
+    message: 'template-editor.js 严禁在通用排版/对齐逻辑中硬编码 secNum === N 分支！',
+    remediation: '改为基于列数、网格结构与冒号/编号形态判定。'
+  },
+  {
+    id: 'LINT-L2-NO-MAGIC-LAYOUT',
+    pattern: /(?:\|\|\s*(?:9781|9579|3519|6262)\b|\b9579\b|Math\.round\([^)]*\*\s*1\.33\b)/,
+    message: 'template-editor.js 严禁硬编码纸张/列宽/Tab 倍率魔数兜底！',
+    remediation: '改为从 templateProfile / measureWidthFromSession() 动态获取。'
+  },
+  {
+    id: 'LINT-L2-NO-HARDCODED-LOCALE',
+    pattern: /氟化橡胶|丁基橡胶|丁腈橡胶|其它的规定|符合下列法规|处理方法/,
+    message: 'template-editor.js 严禁回流已清理的具体业务词正则！',
+    remediation: '改为基于结构特征（冒号结尾/网格列数）判定。'
+  }
+]);
 
 console.log(`扫描完成。发现违规项: ${violations.length} 项\n`);
 

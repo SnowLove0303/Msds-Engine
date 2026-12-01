@@ -260,13 +260,15 @@ export function detectTemplateProfile(engine, isEnTpl = false) {
     }
   }
 
-  const standardTableWidthDxa = Number(pickMode(tblWidthCounts, 9781)) || 9781;
-  const twoColStr = pickMode(twoColCounts, `${Math.round(standardTableWidthDxa * 0.3598)}:${standardTableWidthDxa - Math.round(standardTableWidthDxa * 0.3598)}`);
-  const [rawC0, rawC1] = twoColStr.split(':').map(Number);
-  let col0 = rawC0 || 3519;
-  let col1 = rawC1 || (standardTableWidthDxa - col0);
-  if (col0 + col1 !== standardTableWidthDxa) {
-    if (col0 >= standardTableWidthDxa - 1000) col0 = Math.round(standardTableWidthDxa * 0.3598);
+  const standardTableWidthDxa = Number(pickMode(tblWidthCounts, 0)) || null;
+  const twoColStr = twoColCounts.size > 0
+    ? pickMode(twoColCounts, '')
+    : (standardTableWidthDxa ? `${Math.round(standardTableWidthDxa * 0.36)}:${standardTableWidthDxa - Math.round(standardTableWidthDxa * 0.36)}` : '');
+  const [rawC0, rawC1] = twoColStr ? twoColStr.split(':').map(Number) : [null, null];
+  let col0 = rawC0 || (standardTableWidthDxa ? Math.round(standardTableWidthDxa * 0.36) : null);
+  let col1 = rawC1 || (standardTableWidthDxa && col0 ? (standardTableWidthDxa - col0) : null);
+  if (standardTableWidthDxa && col0 && col1 && (col0 + col1 !== standardTableWidthDxa)) {
+    if (col0 >= standardTableWidthDxa - 1000) col0 = Math.round(standardTableWidthDxa * 0.36);
     col1 = standardTableWidthDxa - col0;
   }
 
@@ -432,7 +434,7 @@ export async function inspectTemplateSchema(templateKey = null) {
       let alignmentPolicy = 'KV_TWO_COL';
       if (rIdx === 0) {
         alignmentPolicy = 'SECTION_TITLE';
-      } else if (cells.length >= 3 && (secNum === 3 || secNum === 8 || cells.some(c => c.jc === 'center'))) {
+      } else if (cells.length >= 3 && cells.some(c => c.jc === 'center')) {
         alignmentPolicy = 'MULTI_COL_CENTER';
       } else if (cells.length === 1) {
         alignmentPolicy = 'FULL_WIDTH_LEFT';
@@ -1619,8 +1621,10 @@ export function enforceFlushLeftValues(session, secNum) {
 
   for (let rIdx = 1; rIdx < (record.rows || []).length; rIdx++) {
     const row = record.rows[rIdx];
-    const startCol = (secNum === 13) ? 0 : 1;
-    for (let cIdx = startCol; cIdx < (row.cells || []).length; cIdx++) {
+    const rCells = row.cells || [];
+    if (rCells.length === 1 && (rCells[0]?.node?.getElementsByTagNameNS(W_NS, 'p')?.length || 0) > 1) continue;
+    const startCol = (rCells.length === 1) ? 0 : 1;
+    for (let cIdx = startCol; cIdx < rCells.length; cIdx++) {
       const cell = row.cells[cIdx];
       if (!cell?.node) continue;
 
@@ -1957,8 +1961,27 @@ export const GLOBAL_ROLE_STYLE_TOKENS = {
 export function applyTopologyTypographyLock(session, typographyProfile = null) {
   const activeTypo = typographyProfile || session.templateProfile?.typographyProfile || null;
   const geom = session.templateProfile?.geometryProfile || {};
-  const stdWidthDxa = geom.standardTableWidthDxa || GLOBAL_ROLE_STYLE_TOKENS.STANDARD_TABLE_WIDTH_DXA;
-  const stdTwoColDxa = geom.standardTwoColGridDxa || GLOBAL_ROLE_STYLE_TOKENS.STANDARD_TWO_COL_GRID_DXA;
+  const measureWidthFromSession = () => {
+    for (const r of session.engine.records || []) {
+      const tbl = r.tableNode || r.node || r.rows?.[0]?.node?.parentNode;
+      const w = Number(tbl?.getElementsByTagNameNS(W_NS, 'tblW')?.[0]?.getAttributeNS(W_NS, 'w') || tbl?.getElementsByTagNameNS(W_NS, 'tblW')?.[0]?.getAttribute('w:w'));
+      if (Number.isFinite(w) && w > 0) return w;
+    }
+    return null;
+  };
+  const measureTwoColFromSession = () => {
+    for (const r of session.engine.records || []) {
+      const tbl = r.tableNode || r.node || r.rows?.[0]?.node?.parentNode;
+      const gcs = Array.from(tbl?.getElementsByTagNameNS(W_NS, 'gridCol') || []);
+      if (gcs.length === 2) {
+        const ws = gcs.map(g => Number(g.getAttributeNS(W_NS, 'w') || g.getAttribute('w:w'))).filter(n => Number.isFinite(n) && n > 0);
+        if (ws.length === 2) return ws;
+      }
+    }
+    return null;
+  };
+  const stdWidthDxa = geom.standardTableWidthDxa || measureWidthFromSession() || null;
+  const stdTwoColDxa = geom.standardTwoColGridDxa || measureTwoColFromSession() || null;
 
   const isEn = Boolean(activeTypo?.isEnglish ?? session.isEnglish);
   const profile = GLOBAL_ROLE_STYLE_TOKENS.getProfile(isEn, activeTypo);
@@ -2019,8 +2042,8 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
       }
     }
 
-    // @ANTIGRAVITY_INVARIANT_LOCK_START: 统一 16 个 Section 表格总宽度为 stdWidthDxa（消除 Section 8 等异类表宽），Section 11 纯 2 列/通栏结构重建标准 2 列 tblGrid
-    if (tblNode) {
+    // @ANTIGRAVITY_INVARIANT_LOCK_START: 统一所有章节 tblGrid 总宽为 stdWidthDxa，并将所有 2 列 KV 表统一至 stdTwoColDxa；若多列模板在本轮输出 <=2 列，重建为标准 2 列网格
+    if (tblNode && stdWidthDxa) {
       let tblPr = tblNode.getElementsByTagNameNS(W_NS, 'tblPr')?.[0];
       if (!tblPr) {
         tblPr = doc.createElementNS(W_NS, 'w:tblPr');
@@ -2034,14 +2057,13 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
       setWAttr(tblW, 'w', stdWidthDxa);
       setWAttr(tblW, 'type', 'dxa');
 
-    // 统一所有章节 tblGrid 总宽为 stdWidthDxa，并将所有 2 列 KV 表统一至 stdTwoColDxa（消除 S09/S10/S12/S13/S14 3504 dxa 与 S01-S07 3519 dxa 分隔线错位）
-      if (secNum !== 11) {
-        const tblGridAll = tblNode.getElementsByTagNameNS(W_NS, 'tblGrid')?.[0];
-        if (tblGridAll) {
-          const gcs = Array.from(tblGridAll.getElementsByTagNameNS(W_NS, 'gridCol'));
-          const gcWidths = gcs.map(gc => Number(gc.getAttributeNS(W_NS, 'w') || gc.getAttribute('w:w') || 0));
-          const gcSum = gcWidths.reduce((a, b) => a + b, 0);
-          if (gcs.length === 2 && Array.isArray(stdTwoColDxa) && stdTwoColDxa.length === 2) {
+      const tblGridAll = tblNode.getElementsByTagNameNS(W_NS, 'tblGrid')?.[0];
+      const gcs = tblGridAll ? Array.from(tblGridAll.getElementsByTagNameNS(W_NS, 'gridCol')) : [];
+      const isMultiColTplToTwoCol = gcs.length >= 3 && record.rows.slice(1).every(r => (r.cells || []).length <= 2);
+      if (!isMultiColTplToTwoCol && tblGridAll) {
+        const gcWidths = gcs.map(gc => Number(gc.getAttributeNS(W_NS, 'w') || gc.getAttribute('w:w') || 0));
+        const gcSum = gcWidths.reduce((a, b) => a + b, 0);
+        if (gcs.length === 2 && Array.isArray(stdTwoColDxa) && stdTwoColDxa.length === 2) {
             setWAttr(gcs[0], 'w', stdTwoColDxa[0]);
             setWAttr(gcs[1], 'w', stdTwoColDxa[1]);
             for (const r of record.rows) {
@@ -2080,10 +2102,9 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
               }
             }
           }
-        }
       }
 
-      if (secNum === 11 && record.rows.slice(1).every(r => (r.cells || []).length <= 2)) {
+      if (isMultiColTplToTwoCol && Array.isArray(stdTwoColDxa) && stdTwoColDxa.length === 2) {
         const tblGrid = tblNode.getElementsByTagNameNS(W_NS, 'tblGrid')?.[0];
         if (tblGrid) {
           Array.from(tblGrid.getElementsByTagNameNS(W_NS, 'gridCol')).forEach(gc => tblGrid.removeChild(gc));
@@ -2181,8 +2202,8 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
     }
 
     const legacyCompat = session.legacyCompat !== false;
-    // 兼容模式下 Section 2 采用专属 5 级大纲树状层级缩进，禁止执行序号重排
-    if (legacyCompat && secNum === 2) continue;
+    // 纯单列通栏大纲章节（如多层级通栏）禁止执行序号重排
+    const isPureFullWidthRecord = record.rows.length > 1 && record.rows.slice(1).every(r => (r.cells || []).length === 1);
 
     // 若章节内序号因语义锚点匹配+末尾追加而出现乱序/跳号，则自动重排为连续序号
     const seqRows = [];
@@ -2193,7 +2214,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
       if (sm && Number(sm[1]) === secNum) seqRows.push({ rIdx, c0, sub: Number(sm[2]), rawSeq: `${sm[1]}.${sm[2]}` });
     }
     const isSeqOrdered = seqRows.every((sr, idx) => sr.sub === idx + 1);
-    if ((!legacyCompat || secNum !== 2) && seqRows.length > 0 && !isSeqOrdered) {
+    if (!isPureFullWidthRecord && seqRows.length > 0 && !isSeqOrdered) {
       seqRows.forEach((sr, idx) => {
         const expectedSeq = `${secNum}.${idx + 1}`;
         if (sr.rawSeq !== expectedSeq && sr.c0?.node) {
@@ -2227,6 +2248,9 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           seqFontSize: profile.seqFontSize || profile.labelFontSize
         }) || profile.tabStops?.tierA || 0);
 
+    const firstMultiColRowIdx = record.rows.findIndex((r, idx) =>
+      idx > 0 && (r.cells || []).length >= 3 && (r.cells || []).filter(c => (c.text || '').trim()).length >= 2
+    );
     for (let rIdx = 1; rIdx < record.rows.length; rIdx++) {
       const row = record.rows[rIdx];
       const cells = row.cells || [];
@@ -2263,16 +2287,17 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
         }
 
         const c0TextTrim = (cells[0]?.text || '').trim();
-        const isS8OelExplanationRow = legacyCompat && secNum === 8 && /^(?:工作场所.*控制参数|Workplace\s+component\s+control\s+parameters)/i.test(c0TextTrim);
-        const isS8OelHeaderRow = legacyCompat && secNum === 8 && cells.length >= 3 && /^(?:物质|Substance)$/i.test(c0TextTrim);
-        const isS8OelDataRow = legacyCompat && secNum === 8 && cells.length >= 3 && !isS8OelExplanationRow && !isS8OelHeaderRow && !/^(?:8\.\d|控制参数|Control\s*parameters|暴露控制|Exposure)/i.test(c0TextTrim);
-        const isLabelCol = (cIdx === 0 && cells.length >= 2 && !isS8OelDataRow && !isS8OelExplanationRow);
-        if (isS8OelExplanationRow || (isS8OelDataRow && cIdx === 0)) {
+        const isMultiColGroupRow = cells.length >= 3 && cells.slice(1).every(c => !(c.text || '').trim());
+        const isPreGridExplanationRow = (firstMultiColRowIdx > 0 && rIdx === firstMultiColRowIdx - 1 && cells.length === 1 && !/^\d+\.\d+/.test(c0TextTrim) && !/[：:]$/.test(c0TextTrim));
+        const isMultiColHeaderRow = (firstMultiColRowIdx > 0 && rIdx === firstMultiColRowIdx && cells.length >= 3);
+        const isMultiColDataRow = (cells.length >= 3 && !isMultiColGroupRow && !isMultiColHeaderRow && !/^\d+\.\d+/.test(c0TextTrim));
+        const isLabelCol = (cIdx === 0 && cells.length >= 2 && !isMultiColDataRow && !isPreGridExplanationRow);
+        if (isPreGridExplanationRow || (isMultiColDataRow && cIdx === 0)) {
           Array.from(cell.node.getElementsByTagNameNS(W_NS, 'b')).forEach(b => b.parentNode?.removeChild(b));
           Array.from(cell.node.getElementsByTagNameNS(W_NS, 'bCs')).forEach(b => b.parentNode?.removeChild(b));
         }
-        // S8 OEL 表头与数据行全格垂直+水平居中；工作场所组分控制参数说明行左对齐+垂直居中
-        if (isS8OelHeaderRow || isS8OelDataRow || isS8OelExplanationRow) {
+        // 多列网格表头与数据行全格垂直+水平居中；网格上方前置说明行左对齐+垂直居中
+        if (isMultiColHeaderRow || isMultiColDataRow || isPreGridExplanationRow) {
           let tcPr = cell.node.getElementsByTagNameNS(W_NS, 'tcPr')?.[0];
           if (!tcPr) {
             tcPr = doc.createElementNS(W_NS, 'w:tcPr');
@@ -2284,7 +2309,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
             tcPr.appendChild(vAlignEl);
           }
           vAlignEl.setAttributeNS(W_NS, 'w:val', 'center');
-          const targetJc = isS8OelExplanationRow ? 'left' : 'center';
+          const targetJc = isPreGridExplanationRow ? 'left' : 'center';
           for (const pNode of Array.from(cell.node.getElementsByTagNameNS(W_NS, 'p'))) {
             let pPr = pNode.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
             if (!pPr) {
@@ -2304,17 +2329,14 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
         }
         const rawCellText = (cell.text || '').trim();
 
-        // A. 结构性子题头强制加粗判定
-        const mustBoldCell = isLabelCol && (
-          /^(?:8\.1\b|控制参数|Control\s*parameters|暴露控制|Exposure\s*controls|手部防护|Hand\s*protection|其它的规定|其它规定|Other\s*provisions|符合下列法规|Complies\s*with\s*the\s*following|处理方法|Disposal\s*methods)/i.test(rawCellText)
-        );
-        const mustBoldSingleCol = (cells.length === 1) && (
-          /^(?:其它的规定|其它规定|Other\s*provisions|符合下列法规|Complies\s*with\s*the\s*following|8\.1\b|控制参数|Control\s*parameters|暴露控制|Exposure\s*controls|手部防护|Hand\s*protection)/i.test(rawCellText)
-        );
+        // A. 纯结构性子题头强制加粗判定（以冒号结尾或带序号，零业务词/章节号）
+        const mustBoldCell = isLabelCol && (/[：:]$/.test(rawCellText) || /^\d+\.\d+\b/.test(rawCellText));
+        const mustBoldSingleCol = (cells.length === 1) && !isPreGridExplanationRow && /[：:]$/.test(rawCellText) && rawCellText.length <= 45;
 
-        // B. 编号标签单 <w:tab/> 间隔与模板动态 tabStop 悬挂缩进规范化（覆盖 1-col 与 2-col 编号标签，含 S9 9.1 与 S8 8.1/8.2）
+        // B. 编号标签单 <w:tab/> 间隔与模板动态 tabStop 悬挂缩进规范化（跳过多段通栏大纲格，保留其层级缩进）
         let formattedFirstP = null;
-        if (cIdx === 0 && !isS8OelDataRow && !isS8OelExplanationRow) {
+        const cellPCount = cell.node.getElementsByTagNameNS(W_NS, 'p').length;
+        if (cIdx === 0 && !isMultiColDataRow && !isMultiColHeaderRow && !isPreGridExplanationRow && !(cells.length === 1 && cellPCount > 1)) {
           const ps = Array.from(cell.node.getElementsByTagNameNS(W_NS, 'p'));
           const firstP = ps[0];
           const pText = (firstP?.textContent || '').replace(/\u00A0/g, ' ').trim();
@@ -2392,9 +2414,8 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
               });
             }
           } else if (firstP && (
-            (isLabelCol && (!legacyCompat || secNum !== 3))
+            (isLabelCol && !isMultiColDataRow && !isMultiColHeaderRow)
             || (cells.length === 1 && mustBoldSingleCol && !/^\d+\.\d+/.test(rawCellText))
-            || (legacyCompat && secNum === 8 && cells.length === 1 && !isS8OelExplanationRow && !/^\d+\.\d+/.test(rawCellText) && (/[：:]$/.test(rawCellText) || /^(?:手部防护|呼吸系统防护|眼睛防护|身体防护|建议|氟化橡胶|丁基橡胶|丁腈橡胶|Hand protection|Respiratory protection|Eye protection|Body protection|Recommendation|Fluoroelastomer|Butyl rubber|Nitrile rubber)/i.test(rawCellText)))
           )) {
             // 通用未编号标签（覆盖 S1 中文名称/化学品分类/供应商信息、S8 防护子标签/手套明细、S13 处理方法等）：
             // 统一注入同基线 w:left (420/560 dxa)，物理清除 hanging/firstLine/*Chars 锯齿，实现首字与带序号标签 100% 垂直齐平
@@ -2429,8 +2450,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           // @FIX_TAG(2026-11-23/template-editor/FIX-NO-JUSTIFY-BOTH): 全篇表体段落禁用 both/distribute 两端对齐，未显式居中者统一注入 jc=left（保留 S3 3列成分表与 S8 OEL 表居中对齐，并清除居中格残留 w:ind）
           let jcEl = pPr.getElementsByTagNameNS(W_NS, 'jc')?.[0];
           const curJc = jcEl ? (jcEl.getAttributeNS(W_NS, 'val') || jcEl.getAttribute('w:val')) : null;
-          const isS3ParentRow = legacyCompat && secNum === 3 && /^(?:3\.2[\s\t]*)?(?:成分|Ingredients)(?:\b|$)/i.test(rawCellText);
-          if (legacyCompat && secNum === 3 && cells.length >= 3 && !isS3ParentRow) {
+          if ((isMultiColHeaderRow || isMultiColDataRow) && !isMultiColGroupRow) {
             setCellVerticalCenter(cell.node, doc);
             if (!jcEl) {
               jcEl = doc.createElementNS(W_NS, 'w:jc');
@@ -2439,7 +2459,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
             setWAttr(jcEl, 'val', 'center');
             clearParagraphIndent(pPr);
           } else {
-            if (isS3ParentRow || !curJc || curJc === 'both' || curJc === 'distribute') {
+            if (isMultiColGroupRow || (isLabelCol && !isMultiColDataRow && !isMultiColHeaderRow) || mustBoldSingleCol || !curJc || curJc === 'both' || curJc === 'distribute') {
               if (!jcEl) {
                 jcEl = doc.createElementNS(W_NS, 'w:jc');
                 pPr.appendChild(jcEl);
@@ -2466,7 +2486,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           }
           const roleBold = isMultiParaOutlineCell
             ? undefined
-            : ((isLabelCol && secNum !== 3) || mustBoldCell || mustBoldSingleCol
+            : ((isLabelCol && !isMultiColDataRow && !isMultiColHeaderRow) || mustBoldCell || mustBoldSingleCol
               ? true
               : ((isValueCol || isSingleColExplanation) ? false : undefined));
           for (const r of runs) {

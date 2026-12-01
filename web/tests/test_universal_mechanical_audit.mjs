@@ -9,6 +9,7 @@ import {
   auditSourceContextCoverage,
   auditTopologyParameterConformance,
   auditContentClassificationConformance,
+  auditStructureAndLayoutHealth,
   detectTopologyPolicyConflicts,
   auditDeliverableFingerprintsAndRoles,
   auditPdfDeliverables,
@@ -274,6 +275,72 @@ async function main() {
     governed: { ghs: { hasPictograms: false } }
   });
   assert.equal(fpOk.ok, true);
+
+  // 3b. Structure-First Sanity & Layout Health Checks (catches + multi-para / atLeast exemptions)
+  const badStructLayoutOut = {
+    typographyProfile: { indentTiersDxa: [0, 420] },
+    sections: [
+      {
+        sectionNumber: 15,
+        rows: [
+          { rowIndex: 0, cantSplit: false, cells: [{ cellIndex: 0, text: '15. Regulatory' }] },
+          {
+            rowIndex: 1,
+            cells: [{ cellIndex: 0, role: 'EXPLANATION', text: 'Other provisions:', styleProto: { paragraphsCount: 1, indentLeft: 0, bold: false, align: 'left' } }]
+          },
+          {
+            rowIndex: 2,
+            cells: [
+              { cellIndex: 0, text: 'Disposal:', styleProto: { paragraphsCount: 1, indentLeft: 420, bold: true, align: 'center', rowHeightDxa: 1169 } },
+              { cellIndex: 1, text: 'None', styleProto: { rowHeightDxa: 1169 } }
+            ]
+          },
+          {
+            rowIndex: 3,
+            cells: [
+              { cellIndex: 0, text: 'ColA', styleProto: { align: 'left' } },
+              { cellIndex: 1, text: 'ColB', styleProto: { align: 'center' } },
+              { cellIndex: 2, text: 'https://very-long-unbroken-domain-example.com/path/to/resource', widthTwips: 2000, styleProto: { align: 'center', widthTwips: 2000 } }
+            ]
+          }
+        ]
+      }
+    ]
+  };
+  const structBad = auditStructureAndLayoutHealth(badStructLayoutOut, effectiveTopo);
+  assert.equal(structBad.ok, false);
+  assert.ok(structBad.findings.some((f) => f.ruleId === 'STRUCT_ORPHAN_SUBLABEL_UNSTYLED' && f.message.includes('Other provisions:')));
+  assert.ok(structBad.findings.some((f) => f.ruleId === 'STRUCT_ORPHAN_SUBLABEL_UNSTYLED' && f.message.includes('Disposal:')));
+  assert.ok(structBad.findings.some((f) => f.ruleId === 'STRUCT_GRID_ALIGN_DRIFT'));
+  assert.ok(structBad.findings.some((f) => f.ruleId === 'LAYOUT_EXCESSIVE_ROW_HEIGHT'));
+  assert.ok(structBad.findings.some((f) => f.ruleId === 'LAYOUT_WRAP_RISK'));
+  assert.ok(structBad.findings.some((f) => f.ruleId === 'LAYOUT_HEADER_SPLIT_RISK'));
+
+  const exemptStructLayoutOut = {
+    typographyProfile: { indentTiersDxa: [0, 420] },
+    sections: [
+      {
+        sectionNumber: 2,
+        rows: [
+          { rowIndex: 0, cantSplit: true, cells: [{ cellIndex: 0, text: '2. Hazards' }] },
+          {
+            rowIndex: 1,
+            cells: [{ cellIndex: 0, text: 'Irritancy: no data', styleProto: { paragraphsCount: 3, indentLeft: 0, bold: false, align: 'left' } }]
+          },
+          {
+            rowIndex: 2,
+            cells: [
+              { cellIndex: 0, text: 'Method:', styleProto: { paragraphsCount: 1, indentLeft: 420, bold: true, align: 'left', rowHeightDxa: 600, hRule: 'atLeast' } },
+              { cellIndex: 1, text: 'Standard', styleProto: { rowHeightDxa: 600, hRule: 'atLeast' } }
+            ]
+          }
+        ]
+      }
+    ]
+  };
+  const structExempt = auditStructureAndLayoutHealth(exemptStructLayoutOut, effectiveTopo);
+  assert.equal(structExempt.ok, true);
+  assert.equal(structExempt.findings.length, 0);
 
   // 4. Structured delivery report output (JSON + Markdown)
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-univ-audit-'));
