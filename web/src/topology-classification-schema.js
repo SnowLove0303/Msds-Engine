@@ -87,7 +87,51 @@ export function computeSafeSeqTabStopDxa({ seqText = '', tabStops = null, seqFon
   if (!Number.isFinite(sz) || sz <= 0 || len === 0) return baseStop;
   const minEnvelopeDxa = Math.round((len * 0.42 + 0.25) * (sz / 2) * 20);
   if (baseStop === null) return minEnvelopeDxa;
+  if (digitCount >= 4 && baseStop > minEnvelopeDxa + 40) {
+    return Math.ceil(minEnvelopeDxa / 20) * 20;
+  }
   return Math.max(baseStop, minEnvelopeDxa);
+}
+
+/**
+ * 全篇分列结构（2列及以上）统一序号制表位解析器（L2 通用原语）
+ * 扫描全篇所有分列章节中的最长序号（如 11.10 四位数），返回紧凑且全篇一致的对齐制表位，
+ * 使 3 位数序号、4 位数序号与无序号子标签在全篇分列结构中严格垂直齐平。
+ */
+export function resolveDocumentMultiColTabStopDxa({
+  sections = [],
+  tabStops = null,
+  seqFontSize = null,
+  fallbackIndentDxa = 0
+} = {}) {
+  let maxSeqStr = '';
+  for (const sec of Array.isArray(sections) ? sections : []) {
+    const rows = Array.isArray(sec?.rows) ? sec.rows : [];
+    const items = Array.isArray(sec?.items) ? sec.items : [];
+    const isMultiColSec = rows.some((r, idx) => idx > 0 && (r?.cells || []).length >= 2)
+      || items.some((it) => it?.placement?.gridType === '2_COL_KV' || it?.seq);
+    if (!isMultiColSec) continue;
+    for (let rIdx = 1; rIdx < rows.length; rIdx++) {
+      const c0 = rows[rIdx]?.cells?.[0];
+      const t = String(c0?.text || c0?.styleProto?.paragraphs?.[0]?.text || '').trim();
+      const sm = t.match(/^(\d+(?:\.\d+)+)/);
+      if (sm && sm[1].length > maxSeqStr.length) {
+        maxSeqStr = sm[1];
+      }
+    }
+    for (const it of items) {
+      const sm = String(it?.seq || '').trim().match(/^(\d+(?:\.\d+)+)$/);
+      if (sm && sm[1].length > maxSeqStr.length) {
+        maxSeqStr = sm[1];
+      }
+    }
+  }
+  return computeSafeSeqTabStopDxa({
+    seqText: maxSeqStr,
+    tabStops,
+    seqFontSize,
+    fallbackIndentDxa
+  }) || Number(tabStops?.tierA || fallbackIndentDxa || 0);
 }
 
 /**
@@ -119,7 +163,9 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
       ? Number(mapping.indentTierIndex)
       : (hierarchyLevel !== null && tiers.length > 0 ? Math.min(Math.max(hierarchyLevel, 0), tiers.length - 1) : null));
 
-  const tierA = Number(typo.tabStops?.tierA);
+  const tierA = (Number.isFinite(Number(overrides.tierAOverride)) && Number(overrides.tierAOverride) > 0)
+    ? Number(overrides.tierAOverride)
+    : Number(typo.tabStops?.tierA);
   const isOutlineContext = overrides.isOutline !== undefined ? Boolean(overrides.isOutline) : (overrides.gridType === 'full_width');
   const hasSeqParent = overrides.hasSequencedParent !== false;
   const stepDxa = Number(policy.indentStepDxa);
@@ -318,7 +364,7 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
     ...typo,
     ...(policyOutline.fontFamily ? { fontFamily: policyOutline.fontFamily } : {}),
     ...(fontSize !== null ? { valueFontSize: String(fontSize) } : {}),
-    ...(safeTierA !== null || safeTierB !== null ? { tabStops: { ...(safeTierA !== null ? { tierA: safeTierA } : {}), ...(safeTierB !== null ? { tierB: safeTierB } : {}) } } : {}),
+    ...(safeTierA !== null || safeTierB !== null ? { tabStops: { ...(typo.tabStops || {}), ...(safeTierA !== null ? { tierA: safeTierA } : {}), ...(safeTierB !== null ? { tierB: safeTierB } : {}) } } : {}),
     outlineAlignmentPolicy: effectiveOutline
   };
 

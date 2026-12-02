@@ -17,6 +17,7 @@ import { produceStandardDeliverables, extractModelCodeFromPath, fetchAvailableUs
 import { recognizeDocumentUniversal, serializeUniversalToMarkdown, verifyContext1Markdown } from '../../web/src/recognition-engine.js';
 import { verifyAgentContext2Submission } from '../../web/src/context-universal-governor.js';
 import { createTopologyPluginSlot } from '../../web/src/topology-plugin-slot.js';
+import { normalizeWordBufferToDocx } from '../../web/src/pdf-converter.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -189,7 +190,8 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     if (fs.existsSync(jsonPath)) {
       universal = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
     } else if (srcCandidate && fs.existsSync(srcCandidate)) {
-      universal = await recognizeDocumentUniversal(srcCandidate, { sourceName: path.basename(srcCandidate) });
+      const { buffer: normBuf, fileName: normName } = await normalizeWordBufferToDocx(fs.readFileSync(srcCandidate), path.basename(srcCandidate));
+      universal = await recognizeDocumentUniversal(normBuf, { sourceName: normName });
       fs.mkdirSync(outDir, { recursive: true });
       fs.writeFileSync(jsonPath, JSON.stringify(universal, null, 2), 'utf8');
     } else {

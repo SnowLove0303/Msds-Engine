@@ -875,8 +875,9 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
   const policyRows = listUserGovernancePolicies({}, customDbPath);
 
   const scopeRank = (row) => {
-    if (row.scopeType === 'preset' && presetId && row.scopeId === presetId) return 3;
-    if (row.scopeType === 'template' && templateId && row.scopeId === templateId) return 2;
+    if (row.scopeType === 'preset' && presetId && row.scopeId === presetId) return 4;
+    if (row.scopeType === 'template' && templateId && row.scopeId === templateId) return 3;
+    if (row.scopeType === 'language' && targetLang && row.scopeId === targetLang) return 2;
     if (row.scopeType === 'global') return 1;
     return 0;
   };

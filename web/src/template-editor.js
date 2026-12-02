@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'url';
 import { JSDOM } from 'jsdom';
 import { verifyFactFingerprints } from './context-universal-governor.js';
-import { computeSafeSeqTabStopDxa } from './topology-classification-schema.js';
+import { computeSafeSeqTabStopDxa, resolveDocumentMultiColTabStopDxa } from './topology-classification-schema.js';
 
 let _l1ConfigProvider = null;
 
@@ -446,8 +446,10 @@ export async function inspectTemplateSchema(templateKey = null) {
         const indEl = pPr?.getElementsByTagNameNS?.(W_NS, 'ind')?.[0];
         const tcPr = cell.node?.getElementsByTagNameNS?.(W_NS, 'tcPr')?.[0];
         const vAlignEl = tcPr?.getElementsByTagNameNS?.(W_NS, 'vAlign')?.[0];
+        const vMergeEl = tcPr?.getElementsByTagNameNS?.(W_NS, 'vMerge')?.[0];
         const jc = jcEl ? (jcEl.getAttributeNS(W_NS, 'val') || jcEl.getAttribute('w:val') || null) : null;
         const vAlign = vAlignEl ? (vAlignEl.getAttributeNS(W_NS, 'val') || vAlignEl.getAttribute('w:val') || null) : null;
+        const vMerge = vMergeEl ? (vMergeEl.getAttributeNS(W_NS, 'val') || vMergeEl.getAttribute('w:val') || 'continue') : null;
         const hasIndent = Boolean(indEl && indEl.attributes && indEl.attributes.length > 0);
         return {
           cellIndex: cIdx,
@@ -456,6 +458,7 @@ export async function inspectTemplateSchema(templateKey = null) {
           gridSpan: Number(cell.node?.getAttributeNS?.(W_NS, 'gridSpan') || cell.node?.getAttribute?.('w:gridSpan') || '1'),
           jc,
           vAlign,
+          vMerge,
           hasIndent
         };
       });
@@ -468,9 +471,13 @@ export async function inspectTemplateSchema(templateKey = null) {
       } else if (cells.length === 1) {
         alignmentPolicy = 'FULL_WIDTH_LEFT';
       }
+      const trPr = row.node?.getElementsByTagNameNS?.(W_NS, 'trPr')?.[0];
+      const gridBeforeEl = trPr?.getElementsByTagNameNS?.(W_NS, 'gridBefore')?.[0];
+      const gridBefore = Number(gridBeforeEl?.getAttributeNS?.(W_NS, 'val') || gridBeforeEl?.getAttribute?.('w:val') || '0') || 0;
       return {
         rowIndex: rIdx,
         cellsCount: row.cells.length,
+        gridBefore,
         alignmentPolicy,
         zeroIndentRequired: alignmentPolicy === 'MULTI_COL_CENTER',
         cells
@@ -898,6 +905,13 @@ export function writeCellValueToSession(session, { sectionNumber, rowIndex, cell
     cell.editable = true;
     cell.protectedReason = null;
   }
+  if (cell.node) {
+    Array.from(cell.node.getElementsByTagNameNS(W_NS, 'vMerge')).forEach((vm) => vm.parentNode?.removeChild(vm));
+  }
+  if (row.node) {
+    Array.from(row.node.getElementsByTagNameNS(W_NS, 'gridBefore')).forEach((gb) => gb.parentNode?.removeChild(gb));
+    Array.from(row.node.getElementsByTagNameNS(W_NS, 'gridAfter')).forEach((ga) => ga.parentNode?.removeChild(ga));
+  }
 
   // @FIX_TAG(2026-11-23/template-editor/FIX-CELL0-REPLACE): 改写 cellIndex=0 标签格时直接重建单段单 Run，彻底清零原 labelNodes 防新旧标签叠加
   if (cellIndex === 0 && cell.node) {
@@ -996,6 +1010,7 @@ export function writeFullWidthSection(session, { sectionNumber, content, options
       isEnglish: session.isEnglish,
       effectiveTopology: buildEffectiveTopology(session.topology || session.templateProfile, options.l1Policy),
       outlinePolicy: {
+        ...(options.l1Policy?.section2OutlinePolicy || {}),
         ...(options.outlinePolicy || {})
       },
       ...options
@@ -1294,12 +1309,18 @@ export function morphToFullWidth(session, secNum, rowIdx, content = '', options 
   const record = (session.engine.records || []).find(r => r.sectionNumber === secNum);
   if (!record) throw new Error(`Section ${secNum} not found in session`);
   if (!record.rows?.[rowIdx]) throw new Error(`Row ${rowIdx} not found in Section ${secNum}`);
+  if (record.rows[rowIdx].node) {
+    Array.from(record.rows[rowIdx].node.getElementsByTagNameNS(W_NS, 'vMerge')).forEach((vm) => vm.parentNode?.removeChild(vm));
+    Array.from(record.rows[rowIdx].node.getElementsByTagNameNS(W_NS, 'gridBefore')).forEach((gb) => gb.parentNode?.removeChild(gb));
+    Array.from(record.rows[rowIdx].node.getElementsByTagNameNS(W_NS, 'gridAfter')).forEach((ga) => ga.parentNode?.removeChild(ga));
+  }
 
   if (Array.isArray(options.lineMetas) && options.lineMetas.length > 0) {
     renderUniversalFullWidthRow(record, rowIdx, content, {
       isEnglish: session.isEnglish,
       effectiveTopology: buildEffectiveTopology(session.topology || session.templateProfile, options.l1Policy),
       outlinePolicy: {
+        ...(options.l1Policy?.section2OutlinePolicy || {}),
         ...(options.outlinePolicy || {})
       },
       ...options
@@ -1670,10 +1691,17 @@ export function enforceFlushLeftValues(session, secNum) {
           pPr = doc.createElementNS(W_NS, 'w:pPr');
           p.insertBefore(pPr, p.firstChild);
         }
-        const ind = pPr.getElementsByTagNameNS(W_NS, 'ind')?.[0];
-        if (ind) {
-          pPr.removeChild(ind);
+        let ind = pPr.getElementsByTagNameNS(W_NS, 'ind')?.[0];
+        if (!ind) {
+          ind = doc.createElementNS(W_NS, 'w:ind');
+          pPr.appendChild(ind);
         }
+        setWAttr(ind, 'left', '0');
+        setWAttr(ind, 'firstLine', '0');
+        setWAttr(ind, 'hanging', '0');
+        setWAttr(ind, 'leftChars', '0');
+        setWAttr(ind, 'firstLineChars', '0');
+        setWAttr(ind, 'hangingChars', '0');
         const tabsNodes = Array.from(pPr.getElementsByTagNameNS(W_NS, 'tabs'));
         tabsNodes.forEach(n => pPr.removeChild(n));
 
@@ -2078,25 +2106,13 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
     }
   }
 
-  // 全局分栏表格统一制表位：扫描全篇多列表格中的最长序号，保证全篇分栏表格标签正文首字落在同一条垂直线上
-  let globalMultiColMaxSeq = '';
-  for (const rec of session.engine.records || []) {
-    if (!Array.isArray(rec.rows)) continue;
-    const isMultiColSec = rec.rows.some((r, idx) => idx > 0 && (r.cells || []).length >= 2);
-    if (!isMultiColSec) continue;
-    for (let rIdx = 1; rIdx < rec.rows.length; rIdx++) {
-      const t = (rec.rows[rIdx]?.cells?.[0]?.text || '').trim();
-      const sm = t.match(/^(\d+(?:\.\d+)+)/);
-      if (sm && sm[1].length > globalMultiColMaxSeq.length) {
-        globalMultiColMaxSeq = sm[1];
-      }
-    }
-  }
-  const globalMultiColTabDxa = computeSafeSeqTabStopDxa({
-    seqText: globalMultiColMaxSeq,
+  // 全局分栏表格统一制表位：扫描全篇多列表格中的最长序号（含 4 位数），保证全篇分栏表格标签正文首字落在同一条垂直线上
+  const globalMultiColTabDxa = resolveDocumentMultiColTabStopDxa({
+    sections: session.engine.records || [],
     tabStops: profile.tabStops,
-    seqFontSize: profile.seqFontSize || profile.labelFontSize
-  }) || profile.tabStops?.tierA || 0;
+    seqFontSize: profile.seqFontSize || profile.labelFontSize,
+    fallbackIndentDxa: profile.tabStops?.tierA || 0
+  });
 
   for (const record of session.engine.records || []) {
     const secNum = record.sectionNumber;
@@ -2385,8 +2401,10 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
         const cell = cells[cIdx];
         if (!cell?.node) continue;
 
-        // 2-col KV 行双列统一垂直居中 (解决 S11 值格居上、S13 处理方法垂直居中规范)
+        // 2-col KV 行双列垂直对齐锁定至目标拓扑基准
         if (cells.length === 2) {
+          const secTopoVAlign = (session.topology?.sections || []).find((s) => Number(s.sectionNumber) === Number(secNum))?.rows?.[1]?.cells?.[1]?.styleProto?.vAlign;
+          const targetKvVAlign = secTopoVAlign || profile?.stylePrototypes?.VALUE?.vAlign || 'center';
           let tcPr = cell.node.getElementsByTagNameNS(W_NS, 'tcPr')?.[0];
           if (!tcPr) {
             tcPr = doc.createElementNS(W_NS, 'w:tcPr');
@@ -2397,7 +2415,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
             vAlignEl = doc.createElementNS(W_NS, 'w:vAlign');
             tcPr.appendChild(vAlignEl);
           }
-          vAlignEl.setAttributeNS(W_NS, 'w:val', 'center');
+          vAlignEl.setAttributeNS(W_NS, 'w:val', targetKvVAlign);
         }
 
         const c0TextTrim = (cells[0]?.text || '').trim();
@@ -2456,8 +2474,10 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
             || [];
           const ctxNodes = Array.isArray(rawCtxSec) ? rawCtxSec : [];
           const ctxHit = ctxNodes.find((n) => {
-            const nt = String(n.textCn || n.labelCn || '').trim();
-            return nt && (nt === rawCellText || rawCellText.startsWith(nt) || nt.startsWith(rawCellText));
+            const ntCn = String(n.textCn || n.labelCn || '').trim();
+            const ntEn = String(n.textEn || n.labelEn || '').trim();
+            return (ntCn && (ntCn === rawCellText || rawCellText.startsWith(ntCn) || ntCn.startsWith(rawCellText)))
+              || (ntEn && (ntEn === rawCellText || rawCellText.startsWith(ntEn) || ntEn.startsWith(rawCellText)));
           });
           if (ctxHit) {
             const rk = ctxHit.roleParam?.roleKey || ctxHit.roleParamsKey || ctxHit.roleKey || ctxHit.role || '';
@@ -2491,6 +2511,15 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           if (firstP && seqMatch) {
             const seqStr = seqMatch[1];
             const labelBody = seqMatch[2].trim();
+            const rowTabDxa = isPureFullWidthUnsequenced
+              ? 0
+              : (isMultiColRecord
+                ? targetTabDxa
+                : (computeSafeSeqTabStopDxa({
+                    seqText: seqStr,
+                    tabStops: profile.tabStops,
+                    seqFontSize: profile.seqFontSize || profile.labelFontSize
+                  }) || targetTabDxa));
             let pPr = firstP.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
             if (!pPr) {
               pPr = doc.createElementNS(W_NS, 'w:pPr');
@@ -2501,7 +2530,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
             const tabsNode = doc.createElementNS(W_NS, 'w:tabs');
             const tabNode = doc.createElementNS(W_NS, 'w:tab');
             setWAttr(tabNode, 'val', 'left');
-            setWAttr(tabNode, 'pos', targetTabDxa);
+            setWAttr(tabNode, 'pos', rowTabDxa);
             tabsNode.appendChild(tabNode);
             pPr.appendChild(tabsNode);
 
@@ -2510,8 +2539,8 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
               indEl = doc.createElementNS(W_NS, 'w:ind');
               pPr.appendChild(indEl);
             }
-            setWAttr(indEl, 'left', targetTabDxa);
-            setWAttr(indEl, 'hanging', targetTabDxa);
+            setWAttr(indEl, 'left', rowTabDxa);
+            setWAttr(indEl, 'hanging', rowTabDxa);
             ['firstLine', 'leftChars', 'hangingChars', 'firstLineChars'].forEach(attr => {
               if (indEl.hasAttributeNS(W_NS, attr)) indEl.removeAttributeNS(W_NS, attr);
               if (indEl.hasAttribute(`w:${attr}`)) indEl.removeAttribute(`w:${attr}`);
@@ -2592,11 +2621,22 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
         const psAll = Array.from(cell.node.getElementsByTagNameNS(W_NS, 'p'));
         const isMultiColOrFullWidthBody = cells.length >= 3 || (cells.length === 1 && !mustBoldSingleCol);
         const targetSz = (cIdx === 0 && !isMultiColOrFullWidthBody) ? profile.labelFontSize : profile.valueFontSize;
+        const targetLineSpacing = session.topology?.docDefaults?.lineSpacing || profile?.roles?.VALUE?.lineSpacing || null;
+        const targetLineRule = session.topology?.docDefaults?.lineRule || profile?.roles?.VALUE?.lineRule || 'auto';
         for (const p of psAll) {
           let pPr = p.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
           if (!pPr) {
             pPr = doc.createElementNS(W_NS, 'w:pPr');
             p.insertBefore(pPr, p.firstChild);
+          }
+          if (targetLineSpacing && !(cells.length === 1 && cellPCount > 1)) {
+            let spEl = pPr.getElementsByTagNameNS(W_NS, 'spacing')?.[0];
+            if (!spEl) {
+              spEl = doc.createElementNS(W_NS, 'w:spacing');
+              pPr.appendChild(spEl);
+            }
+            setWAttr(spEl, 'line', String(targetLineSpacing));
+            setWAttr(spEl, 'lineRule', String(targetLineRule));
           }
           // @FIX_TAG(2026-11-23/template-editor/FIX-NO-JUSTIFY-BOTH): 全篇表体段落禁用 both/distribute 两端对齐，未显式居中者统一注入 jc=left（保留 S3 3列成分表与 S8 OEL 表居中对齐，并清除居中格残留 w:ind）
           let jcEl = pPr.getElementsByTagNameNS(W_NS, 'jc')?.[0];
@@ -2641,11 +2681,24 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
               ? true
               : ((isValueCol || isSingleColExplanation) ? false : undefined));
           for (const r of runs) {
-            setRunStyleNodes(doc, r, {
-              fontFamily: profile.fontFamily,
-              fontSize: targetSz,
-              bold: roleBold
-            });
+            const rTxt = (r.textContent || '').trim();
+            const isOutlineSeqRun = isMultiParaOutlineCell
+              && (r.getElementsByTagNameNS(W_NS, 'tab').length > 0 || /^\d+(?:\.\d+)+$/.test(rTxt));
+            if (isOutlineSeqRun) {
+              const seqSpec = GLOBAL_ROLE_STYLE_TOKENS.getRoleSpec('SEQ_NUM', profile);
+              setRunStyleNodes(doc, r, {
+                fontFamily: seqSpec.fontFamily,
+                asciiFontFamily: seqSpec.asciiFontFamily,
+                fontSize: seqSpec.fontSize,
+                bold: seqSpec.bold !== undefined ? seqSpec.bold : roleBold
+              });
+            } else {
+              setRunStyleNodes(doc, r, {
+                fontFamily: profile.fontFamily,
+                fontSize: targetSz,
+                bold: roleBold
+              });
+            }
           }
           // 通用化学分子式上下标富文本渲染 (CO2, H2O, NO2, SO2, cm3 等，确保中英文双语一致)
           const pRunsNow = Array.from(p.getElementsByTagNameNS(W_NS, 'r'));

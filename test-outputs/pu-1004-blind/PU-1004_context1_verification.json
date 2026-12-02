@@ -1,0 +1,14 @@
+{
+  "modelCode": "PU-1004",
+  "context1JsonPath": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\test-outputs\\pu-1004-blind\\PU-1004_context1_universal.json",
+  "agentContext1MdPath": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\test-outputs\\pu-1004-blind\\PU-1004_context1.md",
+  "passed": true,
+  "coverageRate": 1,
+  "totalExpectedUnits": 232,
+  "matchedUnits": 232,
+  "missingItems": [],
+  "boldMismatches": [],
+  "numberingMismatches": [],
+  "layoutMismatches": [],
+  "verifiedAt": "2026-12-02T08:42:08.306Z"
+}

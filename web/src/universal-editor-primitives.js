@@ -1114,8 +1114,10 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
   const spaceBeforeDxa = outlinePolicy.spaceBeforeDxa !== undefined && outlinePolicy.spaceBeforeDxa !== null
     ? String(outlinePolicy.spaceBeforeDxa)
     : null;
-  const docLineSpacing = effectiveTopo.docDefaults?.lineSpacing ? String(effectiveTopo.docDefaults.lineSpacing) : null;
-  const docLineRule = effectiveTopo.docDefaults?.lineRule || null;
+  const docLineSpacing = effectiveTopo.docDefaults?.lineSpacing
+    ? String(effectiveTopo.docDefaults.lineSpacing)
+    : (roleSource?.roles?.VALUE?.lineSpacing ? String(roleSource.roles.VALUE.lineSpacing) : null);
+  const docLineRule = effectiveTopo.docDefaults?.lineRule || roleSource?.roles?.VALUE?.lineRule || null;
 
   const tcs = Array.from(trNode.getElementsByTagNameNS(W_NS, 'tc'));
   if (!tcs.length) return false;
@@ -1165,6 +1167,22 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     const trimmed = pText.trim();
     const meta = findLineMeta(trimmed, pIdx, rawParagraphsInput.length);
     const isSeq = /^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(trimmed);
+    if (!isSeq && outlinePolicy?.breakBeforeCodedStatements) {
+      const codedKv = trimmed.match(/^([^：:\n]{1,30}?)([：:])\s*((?:[PH]|EUH)\d{3}[^\n]*)$/i);
+      if (codedKv) {
+        const headLine = `${codedKv[1].trim()}${codedKv[2]}`;
+        const codedVal = codedKv[3].trim();
+        expandedParagraphs.push({
+          item: headLine,
+          meta: { roleParamsKey: 'SUB_LABEL', hierarchyLevel: 1, boldLabel: true, boldValue: false, textCn: headLine, textEn: headLine }
+        });
+        expandedParagraphs.push({
+          item: codedVal,
+          meta: { roleParamsKey: 'VALUE_LINE', hierarchyLevel: 2, boldLabel: false, boldValue: false, textCn: codedVal, textEn: codedVal }
+        });
+        continue;
+      }
+    }
     if (!isSeq && splitThreshold >= 2) {
       const multiKv = trimmed.split(/[；;]\s*(?=[^；;：:]{1,20}[：:])/).map((x) => x.trim()).filter(Boolean);
       if (multiKv.length > 1) {
@@ -1222,7 +1240,8 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
       hasSequencedParent,
       hierarchyLevel: lineMeta?.hierarchyLevel,
       boldLabel: lineMeta?.boldLabel,
-      boldValue: lineMeta?.boldValue
+      boldValue: lineMeta?.boldValue,
+      tierAOverride: options.docSeqTabStopDxa || null
     });
 
     const pAlign = unifiedRole.align || fullWidthAlign;
@@ -1246,12 +1265,14 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
 
     // 统一类参数驱动缩进：SEQUENCED_LABEL 使用 <w:tabs> + left=hanging=tabStop；无序号 SUB_LABEL / VALUE_LINE 严禁使用 hanging
     const seqTabStop = seqMatch
-      ? computeSafeSeqTabStopDxa({
-          seqText: seqMatch[1],
-          tabStops: unifiedRole.tabStops,
-          seqFontSize: unifiedRole.seqFontSize || unifiedRole.fontSize,
-          fallbackIndentDxa: unifiedRole.indentDxa
-        })
+      ? ((Number.isFinite(Number(options.docSeqTabStopDxa)) && Number(options.docSeqTabStopDxa) > 0)
+        ? Number(options.docSeqTabStopDxa)
+        : computeSafeSeqTabStopDxa({
+            seqText: seqMatch[1],
+            tabStops: unifiedRole.tabStops,
+            seqFontSize: unifiedRole.seqFontSize || unifiedRole.fontSize,
+            fallbackIndentDxa: unifiedRole.indentDxa
+          }))
       : null;
     const classIndent = seqMatch ? seqTabStop : unifiedRole.indentDxa;
     const classHanging = seqMatch ? seqTabStop : unifiedRole.hangingDxa;

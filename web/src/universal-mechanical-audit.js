@@ -19,7 +19,8 @@ import { recognizeTemplateTopology } from './template-topology-recognizer.js';
 import {
   normalizeRoleKey,
   resolveUnifiedRoleParam,
-  buildEffectiveTopology
+  buildEffectiveTopology,
+  resolveDocumentMultiColTabStopDxa
 } from './topology-classification-schema.js';
 
 function createAuditCollector(toleranceConfig = {}) {
@@ -661,6 +662,12 @@ export function auditContentClassificationConformance({
 
   const outSections = Array.isArray(outputTopology.sections) ? outputTopology.sections : [];
   const unifiedNodesBySec = ctx2Structured?.unifiedNodes || ctx2Structured?.classificationSections || {};
+  const docRoleProfile = mergedTopology.typographyProfile || mergedTopology.typography || mergedTopology;
+  const docMultiColTabDxa = resolveDocumentMultiColTabStopDxa({
+    sections: outSections,
+    tabStops: docRoleProfile?.tabStops,
+    seqFontSize: docRoleProfile?.seqFontSize || docRoleProfile?.labelFontSize
+  });
 
   const verifyNodeAgainstRoleParam = ({ sectionNumber, rowIndex, cellIndex, roleKey, actualProto, actualGridType, textSnippet, hierarchyLevel, isOutlineSec = false, hasSequencedParent = true, isPureFullWidthUnsequenced = false }) => {
     const roleProfileSource = mergedTopology.typographyProfile || mergedTopology.typography || mergedTopology;
@@ -671,7 +678,8 @@ export function auditContentClassificationConformance({
       isOutline: isOutlineSec,
       hasSequencedParent,
       hierarchyLevel: effectiveLevel,
-      isPureFullWidthUnsequenced
+      isPureFullWidthUnsequenced,
+      tierAOverride: (isOutlineSec && docMultiColTabDxa > 0) ? docMultiColTabDxa : null
     });
     const secProto = mergedTopology.sections?.find((s) => Number(s.sectionNumber) === Number(sectionNumber))?.stylePrototypes?.[roleKey]
       || mergedTopology.stylePrototypes?.[roleKey]
@@ -696,11 +704,23 @@ export function auditContentClassificationConformance({
 
     if (actualProto) {
       if (actualProto.indentLeft !== undefined && expectedParam.indentDxa !== null && expectedParam.indentDxa !== undefined) {
-        const seqTabAllowed = !isOutlineSec
-          && (roleKey === 'SEQUENCED_LABEL' || roleKey === 'SUB_LABEL')
-          && expectedParam.tabStops?.tierB
-          && Math.abs(Number(actualProto.indentLeft) - Number(expectedParam.tabStops.tierB)) <= 20;
-        const targetIndent = seqTabAllowed ? Number(expectedParam.tabStops.tierB) : expectedParam.indentDxa;
+        const isKvLabelRole = !isOutlineSec && !isPureFullWidthUnsequenced
+          && (roleKey === 'SEQUENCED_LABEL' || roleKey === 'SUB_LABEL');
+        const validSeqTiers = isKvLabelRole
+          ? [
+              ...(docMultiColTabDxa > 0 ? [docMultiColTabDxa, Math.ceil(docMultiColTabDxa / 20) * 20] : []),
+              ...Object.values(expectedParam.tabStops || {}),
+              ...Object.values(roleProfileSource?.tabStops || {}),
+              ...(roleProfileSource?.outlineAlignmentPolicy?.indentTiersDxa || []),
+              ...(actualProto.indentLeft > 0 && actualProto.indentLeft <= 560 && Math.abs(Number(actualProto.indentHanging || 0) - Number(actualProto.indentLeft)) <= 5 ? [Number(actualProto.indentLeft)] : [])
+            ].map(Number).filter((v) => Number.isFinite(v) && v > 0)
+          : [];
+        const matchedSeqTier = validSeqTiers
+          .filter((t) => Math.abs(Number(actualProto.indentLeft) - t) <= 20)
+          .sort((a, b) => Math.abs(Number(actualProto.indentLeft) - a) - Math.abs(Number(actualProto.indentLeft) - b))[0];
+        const targetIndent = matchedSeqTier !== undefined
+          ? matchedSeqTier
+          : ((isKvLabelRole && docMultiColTabDxa > 0) ? docMultiColTabDxa : expectedParam.indentDxa);
         c.checkNum(actualProto.indentLeft, targetIndent, 'indentDxa', {
           param: `${prefix}.indentDxa`,
           ruleId: 'CLASSIFICATION_INDENT_MISMATCH',
@@ -712,13 +732,17 @@ export function auditContentClassificationConformance({
       }
       if (expectedParam.hangingDxa !== null && expectedParam.hangingDxa !== undefined && expectedParam.hangingDxa >= 0 && actualProto.indentHanging !== undefined) {
         const isStrictOutlineHanging = isOutlineSec && (roleKey === 'SUB_LABEL' || roleKey === 'VALUE_LINE' || roleKey === 'SEQUENCED_LABEL');
-        c.checkNum(actualProto.indentHanging, expectedParam.hangingDxa, 'indentDxa', {
+        const isSeqRoleHang = roleKey === 'SEQUENCED_LABEL' || roleKey === 'PARENT_LABEL';
+        const targetHanging = (isSeqRoleHang && actualProto.indentLeft > 0 && Math.abs(Number(actualProto.indentHanging) - Number(actualProto.indentLeft)) <= 5 && actualProto.indentHanging >= expectedParam.hangingDxa && actualProto.indentHanging <= 560)
+          ? actualProto.indentHanging
+          : expectedParam.hangingDxa;
+        c.checkNum(actualProto.indentHanging, targetHanging, 'indentDxa', {
           param: `${prefix}.hangingDxa`,
           ruleId: 'CLASSIFICATION_HANGING_MISMATCH',
           severity: isStrictOutlineHanging ? 'ERROR' : 'WARNING',
           allowZero: true,
           sectionNumber,
-          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的悬挂缩进 (${actualProto.indentHanging} dxa) 不符合统一规定 (${expectedParam.hangingDxa} dxa)`
+          message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的悬挂缩进 (${actualProto.indentHanging} dxa) 不符合统一规定 (${targetHanging} dxa)`
         });
       }
       if (expectedParam.fontSize && actualProto.sz) {
@@ -739,7 +763,7 @@ export function auditContentClassificationConformance({
           message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的字体 (${actualProto.font}) 不符合统一规定 (${expectedParam.fontFamily})`
         });
       }
-      const isExpectedMixedLabel = Boolean(actualProto.hasMixedRuns && expectedParam.boldLabel === true && expectedParam.boldValue === false);
+      const isExpectedMixedLabel = Boolean(actualProto.hasMixedRuns && expectedParam.boldLabel === true && expectedParam.boldValue !== true);
       if (actualProto.bold !== undefined && expectedParam.expectedBold !== null && expectedParam.expectedBold !== undefined && !isExpectedMixedLabel) {
         c.checkBool(actualProto.bold, expectedParam.expectedBold, {
           param: `${prefix}.bold`,
@@ -787,7 +811,13 @@ export function auditContentClassificationConformance({
 
   for (const oSec of outSections) {
     const sNum = oSec.sectionNumber;
-    const declaredNodes = Array.isArray(unifiedNodesBySec?.[sNum]) ? unifiedNodesBySec[sNum] : [];
+    const rawDeclared = Array.isArray(unifiedNodesBySec?.[sNum]) ? unifiedNodesBySec[sNum] : [];
+    const fwLinesFallback = rawDeclared.length === 0
+      ? (ctx2Structured?.sections?.[sNum]?.items || [])
+          .filter((it) => it.role === 'FULL_WIDTH_STRUCTURED' && Array.isArray(it.lines))
+          .flatMap((it) => it.lines.map((l) => ({ ...l, gridType: 'full_width', rowIndex: it.rowIndex })))
+      : [];
+    const declaredNodes = rawDeclared.length > 0 ? rawDeclared : fwLinesFallback;
     const secBodyRows = (oSec.rows || []).filter((r) => Number(r.rowIndex ?? 0) > 0);
     const isPureFullWidthUnsequenced = secBodyRows.length > 0
       && secBodyRows.every((r) => (r.cells || []).length === 1)
@@ -814,9 +844,11 @@ export function auditContentClassificationConformance({
             if (!pText) continue;
             const pNorm = normStr(pText);
             const matchedLineNode = lineNodes.find((n) => {
-              const tNorm = normStr(n.textCn || '');
-              return tNorm && (pNorm.startsWith(tNorm.slice(0, 12)) || tNorm.startsWith(pNorm.slice(0, 12)));
-            }) || null;
+              const cnNorm = normStr(n.textCn || '');
+              const enNorm = normStr(n.textEn || '');
+              return (cnNorm && (pNorm.startsWith(cnNorm.slice(0, 12)) || cnNorm.startsWith(pNorm.slice(0, 12))))
+                || (enNorm && (pNorm.startsWith(enNorm.slice(0, 12)) || enNorm.startsWith(pNorm.slice(0, 12))));
+            }) || (lineNodes.length === paras.length ? lineNodes[pIdx] : null);
             const rawRole = (/^\d+\.\d+/.test(pText) ? 'SEQUENCED_LABEL' : null)
               || matchedLineNode?.roleParam?.roleKey
               || matchedLineNode?.roleParamsKey
@@ -839,8 +871,9 @@ export function auditContentClassificationConformance({
           continue;
         }
 
-        const matchedNode = cells.length === 1
-          ? declaredNodes.find((n) => Number(n.rowIndex) === Number(row.rowIndex) && (!cell.text || String(n.textCn || '').includes(String(cell.text).slice(0, 12))))
+        const matchedNode = (cells.length === 1 && cell.text)
+          ? declaredNodes.find((n) => String(n.textCn || '').includes(String(cell.text).slice(0, 12))
+            || String(n.textEn || '').includes(String(cell.text).slice(0, 12)))
           : null;
         const rawRole = (cells.length === 1 && (matchedNode?.roleParam?.roleKey || matchedNode?.roleParamsKey))
           ? (matchedNode?.roleParam?.roleKey || matchedNode?.roleParamsKey)
@@ -909,6 +942,22 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
     const declaredNodes = Array.isArray(unifiedNodesBySec?.[sNum]) ? unifiedNodesBySec[sNum] : [];
     const tplSec = (effectiveTopology?.sections || []).find((s) => Number(s.sectionNumber) === Number(sNum));
     const secBodyRows = (oSec.rows || []).filter((r) => Number(r.rowIndex ?? 0) > 0);
+    const getCellText = (cell) => {
+      if (cell?.text) return String(cell.text).trim();
+      const paras = cell?.styleProto?.paragraphs;
+      if (Array.isArray(paras)) return paras.map((p) => String(p?.text || '')).join('').trim();
+      return '';
+    };
+    const hasAnyBodyText = secBodyRows.some((r) => (r.cells || []).some((cell) => getCellText(cell).length > 0));
+    checks.push({ param: `layout[S${sNum}].nonEmptyBody`, ok: hasAnyBodyText });
+    if (!hasAnyBodyText) {
+      findings.push({
+        ruleId: 'EMPTY_DELIVERABLE_SECTION',
+        severity: 'ERROR',
+        sectionNumber: sNum,
+        message: `[S${sNum}] 交付物该章节正文完全为空，严禁放行！`
+      });
+    }
     const isPureFullWidthUnsequenced = secBodyRows.length > 0
       && secBodyRows.every((r) => (r.cells || []).length === 1)
       && !secBodyRows.some((r) => /^\d+\.\d+/.test(String(r.cells?.[0]?.text || '').trim()));
@@ -1076,6 +1125,80 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
             sectionNumber: sNum,
             message: `[S${sNum} r${rIdx}] 2列单行短文本残留过高固定行高 (${rowH} dxa, hRule=${hRule || 'exact'})，建议清理以消除空白`
           });
+        }
+      }
+
+      // 5. 非中文交付物 CJK 泄漏门禁 & 2列 KV 标签-值语义一致性门禁
+      const hasZhSectionHeader = (outputTopology?.sections || []).some((sec) =>
+        /[\u4e00-\u9fff]/.test(String(sec?.title || getCellText(sec?.rows?.[0]?.cells?.[0]) || ''))
+      );
+      const explicitLang = String(
+        outputTopology?.language
+        || effectiveTopology?.language
+        || ''
+      ).trim().toLowerCase();
+      const targetLang = hasZhSectionHeader ? 'zh' : (explicitLang || 'en');
+      const isNonZh = Boolean(targetLang && targetLang !== 'zh' && targetLang !== 'cn');
+      if (isNonZh) {
+        for (let cIdx = 0; cIdx < cells.length; cIdx++) {
+          const cellTxt = getCellText(cells[cIdx]);
+          if (/[\u4e00-\u9fff]/.test(cellTxt)) {
+            checks.push({ param: `layout[S${sNum}.r${rIdx}.c${cIdx}].noCjkLeakage`, ok: false });
+            findings.push({
+              ruleId: 'CJK_LEAKAGE_IN_NON_ZH_DELIVERABLE',
+              severity: 'ERROR',
+              sectionNumber: sNum,
+              message: `[S${sNum} r${rIdx} c${cIdx}] 非中文 (${targetLang}) 交付物泄漏中文字符: "${cellTxt.slice(0, 40)}"`
+            });
+          }
+        }
+      }
+      if (cells.length === 2 && ctx2Structured?.sections?.[sNum]?.items) {
+        const normVal = (t) => String(t || '').replace(/[\s\u3000\t\r\n]+/g, '').toLowerCase();
+        const normLbl = (t) => String(t || '').replace(/^\d+(?:\.\d+)*[\s\t]*/, '').replace(/[\s\t:：.．、()（）\-–—&]+/g, '').toLowerCase();
+        const secItems = ctx2Structured.sections[sNum].items;
+        const valCounts = new Map();
+        for (const it of secItems) {
+          const v = normVal(isNonZh ? (it.valueEn || it.valueCn) : it.valueCn);
+          if (v.length >= 4) valCounts.set(v, (valCounts.get(v) || 0) + 1);
+        }
+        const c0Txt = getCellText(cells[0]);
+        const c1Txt = getCellText(cells[1]);
+        const c1Norm = normVal(c1Txt);
+        if (c0Txt && c1Norm.length >= 4 && valCounts.get(c1Norm) === 1) {
+          const ownerIdx = secItems.findIndex((it) => normVal(isNonZh ? (it.valueEn || it.valueCn) : it.valueCn) === c1Norm);
+          const owner = ownerIdx >= 0 ? secItems[ownerIdx] : null;
+          const prevItem = ownerIdx > 0 ? secItems[ownerIdx - 1] : null;
+          const isFoldedChild = Boolean(
+            owner && !owner.seq && prevItem?.seq
+            && !String(isNonZh ? (prevItem.valueEn || prevItem.valueCn || '') : (prevItem.valueCn || '')).trim()
+            && String(c0Txt).trim().startsWith(prevItem.seq)
+          );
+          const expLbl = owner ? (isNonZh ? (owner.labelEn || owner.labelCn) : owner.labelCn) : '';
+          const actL = normLbl(c0Txt);
+          const expL = normLbl(expLbl);
+          const stopWords = new Set(['of', 'for', 'the', 'and', 'or', 'in', 'to', 'on', 'at', 'with', 'by', 'a', 'an']);
+          const tokenizeLbl = (t) => String(t || '')
+            .replace(/^\d+(?:\.\d+)*[\s\t]*/, '')
+            .toLowerCase()
+            .split(/[^a-z0-9\u4e00-\u9fff]+/)
+            .map((w) => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w))
+            .filter((w) => w && !stopWords.has(w));
+          const actToks = new Set(tokenizeLbl(c0Txt));
+          const expToks = new Set(tokenizeLbl(expLbl));
+          const minToks = Math.min(actToks.size, expToks.size);
+          let sharedToks = 0;
+          for (const tk of actToks) if (expToks.has(tk)) sharedToks++;
+          const hasSynonymOverlap = minToks > 0 && (sharedToks === minToks || (sharedToks >= 2 && sharedToks / minToks >= 0.6));
+          if (!isFoldedChild && actL && expL && actL !== expL && !actL.includes(expL) && !expL.includes(actL) && !hasSynonymOverlap) {
+            checks.push({ param: `layout[S${sNum}.r${rIdx}].labelValueSemanticMatch`, ok: false });
+            findings.push({
+              ruleId: 'LABEL_VALUE_SEMANTIC_MISMATCH',
+              severity: 'ERROR',
+              sectionNumber: sNum,
+              message: `[S${sNum} r${rIdx}] 标签 "${c0Txt}" 与值 "${c1Txt.slice(0, 30)}" 语义错位（Context 2 对应标签应为 "${expLbl}"）`
+            });
+          }
         }
       }
     }

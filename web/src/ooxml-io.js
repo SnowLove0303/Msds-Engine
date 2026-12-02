@@ -385,7 +385,7 @@ export function cellRole(cell) {
       // 5. Character count rule: labels are short (<= 15 chars for CN, <= 60 for EN) or end with colon or are section titles or have property number prefix or num
       const endsWithColon = /[：:]$/.test(boldText) || /[：:]$/.test(paragraph.text?.trim() || '');
       const isSecTitle = isSectionTitle(boldText) || (num && isSectionTitle(`${num} ${boldText}`));
-      const isShortLabel = (/[a-zA-Z]/.test(boldText) ? boldText.length <= 60 : boldText.length <= 15) || isHeaderKeyword;
+      const isShortLabel = (/[a-zA-Z]/.test(boldText) ? boldText.length <= 60 : boldText.length <= 15);
       const hasPropertyNumberPrefix = /^\s*(?:v)?\d+(?:[\.．、]\d+)*[\.．、\s]/i.test(boldText) && (/[a-zA-Z]/.test(boldText) ? boldText.length <= 70 : boldText.length <= 25);
       const isNumbered = Boolean(num) && (boldText.length <= 35 || endsWithColon);
 
@@ -1504,10 +1504,22 @@ export async function loadDocx(source, sourceName = 'document.docx') {
     relsText: relsText || '',
     mediaFiles,
     refresh() {
+      const prevTableSections = new Map(
+        (this.records || [])
+          .filter((r) => r.part === 'word/document.xml' && r.kind === 'table' && Number.isFinite(Number(r.sectionNumber)))
+          .map((r) => [r.tableIndex, Number(r.sectionNumber)])
+      );
       this.records = [];
       this.warnings = [];
       const numbering = { definitions: this.numberingDefinitions, state: {} };
       this.records.push(...parsePartRecords(this.documentXml, 'word/document.xml', this.relationshipMap, '', numbering));
+      for (const rec of this.records) {
+        if (rec.part === 'word/document.xml' && rec.kind === 'table' && !rec.sectionNumber && prevTableSections.has(rec.tableIndex)) {
+          const secNum = prevTableSections.get(rec.tableIndex);
+          rec.sectionNumber = secNum;
+          rec.section = `第 ${secNum} 部分`;
+        }
+      }
       for (const [partName, xmlText] of Object.entries(this.supportingXml)) {
         if (!/^word\/(?:header|footer)\d+\.xml$/.test(partName)) continue;
         const partXml = parseXml(xmlText, partName);
@@ -3046,6 +3058,7 @@ export function clearSectionValues(record, valueStyle = null) {
   if (!record || !Array.isArray(record.rows)) return 0;
   let clearedCount = 0;
   for (let rIdx = 0; rIdx < record.rows.length; rIdx++) {
+    if (rIdx === 0 && Number(record.sectionNumber) >= 1) continue;
     const row = record.rows[rIdx];
     for (let cIdx = 0; cIdx < row.cells.length; cIdx++) {
       const cell = row.cells[cIdx];

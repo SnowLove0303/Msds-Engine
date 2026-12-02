@@ -1,0 +1,14 @@
+{
+  "modelCode": "PA-4902",
+  "context1JsonPath": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\test-outputs\\4902-blind-v2\\PA-4902_context1_universal.json",
+  "agentContext1MdPath": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\test-outputs\\4902-blind-v2\\PA-4902_context1.md",
+  "passed": true,
+  "coverageRate": 1,
+  "totalExpectedUnits": 212,
+  "matchedUnits": 212,
+  "missingItems": [],
+  "boldMismatches": [],
+  "numberingMismatches": [],
+  "layoutMismatches": [],
+  "verifiedAt": "2026-12-02T00:46:17.205Z"
+}

@@ -30,7 +30,7 @@ function buildUnitSpacingRegex(unitTokens = null) {
 
 export function sanitizeDegreeAndPunctuation(text, { unitTokens = null } = {}) {
   if (text === null || text === undefined) return '';
-  let out = String(text);
+  let out = String(text).replace(/\r+/g, '');
   out = out.replace(/(\d+)\s*[°º]\s*C\b/gi, '$1 °C');
   out = out.replace(/(\d+)\s*℃/g, '$1 °C');
   out = out.replace(/℃/g, '°C');
@@ -45,6 +45,7 @@ export function sanitizeDegreeAndPunctuation(text, { unitTokens = null } = {}) {
 
 export function healTargetSpacing(str, { unitTokens = null } = {}) {
   return String(str ?? '')
+    .replace(/\r+/g, '')
     .replace(/℃/g, '°C')
     .replace(/＜/g, '<')
     .replace(/＞/g, '>')
@@ -121,6 +122,29 @@ export function resolveTranslationWithPriority({
   }
   for (const key of candidates) {
     if (dpk[key]) return { text: healTargetSpacing(dpk[key]), source: 'domain_pack', status: 'RESOLVED' };
+  }
+
+  const normLookupKey = (s) => String(s || '').replace(/[\s\u3000]+/g, '').replace(/：/g, ':').replace(/:+$/g, '').trim();
+  const rawNorm = normLookupKey(raw);
+  const rawNormNoSeq = rawNorm.replace(/^\d+(?:\.\d+)+/, '');
+  const findNormalized = (dict) => {
+    for (const [k, v] of Object.entries(dict)) {
+      if (!v || typeof v !== 'string' || k === '__review_meta__' || k === 'byKey') continue;
+      const kn = normLookupKey(k);
+      if (!kn) continue;
+      if (kn === rawNorm) return v;
+      const kHasSeq = /^\d+(?:\.\d+)+/.test(k);
+      const rawHasSeq = /^\d+(?:\.\d+)+/.test(raw);
+      if (rawNormNoSeq.length >= 2 && kHasSeq !== rawHasSeq && kn.replace(/^\d+(?:\.\d+)+/, '') === rawNormNoSeq) {
+        return v;
+      }
+    }
+    return null;
+  };
+
+  for (const [dict, src] of [[rt, 'runtime_norm'], [utm, 'user_db_norm'], [dpk, 'domain_pack_norm']]) {
+    const matched = findNormalized(dict);
+    if (matched) return { text: healTargetSpacing(matched), source: src, status: 'RESOLVED' };
   }
 
   if (fallbackText !== null && fallbackText !== undefined && String(fallbackText).trim() !== '') {
@@ -844,9 +868,10 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
       };
     }
 
-    // 2. 有效冒号边界信号 (冒号前 <= 45 字符且不含句末标点、非时间/URL)
+    // 2. 有效冒号边界信号 (冒号前 <= 45 字符且不含句末标点、非时间/URL、非标准 P/H/EUH 编码陈述句)
+    const isCodedStatement = /^(?:P|H|EUH)\d{3}(?:\s*\+\s*(?:P|H|EUH)\d{3})*(?=\s|[\u4e00-\u9fffA-Za-z])/i.test(line);
     const kv = line.match(/^([^：:]{1,45}?)([：:])\s*(.*)$/);
-    const isRealColon = kv && !/[。；！？!?]/.test(kv[1]) && !/^(?:https?|ftp)$/i.test(kv[1].trim()) && !/^\d{1,2}$/.test(kv[1].trim());
+    const isRealColon = !isCodedStatement && kv && !/[。；！？!?]/.test(kv[1]) && !/^(?:https?|ftp)$/i.test(kv[1].trim()) && !/^\d{1,2}$/.test(kv[1].trim());
     if (isRealColon) {
       const val = (kv[3] || '').trim();
       if (!val) {

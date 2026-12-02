@@ -1,4 +1,5 @@
 // @ANTIGRAVITY_INVARIANT_LOCK_START: Topology Matcher Ops Compiler
+import { resolveDocumentMultiColTabStopDxa } from './topology-classification-schema.js';
 /**
  * MSDS-Studio 拓扑匹配编译器 (topology-matcher.js)
  *
@@ -154,6 +155,13 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
   }
 
   const lang = options.language || (templateSchema.language === 'en' ? 'en' : 'zh');
+  const effTypoProfile = templateSchema?.topology?.typographyProfile || options.effectiveTopology?.typographyProfile || {};
+  const docSeqTabStopDxa = resolveDocumentMultiColTabStopDxa({
+    sections: Object.values(workingCtx2?.sections || {}),
+    tabStops: effTypoProfile.tabStops,
+    seqFontSize: effTypoProfile.seqFontSize || effTypoProfile.labelFontSize,
+    fallbackIndentDxa: effTypoProfile.tabStops?.tierA || 0
+  });
   const operations = [];
   const sectionPlans = [];
   const stats = { totalOps: 0, sectionsMatched: tplSections.length, inserts: 0, deletes: 0, merges: 0, writes: 0 };
@@ -170,12 +178,36 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       .map((a) => String(a || '').replace(/[\s\t:：.．、()（）]/g, '').toLowerCase())
       .filter(Boolean)
   );
+  const titleStrategy = options?.userPolicy?.titleStrategy || {};
+  const preserveTplLabels = Boolean(titleStrategy.preserveTemplateMatchedLabels || titleStrategy.fieldLabelSource === 'template');
+  const resolveCell0Label = (item, targetRow, seqPrefixLabel, isSemanticMatch = true) => {
+    const rawTplLabel = String(targetRow?.cells?.[0]?.text || '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    const cleanSeqLabel = String(seqPrefixLabel || '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    const hasForeignCjk = lang !== 'zh' && /[\u4e00-\u9fff]/.test(rawTplLabel);
+    if (!preserveTplLabels || !isSemanticMatch || !rawTplLabel || hasForeignCjk) {
+      return { text: cleanSeqLabel, rawTplLabel, isTplPreserved: false };
+    }
+    let normalized = item?.seq
+      ? (/^\d+\.\d+/.test(rawTplLabel) ? rawTplLabel.replace(/^(\d+\.\d+)[\s\t]*/, '$1\t') : `${item.seq}\t${rawTplLabel}`)
+      : rawTplLabel;
+    if (options?.userPolicy?.punctuationPolicy?.normalizeColon === 'en' && normalized && !/[：:]$/.test(normalized) && (item?.seq || item?.valueEn || item?.valueCn)) {
+      normalized = `${normalized}:`;
+    }
+    return { text: normalized, rawTplLabel, isTplPreserved: true };
+  };
 
+  const morphedRowsBySec = new Map();
   const pushOp = (opObj) => {
     operations.push(opObj);
     if (opObj.op === 'insertRowAfter' || opObj.op === 'insertRow') stats.inserts++;
     else if (opObj.op === 'deleteRow') stats.deletes++;
-    else if (opObj.op === 'mergeCells' || opObj.op === 'morphToFullWidth') stats.merges++;
+    else if (opObj.op === 'mergeCells' || opObj.op === 'morphToFullWidth') {
+      stats.merges++;
+      if (opObj.op === 'morphToFullWidth' && Number.isFinite(opObj.sectionNumber) && Number.isFinite(opObj.rowIndex)) {
+        if (!morphedRowsBySec.has(opObj.sectionNumber)) morphedRowsBySec.set(opObj.sectionNumber, new Set());
+        morphedRowsBySec.get(opObj.sectionNumber).add(opObj.rowIndex);
+      }
+    }
     else if (opObj.op === 'writeCell' || opObj.op === 'writeFullWidth') stats.writes++;
   };
 
@@ -199,7 +231,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       const fwItem = c2Items.find(i => i.role === 'FULL_WIDTH_STRUCTURED');
       let content = fwItem ? getItemTexts(fwItem, lang).text : c2Items.map(i => getItemTexts(i, lang).text).filter(Boolean).join('\n');
       if (tplRows.length >= 2) {
-        pushOp({ op: 'writeFullWidth', sectionNumber: s, content, options: { isFullWidthOutline: true, lineMetas: fwItem?.lines || [], effectiveTopology: options.effectiveTopology || templateSchema?.topology || null, sourceDocxPath: context2?.sourceFile || null } });
+        pushOp({ op: 'writeFullWidth', sectionNumber: s, content, options: { isFullWidthOutline: true, lineMetas: fwItem?.lines || [], effectiveTopology: options.effectiveTopology || templateSchema?.topology || null, l1Policy: options.userPolicy || null, docSeqTabStopDxa, sourceDocxPath: context2?.sourceFile || null } });
         secMerges++;
         secWrites++;
         for (let r = tplRows.length - 1; r >= 2; r--) {
@@ -234,7 +266,33 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     );
 
     const tplMultiRows = tplRows.filter(r => r.rowIndex >= 1 && r.cellsCount >= 3);
-    const tplRegularRows = tplRows.filter(r => r.rowIndex >= 1 && r.cellsCount < 3);
+    const vMergeChildRowSet = new Set();
+    if (gridData.length === 0) {
+      for (const r of tplRows) {
+        if (r.rowIndex >= 1 && Number(r.gridBefore || 0) > 0) {
+          vMergeChildRowSet.add(r.rowIndex);
+        }
+      }
+    }
+    if (gridData.length === 0 && tplMultiRows.length > 0) {
+      for (const mr of tplMultiRows) {
+        if ((mr.cells || []).some((c) => c.vMerge === 'restart')) {
+          for (const candidate of tplRows) {
+            if (candidate.rowIndex <= mr.rowIndex) continue;
+            const c0Txt = String(candidate.cells?.[0]?.text || '').trim();
+            const isSubRowOfRestart = (candidate.cells || []).some((c) => c.vMerge === 'continue')
+              || Number(candidate.gridBefore || 0) > 0
+              || (candidate.cellsCount === 2 && !/^\d+\.\d+/.test(c0Txt));
+            if (isSubRowOfRestart) {
+              vMergeChildRowSet.add(candidate.rowIndex);
+            } else {
+              break;
+            }
+          }
+        }
+      }
+    }
+    const tplRegularRows = tplRows.filter(r => r.rowIndex >= 1 && r.cellsCount < 3 && !vMergeChildRowSet.has(r.rowIndex));
 
     // 处理多列表格区域
     const deletedRowSet = new Set();
@@ -242,11 +300,14 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     let reservedPreHdrRow = null;
     if (tplMultiRows.length > 0 || gridData.length > 0) {
       const firstGridHeader = gridHeaders[0];
-      const hdrTokens = (firstGridHeader?.cellsCn || firstGridHeader?.cellsEn || []).map(t => String(t || '').trim()).filter(Boolean);
+      const hdrCells = lang === 'en'
+        ? (firstGridHeader?.cellsEn || firstGridHeader?.cellsCn || [])
+        : (firstGridHeader?.cellsCn || firstGridHeader?.cellsEn || []);
+      const hdrTokens = hdrCells.map(t => String(t || '').trim().toLowerCase()).filter(Boolean);
       const tplGridHdr = tplMultiRows.find(r => {
-        const rowTxt = (r.cells || []).map(c => c.text).join(' ');
+        const rowTxt = (r.cells || []).map(c => c.text).join(' ').toLowerCase();
         return r.isHeader || (hdrTokens.length > 0 && hdrTokens.some(tok => rowTxt.includes(tok)));
-      }) || tplMultiRows[0] || null;
+      }) || tplMultiRows.find(r => (r.cells || []).filter(c => String(c.text || '').trim()).length >= 2) || tplMultiRows[0] || null;
       const tplGridData = tplMultiRows.filter(r => !tplGridHdr || r.rowIndex > tplGridHdr.rowIndex);
 
       const tplPreHdrs = tplMultiRows.filter(r => tplGridHdr && r.rowIndex < tplGridHdr.rowIndex);
@@ -260,8 +321,9 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       }
 
       if (gridData.length === 0 && tplMultiRows.length > 0) {
-        // 模板有多列表（如 S8 OEL），但源文件无 OEL 数据 -> 剪枝多余多列行
+        // 模板有多列表（如 S8 OEL）或带 vMerge 续行的伪多列组，但源文件无多列数据 -> 整组剪枝
         for (const r of tplMultiRows) deletedRowSet.add(r.rowIndex);
+        for (const vmIdx of vMergeChildRowSet) deletedRowSet.add(vmIdx);
       } else if (gridData.length > 0) {
         if (tplMultiRows.length === 0) {
           throw new Error(`[TOPOLOGY_MISMATCH] 第 ${s} 节需要 ${gridData[0]?.cellsCn?.length || 3} 列数据网格，但模板缺少多列表格槽位！`);
@@ -300,6 +362,9 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     }
 
     // 3. 匹配常规 KV / 通栏说明行
+    if (gridData.length === 0) {
+      for (const vmIdx of vMergeChildRowSet) deletedRowSet.add(vmIdx);
+    }
     for (const r of deletedRowSet) {
       usedTplRows.add(r);
     }
@@ -337,6 +402,42 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       }
     }
 
+    if (options?.userPolicy?.foldEmptySeqParentWithUnmatchedChild) {
+      const folded = [];
+      for (let idx = 0; idx < effectiveRegularItems.length; idx++) {
+        const cur = effectiveRegularItems[idx];
+        const nxt = effectiveRegularItems[idx + 1];
+        const curTexts = getItemTexts(cur, lang);
+        const nxtTexts = nxt ? getItemTexts(nxt, lang) : null;
+        const curIsEmptySeqParent = Boolean(cur?.seq && !String(curTexts.value || '').trim());
+        const nxtIsUnseqChildWithValue = Boolean(nxt && !nxt.seq && String(nxtTexts?.value || '').trim());
+        if (curIsEmptySeqParent && nxtIsUnseqChildWithValue) {
+          const curAnchor = normAnchor(curTexts.label || '');
+          const curAnchorCn = normAnchor(cur.cleanKey || cur.labelCn || '');
+          const curTplRow = tplRegularRows.find((r) => {
+            const rAnc = normAnchor(r.cells?.[0]?.text);
+            return (curAnchor && rAnc === curAnchor) || (curAnchorCn && rAnc === curAnchorCn);
+          }) || tplRegularRows.find((r) => extractSeq(r.cells?.[0]?.text) === cur.seq);
+          const curTplIsEmptyGroupHeader = Boolean(
+            curTplRow && curTplRow.cellsCount === 2 && !String(curTplRow.cells?.[1]?.text || '').trim()
+          );
+          const nxtAnchor = normAnchor(nxtTexts.label || nxt.labelCn || '');
+          const nxtHasTplSlot = Boolean(nxtAnchor && tplRegularRows.some((r) => normAnchor(r.cells?.[0]?.text) === nxtAnchor));
+          if (curTplRow && !curTplIsEmptyGroupHeader && !nxtHasTplSlot) {
+            folded.push({
+              ...cur,
+              valueCn: nxt.valueCn || cur.valueCn,
+              valueEn: nxt.valueEn || cur.valueEn
+            });
+            idx++;
+            continue;
+          }
+        }
+        folded.push(cur);
+      }
+      effectiveRegularItems = folded;
+    }
+
     // 匹配多列表格前的子题头行 (纯结构匹配，零硬编码节号/语言)
     if (preGridHeaderItem && reservedPreHdrRow) {
       const preHdrText = getItemTexts(preGridHeaderItem, lang).text || preGridHeaderItem.cellsCn?.[0] || preGridHeaderItem.cellsEn?.[0] || '';
@@ -346,112 +447,62 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       }
     }
 
-    // 当存在 1列/3列异构行与 2列 KV 混排时，双列 KV 严格按源文顺序依次匹配 cellsCount===2 模板行
-    if (tplRegularRows.some(r => r.cellsCount !== 2) && effectiveRegularItems.some(it => it.placement?.gridType === '2_COL_KV')) {
-      // Section 11 2-Col KV 严格按源文顺序依次落位，禁止跨异构模板行乱序匹配
-      let tplCursor = 0;
-      effectiveRegularItems.forEach((item) => {
-        const { label, value, text } = getItemTexts(item, lang);
-        const cleanLabelNoSeq = item.seq ? label.replace(/^\d+\.\d+[\s\t]*/, '') : label;
-        const seqPrefixLabel = item.seq ? `${item.seq}\t${cleanLabelNoSeq}` : label;
-        const isMergedItem = item.placement?.gridType === '1_COL_MERGED' || item.role === 'EXPLANATION';
-        let targetRow = null;
-        if (isMergedItem && tplCursor < tplRegularRows.length) {
-          targetRow = tplRegularRows[tplCursor++];
-        } else if (!isMergedItem) {
-          while (tplCursor < tplRegularRows.length && tplRegularRows[tplCursor].cellsCount !== 2) {
-            tplCursor++;
-          }
-          if (tplCursor < tplRegularRows.length) {
-            targetRow = tplRegularRows[tplCursor++];
-          }
-        }
-        if (targetRow) {
-          usedTplRows.add(targetRow.rowIndex);
-          lastMatchedRowIdx = targetRow.rowIndex;
-          if (isMergedItem) {
-            const mergedContent = ((item.role === 'SUB_LABEL' || item.role === 'SEQ_LABEL') && item.seq && !(item.valueCn || item.valueEn))
-              ? seqPrefixLabel
-              : text;
-            pushOp({
-              op: 'morphToFullWidth',
-              sectionNumber: s,
-              rowIndex: targetRow.rowIndex,
-              content: mergedContent,
-              options: {
-                bold: Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || item.role === 'SEQ_LABEL' || /^11\.\d+/.test(mergedContent)),
-                boldSubheaders: false,
-                indentDxa: 0
-              }
-            });
-            secMerges++;
-            secWrites++;
-          } else {
-            if (seqPrefixLabel) {
-              pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: targetRow.rowIndex, cellIndex: 0, text: seqPrefixLabel, bold: true });
-              secWrites++;
-            }
-            pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: targetRow.rowIndex, cellIndex: 1, text: value });
-            secWrites++;
-          }
-        } else {
-          unmatchedRegular.push({ item, insertAfterRowIndex: lastMatchedRowIdx });
-        }
-      });
-    } else if (c2Sec?.preserveSourceOrder !== false && effectiveRegularItems.length > 0) {
-      effectiveRegularItems.forEach((item) => {
-        const { label, value, text } = getItemTexts(item, lang);
-        const cleanLabelNoSeq = item.seq ? label.replace(/^\d+\.\d+[\s\t]*/, '') : label;
-        const seqPrefixLabel = item.seq ? `${item.seq}\t${cleanLabelNoSeq}` : label;
-        const isMergedItem = item.placement?.gridType === '1_COL_MERGED' || item.role === 'EXPLANATION';
-        const targetRow = isMergedItem
-          ? (tplRegularRows.find(r => !usedTplRows.has(r.rowIndex) && r.cellsCount === 1) || tplRegularRows.find(r => !usedTplRows.has(r.rowIndex)))
-          : (tplRegularRows.find(r => !usedTplRows.has(r.rowIndex) && r.cellsCount === 2) || tplRegularRows.find(r => !usedTplRows.has(r.rowIndex)));
-        if (targetRow) {
-          usedTplRows.add(targetRow.rowIndex);
-          lastMatchedRowIdx = targetRow.rowIndex;
-          if (isMergedItem) {
-            const mergedContent = ((item.role === 'SUB_LABEL' || item.role === 'SEQ_LABEL') && item.seq && !(item.valueCn || item.valueEn))
-              ? seqPrefixLabel
-              : text;
-            pushOp({
-              op: 'morphToFullWidth',
-              sectionNumber: s,
-              rowIndex: targetRow.rowIndex,
-              content: mergedContent,
-              options: {
-                isFullWidthOutline: item.role === 'FULL_WIDTH_STRUCTURED',
-                isStructuredFullWidth: item.role === 'FULL_WIDTH_STRUCTURED',
-                lineMetas: item.lines || [],
-                effectiveTopology: options.effectiveTopology || templateSchema?.topology || null,
-                sourceDocxPath: context2?.sourceFile || null,
-                bold: !(item.role === 'FULL_WIDTH_STRUCTURED' || item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM') && Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || item.role === 'SEQ_LABEL'),
-                boldSubheaders: !(item.role === 'FULL_WIDTH_STRUCTURED' || item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM') && Boolean(item.boldLabel && (item.valueCn || item.valueEn) && item.role !== 'SEQ_LABEL'),
-                indentDxa: item.indentDxa || 0
-              }
-            });
-            secMerges++;
-            secWrites++;
-          } else {
-            if (seqPrefixLabel) {
-              pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: targetRow.rowIndex, cellIndex: 0, text: seqPrefixLabel, bold: true });
-              secWrites++;
-            }
-            pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: targetRow.rowIndex, cellIndex: 1, text: value });
-            secWrites++;
-          }
-        } else {
-          unmatchedRegular.push({ item, insertAfterRowIndex: lastMatchedRowIdx });
-        }
-      });
-    } else {
+    // 语义锚点优先两阶段匹配 (Pass A 语义锚点锁定 -> Pass B 有序落位与空槽复用，非语义复用强制覆写 cell0 杜绝张冠李戴)
+    const reservedTplRows = new Set(usedTplRows);
+    const passAMatch = new Map();
     for (const item of effectiveRegularItems) {
+      if (item.role === 'FULL_WIDTH_STRUCTURED' || (item._forceInsertBeforeMulti && hasOelAnchor)) continue;
+      const itemAnchor = normAnchor(item.cleanKey || item.labelCn);
+      const itemAnchorEn = normAnchor(item.labelEn);
+      const isMergedItem = item.placement?.gridType === '1_COL_MERGED' || item.role === 'EXPLANATION';
+      const wantsTwoCol = !isMergedItem && item.placement?.gridType === '2_COL_KV';
+      let matched = null;
+      if (itemAnchor) {
+        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && (!wantsTwoCol || r.cellsCount === 2) && normAnchor(r.cells?.[0]?.text) === itemAnchor);
+      }
+      if (!matched && itemAnchorEn) {
+        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && (!wantsTwoCol || r.cellsCount === 2) && normAnchor(r.cells?.[0]?.text) === itemAnchorEn);
+      }
+      if (!matched && (item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM')) {
+        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && (r.cellsCount === 1 || !r.cells?.[0]?.text));
+      }
+      if (matched) {
+        passAMatch.set(item, matched);
+        reservedTplRows.add(matched.rowIndex);
+      }
+    }
+
+    const nextPassARowIdx = new Array(effectiveRegularItems.length).fill(Infinity);
+    let runningNext = Infinity;
+    for (let i = effectiveRegularItems.length - 1; i >= 0; i--) {
+      nextPassARowIdx[i] = runningNext;
+      const m = passAMatch.get(effectiveRegularItems[i]);
+      if (m) runningNext = m.rowIndex;
+    }
+
+    for (let i = 0; i < effectiveRegularItems.length; i++) {
+      const item = effectiveRegularItems[i];
       if (item.role === 'FULL_WIDTH_STRUCTURED') {
-        const targetRow = tplRegularRows.find(r => !usedTplRows.has(r.rowIndex));
+        const targetRow = tplRegularRows.find(r => !usedTplRows.has(r.rowIndex) && !reservedTplRows.has(r.rowIndex));
         const content = getItemTexts(item, lang).text;
         if (targetRow) {
           usedTplRows.add(targetRow.rowIndex);
-          pushOp({ op: 'morphToFullWidth', sectionNumber: s, rowIndex: targetRow.rowIndex, content, options: { isFullWidthOutline: true, lineMetas: item.lines || [], effectiveTopology: options.effectiveTopology || templateSchema?.topology || null, sourceDocxPath: context2?.sourceFile || null } });
+          lastMatchedRowIdx = targetRow.rowIndex;
+          pushOp({
+            op: 'morphToFullWidth',
+            sectionNumber: s,
+            rowIndex: targetRow.rowIndex,
+            content,
+            options: {
+              isFullWidthOutline: true,
+              isStructuredFullWidth: true,
+              lineMetas: item.lines || [],
+              effectiveTopology: options.effectiveTopology || templateSchema?.topology || null,
+              l1Policy: options.userPolicy || null,
+              docSeqTabStopDxa,
+              sourceDocxPath: context2?.sourceFile || null
+            }
+          });
           secMerges++;
           secWrites++;
         } else {
@@ -460,43 +511,44 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
         continue;
       }
 
-      const itemAnchor = normAnchor(item.cleanKey || item.labelCn);
-      const itemAnchorEn = normAnchor(item.labelEn);
-      let matched = null;
-
-      const wantsTwoCol = item.placement?.gridType === '2_COL_KV';
-      // 语义锚点优先匹配，禁止仅凭序号盲目覆盖不同语义的模板行；若期望 2_COL_KV 则仅匹配 cellsCount === 2 的双列行
-      if (itemAnchor) {
-        matched = tplRegularRows.find(r => !usedTplRows.has(r.rowIndex) && (!wantsTwoCol || r.cellsCount === 2) && normAnchor(r.cells?.[0]?.text) === itemAnchor);
-      }
-      if (!matched && itemAnchorEn) {
-        matched = tplRegularRows.find(r => !usedTplRows.has(r.rowIndex) && (!wantsTwoCol || r.cellsCount === 2) && normAnchor(r.cells?.[0]?.text) === itemAnchorEn);
-      }
-      if (!matched && (item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM')) {
-        matched = tplRegularRows.find(r => !usedTplRows.has(r.rowIndex) && (r.cellsCount === 1 || !r.cells?.[0]?.text));
-      }
-
       if (item._forceInsertBeforeMulti && hasOelAnchor) {
         unmatchedRegular.push({ item, insertAfterRowIndex: s8OelAnchorIdx - 1 });
         continue;
       }
+
+      const isMergedItem = item.placement?.gridType === '1_COL_MERGED' || item.role === 'EXPLANATION';
+      let matched = passAMatch.get(item) || null;
+      const isSemanticMatch = Boolean(matched);
+      if (!matched && c2Sec?.preserveSourceOrder !== false) {
+        const upperBound = nextPassARowIdx[i];
+        matched = tplRegularRows.find(r =>
+          !usedTplRows.has(r.rowIndex)
+          && !reservedTplRows.has(r.rowIndex)
+          && r.rowIndex > lastMatchedRowIdx
+          && r.rowIndex < upperBound
+          && (isMergedItem ? r.cellsCount === 1 : r.cellsCount === 2)
+        ) || null;
+      }
+
       if (matched) {
         usedTplRows.add(matched.rowIndex);
         lastMatchedRowIdx = matched.rowIndex;
+        const itemAnchor = normAnchor(item.cleanKey || item.labelCn);
+        const itemAnchorEn = normAnchor(item.labelEn);
         const tplRowAnchor = normAnchor(matched.cells?.[0]?.text);
         const isPresetProtected = Boolean(options.presetKey) && (
           PRESET_LOCKED_ANCHORS.has(itemAnchor) ||
           PRESET_LOCKED_ANCHORS.has(itemAnchorEn) ||
-          PRESET_LOCKED_ANCHORS.has(tplRowAnchor)
+          (isSemanticMatch && PRESET_LOCKED_ANCHORS.has(tplRowAnchor))
         );
         if (!isPresetProtected) {
           const { label, value, text } = getItemTexts(item, lang);
-          // @FIX_TAG(2026-11-23/topology-matcher/FIX-SEQ-SYNC): 若 Context 2 携带序号(如 S7 7.1/7.2, S8 8.1/8.2)，统一规范为 "X.Y\tLabel" 格式；含序号的 1_COL_MERGED 标题行(SEQ_LABEL/SUB_LABEL)同步写入 seqPrefixLabel，确保 CN/EN 序号 1:1 对称且不丢失
           const cleanLabelNoSeq = item.seq ? label.replace(/^\d+\.\d+[\s\t]*/, '') : label;
           const seqPrefixLabel = item.seq ? `${item.seq}\t${cleanLabelNoSeq}` : label;
-          if (item.placement?.gridType === '1_COL_MERGED' || item.role === 'EXPLANATION' || matched.cellsCount === 1) {
+          const c0 = resolveCell0Label(item, matched, seqPrefixLabel, isSemanticMatch);
+          if (isMergedItem || matched.cellsCount === 1) {
             const mergedContent = ((item.role === 'SUB_LABEL' || item.role === 'SEQ_LABEL') && item.seq && !(item.valueCn || item.valueEn))
-              ? seqPrefixLabel
+              ? c0.text
               : text;
             pushOp({
               op: 'morphToFullWidth',
@@ -504,17 +556,21 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
               rowIndex: matched.rowIndex,
               content: mergedContent,
               options: {
-                bold: Boolean(item.boldLabel && !(item.valueCn || item.valueEn)),
-                boldSubheaders: Boolean(item.boldLabel && (item.valueCn || item.valueEn)),
-                indentDxa: item.indentDxa || 0
+                bold: !(item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM') && Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || item.role === 'SEQ_LABEL'),
+                boldSubheaders: !(item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM') && Boolean(item.boldLabel && (item.valueCn || item.valueEn) && item.role !== 'SEQ_LABEL'),
+                indentDxa: item.indentDxa || 0,
+                l1Policy: options.userPolicy || null
               }
             });
             secMerges++;
             secWrites++;
           } else {
             if (matched.cellsCount >= 2) {
-              if (item.seq && seqPrefixLabel && (extractSeq(matched.cells?.[0]?.text) !== item.seq || !String(matched.cells?.[0]?.text || '').includes('\t'))) {
-                pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: matched.rowIndex, cellIndex: 0, text: seqPrefixLabel, bold: true });
+              const needsCell0Sync = !c0.isTplPreserved
+                ? Boolean(c0.text && c0.text !== c0.rawTplLabel)
+                : Boolean(item.seq && c0.text && c0.text !== c0.rawTplLabel);
+              if (needsCell0Sync) {
+                pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: matched.rowIndex, cellIndex: 0, text: c0.text, bold: true });
                 secWrites++;
               }
               pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: matched.rowIndex, cellIndex: 1, text: value });
@@ -526,7 +582,6 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
         unmatchedRegular.push({ item, insertAfterRowIndex: lastMatchedRowIdx });
       }
     }
-    }
 
     // 未匹配的模板常规行加入倒序删除集合，交由编辑器 pruneSafely 执行安全剪枝
     for (const r of tplRegularRows) {
@@ -536,7 +591,9 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     }
 
     // 先在剪枝前从有效双列模板行克隆，按 insertAfterRowIndex 降序紧邻插入未匹配的新 Context 2 行（同锚点保持原有相对顺序）
-    const twoColTplRow = tplRegularRows.find(r => r.cellsCount === 2 && extractSeq(r.cells?.[0]?.text))
+    const secMorphedSet = morphedRowsBySec.get(s) || new Set();
+    const twoColTplRow = tplRegularRows.find(r => r.cellsCount === 2 && !secMorphedSet.has(r.rowIndex) && extractSeq(r.cells?.[0]?.text))
+      || tplRegularRows.find(r => r.cellsCount === 2 && !secMorphedSet.has(r.rowIndex))
       || tplRegularRows.find(r => r.cellsCount === 2)
       || tplRegularRows[0];
     const unmatchedGroups = new Map();

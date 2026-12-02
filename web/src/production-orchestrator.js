@@ -14,7 +14,7 @@ import { inspectTemplateSchema, resolveDefaultTemplate, registerL1ConfigProvider
 registerL1ConfigProvider(userConfigDb);
 import { compileTopologyOps } from './topology-matcher.js';
 import { handleToolCall } from './mcp-server.js';
-import { convertBatchDocxToPdf } from './pdf-converter.js';
+import { convertBatchDocxToPdf, normalizeWordBufferToDocx } from './pdf-converter.js';
 import { runMasterMsdsAudit } from '../scripts/run_master_msds_audit.mjs';
 import { runBipolarBilayerAudit } from '../scripts/audit_bipolar_bilayer.mjs';
 import { audit16SectionsBilingualFidelity } from '../scripts/audit_16_sections_bilingual_fidelity.mjs';
@@ -522,8 +522,9 @@ export async function produceStandardDeliverables({
   // 阶段 2: 源事实零损耗识别与 Context1 双产物生成 (JSON + 1:1 MD)
   // =========================================================================
   const s2Start = Date.now();
-  const srcBuffer = fs.readFileSync(resolvedSourcePath);
-  const srcBaseName = path.basename(resolvedSourcePath);
+  const rawSrcBuffer = fs.readFileSync(resolvedSourcePath);
+  const rawSrcBaseName = path.basename(resolvedSourcePath);
+  const { buffer: srcBuffer, fileName: srcBaseName } = await normalizeWordBufferToDocx(rawSrcBuffer, rawSrcBaseName);
   const universalContext1 = await recognizeDocumentUniversal(srcBuffer, { sourceName: srcBaseName });
   const context1JsonPath = path.join(effectiveTargetDir, `${effectiveModel}_context1_universal.json`);
   const context1DraftMdPath = path.join(effectiveTargetDir, `${effectiveModel}_context1_recognition.md`);
@@ -665,16 +666,31 @@ export async function produceStandardDeliverables({
       const fw = items.find(i => i.role === 'FULL_WIDTH_STRUCTURED');
       const fwSubNodes = subNodes.filter(n => n.gridType === 'full_width' || n.lineIndex !== undefined);
       if (fw && fwSubNodes.length > 0 && fwSubNodes.every(n => n.textCn)) {
-        fw.lines = fwSubNodes.map((n, idx) => ({
-          lineIndex: n.lineIndex ?? (idx + 1),
-          role: n.roleParamsKey || n.role,
-          roleParamsKey: n.roleParamsKey || n.role,
-          hierarchyLevel: n.hierarchyLevel ?? 0,
-          boldLabel: Boolean(n.boldLabel),
-          boldValue: Boolean(n.boldValue),
-          textCn: n.textCn,
-          ...(n.textEn ? { textEn: n.textEn } : {})
-        }));
+        const existingLines = Array.isArray(fw.lines) ? fw.lines : [];
+        const normKey = (t) => String(t || '').replace(/[\s：:]+/g, '');
+        const existingByCn = new Map();
+        for (const el of existingLines) {
+          const rawK = String(el?.textCn || '').trim();
+          const normK = normKey(rawK);
+          if (rawK && !existingByCn.has(rawK)) existingByCn.set(rawK, el);
+          if (normK && !existingByCn.has(normK)) existingByCn.set(normK, el);
+        }
+        fw.lines = fwSubNodes.map((n, idx) => {
+          const matched = existingByCn.get(String(n.textCn || '').trim())
+            || existingByCn.get(normKey(n.textCn))
+            || (existingLines.length === fwSubNodes.length ? existingLines[idx] : null);
+          const resolvedEn = n.textEn || matched?.textEn || '';
+          return {
+            lineIndex: n.lineIndex ?? (idx + 1),
+            role: n.roleParamsKey || n.role,
+            roleParamsKey: n.roleParamsKey || n.role,
+            hierarchyLevel: n.hierarchyLevel ?? 0,
+            boldLabel: Boolean(n.boldLabel),
+            boldValue: Boolean(n.boldValue),
+            textCn: n.textCn,
+            ...(resolvedEn ? { textEn: resolvedEn } : {})
+          };
+        });
         fw.textCn = fw.lines.map(l => l.textCn).join('\n');
       }
     }
@@ -692,6 +708,7 @@ export async function produceStandardDeliverables({
               lineIndex: l.lineIndex,
               gridType: 'full_width',
               textCn: l.textCn,
+              ...(l.textEn ? { textEn: l.textEn } : {}),
               roleParamsKey: l.roleParamsKey || l.role,
               hierarchyLevel: l.hierarchyLevel ?? 0,
               boldLabel: Boolean(l.boldLabel),
@@ -702,6 +719,8 @@ export async function produceStandardDeliverables({
             sectionNumber: Number(s),
             rowIndex: item.rowIndex,
             textCn: item.textCn || `${item.labelCn || ''}${item.valueCn ? ` ${item.valueCn}` : ''}`.trim() || (item.cellsCn || []).join(' | '),
+            ...(item.textEn ? { textEn: item.textEn } : {}),
+            ...(item.labelEn ? { labelEn: item.labelEn } : {}),
             roleParamsKey: item.roleParamsKey || item.role,
             hierarchyLevel: item.hierarchyLevel ?? 0,
             boldLabel: item.boldLabel,
@@ -939,7 +958,8 @@ export async function produceStandardDeliverables({
       const effectiveTopology = buildEffectiveTopology(schema?.topology, ctx2Structured?.userGovernance?.policy);
       const compiled = compileTopologyOps(ctx2Structured, schema, {
         ...(isNonePreset ? {} : { presetKey: matchedPreset.id }),
-        effectiveTopology
+        effectiveTopology,
+        userPolicy: ctx2Structured?.userGovernance?.policy || {}
       });
       await handleToolCall('msds_execute_editor_ops', {
         templateKey: tplKey,

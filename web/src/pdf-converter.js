@@ -691,3 +691,125 @@ export async function convertBatchDocxToPdf(items = [], options = {}) {
     }
   }
 }
+
+
+function isZipMagic(buf) {
+  return Boolean(buf && buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4B && buf[2] === 0x03 && buf[3] === 0x04);
+}
+
+function isOle2Magic(buf) {
+  return Boolean(buf && buf.length >= 8 && buf[0] === 0xD0 && buf[1] === 0xCF && buf[2] === 0x11 && buf[3] === 0xE0);
+}
+
+/**
+ * 通用 Word 入口格式归一化 (.doc / .docx -> 纯 OOXML .docx Buffer)
+ * 仅在边界层执行格式归一化，不侵入 L2 纯 XML 内核；非 ZIP 且非可转换 .doc 时 Fail-Closed 抛错。
+ */
+export async function normalizeWordBufferToDocx(inputBuffer, fileName = 'document.docx', options = {}) {
+  const buf = Buffer.isBuffer(inputBuffer) ? inputBuffer : Buffer.from(inputBuffer || []);
+  if (buf.length === 0) {
+    throw new Error(`[UNSUPPORTED_OR_CORRUPT_SOURCE_DOC] 源文档为空: ${fileName}`);
+  }
+  if (isZipMagic(buf)) {
+    return { buffer: buf, fileName, convertedFrom: null };
+  }
+  const isDocExt = /\.doc$/i.test(String(fileName || ''));
+  if (!isOle2Magic(buf) && !isDocExt) {
+    throw new Error(`[UNSUPPORTED_OR_CORRUPT_SOURCE_DOC] 源文档既不是 OOXML (.docx) 也不是有效的二进制 Word (.doc): ${fileName}`);
+  }
+
+  const timeoutMs = options.timeoutMs || 60000;
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'msds-doc2docx-'));
+  const baseName = path.basename(String(fileName || 'document.doc'), path.extname(String(fileName || 'document.doc'))) || 'document';
+  const inputPath = path.join(tmpDir, `${baseName}.doc`);
+  const expectedDocxPath = path.join(tmpDir, `${baseName}.docx`);
+
+  try {
+    await fs.writeFile(inputPath, buf);
+    const capability = getPdfCapability(options);
+    let converted = false;
+
+    if (capability.available && capability.backend !== 'com') {
+      try {
+        const profileDir = resolveProfileDir();
+        await fs.mkdir(profileDir, { recursive: true });
+        await execFileAsync(capability.executable, [
+          `-env:UserInstallation=${pathToFileURL(profileDir).href}`,
+          '--headless',
+          '--norestore',
+          '--invisible',
+          '--nodefault',
+          '--convert-to',
+          'docx',
+          '--outdir',
+          tmpDir,
+          inputPath
+        ], { timeout: timeoutMs, windowsHide: true });
+        converted = fsSync.existsSync(expectedDocxPath);
+      } catch (err) {
+        if (!isWindowsComAvailable(options)) throw err;
+      }
+    }
+
+    if (!converted && process.platform === 'win32' && isWindowsComAvailable(options)) {
+      const psScript = `
+param([string]$srcPath, [string]$dstPath)
+$ErrorActionPreference = "Stop"
+$app = $null
+try {
+    try {
+        $app = New-Object -ComObject kwps.application
+    } catch {
+        try {
+            $app = New-Object -ComObject wps.application
+        } catch {
+            $app = New-Object -ComObject Word.Application
+        }
+    }
+    $app.Visible = $false
+    $doc = $app.Documents.Open($srcPath, $false, $true)
+    $doc.SaveAs2($dstPath, 16)
+    $doc.Close($false)
+} finally {
+    if ($null -ne $app) {
+        try { $app.Quit() } catch {}
+        try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($app) | Out-Null } catch {}
+        [System.GC]::Collect()
+        [System.GC]::WaitForPendingFinalizers()
+    }
+}
+`;
+      const psPath = path.join(tmpDir, 'doc2docx.ps1');
+      await fs.writeFile(psPath, psScript, 'utf8');
+      await execFileAsync('powershell.exe', [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        psPath,
+        inputPath,
+        expectedDocxPath
+      ], { timeout: timeoutMs, windowsHide: true });
+      converted = fsSync.existsSync(expectedDocxPath);
+    }
+
+    if (!converted || !fsSync.existsSync(expectedDocxPath)) {
+      throw new Error(`[UNSUPPORTED_OR_CORRUPT_SOURCE_DOC] 无法将 .doc 转换为 .docx（请检查本机 LibreOffice 或 Word/WPS 运行时）: ${fileName}`);
+    }
+    const outBuf = await fs.readFile(expectedDocxPath);
+    if (!isZipMagic(outBuf)) {
+      throw new Error(`[UNSUPPORTED_OR_CORRUPT_SOURCE_DOC] .doc 转换产物不是有效的 OOXML (.docx): ${fileName}`);
+    }
+    return {
+      buffer: outBuf,
+      fileName: isDocExt ? fileName.replace(/\.doc$/i, '.docx') : `${baseName}.docx`,
+      convertedFrom: 'doc'
+    };
+  } finally {
+    try {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    } catch {
+      // ignore temp cleanup warning
+    }
+  }
+}
