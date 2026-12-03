@@ -71,3 +71,12 @@ description: "MSDS Studio 工业级受控工作流规范 (Zero-Hardcoding Editio
 10. `msds_audit_deliverables`：交付物机械与事实保真主审计。
 
 > **重要提醒**：`msds_mcp_gateway.mjs` 中的原子工具仅用于细粒度探查或受控原语操作；正式端到端生产必须经由 `run_standard_production.mjs` 的 `--prepareOnly` → `--approveContext2` 两段式门禁执行。
+
+---
+
+## 四、 配套子技能索引 (Session Memory & Governance Skills)
+
+| 技能文件 | 适用时机 | 用途说明 |
+| :--- | :--- | :--- |
+| [msds-production-sop/SKILL.md](./msds-production-sop/SKILL.md) | **新 Agent 启动产出任务时必须加入会话记忆** | 固化标准流程包执行闭环、禁改源码红线、源文件与 Word/PDF 分类归档路径规范，以及“先记 log → 研判可解性 → 权内推进/越界停机”自主排障铁律。 |
+| `../../.agents/skills/context2-content-classification/SKILL.md` | 执行 `Context 1 -> Context 2` 治理时必读 | 指导零硬编码分类、标签值拆分、父子层级对齐与冷启动处理。 |

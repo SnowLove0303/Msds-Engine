@@ -21,6 +21,7 @@
 | 资产路径 | 所属层级 | 作用说明 |
 | :--- | :--- | :--- |
 | [skill/SKILL.md](./skill/SKILL.md) | L4 流程总纲 | 与主工作区 `.agents/skills/msds-studio/SKILL.md` 100% 同步的生产与工具契约 |
+| [skill/msds-production-sop/SKILL.md](./skill/msds-production-sop/SKILL.md) | **L4 会话记忆必载** | **新 Agent 执行产出时加入会话记忆的核心 SOP**（含归档路径规范、禁改源码红线与自主排障闭环） |
 | [AUDIT_REPORT_TEMPLATES.md](./AUDIT_REPORT_TEMPLATES.md) | L4 审计模板 | 三任务审计报告标准化结构模板与自检清单 |
 | [../../.agents/skills/context2-content-classification/SKILL.md](../../.agents/skills/context2-content-classification/SKILL.md) | L4/L2 治理规范 | **Context 1 → Context 2 分类、拆包、标签值分离与治理核心指南（必读）** |
 | [../../web/src/audit/legal-invariants-oracle.json](../../web/src/audit/legal-invariants-oracle.json) | **L1 法定白名单** | **全系统法定合法改写与免检白名单（审计前必读，防止将合法规范误判为缺陷）** |
