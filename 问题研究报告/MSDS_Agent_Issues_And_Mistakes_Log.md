@@ -1,0 +1,98 @@
+# MSDS 标准化产出问题与纠错日志
+
+> **用途**：持续记录自导入源文件开始在标准化产出全流程中遇到的问题、原因、处理过程与反思，作为后续复盘与优化系统/工作流的依据。
+
+---
+
+## 任务 1：`PU-202A`（源文件：`01-1 单组份水性聚氨酯树脂 PU\PU-202A\PU-202A msds_CN 冠志.docx`）
+
+### 1. [Agent 流程疏漏] 首次 `--approveContext2` 未同步确认 `classification.json`
+- **问题**：首次执行 `--approveContext2` 时触发 `[CONTEXT2_AGENT_CONFIRMATION_REQUIRED]`（`未确认项=191`，`contentPolicyReviews=16`）。
+- **原因**：仅校对并更新了 `PU-202A_context2_translations.json`，未同步审校确认 `PU-202A_context2_classification.json` 中的逐项分类与标红警告。
+- **处理**：逐节审校 `PU-202A_context2_classification.json`，消解全部 16 条标红告警并完成 191 项逐条确认。
+- **反思**：`--prepareOnly` 产出的 `Context 2` 校对包包含“译文补丁”与“结构分类”两部分，放行 `--approveContext2` 前必须两者同步逐项审校确认，缺一不可。
+- **维护者改进说明（已修复）**：已在 `Kit/README_FOR_AGENT.md`、`Kit/skill/SKILL.md` 及 `.agents/skills/msds-studio/SKILL.md`（并同步重打包 `MSDS_Studio_Agent_Standard_Kit_v3.0.zip`）中显式强调阶段 A→B 必须**同步审校并确认 `<DOC_ID>_context2_translations.json` 与 `<DOC_ID>_context2_classification.json`**。
+- **后续使用建议**：产出 Agent 在 `--prepareOnly` 挂起后，先对照 `context2_review.md` 一次性完成译文补丁与分类 JSON 的双文件审校确认，再执行 `--approveContext2`，避免首次放行被阻断。
+
+### 2. [TM 草稿极性词与校验规则冲突] 第 5.4 节 TM 草稿 `Prevent` 触发 `MISTRANSLATION_POLARITY_LOSS`
+- **问题**：阶段 B 前置校验报 `[TOPOLOGY_COMPILE_BLOCKED] Context 2 未通过前置校验 (untranslated=0, numericMismatch=0, fidelityIssues=1)`，且错误输出及 `review.md` 未直接指明具体命中条目。
+- **原因**：源文第 5.4 节含 `禁止`（`禁止污染的灭火用水流入土壤，地下水或地表水中。`），TM 草稿自带译文为 `Prevent contaminated firefighting water...`，而 [context-universal-governor.js](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/context-universal-governor.js#L635) 的否定极性守恒词表未收录 `prevent`。
+- **处理**：将 `PU-202A_context2_translations.json` 中该句译文修改为 `Do not allow contaminated firefighting water...`。
+- **反思**：不能直接信任 TM 草稿带出的译文，逐节校对时对含 `禁止/严禁/切勿/不得/不可` 等强否定极性的句子，需核对英文译文是否使用了显式否定表达。
+- **维护者改进说明（已修复）**：
+  1. 已在 `web/src/context-universal-governor.js` 的否定极性守恒正则中补充 `prevent*`、`ban*`、`restrict*`、`without` 等标准英文禁止/防范动词（`test_engine_bugfixes_pu202a.mjs` 已实测通过 `Prevent ...`）；
+  2. 已新增 `web/src/error-diagnostics.js` 并改造 `topology-matcher.js` 与 `production-orchestrator.js` 为 Collect-All 诊断模式：一旦触发前置校验失败，不再只打印计数，而是逐条列出规则 ID、章节、槽位、角色、源文与当前译文对照及修正建议，并在输出目录生成 `<DOC_ID>_error_diagnostics.log`。
+- **后续使用建议**：后续若遇阶段 B 前置阻断，直接查看终端明细或 `<DOC_ID>_error_diagnostics.log` 一次性修全全部待改项即可；对 TM 带出的英文译文仍建议保持否定/温控/数值 1:1 人工抽核。
+
+### 3. [机械预处理偏差 + Agent 校对疏漏] 第 2 节 `L34/L35` 层级错判与 `S3 R2` 角色错判
+- **问题**：阶段 B 在 `[STAGE-06 FATAL]` 中断，报 `CLASSIFICATION_INDENT_MISMATCH`（`S2 r1.p33..p36`）与 `CJK_LEAKAGE_IN_NON_ZH_DELIVERABLE`（英文版 `S3 r2 c0: "3.2成分"`）。
+- **原因**：
+  1. 机械预处理将 `2.4 防范说明` 下的 `安全储存：P405...` 与 `废弃处置：P501...` 标为了 `SUB_LABEL, hierarchyLevel: 2`（同级 `预防措施：`、`事故响应：` 为 `hierarchyLevel: 1`）；
+  2. 机械预处理将第 3 节小节题头 `3.2成分 |  | ` 误判为 `DATA_ROW`；
+  3. Agent 首次人工校对 `classification.json` 时未能发现这两处偏差，仅修正了 `H320..H373`（`h=2 -> h=1`）和 `S3 R6`（`DMAC` 从 `TABLE_HEADER` 改为 `DATA_ROW`）。
+- **处理**：在 `PU-202A_context2_classification.json` 中将 `S2 L34/L35` 的 `hierarchyLevel` 修正为 `1`，并将 `S3 R2` 从 `DATA_ROW` 修正为 `SEQUENCED_LABEL`。
+- **反思**：人工校对 `Context 2` 时存在惯性依赖机械预处理结果的问题，没有对同父级下的全部平级子项（如 `2.4` 下的四个子小节）和带编号小节行（如 `3.2成分`）做逐一平级对照核验。
+- **维护者改进说明（已修复）**：
+  1. 已在 `web/src/context-universal-governor.js` 修复大纲层级状态机：当 `hasSequencedParents` 为真且前面悬空分组已落完值行（`!lastWasHangingGroup && !groupHasKvChildren`）时，后续平级 `KV_INLINE`（如 `安全储存：P405...`、`废弃处置：P501...`）自动保持 `hierarchyLevel = 1`（同级），不再多缩进一阶；
+  2. 已在 `web/src/production-orchestrator.js` 增强机械预处理：对首列带 `^\d+\.\d+` 编号且其余列全空的多列前题头行（如 `3.2成分 | |`），自动提升为 `SEQUENCED_LABEL`，不再误判为 `DATA_ROW`。
+- **后续使用建议**：机械预处理已修复上述两类常见偏差，但 Agent 在审校 `classification.json` 时仍应例行横向核对同父级子项的 `hierarchyLevel` 一致性及所有 `^\d+\.\d+` 条目的角色。
+
+### 4. [纯 Context 2 无法消除的 Stage 06 阻断] `S2 p34/p36` `EXPLANATION` 缩进判定与 `S3 r2 c0` `"3.2成分"` 英文泄漏
+- **问题**：完成上述第 3 项修正后重跑阶段 B（`task-166`），`S2 r1.p33/p35` 的 `SUB_LABEL` 缩进报错已消除，但仍持续报：
+  1. `CLASSIFICATION_INDENT_MISMATCH`：`S2 r1.p34`（`P405 储存处须加锁。` / `P405 Store locked up.`）与 `S2 r1.p36`（`P501 处置内装物/容器按照当地规章。` / `P501 Dispose of contents...`）实际写出缩进为 `1220 dxa`（EN `1030 / 1214 dxa`），Stage 06 机械审计将其判定为 `EXPLANATION` 并要求 `0 dxa`；
+  2. `CJK_LEAKAGE_IN_NON_ZH_DELIVERABLE`：英文交付物 `S3 r2 c0` 仍写入了中文 `"3.2成分"`（即使 `classification.json` 中 `S3 R2` 已改为 `SEQUENCED_LABEL` 且 `translations.json` 含 `"3.2成分": "3.2 Ingredients"`）。
+- **原因**：
+  1. `CLASSIFICATION_INDENT_MISMATCH`（[universal-mechanical-audit.js#L861-L870](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/universal-mechanical-audit.js#L861-L870)）：`S2 L34/L35` 在 `Context 2` 中是单节点 `hasSplitParts: true`（`labelText` + `valueText`），写出到 Word 时拆为 `p33/p35`（`SUB_LABEL`）与 `p34/p36`（`VALUE_LINE` `P405...` / `P501...`）；审计按 `cnNorm`/`enNorm` 前缀匹配段落时，`p34/p36` 匹配不到以 `安全储存：`/`废弃处置：` 开头的原节点（`matchedLineNode = null`），回退为 `cell.role = 'EXPLANATION'`（要求 `0 dxa`），与实际按 `VALUE_LINE` 写出的 `1220 dxa`（EN `1030/1214 dxa`）冲突。
+  2. `CJK_LEAKAGE_IN_NON_ZH_DELIVERABLE`（[topology-matcher.js#L448](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/topology-matcher.js#L448)）：多列表格前子题头行 `preGridHeaderItem` 写出逻辑为 `getItemTexts(preGridHeaderItem, lang).text || preGridHeaderItem.cellsCn?.[0] || preGridHeaderItem.cellsEn?.[0]`；因 `preGridHeaderItem` 为多列行（无 `textEn`），`lang === 'en'` 时 `getItemTexts(...).text` 为空，直接短路回退到 `cellsCn?.[0]`（`"3.2成分"`）而跳过了 `cellsEn?.[0]`（`"3.2 Ingredients"`）。
+- **处理**：停止产出并保留现场，将报错与日志完整反馈给用户。
+- **反思**：当纯 `Context 2` 分类/译文修正后仍出现同源 Stage 06 阻断时，说明问题已触及写出或审计层的固定判定逻辑，必须严格守住红线停机上报，绝不绕过或私改源码。
+- **维护者改进说明（已修复）**：
+  1. 已修复 `web/src/universal-mechanical-audit.js`（`CLASSIFICATION_INDENT_MISMATCH`）：`FULL_WIDTH` 多段落单元格审计现支持对 `hasSplitParts: true` 节点同时按 `valueText` / `valueCn` / `valueEn` 反查匹配，并将其解析为 `VALUE_LINE`（`hierarchyLevel + 1`），不再错误回退为 `EXPLANATION`（`0 dxa`）；
+  2. 已修复 `web/src/topology-matcher.js`（`CJK_LEAKAGE_IN_NON_ZH_DELIVERABLE`）：`preGridHeaderItem` 严格按目标语种取对应字段（英文目标仅取 `getItemTexts(...).text` / `cellsEn[0]` / `labelEn`），彻底禁止回退 `cellsCn[0]`；
+  3. 以上修复均已通过 `npm run lint`、`test_engine_bugfixes_pu202a.mjs`、`npm run test:smoke`，并已推送 `main`（`718ac7a`）及重建上线至本地 Docker `msds-engine` 容器（`http://127.0.0.1:5173/`）。
+- **后续使用建议**：请产出 Agent 基于最新代码与重建后的 Docker 服务重新运行 `PU-202A` 阶段 B 与三任务审计；今后若仍遇到调整 Context 2 内容与分类无法消除的阻断，请继续保持“停机保留现场 + 附 `<DOC_ID>_error_diagnostics.log` 与精准报错汇报”的规范做法。
+
+### 5. [复跑验证] `S3 r2 c0` 中文泄漏已消除，`S2 r1.p34/p36` `EXPLANATION` 缩进阻断仍存在
+- **问题**：用户反馈已改进后重跑阶段 B（`task-207`），`S3 r2 c0`（`"3.2成分"`）英文泄漏已完全消除，但 4 份 DOCX 仍报 `CLASSIFICATION_INDENT_MISMATCH`：
+  - `S2 r1.p34`（`P405 储存处须加锁。` / `P405 Store locked up.`）：`EXPLANATION` 缩进 `1220 dxa`（EN `1030 / 1214 dxa`）≠ `0 dxa`；
+  - `S2 r1.p36`（`P501 处置内装物/容器按照当地规章。` / `P501 Dispose of contents...`）：`EXPLANATION` 缩进 `1220 dxa`（EN `1030 / 1214 dxa`）≠ `0 dxa`。
+- **报错内容（log）**：
+  ```text
+  ❌ 流水线执行异常中断: [STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过: CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p34 "P405 储存处须加锁。"] 分类角色 EXPLANATION 的层级缩进 (1220 dxa) 不符合统一规定 (0 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p36 "P501 处置内装物/容器按照当地规章。"] 分类角色 EXPLANATION 的层级缩进 (1220 dxa) 不符合统一规定 (0 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p34 "P405 Store locked up."] 分类角色 EXPLANATION 的层级缩进 (1030 dxa) 不符合统一规定 (0 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p36 "P501 Dispose of contents"] 分类角色 EXPLANATION 的层级缩进 (1030 dxa) 不符合统一规定 (0 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p34 "P405 储存处须加锁。"] 分类角色 EXPLANATION 的层级缩进 (1220 dxa) 不符合统一规定 (0 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p36 "P501 处置内装物/容器按照当地规章。"] 分类角色 EXPLANATION 的层级缩进 (1220 dxa) 不符合统一规定 (0 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p34 "P405 Store locked up."] 分类角色 EXPLANATION 的层级缩进 (1214 dxa) 不符合统一规定 (0 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p36 "P501 Dispose of contents"] 分类角色 EXPLANATION 的层级缩进 (1214 dxa) 不符合统一规定 (0 dxa)
+  ```
+- **原因**：`S2 L34/L35` 在 `PU-202A_context2_classification.json` 中仍是合并节点（`textCn` 以 `安全储存：`/`废弃处置：` 开头，含 `hasSplitParts: true`），写出到 Word 时拆为两段，`p34/p36`（`P405...`/`P501...`）按前缀匹配不到 `L34/L35`，回退为 `cell.role = 'EXPLANATION'`（要求 `0 dxa`）。
+- **不改源码可解性研判**：**可以解决**。可在纯 `Context 2` 层（[PU-202A_context2_classification.json](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PU-202A/PU-202A_context2_classification.json) 的 `unifiedNodes['2']` 与 `sections['2']`）中，将 `L34` 与 `L35` 显式拆分为独立的 `SUB_LABEL (h=1)` + `VALUE_LINE (h=2)` 节点（与 `预防措施：`+`P201..`、`事故响应：`+`P304..` 结构完全一致），使 `p34/p36` 精确匹配到 `VALUE_LINE (h=2)`。
+- **处理**：已记录报错源码并完成可解性研判，等待用户确认后执行纯 `Context 2` 节点拆分。
+- **反思**：遇到合并标签+值行（`hasSplitParts: true`）在写出时会被拆段的情况，在 `Context 2` 分类阶段就应主动拆分为独立的 `SUB_LABEL` 与 `VALUE_LINE` 节点，避免审计阶段按前缀回退误判。
+
+### 6. [Context 2 拆分联动遗漏] 拆分 `S2 L34/L35` 后未同步补充拆分后键的译文，触发 `TOPOLOGY_COMPILE_BLOCKED`
+- **问题**：将 `S2 L34/L35` 拆分为 4 个独立节点后重跑阶段 B，因 `PU-202A_context2_translations.json` 中仅保留了合并键（`安全储存:P405 储存处须加锁。`、`废弃处置:P501 处置内装物/容器按照当地规章。`），缺少拆分后的独立键，触发 `UNTRANSLATED` 与 `OMISSION_CHINESE_RESIDUE` 共 8 项阻断。
+- **报错内容（log）**：
+  ```text
+  ❌ 流水线执行异常中断: [TOPOLOGY_COMPILE_BLOCKED] 流水线全量诊断发现 8 项阻断错误，已全部汇总输出：
+    [1/8] [UNTRANSLATED] (目标=en | Section 2 | 槽位=RL34.textEn | 角色=SUB_LABEL_KV) 源文: 安全储存:
+    [2/8] [UNTRANSLATED] (目标=en | Section 2 | 槽位=RL35.textEn | 角色=VALUE_LINE) 源文: P405 储存处须加锁。
+    [3/8] [UNTRANSLATED] (目标=en | Section 2 | 槽位=RL36.textEn | 角色=SUB_LABEL_KV) 源文: 废弃处置:
+    [4/8] [UNTRANSLATED] (目标=en | Section 2 | 槽位=RL37.textEn | 角色=VALUE_LINE) 源文: P501 处置内装物/容器按照当地规章。
+    [5/8..8/8] [OMISSION_CHINESE_RESIDUE] 对应 L34..L37
+  ```
+- **原因**：在 `classification.json` 拆分节点后，未同步在 `translations.json` 中补齐拆分后的独立源文键（含半角/全角冒号变体）。
+- **不改源码可解性研判**：**可以解决**（在 `PU-202A_context2_translations.json` 补充拆分后的 4 个独立译文键即可）。
+- **处理**：立即在 `PU-202A_context2_translations.json` 补全对应英文译文并重跑阶段 B。
+- **反思**：凡在 `classification.json` 中对合并节点执行 `1:N` 拆分时，必须同步在 `translations.json` 中补齐拆分后的全部子键译文。
+
+### 7. [三任务内容审计拦截] 第 3 节第 3 组分 `N,N－二甲基乙酰胺(DMAC) (127-19-5)` 在全部 8 份交付物中丢失
+- **问题**：阶段 B 机械审计（Stage 06）全绿通过后，在执行 Agent 三任务全量内容审计时，核查 `PU-202A_context3.md` 与 4 份 DOCX / 4 份 PDF 发现：源文档第 3 节共 3 个组分（`聚氨酯分散体 9009-54-5`、`去离子水 7732-18-5`、`N,N－二甲基乙酰胺(DMAC) 127-19-5 | 15.0~16.0`），但全部 8 份产出物中**仅写入前 2 个组分，`DMAC (127-19-5)` 整行丢失**。
+- **报错内容（审计实测证据）**：
+  ```text
+  PU-202A_context3.md:
+    CAS 组分数量: 2 个组分（仅 聚氨酯分散体 9009-54-5、去离子水 7732-18-5）
+  4 份 DOCX 实测:
+    has_DMAC("127-19-5") = False（Stage 06 机械审计未拦截，漏报 PASS）
+  ```
+- **原因**：
+  1. 阶段 A 预处理将第 3 节第 6 行（`N,N－二甲基乙酰胺(DMAC) | 127-19-5 | 15.0~16.0`）误判为 `TABLE_HEADER`（见 `PU-202A_context2_review.md` 第 178 行）；
+  2. 虽然 Agent 已在 `PU-202A_context2_classification.json` 的 `unifiedNodes['3'][6]` 将其修正为 `DATA_ROW`，但流程未将 `unifiedNodes` 的角色修正回写至 `context2.sections['3'].items`，导致 `topology-matcher.js`（仅写首个 `TABLE_HEADER`）仍将其视为第二个 `TABLE_HEADER` 并丢弃。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。`PU-202A_context2_classification.json` 中已将其改回 `DATA_ROW`，但消费端 `context2.sections['3'].items` 不受 `unifiedNodes` 修正影响，必须由程序侧修复 `DMAC` 误判为 `TABLE_HEADER` 或将 `unifiedNodes` 角色修正同步至 `sections[].items`。
+- **处理**：立即阻断交付（不生成 `APPROVED_FOR_DELIVERY`，不归档至 `TDS MSDS 重写版`），保留现场并向用户汇报。
+- **反思**：绝对不能轻信 Stage 06 机械审计的“全绿 PASS”，必须坚持 Agent 逐节 1:1 源文对账（尤其是第 3 节 CAS 组分数量与关键危险组分）。
