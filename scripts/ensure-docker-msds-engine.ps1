@@ -6,6 +6,9 @@ $ErrorActionPreference = 'SilentlyContinue'
 $DockerDesktopExe = 'D:\APP\Docker\Docker Desktop.exe'
 $ComposeDir = 'F:\App Location\Guanzhi Tong\Skill\MSDS-Engine'
 
+# 等待登录项先行拉起 Docker Desktop，避免并发抢跑导致 UI 转圈
+Start-Sleep -Seconds 15
+
 if (-not (Get-Process -Name 'Docker Desktop' -ErrorAction SilentlyContinue)) {
   if (Test-Path $DockerDesktopExe) {
     Start-Process -FilePath $DockerDesktopExe
