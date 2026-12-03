@@ -580,7 +580,25 @@ export async function handleToolCall(name, args) {
     const sectionDiffs = [];
     const actionableGaps = [];
 
-    for (let s = 1; s <= 16; s++) {
+    const allSectionNums = Array.from(new Set([
+      ...Object.keys(srcFacts.sections || {}).map(Number),
+      ...Object.keys(outFacts.sections || {}).map(Number)
+    ].filter((n) => Number.isFinite(n) && n > 0))).sort((a, b) => a - b);
+
+    let fidelityRules = Array.isArray(args.factualFidelityRules) ? args.factualFidelityRules : null;
+    if (!fidelityRules) {
+      try {
+        const packPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'packs', 'msds-chemical-domain-pack.json');
+        if (fs.existsSync(packPath)) {
+          fidelityRules = JSON.parse(fs.readFileSync(packPath, 'utf8')).factualFidelityRules || [];
+        }
+      } catch (err) {
+        console.warn('[mcp-server] failed to load factualFidelityRules:', err?.message || err);
+        fidelityRules = [];
+      }
+    }
+
+    for (const s of allSectionNums) {
       const sSec = srcFacts.sections[s];
       const oSec = outFacts.sections[s];
       const sText = (sSec?.rows || []).flatMap(r => r.cells.map(c => c.text)).join('').replace(/\s+/g, '');
@@ -616,26 +634,27 @@ export async function handleToolCall(name, args) {
         });
       }
 
-      if (s === 11) {
-        // 毒理学实测关键数值保全校验
-        const srcNumbers = Array.from(sText.matchAll(/\d+(?:[.,]\d+)?(?:mg\/[kl]g?)?/gi)).map(m => m[0]);
-        const missingNumbers = srcNumbers.filter(num => !oText.includes(num));
-        if (missingNumbers.length > 0) {
-          actionableGaps.push({
-            sectionNumber: 11,
-            type: 'FACTUAL_INCONSISTENCY',
-            detail: `第 11 节关键实测数值丢失或被篡改: 缺失 [${missingNumbers.slice(0, 5).join(', ')}]`,
-            suggestedAction: '检查 Section 11 排版逻辑，确保真实数值来自 applyMatchResultToEditor 提取的源数据而非写死常量'
-          });
+      const sectionBlob = `${sSec?.title || ''}\n${sText}`;
+      for (const rule of (fidelityRules || [])) {
+        if (rule?.match?.textPattern && !new RegExp(rule.match.textPattern, 'i').test(sectionBlob)) continue;
+        if (rule.numberPattern) {
+          const srcNumbers = Array.from(sText.matchAll(new RegExp(rule.numberPattern, 'gi'))).map(m => m[0]);
+          const missingNumbers = srcNumbers.filter(num => !oText.includes(num));
+          if (missingNumbers.length > 0) {
+            actionableGaps.push({
+              sectionNumber: s,
+              type: 'FACTUAL_INCONSISTENCY',
+              detail: `第 ${s} 节关键实测数值丢失或被篡改: 缺失 [${missingNumbers.slice(0, 5).join(', ')}]`,
+              suggestedAction: '检查排版逻辑，确保真实数值来自源数据而非写死常量'
+            });
+          }
         }
-        // 关键定性事实校验
-        const criticalKeywords = ['造成皮肤刺激', '轻度的皮肤刺激', '严重的眼睛刺激', '轻度的眼睛刺激', '经皮吸收危险', '饮酒精饮料会加剧毒性影响'];
-        for (const kw of criticalKeywords) {
+        for (const kw of (rule.criticalKeywords || [])) {
           if (sText.includes(kw) && !oText.includes(kw)) {
             actionableGaps.push({
-              sectionNumber: 11,
+              sectionNumber: s,
               type: 'FACTUAL_INCONSISTENCY',
-              detail: `第 11 节关键定性结论“${kw}”在产出文档中缺失`,
+              detail: `第 ${s} 节关键定性结论“${kw}”在产出文档中缺失`,
               suggestedAction: '严禁硬编码常量覆盖源文件真实定性结论'
             });
           }

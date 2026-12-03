@@ -10,6 +10,13 @@
 - **通用性准则（拓扑即参数 / 反硬编码 / 反情景化）**:
   - 严禁在引擎或标准工作流中写死特定企业预设（如 `冠志`/`国彩`）、固定交付矩阵（如 `8 格式`）、固定页数（如 `5 页`）、固定章节数（如 `16 节` 或 `Section 2 通栏`）或固定几何常数（如 `420/560 dxa`、`80.28pt`）；
   - 模板的所有结构与排版参数必须由 `template-topology-recognizer.js` 从目标母版中动态提取（`Template Profile`），编辑器与审计器只消费该参数；既有的“冠志/国彩 8 格式”仅作为外部示例配置包 `profiles/guanzhi-guocai-8x/` 存在。
+- **Ps-openspec L0–L4 分层与 Class A–D 源码修改红绿灯（Axiom 84 / 95，与治理 Skill 三层口径对齐）**:
+  - **L0（协议与标准不变量）**：标准协议状态码、OOXML 命名空间、文件魔数与数学常数（`Category 4` 白名单）。
+  - **L1（可插拔 Schema、配置与用户数据）**：`user_config.db`、`profiles/*`、`packs/*`、`openspec/`、`Template Profile`（对应治理 Skill 的 L1）。所有业务词表、占位令牌、审计阈值与章节策略一律下沉于此。
+  - **L2（通用引擎内核）**：`ooxml-io.js`、`template-topology-recognizer.js`、`topology-classification-schema.js`、`topology-matcher.js`、`topology-plugin-slot.js`、`template-editor.js`、`universal-editor-primitives.js`、`context-universal-governor.js`、`recognition-engine.js`、`sentence-translator.js`、`pdf-converter.js`、`production-orchestrator.js`、`audit-planner.js`、`universal-mechanical-audit.js` 等纯算法与原语层（对应治理 Skill 的 L2 核心）。严禁业务字面量、固定章节号、几何魔数、DB 直连与静默 `catch {}`。
+  - **L3（ACL 边界防腐适配层）**：`context-governor.js`、`msds-source-semantic-adapter.js`、`msds-handoff.js`（负责脏输入清洗与异构归一化；在治理 Skill 三层口径中暂归入 L2/L3 过渡带，同样禁止在控制流中写死可外置至 L1 的行业词表与固定章节分支）。
+  - **L4（接口与交互表现层）**：`api-server.mjs`、`msds-api-controller.js`、`mcp-server.js`、`main.js`、`render-utils.js`、`annotation-engine.js`（对应治理 Skill 的 L3 交互入口层）。
+  - **Class A–D 源码修改红绿灯**：Class A（样本/模板特异）与 Class B（策略/词表可变）🔴 **严禁改 L2 Core**，仅在 L1 求解；Class C（脏输入清洗）🟡 **仅限 L3 ACL**；Class D（通用原语/机制缺失）🟢 **准入 L2 Core**（须零业务词 + 参数化 + Axiom 85 四维通用性论证 + $\ge 2$ 正交场景验证）。
 
 ## Project (项目概述与技术基线)
 

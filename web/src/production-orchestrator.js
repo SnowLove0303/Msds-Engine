@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -6,18 +7,30 @@ import { recognizeSourceDocx } from './msds-source-semantic-adapter.js';
 import { recognizeDocumentUniversal, serializeUniversalToMarkdown, verifyContext1Markdown } from './recognition-engine.js';
 import { recognizeTemplateTopology } from './template-topology-recognizer.js';
 import { buildUnifiedClassificationNode, buildEffectiveTopology } from './topology-classification-schema.js';
-import * as userConfigDb from './user-config-db.js';
-const { listUserPresets: listCfgUserPresets, listUserNamingPatterns: listCfgNamingPatterns, getUserNamingPatternById: getCfgNamingPatternById, getDefaultUserTemplate, resolveUserGovernanceContext } = userConfigDb;
 import { governContext, buildStructuredContext2, serializeContext2ToMarkdown } from './context-governor.js';
 import { buildMechanicalClassificationProposal, verifyAgentContext2Submission, computeClassificationStructureDigest } from './context-universal-governor.js';
 import { inspectTemplateSchema, resolveDefaultTemplate, registerL1ConfigProvider } from './template-editor.js';
-registerL1ConfigProvider(userConfigDb);
 import { compileTopologyOps } from './topology-matcher.js';
 import { handleToolCall } from './mcp-server.js';
 import { convertBatchDocxToPdf, normalizeWordBufferToDocx } from './pdf-converter.js';
-import { runMasterMsdsAudit } from '../scripts/run_master_msds_audit.mjs';
-import { runBipolarBilayerAudit } from '../scripts/audit_bipolar_bilayer.mjs';
-import { audit16SectionsBilingualFidelity } from '../scripts/audit_16_sections_bilingual_fidelity.mjs';
+
+let _l1ConfigProvider = null;
+let _domainAuditors = {};
+
+export function registerOrchestratorL1Provider(provider) {
+  _l1ConfigProvider = provider || null;
+  registerL1ConfigProvider(_l1ConfigProvider);
+}
+
+export function registerDomainAuditors(auditors = {}) {
+  _domainAuditors = { ..._domainAuditors, ...(auditors || {}) };
+}
+
+const listCfgUserPresets = (opts) => _l1ConfigProvider?.listUserPresets?.(opts) || [];
+const listCfgNamingPatterns = () => _l1ConfigProvider?.listUserNamingPatterns?.() || [];
+const getCfgNamingPatternById = (id) => _l1ConfigProvider?.getUserNamingPatternById?.(id) || null;
+const getDefaultUserTemplate = () => _l1ConfigProvider?.getDefaultUserTemplate?.() || null;
+const resolveUserGovernanceContext = (opts) => _l1ConfigProvider?.resolveUserGovernanceContext?.(opts) || { policy: {}, tm: {}, fieldMappings: {} };
 import {
   auditWorkflowStageCompliance,
   auditTopologyParameterConformance,
@@ -204,8 +217,8 @@ export async function fetchAvailableUserPresets({ apiBase = null } = {}) {
           }));
         }
       }
-    } catch {
-      // API 未启动时回退读取本地 SQLite 预设库
+    } catch (err) {
+      console.warn('[production-orchestrator] API presets fetch failed, falling back to L1 provider:', err?.message || err);
     }
   }
   const userCfgRows = listCfgUserPresets({ enabledOnly: true }) || [];
@@ -266,8 +279,8 @@ export async function fetchAvailableNamingPatterns({ apiBase = null } = {}) {
         const rows = Array.isArray(json?.namingPatterns) ? json.namingPatterns : [];
         if (rows.length > 0) return rows;
       }
-    } catch {
-      // API 未启动时回退读取本地 SQLite 命名预设表
+    } catch (err) {
+      console.warn('[production-orchestrator] API naming-patterns fetch failed, falling back to L1 provider:', err?.message || err);
     }
   }
   return listCfgNamingPatterns();
@@ -309,6 +322,7 @@ export async function runUniversalDeliverableAudit({
   governed = null,
   targetTopology = null,
   rawTopology = null,
+  topologyByDocxPath = null,
   userPolicy = null,
   conflictResolutions = {},
   outputDir = null,
@@ -344,16 +358,20 @@ export async function runUniversalDeliverableAudit({
     const topo = await recognizeTemplateTopology(buf, { templateName: path.basename(docxPath) });
     const uniOk = Boolean(uni.coverage?.tableCountMatches && uni.coverage?.normalizedCellCount > 0);
     const topoOk = Boolean(topo.completenessCheck?.ok);
-    const paramAudit = targetTopology ? auditTopologyParameterConformance(topo, targetTopology) : { ok: true, findings: [] };
-    const classAudit = targetTopology
+    const entryTopo = (topologyByDocxPath instanceof Map
+      ? topologyByDocxPath.get(docxPath)
+      : (topologyByDocxPath && typeof topologyByDocxPath === 'object' ? topologyByDocxPath[docxPath] : null)) || null;
+    const docTargetTopology = entryTopo?.effectiveTopology || targetTopology;
+    const paramAudit = docTargetTopology ? auditTopologyParameterConformance(topo, docTargetTopology) : { ok: true, findings: [] };
+    const classAudit = docTargetTopology
       ? auditContentClassificationConformance({
           outputTopology: topo,
-          effectiveTopology: targetTopology,
+          effectiveTopology: docTargetTopology,
           userPolicy: connectedPolicy,
           ctx2Structured: ctx2Structured || context2
         })
       : { ok: true, checkedNodes: 0, findings: [] };
-    const structLayoutAudit = auditStructureAndLayoutHealth(topo, targetTopology, ctx2Structured || context2, connectedPolicy);
+    const structLayoutAudit = auditStructureAndLayoutHealth(topo, docTargetTopology, ctx2Structured || context2, connectedPolicy);
     const plainText = uni.tables
       .flatMap((t) => (t.rows || []).flatMap((r) => (r.cells || []).map((c) => c.text || '')))
       .join('\n');
@@ -524,7 +542,13 @@ export async function produceStandardDeliverables({
   const s2Start = Date.now();
   const rawSrcBuffer = fs.readFileSync(resolvedSourcePath);
   const rawSrcBaseName = path.basename(resolvedSourcePath);
-  const { buffer: srcBuffer, fileName: srcBaseName } = await normalizeWordBufferToDocx(rawSrcBuffer, rawSrcBaseName);
+  const { buffer: srcBuffer, fileName: srcBaseName, convertedFrom: srcConvertedFrom } = await normalizeWordBufferToDocx(rawSrcBuffer, rawSrcBaseName);
+  let normalizedSourceTempPath = null;
+  if (srcConvertedFrom) {
+    normalizedSourceTempPath = path.join(os.tmpdir(), `msds-norm-src-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.docx`);
+    fs.writeFileSync(normalizedSourceTempPath, srcBuffer);
+  }
+  const effectiveSourceDocxPath = normalizedSourceTempPath || resolvedSourcePath;
   const universalContext1 = await recognizeDocumentUniversal(srcBuffer, { sourceName: srcBaseName });
   const context1JsonPath = path.join(effectiveTargetDir, `${effectiveModel}_context1_universal.json`);
   const context1DraftMdPath = path.join(effectiveTargetDir, `${effectiveModel}_context1_recognition.md`);
@@ -813,40 +837,82 @@ export async function produceStandardDeliverables({
       const items = ctx2Structured.sections?.[s]?.items || [];
       const fw = items.find(i => i.role === 'FULL_WIDTH_STRUCTURED');
       if (fw && Array.isArray(fw.lines)) {
-        classificationSections[s] = fw.lines.map(l => attachCollabMeta(buildUnifiedClassificationNode({
-          sectionNumber: Number(s),
-          lineIndex: l.lineIndex,
-          gridType: 'full_width',
-          textCn: l.textCn,
-          roleParamsKey: l.roleParamsKey || l.role,
-          hierarchyLevel: l.hierarchyLevel ?? 0,
-          boldLabel: Boolean(l.boldLabel),
-          boldValue: Boolean(l.boldValue)
-        }, activeTopologyProfile)));
-      }
-      unifiedNodes[s] = items.flatMap((item) => {
-        if (item.role === 'FULL_WIDTH_STRUCTURED' && Array.isArray(item.lines)) {
-          return item.lines.map((l) => attachCollabMeta(buildUnifiedClassificationNode({
+        classificationSections[s] = fw.lines.map((l) => {
+          const lRole = l.roleParamsKey || l.role;
+          const node = buildUnifiedClassificationNode({
             sectionNumber: Number(s),
-            rowIndex: item.rowIndex,
             lineIndex: l.lineIndex,
             gridType: 'full_width',
             textCn: l.textCn,
-            roleParamsKey: l.roleParamsKey || l.role,
+            roleParamsKey: lRole,
             hierarchyLevel: l.hierarchyLevel ?? 0,
             boldLabel: Boolean(l.boldLabel),
             boldValue: Boolean(l.boldValue)
-          }, activeTopologyProfile)));
+          }, activeTopologyProfile);
+          if (l.labelCn) {
+            node.labelText = l.labelCn;
+            node.labelRole = lRole;
+          }
+          if (l.valueCn) {
+            node.valueText = l.valueCn;
+            node.valueRole = 'VALUE_LINE';
+            if (l.labelCn) node.hasSplitParts = true;
+          }
+          return attachCollabMeta(node);
+        });
+      }
+      unifiedNodes[s] = items.flatMap((item) => {
+        if (item.role === 'FULL_WIDTH_STRUCTURED' && Array.isArray(item.lines)) {
+          return item.lines.map((l) => {
+            const lRole = l.roleParamsKey || l.role;
+            const realLabel = l.labelCn && l.labelCn.trim() !== '—' ? l.labelCn.trim() : '';
+            const realVal = l.valueCn && l.valueCn.trim() !== '—' ? l.valueCn.trim() : '';
+            const hasSplitVal = Boolean(realLabel && realVal);
+            const node = buildUnifiedClassificationNode({
+              sectionNumber: Number(s),
+              rowIndex: item.rowIndex,
+              lineIndex: l.lineIndex,
+              gridType: 'full_width',
+              textCn: l.textCn,
+              roleParamsKey: lRole,
+              hierarchyLevel: l.hierarchyLevel ?? 0,
+              boldLabel: Boolean(l.boldLabel),
+              boldValue: Boolean(l.boldValue)
+            }, activeTopologyProfile);
+            if (realLabel) {
+              node.labelText = realLabel;
+              node.labelRole = lRole;
+            }
+            if (realVal) {
+              node.valueText = realVal;
+              node.valueRole = 'VALUE_LINE';
+              if (hasSplitVal) node.hasSplitParts = true;
+            }
+            return attachCollabMeta(node);
+          });
         }
-        return [attachCollabMeta(buildUnifiedClassificationNode({
+        const rowRole = item.roleParamsKey || item.role;
+        const realRowLabel = item.labelCn && item.labelCn.trim() !== '—' ? item.labelCn.trim() : '';
+        const realRowVal = item.valueCn && item.valueCn.trim() !== '—' ? item.valueCn.trim() : '';
+        const rowNode = buildUnifiedClassificationNode({
           sectionNumber: Number(s),
           rowIndex: item.rowIndex,
           textCn: item.textCn || `${item.labelCn || ''}${item.valueCn ? ` ${item.valueCn}` : ''}`.trim() || (item.cellsCn || []).join(' | '),
-          roleParamsKey: item.roleParamsKey || item.role,
+          roleParamsKey: rowRole,
           hierarchyLevel: item.hierarchyLevel ?? 0,
           boldLabel: item.boldLabel,
           boldValue: item.boldValue
-        }, activeTopologyProfile))];
+        }, activeTopologyProfile);
+        if (realRowLabel) {
+          rowNode.labelText = realRowLabel;
+          rowNode.labelRole = rowRole;
+        }
+        if (realRowVal) {
+          rowNode.valueText = realRowVal;
+          rowNode.valueRole = rowRole === 'DATA_ROW' ? 'DATA_ROW' : 'VALUE_LINE';
+          if (realRowLabel) rowNode.hasSplitParts = true;
+        }
+        return [attachCollabMeta(rowNode)];
       });
     }
     const allPolicyReviews = [...(ctx2Structured.contentPolicyReviews || [])];
@@ -928,6 +994,7 @@ export async function produceStandardDeliverables({
   const deliverables = [];
   const generatedDocxPaths = [];
   const generatedByPreset = new Map();
+  const topologyByDocxPath = new Map();
 
   let resolvedNamePattern = outputNamePattern;
   if (!resolvedNamePattern && namingPatternId) {
@@ -944,6 +1011,16 @@ export async function produceStandardDeliverables({
       : (availablePresets.find((p) => p.id === presetId || p.name === presetId) || { id: presetId, name: presetId, entity: presetId });
     const langPair = {};
     for (const lang of confirmedReq.languages) {
+      const normLang = (x) => {
+        const v = String(x || '').trim().toLowerCase();
+        return (v === 'cn' || v === 'zh') ? 'cn' : v;
+      };
+      const presetLang = normLang(matchedPreset.language);
+      const curLang = normLang(lang);
+      const reqNormLangs = confirmedReq.languages.map(normLang);
+      if (presetLang && presetLang !== curLang && reqNormLangs.includes(presetLang)) {
+        continue;
+      }
       const defaultUserTpl = getDefaultUserTemplate(lang)?.id || null;
       const tplKey = templatePath || matchedPreset.targetTemplateId || matchedPreset.targetTemplate || defaultUserTpl || resolveDefaultTemplate(lang);
       const baseName = formatDeliverableBaseName({
@@ -964,10 +1041,11 @@ export async function produceStandardDeliverables({
       await handleToolCall('msds_execute_editor_ops', {
         templateKey: tplKey,
         outputPath: docxOut,
-        sourceDocxPath: resolvedSourcePath,
+        sourceDocxPath: effectiveSourceDocxPath,
         operations: compiled.operations
       });
       generatedDocxPaths.push(docxOut);
+      topologyByDocxPath.set(docxOut, { effectiveTopology, rawTopology: schema?.topology || null });
       if (!langPair._rawTopology) langPair._rawTopology = schema?.topology || null;
       if (!langPair._effectiveTopology) langPair._effectiveTopology = effectiveTopology;
       langPair[lang] = docxOut;
@@ -1027,6 +1105,7 @@ export async function produceStandardDeliverables({
       governed,
       targetTopology: firstEffectiveTopo,
       rawTopology: firstRawTopo,
+      topologyByDocxPath,
       outputDir: effectiveTargetDir,
       modelCode: effectiveModel
     });
@@ -1036,22 +1115,28 @@ export async function produceStandardDeliverables({
 
     let legacyAudit = null;
     if (legacy8FormatAudit) {
-      const masterAuditRes = await runMasterMsdsAudit({
+      const activeAuditors = { ..._domainAuditors, ...(options.domainAuditors || {}) };
+      if (typeof activeAuditors.runMasterMsdsAudit !== 'function'
+        || typeof activeAuditors.runBipolarBilayerAudit !== 'function'
+        || typeof activeAuditors.auditBilingualFidelity !== 'function') {
+        throw new Error('[STAGE-06 CONFIG ERROR] 启用领域专项终审时必须通过 IoC 注入 domainAuditors (runMasterMsdsAudit / runBipolarBilayerAudit / auditBilingualFidelity)！');
+      }
+      const masterAuditRes = await activeAuditors.runMasterMsdsAudit({
         model: effectiveModel,
         targetDir: effectiveTargetDir,
         sourceDocx: resolvedSourcePath
       });
       if (!masterAuditRes.success) {
-        throw new Error(`[STAGE-06 FATAL] 159 项集中式主审计未通过，存在 ${masterAuditRes.failCount} 项违章，发布已阻断！`);
+        throw new Error(`[STAGE-06 FATAL] 集中式主审计未通过，存在 ${masterAuditRes.failCount} 项违章，发布已阻断！`);
       }
-      const bilayerAuditRes = await runBipolarBilayerAudit(effectiveTargetDir, effectiveModel);
+      const bilayerAuditRes = await activeAuditors.runBipolarBilayerAudit(effectiveTargetDir, effectiveModel);
       if (!bilayerAuditRes.success) {
         throw new Error(`[STAGE-06 FATAL] 双极双层全景深度审计未通过，存在 ${bilayerAuditRes.failCount} 项违章，发布已阻断！`);
       }
       let fidelityRes = { success: true, totalAssertions: 0, passes: 0, failures: [] };
       for (const pair of generatedByPreset.values()) {
         if (pair.zh && pair.en && fs.existsSync(pair.zh) && fs.existsSync(pair.en)) {
-          const pairRes = await audit16SectionsBilingualFidelity(pair.zh, pair.en, resolvedSourcePath);
+          const pairRes = await activeAuditors.auditBilingualFidelity(pair.zh, pair.en, resolvedSourcePath);
           fidelityRes.totalAssertions += pairRes.totalAssertions || 0;
           fidelityRes.passes += pairRes.passes || 0;
           if (!pairRes.success) {

@@ -1,7 +1,28 @@
 import fs from 'fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import JSZip from 'jszip';
 import { DOMParser as XmlDomParser } from '@xmldom/xmldom';
+
+const __adapterFilename = fileURLToPath(import.meta.url);
+const __adapterDirname = path.dirname(__adapterFilename);
+let _cachedExtractionRules = null;
+function getSourceExtractionRules(overrideRules = null) {
+  if (overrideRules && typeof overrideRules === 'object') return overrideRules;
+  if (_cachedExtractionRules) return _cachedExtractionRules;
+  try {
+    const packPath = path.join(__adapterDirname, 'packs', 'msds-chemical-domain-pack.json');
+    if (fs.existsSync(packPath)) {
+      const pack = JSON.parse(fs.readFileSync(packPath, 'utf8'));
+      _cachedExtractionRules = pack.sourceExtractionRules || {};
+      return _cachedExtractionRules;
+    }
+  } catch (err) {
+    console.warn('[msds-source-semantic-adapter] failed to load L1 sourceExtractionRules:', err?.message || err);
+  }
+  return {};
+}
 
 // Ensure DOMParser and XMLSerializer are polyfilled in Node.js runtime
 if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
@@ -85,20 +106,27 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0, l1Policy = nu
   const fullText = cells.map(c => (c.text || '').trim()).join(' ');
   const adapterRules = l1Policy?.sourceAdapterRules || {};
 
-  // 1. 章节大标题 (支持容差前缀 v1. 匹配)
+  // 1. 章节大标题 (支持容差前缀 v1. 匹配；rowIndex === 0 带章节序号时一律识别为章节标题)
   const headerMatch = detectSectionHeaderInRow(row);
-  if (rowIndex === 0 || headerMatch) {
-    if (headerMatch) {
-      return {
-        rowType: SEMANTIC_TYPES.SECTION_HEADER,
-        label: headerMatch.title,
-        value: '—'
-      };
-    }
+  if (headerMatch) {
+    return {
+      rowType: SEMANTIC_TYPES.SECTION_HEADER,
+      label: headerMatch.title,
+      value: '—'
+    };
+  }
+  if (rowIndex === 0 && /^\d{1,2}\s*[.．、]/.test(c0Text || fullText)) {
+    return {
+      rowType: SEMANTIC_TYPES.SECTION_HEADER,
+      label: c0Text || fullText,
+      value: '—'
+    };
   }
 
-  // 2. 表头行 (Section 3 成分表、Section 8 暴露限值表等)
-  if (cellCount >= 3 && /化学品名称|CAS编号|%\s*（w\/w）|Component|CAS|Basis|Type|Value|暴露限值|职业接触限值|MAC|PC-TWA/i.test(fullText)) {
+  // 2. 表头行 (消费 L1 sourceExtractionRules.multiColTableHeaderPattern，零内置业务词)
+  const extRules = getSourceExtractionRules();
+  const multiHdrRe = extRules.multiColTableHeaderPattern ? new RegExp(extRules.multiColTableHeaderPattern, 'i') : null;
+  if (cellCount >= 3 && multiHdrRe && multiHdrRe.test(fullText)) {
     return {
       rowType: SEMANTIC_TYPES.TABLE_HEADER,
       label: cells.map(c => (c.text || '').trim()).join(' | '),
@@ -165,8 +193,8 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0, l1Policy = nu
       };
     }
 
-    // 检查是否为冒号拆分单行 (如 4.1.一般措施：立即脱掉...)
-    const colonMatch = c0Text.match(/^([^：:]{2,15}[：:])\s*(.*)$/);
+    // 检查是否为冒号拆分单行 (如 4.1.一般措施：立即脱掉... 或英文较长子标签 Complies with...:)
+    const colonMatch = !c0Text.includes('。') ? c0Text.match(/^([^：:]{2,65}[：:])\s*(.*)$/) : null;
     if (colonMatch) {
       const lbl = colonMatch[1].trim();
       const val = colonMatch[2].trim();
@@ -926,34 +954,93 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
         ) {
           const c0 = (row.cells?.[0]?.text || '').trim();
           const lines = c0.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-          if (lines.length > 1 && /GHS|物质或混合物|危险/i.test(c0)) {
+          if (lines.length > 1 && /GHS|物质或混合物|危险|Hazards|Classification/i.test(c0)) {
             for (let lIdx = 0; lIdx < lines.length; lIdx++) {
               const line = lines[lIdx];
-              if (/^物质或混合物/i.test(line)) {
-                targetSec.rows.push({
-                  rowIndex: targetSec.rows.length,
-                  structureType: STRUCTURE_TYPES.FULL_WIDTH,
-                  semanticType: SEMANTIC_TYPES.EXPLANATION,
-                  label: '—',
-                  value: line,
-                  columnCount: 1,
-                  cells: [{ colIndex: 0, text: line, typography: { isBold: true } }]
-                });
-              } else if (/[:：]$/.test(line)) {
-                const nextLine = lines[lIdx + 1] || '—';
+              const mSeq = line.match(/^(\d+\.\d+)[\s\t]*(.*)$/);
+              if (mSeq) {
+                const rest = mSeq[2].trim();
+                const seqKv = rest.match(/^([^：:\n]{1,40}[：:])\s*(.+)$/);
+                if (seqKv) {
+                  targetSec.rows.push({
+                    rowIndex: targetSec.rows.length,
+                    structureType: STRUCTURE_TYPES.TWO_COLUMN,
+                    semanticType: SEMANTIC_TYPES.SEQ_LABEL,
+                    label: `${mSeq[1]} ${seqKv[1]}`.trim(),
+                    value: seqKv[2].trim(),
+                    columnCount: 2,
+                    cells: [
+                      { colIndex: 0, text: `${mSeq[1]} ${seqKv[1]}`.trim(), typography: { isBold: true } },
+                      { colIndex: 1, text: seqKv[2].trim(), typography: { isBold: false } }
+                    ]
+                  });
+                } else {
+                  targetSec.rows.push({
+                    rowIndex: targetSec.rows.length,
+                    structureType: STRUCTURE_TYPES.FULL_WIDTH,
+                    semanticType: SEMANTIC_TYPES.SEQ_LABEL,
+                    label: line,
+                    value: '—',
+                    columnCount: 1,
+                    cells: [{ colIndex: 0, text: line, typography: { isBold: true } }]
+                  });
+                }
+                continue;
+              }
+
+              const inlineKv = line.match(/^([^：:\n]{1,40}[：:])\s*(.+)$/);
+              if (inlineKv && !/^[PH]\d{3}/i.test(line)) {
                 targetSec.rows.push({
                   rowIndex: targetSec.rows.length,
                   structureType: STRUCTURE_TYPES.TWO_COLUMN,
                   semanticType: SEMANTIC_TYPES.CHILD_LABEL,
-                  label: line,
-                  value: nextLine,
+                  label: inlineKv[1].trim(),
+                  value: inlineKv[2].trim(),
                   columnCount: 2,
                   cells: [
-                    { colIndex: 0, text: line, typography: { isBold: true } },
-                    { colIndex: 1, text: nextLine, typography: { isBold: false } }
+                    { colIndex: 0, text: inlineKv[1].trim(), typography: { isBold: true } },
+                    { colIndex: 1, text: inlineKv[2].trim(), typography: { isBold: false } }
                   ]
                 });
-                lIdx++; // 消耗下一行作为值
+                continue;
+              }
+
+              if (/[:：]$/.test(line)) {
+                const nextLine = lines[lIdx + 1] || '';
+                const nextIsIndependentItem = !nextLine
+                  || /^\d+\.\d+/.test(nextLine)
+                  || /[:：]$/.test(nextLine)
+                  || /^[^：:\n]{1,40}[：:]\s*\S/.test(nextLine)
+                  || /^[PH]\d{3}/i.test(nextLine)
+                  || nextLine.length > 80;
+                if (!nextIsIndependentItem) {
+                  targetSec.rows.push({
+                    rowIndex: targetSec.rows.length,
+                    structureType: STRUCTURE_TYPES.TWO_COLUMN,
+                    semanticType: SEMANTIC_TYPES.CHILD_LABEL,
+                    label: line,
+                    value: nextLine,
+                    columnCount: 2,
+                    cells: [
+                      { colIndex: 0, text: line, typography: { isBold: true } },
+                      { colIndex: 1, text: nextLine, typography: { isBold: false } }
+                    ]
+                  });
+                  lIdx++;
+                } else {
+                  targetSec.rows.push({
+                    rowIndex: targetSec.rows.length,
+                    structureType: STRUCTURE_TYPES.TWO_COLUMN,
+                    semanticType: SEMANTIC_TYPES.CHILD_LABEL,
+                    label: line,
+                    value: '—',
+                    columnCount: 2,
+                    cells: [
+                      { colIndex: 0, text: line, typography: { isBold: true } },
+                      { colIndex: 1, text: '', typography: { isBold: false } }
+                    ]
+                  });
+                }
               } else {
                 targetSec.rows.push({
                   rowIndex: targetSec.rows.length,
@@ -1210,9 +1297,9 @@ function parseSection2(record, facts, engine) {
       }
     }
 
-    if (/(?:象形图|危险象形标记|Pictograms?)[：:\s]*(.+)/i.test(line)) {
+    if (/(?:象形图|危险象形标记|Pictograms?)[：:\s]*(.+)/i.test(line) && !/^无危险/i.test(line)) {
       const picText = line.replace(/.*(?:象形图|危险象形标记|Pictograms?)[：:\s]*/i, '').trim();
-      if (/^(?:无|None|不适用)$/i.test(picText)) {
+      if (/^(?:无|None|不适用|Not\s*applicable|警示性说明)/i.test(picText)) {
         facts.ghs.hasPictograms = false;
         facts.ghs.pictogramCount = 0;
       } else if (picText && !/^(?:详见|参见|如下)/i.test(picText)) {
@@ -1370,8 +1457,12 @@ function parseSection3(record, facts) {
       continue;
     }
 
+    const extRules3 = getSourceExtractionRules();
+    const compHdrExclRe = extRules3.componentHeaderExcludePattern ? new RegExp(extRules3.componentHeaderExcludePattern, 'i') : null;
+    const compNameExclRe = extRules3.componentNameExcludePattern ? new RegExp(extRules3.componentNameExcludePattern, 'i') : null;
+
     if (cells.length < 2) continue;
-    if (/化学品名称|CAS|质量分数|浓度|Component|Concentration/i.test(full) && cells.length >= 3) {
+    if (compHdrExclRe && compHdrExclRe.test(full) && cells.length >= 3) {
       continue;
     }
     if (/^(?:3\.\d\s*)?(?:物质|混合物|成分\/组成信息)/i.test(full) && cells.length === 1) {
@@ -1392,7 +1483,7 @@ function parseSection3(record, facts) {
         const name = names[i] || names[0] || '';
         const cas = casList[i] || casList[0] || '';
         const conc = concList[i] || concList[0] || '';
-        if (name && !/^(?:3\.\d.*|化学品名称.*|CAS.*|成分.*|混合物|物质)$/i.test(name.trim())) {
+        if (name && (!compNameExclRe || !compNameExclRe.test(name.trim()))) {
           facts.components.push({
             name,
             casNumber: cas,
@@ -1414,7 +1505,7 @@ function parseSection3(record, facts) {
         const pctMatch = full.match(/(\d+(?:\.\d+)?(?:\s*-\s*\d+(?:\.\d+)?)?%)/);
         if (pctMatch) concentration = pctMatch[1];
 
-        if (name && !/^(?:3\.\d.*|化学品名称.*|CAS.*|成分.*|混合物|物质)$/i.test(name.trim())) {
+        if (name && (!compNameExclRe || !compNameExclRe.test(name.trim()))) {
           facts.components.push({
             name,
             casNumber: cas,
@@ -1464,7 +1555,8 @@ function parseSection5(record, facts) {
       facts.fireFighting.media = val;
     }
 
-    if (/(?:特殊危害|特别危险性|5\.3)/i.test(c0)) {
+    const specialHazardPat = getSourceExtractionRules().specialHazardPattern;
+    if (specialHazardPat && new RegExp(specialHazardPat, 'i').test(c0)) {
       facts.fireFighting.specialHazards = val;
       facts.fireFighting.hazards = val;
     } else if (!c0 && c1 && facts.fireFighting.specialHazards) {
@@ -1575,32 +1667,36 @@ function parseSection8(record, facts) {
     if (/身体防护[：:]/i.test(full)) facts.exposureControls.ppe.body = full.replace(/.*身体防护[：:]/i, '').trim();
   }
 
-  // 3. 多行手部防护规格聚合状态机
-  let inHandProtection = false;
-  const handSpecs = [];
-  for (const row of record.rows || []) {
-    const c0 = (row.cells[0]?.text || '').trim();
-    const c1 = (row.cells[1]?.text || '').trim();
-    const full = row.cells.map(c => (c.text || '').trim()).filter(Boolean).join(' ');
+  // 3. 通用多行区间聚合状态机（消费 L1 sourceExtractionRules.multiRowAggregators，零硬编码起止词）
+  const aggregators = getSourceExtractionRules().multiRowAggregators || [];
+  for (const agg of aggregators) {
+    if (!agg?.startPattern || !agg?.targetSlot) continue;
+    const startRe = new RegExp(agg.startPattern, 'i');
+    const stopRe = agg.stopPattern ? new RegExp(agg.stopPattern, 'i') : null;
+    const exclRe = agg.excludeSelfPattern ? new RegExp(agg.excludeSelfPattern, 'i') : null;
+    let active = false;
+    const collected = [];
+    for (const row of record.rows || []) {
+      const c0 = (row.cells[0]?.text || '').trim();
+      const c1 = (row.cells[1]?.text || '').trim();
+      const full = row.cells.map(c => (c.text || '').trim()).filter(Boolean).join(' ');
 
-    if (/手部防护[：:]/i.test(c0)) {
-      inHandProtection = true;
-      if (c1) handSpecs.push(c1);
-      continue;
-    }
-
-    if (inHandProtection) {
-      if (/眼睛防护|身体防护|呼吸系统防护|工程控制|8\.\d/i.test(c0)) {
-        inHandProtection = false;
-      } else {
-        if (full && full.length > 2 && !/手部防护/i.test(full)) {
-          handSpecs.push(full);
+      if (startRe.test(c0)) {
+        active = true;
+        if (c1) collected.push(c1);
+        continue;
+      }
+      if (active) {
+        if (stopRe && stopRe.test(c0)) {
+          active = false;
+        } else if (full && full.length > 2 && (!exclRe || !exclRe.test(full))) {
+          collected.push(full);
         }
       }
     }
-  }
-  if (handSpecs.length > 0) {
-    facts.exposureControls.ppe.hands = handSpecs.join('；');
+    if (collected.length > 0 && agg.targetSlot === 'exposureControls.ppe.hands') {
+      facts.exposureControls.ppe.hands = collected.join('；');
+    }
   }
 }
 

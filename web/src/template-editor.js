@@ -99,8 +99,8 @@ function buildDynamicTemplateLibrary() {
         };
       }
     }
-  } catch {
-    // fallback to scanning templates dir
+  } catch (err) {
+    console.warn('[template-editor] manifest load failed, falling back to templates dir:', err?.message || err);
   }
   if (fs.existsSync(TEMPLATES_DIR)) {
     for (const entry of fs.readdirSync(TEMPLATES_DIR, { withFileTypes: true })) {
@@ -357,8 +357,8 @@ function resolveDefaultTemplateKeyOrFirst() {
   try {
     const def = _l1ConfigProvider?.getDefaultUserTemplate?.();
     if (def?.id) return def.id;
-  } catch {
-    // ignore DB fallback
+  } catch (err) {
+    console.warn('[template-editor] getDefaultUserTemplate failed, falling back to TEMPLATE_LIBRARY:', err?.message || err);
   }
   const keys = Object.keys(TEMPLATE_LIBRARY);
   return keys[0] || null;
@@ -975,7 +975,20 @@ export function writeFullWidthSection(session, { sectionNumber, content, options
   if (!record) throw new Error(`Section ${sectionNumber} not found in session document`);
 
   let effectiveContent = content;
-  if (session.sourceEngine && typeof content === 'string' && /\[(?:象形图|Pictogram)\]/i.test(content)) {
+  const rawMediaRules = Array.isArray(options.mediaSlotRules)
+    ? options.mediaSlotRules
+    : (Array.isArray(options.l1Policy?.mediaSlotRules)
+        ? options.l1Policy.mediaSlotRules
+        : (Array.isArray(session.l1Policy?.mediaSlotRules) ? session.l1Policy.mediaSlotRules : []));
+  const mediaRegexes = rawMediaRules
+    .map((r) => {
+      const pat = typeof r === 'string' || r instanceof RegExp ? r : r?.pattern;
+      if (!pat) return null;
+      return pat instanceof RegExp ? pat : new RegExp(pat, 'i');
+    })
+    .filter(Boolean);
+
+  if (session.sourceEngine && typeof content === 'string' && mediaRegexes.some((re) => re.test(content))) {
     const srcSec = (session.sourceEngine.records || []).find(r => r.sectionNumber === (options.sourceSectionNumber ?? sectionNumber))
       || (session.sourceEngine.records || []).find(r => (r.rows || []).some(row => (row.cells || []).some(c => (c.paragraphs || []).some(p => p.node?.getElementsByTagNameNS?.('*', 'drawing')?.length > 0))));
     const drawingNodes = [];
@@ -995,7 +1008,8 @@ export function writeFullWidthSection(session, { sectionNumber, content, options
     if (drawingNodes.length > 0) {
       let replaced = false;
       effectiveContent = content.split(/\r?\n/).map((line) => {
-        if (!replaced && /^\[(?:象形图|Pictogram)\]$/i.test(line.trim())) {
+        const trimmed = line.trim();
+        if (!replaced && mediaRegexes.some((re) => re.test(trimmed))) {
           replaced = true;
           return { isDrawing: true, srcEngine: session.sourceEngine, drawingNodes };
         }
@@ -2368,12 +2382,59 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
     const firstMultiColRowIdx = record.rows.findIndex((r, idx) =>
       idx > 0 && (r.cells || []).length >= 3 && (r.cells || []).filter(c => (c.text || '').trim()).length >= 2
     );
+    const hdrRow = record.rows[0];
+    if (hdrRow?.node) {
+      let hdrTrPr = hdrRow.node.getElementsByTagNameNS(W_NS, 'trPr')?.[0];
+      if (!hdrTrPr) {
+        hdrTrPr = doc.createElementNS(W_NS, 'w:trPr');
+        hdrRow.node.insertBefore(hdrTrPr, hdrRow.node.firstChild);
+      }
+      const hdrHeightDxa = Number(session.topology?.stylePrototypes?.SECTION_HEADER?.rowHeightDxa || 0) || Math.max(320, stdRowHeightDxa || 244);
+      let hdrTrHeight = hdrTrPr.getElementsByTagNameNS(W_NS, 'trHeight')?.[0];
+      if (!hdrTrHeight) {
+        hdrTrHeight = doc.createElementNS(W_NS, 'w:trHeight');
+        hdrTrPr.appendChild(hdrTrHeight);
+      }
+      setWAttr(hdrTrHeight, 'val', String(hdrHeightDxa));
+      setWAttr(hdrTrHeight, 'hRule', 'atLeast');
+      for (const hCell of hdrRow.cells || []) {
+        if (!hCell?.node) continue;
+        let hTcPr = hCell.node.getElementsByTagNameNS(W_NS, 'tcPr')?.[0];
+        if (!hTcPr) {
+          hTcPr = doc.createElementNS(W_NS, 'w:tcPr');
+          hCell.node.insertBefore(hTcPr, hCell.node.firstChild);
+        }
+        let hVAlign = hTcPr.getElementsByTagNameNS(W_NS, 'vAlign')?.[0];
+        if (!hVAlign) {
+          hVAlign = doc.createElementNS(W_NS, 'w:vAlign');
+          hTcPr.appendChild(hVAlign);
+        }
+        hVAlign.setAttributeNS(W_NS, 'w:val', 'center');
+      }
+    }
+
     for (let rIdx = 1; rIdx < record.rows.length; rIdx++) {
       const row = record.rows[rIdx];
       const cells = row.cells || [];
+      const rowC0Trim = (cells[0]?.text || '').trim();
+      const isRowMultiColHeader = (firstMultiColRowIdx > 0 && rIdx === firstMultiColRowIdx && cells.length >= 3);
+      const isRowMultiColData = (cells.length >= 3 && !isRowMultiColHeader && !/^\d+\.\d+/.test(rowC0Trim));
+      const rowRoleKey = isRowMultiColHeader
+        ? 'TABLE_HEADER'
+        : (isRowMultiColData
+          ? 'DATA_ROW'
+          : (cells.length === 1
+            ? 'EXPLANATION'
+            : (/^\d+\.\d+/.test(rowC0Trim) ? 'SEQUENCED_LABEL' : 'CHILD_LABEL')));
+      const roleRowHeightDxa = Number(
+        session.topology?.stylePrototypes?.[rowRoleKey]?.rowHeightDxa
+        || profile?.stylePrototypes?.[rowRoleKey]?.rowHeightDxa
+        || stdRowHeightDxa
+        || 0
+      );
 
-      // 统一单行最小行高投影 (hRule='atLeast'：单行对齐标准高度，内容过多换行时自动撑开不截断)
-      if (stdRowHeightDxa > 0 && row.node) {
+      // 按拓扑角色原型投影最小行高 (hRule='atLeast'：单行对齐原型高度，内容过多换行时自动撑开不截断)
+      if (roleRowHeightDxa > 0 && row.node) {
         let trPr = row.node.getElementsByTagNameNS(W_NS, 'trPr')?.[0];
         if (!trPr) {
           trPr = doc.createElementNS(W_NS, 'w:trPr');
@@ -2384,7 +2445,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           trHeight = doc.createElementNS(W_NS, 'w:trHeight');
           trPr.appendChild(trHeight);
         }
-        setWAttr(trHeight, 'val', String(stdRowHeightDxa));
+        setWAttr(trHeight, 'val', String(roleRowHeightDxa));
         setWAttr(trHeight, 'hRule', 'atLeast');
       } else if (cells.length === 2 && row.node) {
         const valTxt = (cells[1]?.text || '').trim();
@@ -2401,10 +2462,12 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
         const cell = cells[cIdx];
         if (!cell?.node) continue;
 
-        // 2-col KV 行双列垂直对齐锁定至目标拓扑基准
+        // 2-col KV 行双列垂直对齐锁定至角色拓扑基准（默认 center，避免被个别 top 单元格误覆写）
         if (cells.length === 2) {
-          const secTopoVAlign = (session.topology?.sections || []).find((s) => Number(s.sectionNumber) === Number(secNum))?.rows?.[1]?.cells?.[1]?.styleProto?.vAlign;
-          const targetKvVAlign = secTopoVAlign || profile?.stylePrototypes?.VALUE?.vAlign || 'center';
+          const roleProtoVAlign = session.topology?.stylePrototypes?.[rowRoleKey]?.vAlign;
+          const targetKvVAlign = (roleProtoVAlign && roleProtoVAlign !== 'top' ? roleProtoVAlign : null)
+            || profile?.stylePrototypes?.VALUE?.vAlign
+            || 'center';
           let tcPr = cell.node.getElementsByTagNameNS(W_NS, 'tcPr')?.[0];
           if (!tcPr) {
             tcPr = doc.createElementNS(W_NS, 'w:tcPr');
@@ -2416,6 +2479,29 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
             tcPr.appendChild(vAlignEl);
           }
           vAlignEl.setAttributeNS(W_NS, 'w:val', targetKvVAlign);
+        }
+
+        // 兜底补齐段落行距至目标拓扑基准 (300 = 1.25x)，防止部分模板单元格退化为 240 单倍行距或无 spacing
+        const baseLineSpacing = String(session.topology?.stylePrototypes?.[rowRoleKey]?.lineSpacing || profile?.lineSpacing || 300);
+        for (const pEl of Array.from(cell.node.getElementsByTagNameNS(W_NS, 'p'))) {
+          let pPrEl = pEl.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
+          if (!pPrEl) {
+            pPrEl = doc.createElementNS(W_NS, 'w:pPr');
+            pEl.insertBefore(pPrEl, pEl.firstChild);
+          }
+          let spEl = pPrEl.getElementsByTagNameNS(W_NS, 'spacing')?.[0];
+          if (!spEl) {
+            spEl = doc.createElementNS(W_NS, 'w:spacing');
+            pPrEl.appendChild(spEl);
+            setWAttr(spEl, 'line', baseLineSpacing);
+            setWAttr(spEl, 'lineRule', 'auto');
+          } else {
+            const curLine = Number(spEl.getAttributeNS(W_NS, 'line') || spEl.getAttribute('w:line') || 0);
+            if (!curLine || curLine < 260) {
+              setWAttr(spEl, 'line', baseLineSpacing);
+              setWAttr(spEl, 'lineRule', 'auto');
+            }
+          }
         }
 
         const c0TextTrim = (cells[0]?.text || '').trim();

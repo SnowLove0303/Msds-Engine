@@ -946,5 +946,197 @@
       "^该产品无可用的毒理学研究[。.]?\\s*",
       "^下面是这些成分的毒理学数据[。.]?\\s*"
     ]
-  }
+  },
+  "l1Policies": [
+    {
+      "id": "msds_non_hazardous_skip_ghs_elements",
+      "stage": "slot_refine",
+      "priority": 10,
+      "match": {
+        "isNonHazardous": true,
+        "labelOrKeyPattern": "象形图|pictogram|信号词|signal\\s*word"
+      },
+      "op": "skip_slot",
+      "params": {}
+    },
+    {
+      "id": "msds_s2_outline_sanitize_and_normalize",
+      "stage": "pre_outline",
+      "priority": 10,
+      "match": {
+        "textPattern": "危险性概述|物质或混合物的?分类|GHS|危害性说明|防范说明|宇防护服|P403\\+\\.P233|废物外理厂"
+      },
+      "op": "text_replace_and_split",
+      "params": {
+        "replacements": [
+          { "pattern": "宇防护服", "flags": "g", "replacement": "穿防护服" },
+          { "pattern": "P403\\+\\.P233", "flags": "g", "replacement": "P403+P233" },
+          { "pattern": "废物外理厂", "flags": "g", "replacement": "废物处理厂" },
+          { "pattern": "([：:])[ \\t]{2,}", "flags": "g", "replacement": "$1 " }
+        ],
+        "splitRules": [
+          { "pattern": "^(?:GHS-?象形图\\s+)?(必须列在标签上的有害成[份分])[：:\\s]+(危害性?说明[：:]?)$", "flags": "i", "firstSuffix": "：" },
+          { "pattern": "^([^：:]{1,20}[：:]\\s*\\S+?)\\s*(警示性说明[：:]|危害性?说明[：:]|危险性?说明[：:])$", "flags": "" }
+        ],
+        "unwrapCommaContinuations": true,
+        "nextLineStartPattern": "^(?:2\\.\\d+|(?:P|H|EUH)\\d{3}|[^：:]{1,24}[：:])",
+        "emptyCompletions": [
+          {
+            "triggerPattern": "^必须列在标签上的有害成[份分][：:]?$",
+            "nextBoundaryPattern": "^(?:2\\.\\d+|危害性?说明|危险性?说明|防范说明|预防措施|事故响应|安全储存|安全存储|废弃处置|GHS|信号词|警告词|其他危[害险])",
+            "completedLine": "必须列在标签上的有害成分：无"
+          }
+        ],
+        "parentUpgrade": {
+          "presentSeqPattern": "^2\\.\\d+\\s*物质或混合物的?分类",
+          "bareParentPattern": "^物质或混合物的?分类[：:]?$",
+          "upgradedTitle": "2.1 物质或混合物的分类"
+        },
+        "dedupeHeaderPattern": "^(?:2\\.\\d+)?(?:物质或混合物的?分类|紧急情况概述|GHS?标签要素|标签要素|危害性说明|危险性说明|防范说明)$"
+      }
+    },
+    {
+      "id": "msds_s3_polymer_note_migrate",
+      "stage": "row_filter",
+      "priority": 10,
+      "match": {
+        "textPattern": "(?:请注意以下物质|中和剂|已键合为盐|聚合物GHS危险性分类)"
+      },
+      "op": "mark_migrated",
+      "params": {
+        "role": "MIGRATED_TO_S2",
+        "note": "已按规范迁移至 Section 2，Section 3 物理剔除"
+      }
+    },
+    {
+      "id": "msds_s8_oel_flat_table_split",
+      "stage": "row_transform",
+      "priority": 10,
+      "match": {
+        "cellCount": 1,
+        "textPattern": "工作场所.*控制参数[\\s\\S]*物质[\\r\\n]+依据[\\r\\n]+类型[\\r\\n]+数值"
+      },
+      "op": "flat_to_table",
+      "params": {
+        "headerTokens": ["物质", "依据", "类型", "数值"],
+        "headerEn": ["Substance", "Basis", "Type", "Value"],
+        "titleEnFallback": "Workplace component control parameters"
+      }
+    },
+    {
+      "id": "msds_s8_glove_inline_kv_split",
+      "stage": "row_transform",
+      "priority": 20,
+      "match": {
+        "cellCount": 1,
+        "textPattern": "^(?:氟化橡胶|丁基橡胶|丁腈橡胶)[^：:]*[：:]"
+      },
+      "op": "inline_kv_split",
+      "params": {
+        "splitPattern": "^((?:氟化橡胶|丁基橡胶|丁腈橡胶)[^：:]*[：:])\\s*(.*)$",
+        "labelReplacements": [
+          { "pattern": "氟化橡胶\\s*[–-]\\s*FKM[：:]?", "replacement": "Fluororubber – FKM:" },
+          { "pattern": "丁基橡胶\\s*[–-]\\s*IIR[：:]?", "replacement": "Butyl rubber – IIR:" },
+          { "pattern": "丁腈橡胶\\s*[–-]\\s*NBR[：:]?", "replacement": "Nitrile rubber – NBR:" }
+        ]
+      }
+    },
+    {
+      "id": "msds_s8_exposure_control_before_parameters",
+      "stage": "post_section_items",
+      "priority": 10,
+      "match": {
+        "hasItemPattern": "暴露控制|Exposure\\s*controls?"
+      },
+      "op": "reorder_and_merge_groups",
+      "params": {
+        "groups": [
+          {
+            "id": "exposure_controls",
+            "matchPattern": "暴露控制|Exposure\\s*controls?",
+            "assignSeq": "8.1",
+            "assignRole": "SEQ_LABEL",
+            "assignLabelCn": "8.1 暴露控制：",
+            "assignLabelEn": "8.1 Exposure controls:",
+            "assignCleanKey": "暴露控制"
+          },
+          {
+            "id": "control_parameters",
+            "matchPattern": "^(?:\\d+\\.\\d+\\s*)?控制参数|Control\\s*parameters?",
+            "excludePattern": "工作场所.*控制参数",
+            "assignSeq": "8.2",
+            "assignRole": "SEQ_LABEL",
+            "assignLabelCn": "8.2 控制参数：",
+            "assignLabelEn": "8.2 Control parameters:",
+            "assignCleanKey": "控制参数"
+          }
+        ],
+        "adjacentMerge": {
+          "targetGroupId": "control_parameters",
+          "nextTextPattern": "根据\\s*EC\\s*指令|无可用的接触限值|No\\s+exposure\\s+limit"
+        }
+      }
+    },
+    {
+      "id": "msds_s1_append_model_to_chinese_name",
+      "stage": "kv_enrich",
+      "priority": 10,
+      "match": {
+        "policyFlag": "appendModelToProductName",
+        "cleanKeyPattern": "中文名称|产品中文名称"
+      },
+      "op": "append_model_if_missing",
+      "params": {}
+    }
+  ],
+  "sourceExtractionRules": {
+    "multiColTableHeaderPattern": "化学品名称|CAS编号|%\\s*（w\\/w）|Component|CAS|Basis|Type|Value|暴露限值|职业接触限值|MAC|PC-TWA",
+    "oelHeaderPattern": "物质|CAS|TWA|STEL|限值|OEL|组分|MAC",
+    "componentHeaderExcludePattern": "化学品名称|CAS|质量分数|浓度|Component|Concentration",
+    "componentNameExcludePattern": "^(?:3\\.\\d.*|化学品名称.*|CAS.*|成分.*|混合物|物质)$",
+    "specialHazardPattern": "(?:特殊危害|特别危险性|5\\.3)",
+    "multiRowAggregators": [
+      {
+        "targetSlot": "exposureControls.ppe.hands",
+        "startPattern": "手部防护[：:]",
+        "stopPattern": "眼睛防护|身体防护|呼吸系统防护|工程控制|8\\.\\d",
+        "excludeSelfPattern": "手部防护"
+      }
+    ]
+  },
+  "handoffRules": {
+    "componentHeaderRequiredPatterns": [
+      "化学品名称|chemical name",
+      "cas(?:编号|号| number)",
+      "含量|concentration|%"
+    ],
+    "columnKeyRules": [
+      { "key": "name", "pattern": "化学品名称|chemicalname|成分名称" },
+      { "key": "cas", "pattern": "cas编号|cas号|casnumber" },
+      { "key": "concentration", "pattern": "含量|concentration|ww" }
+    ],
+    "excludeFieldFacts": [
+      {
+        "slotId": "acute_toxicity",
+        "valuePrefixPattern": "^(?:经口|食入|吞咽|吸入|经皮|皮肤)\\s*[：:]"
+      }
+    ]
+  },
+  "factualFidelityRules": [
+    {
+      "id": "msds_s11_toxicology_fidelity",
+      "match": {
+        "textPattern": "毒理学|Toxicological|LD50|LC50|皮肤刺激|眼睛刺激"
+      },
+      "numberPattern": "\\d+(?:[.,]\\d+)?(?:mg\\/[kl]g?)?",
+      "criticalKeywords": [
+        "造成皮肤刺激",
+        "轻度的皮肤刺激",
+        "严重的眼睛刺激",
+        "轻度的眼睛刺激",
+        "经皮吸收危险",
+        "饮酒精饮料会加剧毒性影响"
+      ]
+    }
+  ]
 }

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.0.0",
+  "templates": [
+    {
+      "id": "baseline_cn_guanzhi",
+      "label": "CN 冠志",
+      "fileName": "正式模板_MSDS_CN_冠志(1).docx",
+      "language": "CN",
+      "entity": "冠志",
+      "entityFullName": "广州冠志新材料科技有限公司",
+      "isDefault": true,
+      "aliases": ["cn_guanzhi", "guanzhi_cn"]
+    },
+    {
+      "id": "baseline_en_guanzhi",
+      "label": "EN 冠志",
+      "fileName": "正式模板_MSDS_EN_冠志(1).docx",
+      "language": "EN",
+      "entity": "冠志",
+      "entityFullName": "Guangzhou Guanzhi New Material Technology Co., Ltd.",
+      "isDefault": false,
+      "aliases": ["en_guanzhi", "guanzhi_en"]
+    },
+    {
+      "id": "baseline_cn_guocai",
+      "label": "CN 国彩",
+      "fileName": "正式模板_MSDS_CN_国彩(1).docx",
+      "language": "CN",
+      "entity": "国彩",
+      "entityFullName": "英德市国彩新材料有限公司",
+      "isDefault": false,
+      "aliases": ["cn_guocai", "guocai_cn"]
+    },
+    {
+      "id": "baseline_en_guocai",
+      "label": "EN 国彩",
+      "fileName": "正式模板_MSDS_EN_国彩(1).docx",
+      "language": "EN",
+      "entity": "国彩",
+      "entityFullName": "Yingde Guocai New Material Co., Ltd.",
+      "isDefault": false,
+      "aliases": ["en_guocai", "guocai_en"]
+    }
+  ]
+}

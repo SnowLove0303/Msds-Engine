@@ -186,13 +186,17 @@ const PURIFIED_L2_CORE = [
   'topology-matcher.js',
   'context-universal-governor.js',
   'universal-editor-primitives.js',
+  'template-editor.js',
+  'audit-planner.js',
+  'production-orchestrator.js',
   'render-utils.js',
   'annotation-engine.js',
   'sentence-translator.js',
   'universal-mechanical-audit.js'
 ];
 for (const l2File of PURIFIED_L2_CORE) {
-  scanLines(path.join(SRC_DIR, l2File), [
+  const l2Path = path.join(SRC_DIR, l2File);
+  scanLines(l2Path, [
     {
       id: 'LINT-L2-NO-SECTION-HARDCODE',
       pattern: /(?:if\s*\([^)]*|\?\s*.*|&&\s*|\(\s*)(?:secNum|sectionNumber|record\?\.sectionNumber|\bs)\s*[!=]==?\s*\d+\b/,
@@ -200,10 +204,28 @@ for (const l2File of PURIFIED_L2_CORE) {
       remediation: '改为消费拓扑角色 (role / gridType / EffectiveTopology) 或由 L1 用户数据层注入。'
     },
     {
+      id: 'LINT-L2-NO-MODEL-LITERAL',
+      pattern: /PEA-4139|P\\s\*EA\\s\*-\\s\*4139/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码具体产品型号字面量 (如 PEA-4139)！`,
+      remediation: '改为从 Template Profile / headerFooterTopology.placeholderTokens 或调用参数动态传入。'
+    },
+    {
       id: 'LINT-L2-NO-MAGIC-LAYOUT',
-      pattern: /(?:\|\|\s*(?:9781|9579|3519|6262)\b|\b9579\b|Math\.round\([^)]*\*\s*1\.33\b)/,
-      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码纸张/列宽/Tab 倍率魔数兜底！`,
-      remediation: '改为从 templateProfile / measureWidthFromSession() / computeSafeSeqTabStopDxa() 动态获取。'
+      pattern: /(?:\|\|\s*(?:9781|9579|3519|6262)\b|\b9579\b|Math\.round\([^)]*\*\s*1\.33\b|80\.28\b|indent(?:Left|Hanging)\s*<=\s*560\b)/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码纸张/列宽/缩进上限/坐标魔数兜底！`,
+      remediation: '改为从 templateProfile / EffectiveTopology / measureWidthFromSession() 动态获取。'
+    },
+    {
+      id: 'LINT-L2-NO-SCRIPT-AUDIT-IMPORT',
+      pattern: /from\s+['"]\.\.\/scripts\/[^'"]+['"]/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁直接导入 scripts/ 下的领域专有审计脚本！`,
+      remediation: '改为通过 IoC 注入 domainAuditors / bilingualFidelityAuditor。'
+    },
+    {
+      id: 'LINT-L2-NO-DB-IMPORT',
+      pattern: /from\s+['"]\.\/user-config-db\.js['"]/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁直接静态导入 L1 数据库模块 user-config-db.js！`,
+      remediation: '改为通过 IoC 注入 l1ConfigProvider。'
     },
     {
       id: 'LINT-L2-NO-HEURISTIC-SUBLABEL',
@@ -230,6 +252,23 @@ for (const l2File of PURIFIED_L2_CORE) {
       remediation: '请改为从纯净通道 ./ooxml-io.js 导入。'
     }] : [])
   ]);
+
+  if (fs.existsSync(l2Path)) {
+    const raw = fs.readFileSync(l2Path, 'utf8');
+    const silentCatchRe = /catch\s*(?:\([^)]*\))?\s*\{\s*(?:\/\/[^\r\n]*)?\s*\}/g;
+    let m;
+    while ((m = silentCatchRe.exec(raw)) !== null) {
+      const lineNum = raw.slice(0, m.index).split('\n').length;
+      addViolation(
+        'LINT-L2-NO-SILENT-CATCH',
+        l2Path,
+        lineNum,
+        m[0].replace(/\s+/g, ' ').trim(),
+        `已净化的 L2 纯通用模块 (${l2File}) 严禁使用空/静默 catch {} 吞错！`,
+        '改为显式记录告警、返回结构化错误或向上抛出。'
+      );
+    }
+  }
 }
 
 // 针对尚含 legacyCompat 历史通道的 template-editor.js 单独施加防回流守卫（零章节特判分支 + 零魔数兜底 + 零已清理业务词回归）
@@ -260,13 +299,34 @@ scanLines(path.join(SRC_DIR, 'template-editor.js'), [
   }
 ]);
 
-// 针对 context-governor.js 施加已下沉 L1 词表防回流守卫
+// 针对 context-governor.js / msds-source-semantic-adapter.js / msds-handoff.js 施加 Batch 2 防回流守卫
 scanLines(path.join(SRC_DIR, 'context-governor.js'), [
   {
     id: 'LINT-L2-NO-HARDCODED-LOCALE',
-    pattern: /其它的规定|符合下列法规要求|不含有职业接触限值/,
-    message: 'context-governor.js 严禁回流已下沉至 L1 user_config.db 的引导语/标签词表！',
-    remediation: '改为读取 resolveUserGovernanceContext().policy.sourceAdapterRules。'
+    pattern: /其它的规定|符合下列法规要求|不含有职业接触限值|宇防护服|废物外理厂|氟化橡胶|丁基橡胶|丁腈橡胶/,
+    message: 'context-governor.js 严禁回流已下沉至 L1 l1Policies[] 的引导语/错字/手套词表！',
+    remediation: '改为在 L1 packs/msds-chemical-domain-pack.json 或 user_config.db 的 l1Policies[] 声明。'
+  },
+  {
+    id: 'LINT-L2-NO-SECTION-HARDCODE',
+    pattern: /(?:if\s*\([^)]*|\?\s*.*|&&\s*|\(\s*)(?:sNum|sectionNumber|\bs)\s*[!=]==?\s*(?:1|2|3|8|9|11)\b/,
+    message: 'context-governor.js 严禁硬编码特定章节号分支 (s === 1/2/3/8/9/11)！',
+    remediation: '改为使用 discoverMatchingPolicies + UNIVERSAL_OPERATORS + EffectiveTopology 驱动。'
+  },
+  {
+    id: 'LINT-L2-NO-MAGIC-LAYOUT',
+    pattern: /420\/560\s*dxa|indentDxa\s*=\s*420\b|indentDxa:\s*420\b/,
+    message: 'context-governor.js 严禁硬编码 420/560 dxa 标尺或缩进魔数！',
+    remediation: '改为消费 effectiveTopology.typographyProfile.docMultiColTabDxa。'
+  }
+]);
+
+scanLines(path.join(SRC_DIR, 'msds-handoff.js'), [
+  {
+    id: 'LINT-L3-NO-FIXED-ROW-CUTOFF',
+    pattern: /row\.index\s*>=\s*3\b|sectionNumber\s*===\s*3\b|sectionNumber\s*>\s*16\b/,
+    message: 'msds-handoff.js 严禁写死 sectionNumber === 3、row.index >= 3 或 sectionNumber > 16！',
+    remediation: '改为消费动态表头行位置与动态章节数上限。'
   }
 ]);
 

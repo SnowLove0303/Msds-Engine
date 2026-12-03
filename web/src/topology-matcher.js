@@ -249,7 +249,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     const gridHeaders = c2Items.filter(i => i.role === 'TABLE_HEADER');
     // 排除仅有标题而无 CAS/浓度的数据行 (例如 3.2成分 属于题头分类)
     const gridData = c2Items.filter(i => 
-      (i.role === 'COMPONENT_ROW' || i.role === 'OEL_ROW') && 
+      (i.role === 'COMPONENT_ROW' || i.role === 'OEL_ROW' || i.role === 'MULTI_COL_DATA') && 
       Boolean(i.cellsCn?.[1] || i.cellsCn?.[2] || i.cellsEn?.[1] || i.cellsEn?.[2])
     );
     // 查找位于多列数据表格之前的子题头行 (纯结构位置判定：位于首个 TABLE_HEADER / gridData 之前的最近一个 SUB_LABEL / PRE_GRID_SUBHEADER)
@@ -257,12 +257,12 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     const preGridHeaderItem = firstGridItemIdx >= 0
       ? c2Items.slice(0, firstGridItemIdx).reverse().find(i =>
           i.role === 'PRE_GRID_SUBHEADER' ||
-          (i.role === 'COMPONENT_ROW' && !gridData.includes(i)) ||
+          ((i.role === 'COMPONENT_ROW' || i.role === 'MULTI_COL_DATA') && !gridData.includes(i)) ||
           i.role === 'SUB_LABEL'
         )
       : null;
     const regularItems = c2Items.filter(i => 
-      !['TABLE_HEADER', 'COMPONENT_ROW', 'OEL_ROW'].includes(i.role) && i !== preGridHeaderItem
+      !['TABLE_HEADER', 'COMPONENT_ROW', 'OEL_ROW', 'MULTI_COL_DATA'].includes(i.role) && i !== preGridHeaderItem
     );
 
     const tplMultiRows = tplRows.filter(r => r.rowIndex >= 1 && r.cellsCount >= 3);
@@ -594,8 +594,9 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     const secMorphedSet = morphedRowsBySec.get(s) || new Set();
     const twoColTplRow = tplRegularRows.find(r => r.cellsCount === 2 && !secMorphedSet.has(r.rowIndex) && extractSeq(r.cells?.[0]?.text))
       || tplRegularRows.find(r => r.cellsCount === 2 && !secMorphedSet.has(r.rowIndex))
-      || tplRegularRows.find(r => r.cellsCount === 2)
+      || tplRegularRows.find(r => r.cellsCount >= 2 && !secMorphedSet.has(r.rowIndex))
       || tplRegularRows[0];
+    const canCloneTwoColRow = Boolean(twoColTplRow && twoColTplRow.cellsCount >= 2 && !secMorphedSet.has(twoColTplRow.rowIndex));
     const unmatchedGroups = new Map();
     for (const entry of unmatchedRegular) {
       const wrapped = entry && entry.item ? entry : { item: entry, insertAfterRowIndex: Math.max(0, tplRows.length - 1) };
@@ -609,13 +610,15 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       const groupItems = unmatchedGroups.get(anchorIdx);
       let insertCursor = anchorIdx;
       for (const item of groupItems) {
-        const cloneBase = twoColTplRow ? twoColTplRow.rowIndex : Math.max(1, insertCursor);
+        const cloneBase = canCloneTwoColRow
+          ? (twoColTplRow.rowIndex + insertedAtAnchors.filter(a => a < twoColTplRow.rowIndex).length)
+          : Math.max(1, insertCursor);
         pushOp({ op: 'insertRowAfter', sectionNumber: s, rowIndex: insertCursor, cloneFromRowIndex: cloneBase });
         secInserts++;
         insertCursor++;
         insertedAtAnchors.push(anchorIdx);
         const { label, value, text } = getItemTexts(item, lang);
-        if (item.placement?.gridType === '1_COL_MERGED' || item.role === 'FULL_WIDTH_STRUCTURED') {
+        if (!canCloneTwoColRow || item.placement?.gridType === '1_COL_MERGED' || item.role === 'FULL_WIDTH_STRUCTURED') {
           const rawSeqSource = label || text;
           const cleanSeqSource = item.seq ? String(rawSeqSource || '').replace(/^\d+\.\d+[\s\t]*/, '') : rawSeqSource;
           const seqPrefixContent = item.seq ? `${item.seq}\t${cleanSeqSource}` : text;

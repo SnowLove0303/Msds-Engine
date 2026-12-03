@@ -165,18 +165,72 @@ export function listEditorDrafts() {
   }));
 }
 
-function resolveTemplateByBaseline(baselineId = 'baseline_cn_guanzhi') {
+function loadTemplateManifest() {
+  const manifestPath = path.join(TEMPLATES_DIR, 'templates.manifest.json');
+  let entries = [];
+  if (fsSync.existsSync(manifestPath)) {
+    try {
+      const parsed = JSON.parse(fsSync.readFileSync(manifestPath, 'utf8'));
+      if (Array.isArray(parsed?.templates)) entries = parsed.templates;
+    } catch (err) {
+      console.warn('[msds-api-controller] failed to parse templates.manifest.json:', err?.message || err);
+    }
+  }
+  const resolved = [];
+  for (const item of entries) {
+    if (!item?.fileName) continue;
+    const fp = path.join(TEMPLATES_DIR, item.fileName);
+    if (fsSync.existsSync(fp)) {
+      resolved.push({ ...item, path: fp });
+    }
+  }
+  if (resolved.length === 0 && fsSync.existsSync(TEMPLATES_DIR)) {
+    for (const f of fsSync.readdirSync(TEMPLATES_DIR).filter((n) => n.endsWith('.docx') && !n.startsWith('~$'))) {
+      resolved.push({
+        id: path.basename(f, '.docx'),
+        label: path.basename(f, '.docx'),
+        fileName: f,
+        language: /_EN\b|\bEN\b/i.test(f) ? 'EN' : 'CN',
+        entity: '',
+        entityFullName: '',
+        isDefault: resolved.length === 0,
+        aliases: [],
+        path: path.join(TEMPLATES_DIR, f)
+      });
+    }
+  }
+  return resolved;
+}
+
+function resolveTemplateByBaseline(baselineId = '') {
+  const manifest = loadTemplateManifest();
   const norm = String(baselineId || '').toLowerCase();
-  if (norm.includes('en_guocai') || norm.includes('guocai_en')) {
-    return path.join(TEMPLATES_DIR, '正式模板_MSDS_EN_国彩(1).docx');
-  }
+  const exact = manifest.find((t) =>
+    String(t.id || '').toLowerCase() === norm
+    || String(t.label || '').toLowerCase() === norm
+    || (Array.isArray(t.aliases) && t.aliases.some((a) => norm.includes(String(a).toLowerCase())))
+  );
+  if (exact) return exact.path;
   if (norm.includes('en')) {
-    return path.join(TEMPLATES_DIR, '正式模板_MSDS_EN_冠志(1).docx');
+    const enTpl = manifest.find((t) => String(t.language || '').toUpperCase() === 'EN');
+    if (enTpl) return enTpl.path;
   }
-  if (norm.includes('cn_guocai') || norm.includes('guocai_cn') || norm.includes('guocai')) {
-    return path.join(TEMPLATES_DIR, '正式模板_MSDS_CN_国彩(1).docx');
+  const defTpl = manifest.find((t) => t.isDefault) || manifest[0];
+  return defTpl ? defTpl.path : '';
+}
+
+function resolveEntityFromManifestOrPresets(fileName = '') {
+  const manifest = loadTemplateManifest();
+  const matchedTpl = manifest.find((t) => t.entity && new RegExp(t.entity, 'i').test(fileName));
+  if (matchedTpl) return matchedTpl.entity;
+  try {
+    const presets = listUserPresets({ enabledOnly: true }) || [];
+    const matchedPreset = presets.find((p) => p.entity && new RegExp(p.entity, 'i').test(fileName));
+    if (matchedPreset) return matchedPreset.entity;
+  } catch (err) {
+    console.warn('[msds-api-controller] preset lookup failed:', err?.message || err);
   }
-  return path.join(TEMPLATES_DIR, '正式模板_MSDS_CN_冠志(1).docx');
+  return manifest.find((t) => t.isDefault)?.entity || '';
 }
 
 function findCellInEngine(engine, key) {
@@ -237,12 +291,8 @@ function getOrCreateSession(sessionId = 'default') {
   return sessions.get(sessionId);
 }
 
-function resolveTemplatePath(variant = 'CN_GUANZHI') {
-  const norm = String(variant || '').toUpperCase();
-  if (norm.includes('EN')) {
-    return path.join(TEMPLATES_DIR, '正式模板_MSDS_EN_冠志(1).docx');
-  }
-  return path.join(TEMPLATES_DIR, '正式模板_MSDS_CN_冠志(1).docx');
+function resolveTemplatePath(variant = '') {
+  return resolveTemplateByBaseline(variant);
 }
 
 async function parseJsonBody(req) {
@@ -558,9 +608,8 @@ export async function handleApiRequest(req, res) {
           const summary = matchRes.summary || {};
           const model = summary.productName || item.fileName.split(/[_\s]/)[0] || '';
           const lang = matchRes.fileNaming?.language || (item.fileName.includes('_EN') ? 'EN' : 'CN');
-          const isGuocai = /国彩|Guocai/i.test(item.fileName);
-          const entity = isGuocai ? '国彩' : '冠志';
-          const tplVariant = body.templateVariant || (lang === 'EN' ? (isGuocai ? 'EN_GUOCAI' : 'EN_GUANZHI') : (isGuocai ? 'CN_GUOCAI' : 'CN_GUANZHI'));
+          const entity = resolveEntityFromManifestOrPresets(item.fileName);
+          const tplVariant = body.templateVariant || `${lang}_${entity || 'DEFAULT'}`;
 
           const recId = `REC-${model || 'MSDS'}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
           const conflicts = summary.reviewAmbiguousFields || 0;
@@ -962,18 +1011,25 @@ export async function handleApiRequest(req, res) {
     // 0.5.7 模板中心与 16 章节拓扑自省 API (Templates & Topology Discovery)
     // ==========================================
 
-    // GET /api/msds/templates - 获取全量模板列表及基础元数据
+    // GET /api/msds/templates - 获取全量模板列表及基础元数据（从 manifest 与目录动态加载）
     if (pathname === '/api/msds/templates' && req.method === 'GET') {
-      const tpls = [
-        { key: 'CN_Guanzhi', name: '正式模板_MSDS_CN_通用', language: 'zh', path: path.join(TEMPLATES_DIR, '正式模板_MSDS_CN_冠志(1).docx'), isDefault: true },
-        { key: 'EN_Guanzhi', name: '正式模板_MSDS_EN_通用', language: 'en', path: path.join(TEMPLATES_DIR, '正式模板_MSDS_EN_冠志(1).docx'), isDefault: true }
-      ];
+      const tpls = loadTemplateManifest().map((t) => ({
+        key: t.id,
+        label: t.label || t.id,
+        name: t.fileName,
+        language: String(t.language || 'zh').toLowerCase() === 'en' ? 'en' : 'zh',
+        entity: t.entity || '',
+        entityFullName: t.entityFullName || '',
+        path: t.path,
+        isDefault: Boolean(t.isDefault)
+      }));
       const customDir = path.join(TEMPLATES_DIR, 'custom');
       if (fsSync.existsSync(customDir)) {
         const files = fsSync.readdirSync(customDir).filter((f) => f.endsWith('.docx'));
         for (const f of files) {
           tpls.push({
             key: `custom_${f}`,
+            label: f,
             name: f,
             language: /en|english/i.test(f) ? 'en' : 'zh',
             path: path.join(customDir, f),
@@ -985,7 +1041,7 @@ export async function handleApiRequest(req, res) {
       return true;
     }
 
-    // POST /api/msds/templates/inspect - 16 章节网格拓扑自省
+    // POST /api/msds/templates/inspect - 动态网格拓扑自省
     if (pathname === '/api/msds/templates/inspect' && req.method === 'POST') {
       const body = await parseJsonBody(req);
       let docxBuf = null;
@@ -1001,10 +1057,11 @@ export async function handleApiRequest(req, res) {
         docxBuf = fsSync.readFileSync(body.templatePath);
         tplKey = path.basename(body.templatePath, '.docx');
       } else if (body.templateKey) {
-        const isEn = body.templateKey.toLowerCase().includes('en');
-        const tplPath = isEn
-          ? path.join(TEMPLATES_DIR, '正式模板_MSDS_EN_冠志(1).docx')
-          : path.join(TEMPLATES_DIR, '正式模板_MSDS_CN_冠志(1).docx');
+        const tplPath = resolveTemplateByBaseline(body.templateKey);
+        if (!tplPath || !fsSync.existsSync(tplPath)) {
+          sendJson(res, 404, { success: false, error: { message: `未找到模板: ${body.templateKey}` } });
+          return true;
+        }
         docxBuf = fsSync.readFileSync(tplPath);
         tplKey = body.templateKey;
       } else {
@@ -1260,7 +1317,7 @@ export async function handleApiRequest(req, res) {
           fileName,
           model,
           language: matchRes.fileNaming?.language || 'CN',
-          entity: /国彩/i.test(fileName) ? '国彩' : '冠志',
+          entity: resolveEntityFromManifestOrPresets(fileName),
           templateVariant,
           status: (summary.reviewAmbiguousFields || 0) > 0 ? 'HAS_CONFLICTS' : 'PERFECT',
           matchedFields: summary.matchedFields || 0,
@@ -1379,7 +1436,7 @@ export async function handleApiRequest(req, res) {
         for (const sec of structuredSections) {
           md += `## 第 ${sec.sectionNumber} 部分：${sec.title.replace(/^第?\s*\d+\s*[部分.、\s]*/i, '')}\n\n`;
 
-          if (sec.sectionNumber === 3) {
+          if (Array.isArray(sec.components) && sec.components.length > 0) {
             const generalRows = sec.rows.filter((r) => !/化学品名称|CAS编号|含量/i.test(r.label));
             if (generalRows.length) {
               md += `| 标准标签 | 匹配值 | 状态 |\n|---|---|---|\n`;

@@ -706,13 +706,21 @@ export function auditContentClassificationConformance({
       if (actualProto.indentLeft !== undefined && expectedParam.indentDxa !== null && expectedParam.indentDxa !== undefined) {
         const isKvLabelRole = !isOutlineSec && !isPureFullWidthUnsequenced
           && (roleKey === 'SEQUENCED_LABEL' || roleKey === 'SUB_LABEL');
+        const dynamicIndentCandidates = [
+          docMultiColTabDxa > 0 ? Math.ceil(docMultiColTabDxa / 20) * 20 : 0,
+          ...Object.values(expectedParam.tabStops || {}).map(Number),
+          ...Object.values(roleProfileSource?.tabStops || {}).map(Number),
+          ...(roleProfileSource?.outlineAlignmentPolicy?.indentTiersDxa || []).map(Number),
+          Number(expectedParam.indentDxa || 0)
+        ].filter((v) => Number.isFinite(v) && v > 0);
+        const maxValidIndentTierDxa = dynamicIndentCandidates.length > 0 ? Math.max(...dynamicIndentCandidates) : Number(expectedParam.indentDxa || 0);
         const validSeqTiers = isKvLabelRole
           ? [
               ...(docMultiColTabDxa > 0 ? [docMultiColTabDxa, Math.ceil(docMultiColTabDxa / 20) * 20] : []),
               ...Object.values(expectedParam.tabStops || {}),
               ...Object.values(roleProfileSource?.tabStops || {}),
               ...(roleProfileSource?.outlineAlignmentPolicy?.indentTiersDxa || []),
-              ...(actualProto.indentLeft > 0 && actualProto.indentLeft <= 560 && Math.abs(Number(actualProto.indentHanging || 0) - Number(actualProto.indentLeft)) <= 5 ? [Number(actualProto.indentLeft)] : [])
+              ...(actualProto.indentLeft > 0 && maxValidIndentTierDxa > 0 && actualProto.indentLeft <= maxValidIndentTierDxa && Math.abs(Number(actualProto.indentHanging || 0) - Number(actualProto.indentLeft)) <= 5 ? [Number(actualProto.indentLeft)] : [])
             ].map(Number).filter((v) => Number.isFinite(v) && v > 0)
           : [];
         const matchedSeqTier = validSeqTiers
@@ -733,7 +741,14 @@ export function auditContentClassificationConformance({
       if (expectedParam.hangingDxa !== null && expectedParam.hangingDxa !== undefined && expectedParam.hangingDxa >= 0 && actualProto.indentHanging !== undefined) {
         const isStrictOutlineHanging = isOutlineSec && (roleKey === 'SUB_LABEL' || roleKey === 'VALUE_LINE' || roleKey === 'SEQUENCED_LABEL');
         const isSeqRoleHang = roleKey === 'SEQUENCED_LABEL' || roleKey === 'PARENT_LABEL';
-        const targetHanging = (isSeqRoleHang && actualProto.indentLeft > 0 && Math.abs(Number(actualProto.indentHanging) - Number(actualProto.indentLeft)) <= 5 && actualProto.indentHanging >= expectedParam.hangingDxa && actualProto.indentHanging <= 560)
+        const dynamicHangCandidates = [
+          docMultiColTabDxa > 0 ? Math.ceil(docMultiColTabDxa / 20) * 20 : 0,
+          ...(roleProfileSource?.outlineAlignmentPolicy?.indentTiersDxa || []).map(Number),
+          Number(expectedParam.hangingDxa || 0),
+          Number(expectedParam.indentDxa || 0)
+        ].filter((v) => Number.isFinite(v) && v > 0);
+        const maxValidHangingTierDxa = dynamicHangCandidates.length > 0 ? Math.max(...dynamicHangCandidates) : Number(expectedParam.hangingDxa || 0);
+        const targetHanging = (isSeqRoleHang && actualProto.indentLeft > 0 && Math.abs(Number(actualProto.indentHanging) - Number(actualProto.indentLeft)) <= 5 && actualProto.indentHanging >= expectedParam.hangingDxa && maxValidHangingTierDxa > 0 && actualProto.indentHanging <= maxValidHangingTierDxa)
           ? actualProto.indentHanging
           : expectedParam.hangingDxa;
         c.checkNum(actualProto.indentHanging, targetHanging, 'indentDxa', {

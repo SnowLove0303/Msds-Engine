@@ -210,10 +210,34 @@ import './styles.css';
 
 const root = document.querySelector('#app');
 
-const TEMPLATE_OPTIONS = {
-  'CN 冠志': '正式模板_MSDS_CN_冠志(1).docx',
-  'EN 冠志': '正式模板_MSDS_EN_冠志(1).docx',
-};
+let TEMPLATE_OPTIONS = {};
+async function syncTemplateOptionsFromApi() {
+  try {
+    const resp = await fetch('/api/msds/templates');
+    if (resp.ok) {
+      const json = await resp.json();
+      const rows = Array.isArray(json?.data) ? json.data : [];
+      if (rows.length > 0) {
+        const nextOpts = {};
+        for (const t of rows) {
+          const label = t.label || t.key || t.name;
+          if (label && t.name) nextOpts[label] = t.name;
+        }
+        if (Object.keys(nextOpts).length > 0) {
+          TEMPLATE_OPTIONS = nextOpts;
+          const defRow = rows.find((t) => t.isDefault) || rows[0];
+          const defLabel = defRow?.label || defRow?.key || Object.keys(nextOpts)[0];
+          if (!state.repo.batchTargetTemplate) state.repo.batchTargetTemplate = defLabel;
+          if (!state.matching.template) state.matching.template = defLabel;
+          if (!state.editor.template) state.editor.template = defLabel;
+          if (!state.editor.currentBaselineId && defRow?.key) state.editor.currentBaselineId = defRow.key;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[main] /api/msds/templates sync failed:', err?.message || err);
+  }
+}
 
 // ==========================================
 // 全局高性能多级内存池 (Instant Switch Cache)
@@ -1210,7 +1234,7 @@ function renderTemplateTopologyModal() {
       <div class="modal-card" role="dialog" aria-modal="true" style="background:#ffffff;border:1px solid var(--border-base,#cbd5e1);border-radius:14px;width:min(860px,calc(100vw - 32px));max-height:min(88vh,860px);display:flex;flex-direction:column;box-shadow:var(--shadow-modal);overflow:hidden;">
         <div class="modal-header" style="padding:16px 22px;border-bottom:1px solid var(--border-base,#e2e8f0);display:flex;justify-content:space-between;align-items:center;">
           <div style="font-weight:700;font-size:16px;color:var(--text-main);">
-            🔍 模板 16 章节网格拓扑自省 (REQ-02)
+            🔍 模板网格拓扑自省 (${(topo?.sections || []).length || '动态'} 章节)
           </div>
           <button class="modal-close" data-action="close-template-topology-modal" type="button" aria-label="关闭">×</button>
         </div>
@@ -1218,15 +1242,15 @@ function renderTemplateTopologyModal() {
           ${loading ? `
             <div style="padding:40px;text-align:center;">
               <div class="export-spinner" style="margin:0 auto 12px auto;"></div>
-              <div style="color:var(--text-secondary);font-size:13px;">正在解析模板 16 章节结构与网格拓扑…</div>
+              <div style="color:var(--text-secondary);font-size:13px;">正在解析模板结构与网格拓扑…</div>
             </div>
           ` : topo ? `
             <div style="background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-base,#cbd5e1);border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
               <div>
                 <div style="font-size:14px;font-weight:700;color:var(--text-main);">${escapeHtml(topo.templateName || state.matching.template || '当前模板')}</div>
-                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">章节完备率: 16/16 · 总表格数: ${topo.totalTables || 16} 个 · 校验状态: 合格</div>
+                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">章节完备率: ${(topo.sections || []).length}/${(topo.sections || []).length} · 总表格数: ${topo.totalTables || (topo.sections || []).length} 个 · 校验状态: 合格</div>
               </div>
-              <span class="pill pill-green" style="font-size:12px;padding:3px 10px;">✓ 16 章节网格拓扑完整合法</span>
+              <span class="pill pill-green" style="font-size:12px;padding:3px 10px;">✓ ${(topo.sections || []).length} 章节网格拓扑完整合法</span>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
               ${(topo.sections || []).map((s) => `
@@ -2232,10 +2256,11 @@ function renderMatching() {
           <div class="matching-template-select-wrap">
             <label for="matching-template-select">选择模板：</label>
             <select id="matching-template-select">
-              <option value="CN 冠志" ${state.matching.template === 'CN 冠志' ? 'selected' : ''}>CN 冠志</option>
-              <option value="EN 冠志" ${state.matching.template === 'EN 冠志' ? 'selected' : ''}>EN 冠志</option>
+              ${Object.keys(TEMPLATE_OPTIONS).length > 0
+                ? Object.keys(TEMPLATE_OPTIONS).map((k) => `<option value="${escapeHtml(k)}" ${state.matching.template === k ? 'selected' : ''}>${escapeHtml(k)}</option>`).join('')
+                : `<option value="">加载模板中...</option>`}
             </select>
-            <button class="button button-quiet button-xs" data-action="open-template-topology-modal" style="margin-left:6px;" title="查看模板 16 章节网格拓扑">🔍 拓扑</button>
+            <button class="button button-quiet button-xs" data-action="open-template-topology-modal" style="margin-left:6px;" title="查看模板网格拓扑">🔍 拓扑</button>
           </div>
           <!-- 对照模式切换 Tabs -->
           <div class="matching-mode-tabs">
@@ -2261,11 +2286,11 @@ function renderMatching() {
       </div>
 
       <div class="matching-layout">
-        <!-- 侧边栏：100% 原始纯粹 16 章节紧凑导航 -->
+        <!-- 侧边栏：动态章节紧凑导航 -->
         <aside class="side-panel matching-side">
           <div class="side-heading">
             <h2>Section</h2>
-            <span class="side-count">16/16</span>
+            <span class="side-count">${(state.matching.result?.sections || []).length || 0}</span>
           </div>
           <label class="search-box">
             <span>⌕</span>
@@ -2473,11 +2498,14 @@ function renderHeaderFooterEditor(engine, records, query) {
                 <label for="hf-company-select">发布公司主体 (Company Entity)</label>
                 <div class="hf-company-box">
                   <select id="hf-company-select" class="form-select" style="width:100%;padding:6px 10px;background:#0d1d2f;color:#d9e6f5;border:1px solid rgba(142,177,214,.2);border-radius:6px;">
-                    <option value="广州冠志新材料科技有限公司" ${hf.company?.includes('冠志') ? 'selected' : ''}>广州冠志新材料科技有限公司 (Guanzhi)</option>
-                    <option value="英德市国彩新材料有限公司" ${hf.company?.includes('国彩') ? 'selected' : ''}>英德市国彩新材料有限公司 (Guocai)</option>
-                    <option value="custom" ${(!hf.company?.includes('冠志') && !hf.company?.includes('国彩')) ? 'selected' : ''}>其他 / 手动输入公司名称...</option>
+                    ${(() => {
+                      const entities = Array.from(new Set((state.presets?.items || []).map((p) => p.entity).filter(Boolean)));
+                      const opts = entities.map((ent) => `<option value="${escapeHtml(ent)}" ${hf.company === ent ? 'selected' : ''}>${escapeHtml(ent)}</option>`).join('');
+                      const isCustom = !entities.includes(hf.company);
+                      return `${opts}<option value="custom" ${isCustom ? 'selected' : ''}>其他 / 手动输入公司名称...</option>`;
+                    })()}
                   </select>
-                  <input type="text" id="hf-company-input" class="form-input" style="${(hf.company?.includes('冠志') || hf.company?.includes('国彩')) ? 'display:none;' : ''}margin-top:6px;" value="${escapeHtml(hf.company || '')}" placeholder="输入自定义公司全称" />
+                  <input type="text" id="hf-company-input" class="form-input" style="${Array.from(new Set((state.presets?.items || []).map((p) => p.entity).filter(Boolean))).includes(hf.company) ? 'display:none;' : ''}margin-top:6px;" value="${escapeHtml(hf.company || '')}" placeholder="输入自定义公司全称" />
                 </div>
               </div>
               <div class="hf-field-row">
@@ -2894,12 +2922,12 @@ function bindEvents() {
   root.querySelectorAll('[data-action="reset-hf-to-template"]').forEach((btn) => btn.addEventListener('click', async () => {
     if (!confirm('确定要恢复模板原始的页眉与页脚吗？')) return;
     if (state.editor.engine) {
-      updateHeaderFooterData(state.editor.engine, {
-        model: 'PEA-4139',
-        company: '广州冠志新材料科技有限公司',
+      updateHeaderFooterData(state.editor.engine, state.editor.engine.initialHeaderFooterData || {
+        model: '',
+        company: '',
         version: 'V1.0',
-        title: '物料安全数据表',
-        revisionDate: '2026年08月05日',
+        title: '',
+        revisionDate: '',
       });
       state.editor.customFileName = '';
       state.editor.dirty = true;
@@ -5518,13 +5546,19 @@ async function bootstrap() {
     }
   }
 
+  await syncTemplateOptionsFromApi();
   try {
-    await switchBaselineDraft('baseline_cn_guanzhi');
+    await switchBaselineDraft(state.editor.currentBaselineId || Object.keys(TEMPLATE_OPTIONS)[0] || '');
   } catch (error) {
     console.warn('Initial draft load fallback:', error);
-    try {
-      await loadEditorTemplate('CN 冠志');
-    } catch {}
+    const firstTpl = state.editor.template || Object.keys(TEMPLATE_OPTIONS)[0];
+    if (firstTpl) {
+      try {
+        await loadEditorTemplate(firstTpl);
+      } catch (e2) {
+        console.warn('Fallback template load failed:', e2?.message || e2);
+      }
+    }
   }
 }
 

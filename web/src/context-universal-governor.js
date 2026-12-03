@@ -1184,6 +1184,7 @@ export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [
   if (!activeMappings.length) return list;
 
   const normKey = (s) => String(s || '').replace(/[：:；;\s]/g, '').toLowerCase();
+  const normBase = (s) => String(s || '').replace(/^\d+(?:\.\d+)*[\s\t]*/, '').replace(/[：:；;\s]/g, '').toLowerCase();
   const lookup = new Map();
   for (const m of activeMappings) {
     const keys = [m.sourceLabel, ...(Array.isArray(m.aliases) ? m.aliases : [])].filter(Boolean);
@@ -1202,17 +1203,29 @@ export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [
     const candKey = sepMatch ? normKey(sepMatch[1]) : normKey(line);
     const matched = lookup.get(candKey) || null;
     if (matched) {
-      if (matched.parentGroup && normKey(activeParentGroup) !== normKey(matched.parentGroup)) {
-        out.push(matched.parentGroup);
+      const hasVal = Boolean(sepMatch && (sepMatch[3] || '').trim());
+      if (!hasVal && matched.parentGroup && normBase(line) === normBase(matched.parentGroup)) {
+        if (normBase(activeParentGroup) !== normBase(matched.parentGroup)) {
+          out.push(matched.parentGroup);
+          activeParentGroup = matched.parentGroup;
+        }
+        continue;
+      }
+      if (matched.parentGroup && normBase(activeParentGroup) !== normBase(matched.parentGroup)) {
+        const lastOut = out.length > 0 ? out[out.length - 1] : '';
+        if (normBase(lastOut) !== normBase(matched.parentGroup)) {
+          out.push(matched.parentGroup);
+        }
         activeParentGroup = matched.parentGroup;
       }
       const val = sepMatch ? (sepMatch[3] || '').trim() : '';
       const targetLbl = matched.targetLabel;
       const hasColon = /[：:]$/.test(targetLbl);
       out.push(val ? `${hasColon ? targetLbl : `${targetLbl}：`}${val}` : targetLbl);
-      if (!val) activeParentGroup = targetLbl;
+      if (!val && !matched.parentGroup) activeParentGroup = targetLbl;
     } else {
       if (sepMatch && !sepMatch[3]) activeParentGroup = line;
+      else if (/^\d+\.\d+/.test(line) && !sepMatch) activeParentGroup = line;
       out.push(line);
     }
   }
@@ -1264,8 +1277,8 @@ export function parseAgentContext2Markdown(markdownText = '', confirmedParams = 
     if (commentMatch) {
       try {
         parsed = JSON.parse(commentMatch[1]);
-      } catch {
-        // handled by caller validation
+      } catch (err) {
+        console.warn('[context-universal-governor] CONTEXT2_PARAMS comment JSON parse failed:', err?.message || err);
       }
     }
     if (!parsed) {
@@ -1273,8 +1286,8 @@ export function parseAgentContext2Markdown(markdownText = '', confirmedParams = 
       if (fenceMatch) {
         try {
           parsed = JSON.parse(fenceMatch[1]);
-        } catch {
-          // handled by caller validation
+        } catch (err) {
+          console.warn('[context-universal-governor] CONTEXT2_PARAMS fence JSON parse failed:', err?.message || err);
         }
       }
     }
@@ -1385,6 +1398,7 @@ export function verifyAgentContext2Submission({
   let totalItems = 0;
   let confirmedCount = 0;
 
+  const distinctNotes = new Set();
   const inspectMap = (mapObj, groupName) => {
     if (!mapObj || typeof mapObj !== 'object') return;
     for (const [secKey, arr] of Object.entries(mapObj)) {
@@ -1398,6 +1412,8 @@ export function verifyAgentContext2Submission({
           || rev.status === 'MODIFIED';
         if (isConfirmed) {
           confirmedCount++;
+          const noteStr = String(rev.note || '').trim();
+          if (noteStr) distinctNotes.add(noteStr);
         } else {
           unconfirmedItems.push({
             location: `${groupName}.section[${secKey}][${idx}]`,
@@ -1413,6 +1429,28 @@ export function verifyAgentContext2Submission({
             message: 'hierarchyLevel 超出合法范围 [0..5]'
           });
         }
+        if (item?.hasSplitParts && item?.labelText && item?.valueText) {
+          if (['VALUE_LINE', 'EXPLANATION'].includes(item.labelRole) || ['SEQUENCED_LABEL', 'SUB_LABEL', 'SECTION_HEADER'].includes(item.valueRole)) {
+            hierarchyErrors.push({
+              location: `${groupName}.section[${secKey}][${idx}]`,
+              message: `标签与值角色混淆 (labelRole=${item.labelRole}, valueRole=${item.valueRole})`
+            });
+          }
+        }
+        if (groupName === 'sections' && idx > 0) {
+          const prevItem = arr[idx - 1];
+          const prevRole = prevItem?.roleParamsKey || prevItem?.role;
+          const curRole = item?.roleParamsKey || item?.role;
+          if (prevRole === 'SUB_LABEL' && !String(prevItem?.valueCn || prevItem?.valueText || '').trim() && curRole === 'VALUE_LINE') {
+            const prevLvl = Number(prevItem?.hierarchyLevel ?? 1);
+            if (lvl !== prevLvl + 1) {
+              hierarchyErrors.push({
+                location: `${groupName}.section[${secKey}][${idx}]`,
+                message: `空值子标签 (${prevLvl}) 与其紧邻值行 (${lvl}) 层级未保持 +1 缩进分离`
+              });
+            }
+          }
+        }
       });
     }
   };
@@ -1424,6 +1462,12 @@ export function verifyAgentContext2Submission({
     errors.push({
       code: 'CONTEXT2_PER_ITEM_CONFIRMATION_REQUIRED',
       message: `尚有 ${unconfirmedItems.length} 项未经过 Agent 逐项确认`
+    });
+  }
+  if (confirmedCount >= 20 && distinctNotes.size <= 1) {
+    errors.push({
+      code: 'CONTEXT2_BOILERPLATE_BATCH_DETECTED',
+      message: 'AWAITING_CALLER_COGNITIVE_ACTION: 检测到全量节点使用单一模板句批量代签，禁止跳过逐节实质性审校！'
     });
   }
   if (hierarchyErrors.length > 0) {
@@ -1488,3 +1532,317 @@ export function verifyAgentContext2Submission({
     verifiedAt: new Date().toISOString()
   };
 }
+
+/**
+ * 通用 L1 策略条件自动比对器（零业务词、零规则名指针）
+ * 将当前处理单元的结构/拓扑/文本特征与 L1 自描述策略 match 条件自动比对。
+ */
+export function matchPolicyCondition(match = {}, unit = {}, context = {}) {
+  if (!match || typeof match !== 'object') return false;
+  if (match.isNonHazardous !== undefined && Boolean(context.isNonHazardous) !== Boolean(match.isNonHazardous)) return false;
+  if (match.policyFlag && !context.policyFlags?.[match.policyFlag]) return false;
+  if (match.cellCount !== undefined && Number(unit.cellCount) !== Number(match.cellCount)) return false;
+  if (match.minCellCount !== undefined && Number(unit.cellCount || 0) < Number(match.minCellCount)) return false;
+  if (match.sectionRole && unit.sectionRole !== match.sectionRole) return false;
+
+  const testRe = (pat, target, flags = 'i') => {
+    if (!pat) return true;
+    const re = pat instanceof RegExp ? pat : new RegExp(pat, flags);
+    return re.test(String(target || ''));
+  };
+
+  if (match.textPattern && !testRe(match.textPattern, unit.text, match.flags)) return false;
+  if (match.labelOrKeyPattern) {
+    const hit = testRe(match.labelOrKeyPattern, unit.label, match.flags) || testRe(match.labelOrKeyPattern, unit.slotKey, match.flags);
+    if (!hit) return false;
+  }
+  if (match.cleanKeyPattern && !testRe(match.cleanKeyPattern, unit.cleanKey, match.flags)) return false;
+  if (match.hasItemPattern) {
+    const items = Array.isArray(unit.items) ? unit.items : [];
+    const hit = items.some((it) => testRe(match.hasItemPattern, it?.cleanKey || it?.labelCn || it?.textCn || '', match.flags));
+    if (!hit) return false;
+  }
+  return true;
+}
+
+/**
+ * 协同自动发现：从 L1 全量策略集合中自动匹配适用于当前单元的策略（按 priority 升序）
+ */
+export function discoverMatchingPolicies(stage, unit = {}, l1Policies = [], context = {}) {
+  if (!Array.isArray(l1Policies) || l1Policies.length === 0) return [];
+  return l1Policies
+    .filter((p) => p && p.enabled !== false && p.stage === stage && matchPolicyCondition(p.match, unit, context))
+    .sort((a, b) => Number(a.priority ?? 100) - Number(b.priority ?? 100));
+}
+
+/**
+ * 通用原子算子注册表 (Universal Operators — 仅消费拓扑参数与策略入参，零具体业务要求)
+ */
+export const UNIVERSAL_OPERATORS = Object.freeze({
+  skip_slot() {
+    return { action: 'SKIP' };
+  },
+
+  mark_migrated(_unit, params = {}) {
+    return { action: 'MIGRATE', role: params.role || 'MIGRATED_NOTE', note: params.note || '' };
+  },
+
+  append_model_if_missing(unit, _params = {}, _effectiveTopology = null, context = {}) {
+    const modelCode = String(context.modelCode || '').trim();
+    const val = String(unit.value || '').trim();
+    if (!modelCode || !val || val.toUpperCase().includes(modelCode.toUpperCase())) {
+      return { action: 'NOOP', value: val };
+    }
+    return { action: 'UPDATED', value: `${val} ${modelCode}`.trim(), appendedModel: modelCode };
+  },
+
+  text_replace_and_split(unit, params = {}, _effectiveTopology = null, context = {}) {
+    const rawLines = Array.isArray(unit.lines) ? [...unit.lines] : [];
+    const replacements = Array.isArray(params.replacements) ? params.replacements : [];
+    const splitRules = Array.isArray(params.splitRules) ? params.splitRules : [];
+
+    const normalize = (line) => {
+      let out = String(line || '');
+      for (const r of replacements) {
+        if (!r?.pattern) continue;
+        const re = new RegExp(r.pattern, r.flags || 'g');
+        out = out.replace(re, r.replacement ?? '');
+      }
+      return out;
+    };
+
+    const lines = [];
+    for (const rawLine of rawLines) {
+      const l = normalize(rawLine);
+      let splitApplied = false;
+      for (const sr of splitRules) {
+        if (!sr?.pattern) continue;
+        const m = l.match(new RegExp(sr.pattern, sr.flags || ''));
+        if (m) {
+          const first = sr.firstSuffix ? `${m[1]}${sr.firstSuffix}` : m[1].trim();
+          const second = m[2].trim();
+          lines.push(first, second);
+          splitApplied = true;
+          break;
+        }
+      }
+      if (!splitApplied) lines.push(l);
+    }
+
+    if (params.unwrapCommaContinuations && context.unwrapMultiLineValues !== false) {
+      const nextStartRe = params.nextLineStartPattern ? new RegExp(params.nextLineStartPattern, 'i') : null;
+      const commaEndRe = /[,，、]$/;
+      for (let i = 0; i < lines.length - 1;) {
+        if (commaEndRe.test(lines[i]) && (!nextStartRe || !nextStartRe.test(lines[i + 1]))) {
+          lines[i] = `${lines[i]}${lines[i + 1]}`;
+          lines.splice(i + 1, 1);
+        } else {
+          i++;
+        }
+      }
+    }
+
+    if (Array.isArray(params.emptyCompletions)) {
+      for (const ec of params.emptyCompletions) {
+        const triggerRe = new RegExp(ec.triggerPattern, 'i');
+        const nextBoundaryRe = ec.nextBoundaryPattern ? new RegExp(ec.nextBoundaryPattern, 'i') : null;
+        for (let i = 0; i < lines.length; i++) {
+          if (triggerRe.test(lines[i])) {
+            const nxt = (lines[i + 1] || '').trim();
+            if (!nxt || !nextBoundaryRe || nextBoundaryRe.test(nxt)) {
+              lines[i] = ec.completedLine;
+            }
+          }
+        }
+      }
+    }
+
+    if (params.parentUpgrade?.presentSeqPattern && params.parentUpgrade?.bareParentPattern) {
+      const seqRe = new RegExp(params.parentUpgrade.presentSeqPattern, 'i');
+      const bareRe = new RegExp(params.parentUpgrade.bareParentPattern, 'i');
+      const hasSeq = lines.some((l) => seqRe.test(l));
+      if (!hasSeq) {
+        for (let i = 0; i < lines.length; i++) {
+          if (bareRe.test(lines[i])) {
+            lines[i] = params.parentUpgrade.upgradedTitle;
+            break;
+          }
+        }
+      } else {
+        for (let i = lines.length - 1; i >= 0; i--) {
+          if (bareRe.test(lines[i])) lines.splice(i, 1);
+        }
+      }
+    }
+
+    if (params.dedupeHeaderPattern) {
+      const dedupeRe = new RegExp(params.dedupeHeaderPattern, 'i');
+      const seen = new Set();
+      const deduped = [];
+      for (const l of lines) {
+        const key = l.replace(/[：:\s]/g, '');
+        if (dedupeRe.test(key)) {
+          if (seen.has(key)) continue;
+          seen.add(key);
+        }
+        deduped.push(l);
+      }
+      return { action: 'UPDATED', lines: deduped };
+    }
+
+    return { action: 'UPDATED', lines };
+  },
+
+  flat_to_table(unit, params = {}, _effectiveTopology = null, context = {}) {
+    const rawLines = String(unit.text || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    const hdrTokens = Array.isArray(params.headerTokens) ? params.headerTokens : [];
+    const colCount = hdrTokens.length;
+    if (colCount < 2) return { action: 'NOOP' };
+    const hdrIdx = rawLines.findIndex((x, idx) => hdrTokens.every((tok, offset) => rawLines[idx + offset] === tok));
+    if (hdrIdx < 0) return { action: 'NOOP' };
+
+    const items = [];
+    const translate = typeof context.translateFn === 'function' ? context.translateFn : ((s) => s);
+    const resolveEn = typeof context.resolveEnFn === 'function' ? context.resolveEnFn : ((_cn, def) => def);
+    if (hdrIdx > 0) {
+      const titleCn = rawLines.slice(0, hdrIdx).join(' ');
+      items.push({
+        rowIndex: unit.rowIndex,
+        role: 'EXPLANATION',
+        seq: null,
+        labelCn: '—',
+        valueCn: titleCn,
+        textCn: titleCn,
+        labelEn: '—',
+        valueEn: resolveEn(titleCn, params.titleEnFallback || translate(titleCn), `R${unit.rowIndex}:T`),
+        textEn: resolveEn(titleCn, params.titleEnFallback || translate(titleCn), `R${unit.rowIndex}:T`),
+        boldLabel: false,
+        boldValue: false,
+        indentDxa: 0,
+        placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1' }
+      });
+    }
+    const targetCols = Array.from({ length: colCount }, (_, i) => i);
+    items.push({
+      rowIndex: unit.rowIndex,
+      role: 'TABLE_HEADER',
+      bold: true,
+      cellsCn: rawLines.slice(hdrIdx, hdrIdx + colCount),
+      cellsEn: Array.isArray(params.headerEn) && params.headerEn.length === colCount
+        ? params.headerEn
+        : rawLines.slice(hdrIdx, hdrIdx + colCount).map((c) => translate(c)),
+      placement: { gridType: 'MULTI_COL_TABLE', colSpan: 1, targetCols }
+    });
+    for (let k = hdrIdx + colCount; k + colCount - 1 < rawLines.length; k += colCount) {
+      const rowCells = rawLines.slice(k, k + colCount);
+      items.push({
+        rowIndex: unit.rowIndex,
+        role: 'MULTI_COL_DATA',
+        bold: false,
+        cellsCn: rowCells,
+        cellsEn: rowCells.map((cell, ci) => resolveEn(cell, translate(cell), `R${unit.rowIndex}:C${ci}`)),
+        placement: { gridType: 'MULTI_COL_TABLE', colSpan: 1, targetCols }
+      });
+    }
+    return { action: 'REPLACED_WITH_ITEMS', items };
+  },
+
+  inline_kv_split(unit, params = {}, effectiveTopology = null, context = {}) {
+    const pat = params.splitPattern ? new RegExp(params.splitPattern) : null;
+    if (!pat) return { action: 'NOOP' };
+    const m = String(unit.text || '').match(pat);
+    if (!m) return { action: 'NOOP' };
+
+    const sanitize = typeof context.sanitizeFn === 'function' ? context.sanitizeFn : ((s) => s);
+    const translate = typeof context.translateFn === 'function' ? context.translateFn : ((s) => s);
+    const resolveEn = typeof context.resolveEnFn === 'function' ? context.resolveEnFn : ((_cn, def) => def);
+
+    const lblCn = m[1].replace(/:$/, '：');
+    const valCn = sanitize(m[2]);
+    let defaultLblEn = lblCn;
+    for (const rep of (params.labelReplacements || [])) {
+      defaultLblEn = defaultLblEn.replace(new RegExp(rep.pattern, rep.flags || ''), rep.replacement ?? '');
+    }
+    const defaultValEn = sanitize(translate(valCn));
+    const indentDxa = Number(effectiveTopology?.typographyProfile?.docMultiColTabDxa || 0);
+    return {
+      action: 'REPLACED_WITH_ITEMS',
+      items: [{
+        rowIndex: unit.rowIndex,
+        role: 'SUB_LABEL',
+        seq: null,
+        labelCn: lblCn,
+        cleanKey: lblCn.replace(/[：:]$/, ''),
+        valueCn: valCn,
+        labelEn: resolveEn(lblCn, defaultLblEn, `R${unit.rowIndex}:L`),
+        valueEn: resolveEn(valCn, defaultValEn, `R${unit.rowIndex}:V`),
+        boldLabel: true,
+        boldValue: false,
+        indentDxa,
+        placement: { gridType: '2_COL_KV', colSpan: 1, targetCols: { label: 0, value: 1 } }
+      }]
+    };
+  },
+
+  reorder_and_merge_groups(unit, params = {}, effectiveTopology = null, context = {}) {
+    const items = Array.isArray(unit.items) ? unit.items : [];
+    const hdrItems = items.filter((it) => it.role === 'SECTION_HEADER');
+    const bodyItems = items.filter((it) => it.role !== 'SECTION_HEADER');
+    const groupDefs = Array.isArray(params.groups) ? params.groups : [];
+    if (groupDefs.length === 0) return { action: 'NOOP', items };
+
+    const buckets = Object.fromEntries(groupDefs.map((g) => [g.id, []]));
+    const otherBucket = [];
+    let activeBucket = otherBucket;
+    const dynamicIndentDxa = Number(effectiveTopology?.typographyProfile?.docMultiColTabDxa || 0);
+
+    for (const it of bodyItems) {
+      const candidateText = it.cleanKey || it.labelCn || it.textCn || '';
+      const matchedDef = groupDefs.find((g) => {
+        const inc = new RegExp(g.matchPattern, g.flags || 'i').test(candidateText);
+        const exc = g.excludePattern ? new RegExp(g.excludePattern, 'i').test(it.textCn || it.labelCn || '') : false;
+        return inc && !exc;
+      });
+      if (matchedDef) {
+        if (matchedDef.assignSeq) it.seq = matchedDef.assignSeq;
+        if (matchedDef.assignRole) it.role = matchedDef.assignRole;
+        if (matchedDef.assignLabelCn) {
+          it.labelCn = matchedDef.assignLabelCn;
+          it.textCn = matchedDef.assignLabelCn;
+        }
+        if (matchedDef.assignLabelEn) {
+          it.labelEn = matchedDef.assignLabelEn;
+          it.textEn = matchedDef.assignLabelEn;
+        }
+        if (matchedDef.assignCleanKey) it.cleanKey = matchedDef.assignCleanKey;
+        if (dynamicIndentDxa > 0) it.indentDxa = dynamicIndentDxa;
+        activeBucket = buckets[matchedDef.id];
+        activeBucket.push(it);
+      } else {
+        activeBucket.push(it);
+      }
+    }
+
+    if (params.adjacentMerge?.targetGroupId) {
+      const grp = buckets[params.adjacentMerge.targetGroupId];
+      if (grp && grp.length > 1 && !(grp[0].valueCn || '').trim()) {
+        const nextIt = grp[1];
+        const nextTxtCn = (nextIt.textCn || nextIt.valueCn || '').trim();
+        const nextTxtEn = (nextIt.textEn || nextIt.valueEn || '').trim();
+        const mergeRe = params.adjacentMerge.nextTextPattern ? new RegExp(params.adjacentMerge.nextTextPattern, 'i') : null;
+        if (nextIt.role === 'EXPLANATION' || (mergeRe && mergeRe.test(nextTxtCn))) {
+          const translate = typeof context.translateFn === 'function' ? context.translateFn : ((s) => s);
+          grp[0].valueCn = nextTxtCn;
+          grp[0].valueEn = nextTxtEn || translate(nextTxtCn);
+          grp[0].placement = { gridType: '2_COL_KV', colSpan: 1, targetCols: { label: 0, value: 1 } };
+          grp.splice(1, 1);
+        }
+      }
+    }
+
+    const ordered = [...hdrItems];
+    for (const g of groupDefs) ordered.push(...buckets[g.id]);
+    ordered.push(...otherBucket);
+    return { action: 'UPDATED', items: ordered };
+  }
+});

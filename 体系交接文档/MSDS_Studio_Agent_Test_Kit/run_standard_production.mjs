@@ -12,10 +12,21 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { produceStandardDeliverables, extractModelCodeFromPath, fetchAvailableUserPresets, fetchAvailableNamingPatterns } from '../../web/src/production-orchestrator.js';
+import {
+  produceStandardDeliverables,
+  extractModelCodeFromPath,
+  fetchAvailableUserPresets,
+  fetchAvailableNamingPatterns,
+  registerOrchestratorL1Provider,
+  registerDomainAuditors
+} from '../../web/src/production-orchestrator.js';
+import * as userConfigDb from '../../web/src/user-config-db.js';
 import { recognizeDocumentUniversal, serializeUniversalToMarkdown } from '../../web/src/recognition-engine.js';
 import { createTopologyPluginSlot } from '../../web/src/topology-plugin-slot.js';
+
+registerOrchestratorL1Provider(userConfigDb);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,6 +35,8 @@ function parseArgs() {
   const args = process.argv.slice(2);
   const options = {
     source: null,
+    sourceDir: null,
+    concurrency: 3,
     model: null,
     documentId: null,
     outputNamePattern: null,
@@ -48,6 +61,7 @@ function parseArgs() {
     buildTopology: false,
     prepareOnly: false,
     approveContext2: false,
+    verifyAuditReports: false,
     skipAudit: false,
     skipUserSync: false,
     help: false
@@ -56,6 +70,9 @@ function parseArgs() {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--help' || arg === '-h') options.help = true;
+    else if (arg.startsWith('--sourceDir=')) options.sourceDir = arg.slice(12).replace(/^["']|["']$/g, '');
+    else if (arg === '--sourceDir' && args[i + 1]) options.sourceDir = args[++i].replace(/^["']|["']$/g, '');
+    else if (arg.startsWith('--concurrency=')) options.concurrency = Math.max(1, Math.min(8, Number(arg.slice(14)) || 3));
     else if (arg.startsWith('--source=')) options.source = arg.slice(9).replace(/^["']|["']$/g, '');
     else if (arg === '--source' && args[i + 1]) options.source = args[++i].replace(/^["']|["']$/g, '');
     else if (arg.startsWith('--sourceDocx=')) options.source = arg.slice(13).replace(/^["']|["']$/g, '');
@@ -84,6 +101,7 @@ function parseArgs() {
     else if (arg === '--buildTopology') options.buildTopology = true;
     else if (arg === '--prepareOnly') options.prepareOnly = true;
     else if (arg === '--approveContext2') options.approveContext2 = true;
+    else if (arg === '--verifyAuditReports') options.verifyAuditReports = true;
     else if (arg === '--skipAudit') options.skipAudit = true;
     else if (arg === '--skipUserSync') options.skipUserSync = true;
     else if (!options.source && !arg.startsWith('--')) options.source = arg.replace(/^["']|["']$/g, '');
@@ -100,7 +118,9 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
   node run_standard_production.mjs [选项]
 
 选项:
-  --source=<路径>         源文件路径 (默认: ./source/ 下第一个 docx)
+  --source=<路径>         单源文件路径 (默认: ./source/ 下第一个 docx)
+  --sourceDir=<目录>      多源文件批量并发目录（扫描目录下全部 .docx 并行产出，各型号独立隔离）
+  --concurrency=<N>       批量并发数 (默认 3，范围 1~8)
   --documentId=<标识>     通用文档标识 (默认取源文件名主干)
   --model=<型号>          可选：兼容别名，等同 --documentId
   --targetDir=<路径>      交付物生成目录 (默认: ./output/<documentId>/)
@@ -121,10 +141,87 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
   --recognizeOnly         仅执行 L2 通用全量识别，输出 JSON 与 1:1 原样 MD
   --buildTopology         仅执行 L2 9 层拓扑识别与标准可复用包构建
   --legacy8FormatAudit    可选：显式启用旧版 8 格式/16 节专项审计
+  --verifyAuditReports    终审门禁：校验 --targetDir 下 4 份 .md 审计报告齐备并通过 lint:audit 反假报错门禁
   --skipUserSync          可选：跳过同步至外部目录
-  --skipAudit             仅调试用，正式生产严禁跳过审计
+  --skipAudit             仅调试用，正式批准流 (--approveContext2) 严禁使用
 `);
     process.exit(0);
+  }
+
+  if (options.approveContext2 && options.skipAudit) {
+    console.error('❌ [AUDIT_BYPASS_FORBIDDEN_IN_APPROVAL_MODE] 正式批准产出阶段 (--approveContext2) 严禁使用 --skipAudit 跳过审计！');
+    process.exit(1);
+  }
+
+  if (options.legacy8FormatAudit) {
+    const [{ runMasterMsdsAudit }, { runBipolarBilayerAudit }, { audit16SectionsBilingualFidelity }] = await Promise.all([
+      import('../../web/scripts/run_master_msds_audit.mjs'),
+      import('../../web/scripts/audit_bipolar_bilayer.mjs'),
+      import('../../web/scripts/audit_16_sections_bilingual_fidelity.mjs')
+    ]);
+    registerDomainAuditors({
+      runMasterMsdsAudit,
+      runBipolarBilayerAudit,
+      auditBilingualFidelity: audit16SectionsBilingualFidelity
+    });
+  }
+
+  if (options.verifyAuditReports) {
+    const dir = options.targetDir ? path.resolve(options.targetDir) : null;
+    const model = (options.model || options.documentId || (dir ? path.basename(dir) : '')).trim();
+    if (!dir || !fs.existsSync(dir) || !model) {
+      console.error(`❌ [AUDIT_REPORTS_INVALID_ARGS] --verifyAuditReports 需要有效的 --targetDir 与 --model/--documentId`);
+      process.exit(1);
+    }
+    const requiredReports = [
+      `${model}_context3.md`,
+      `${model}_content_audit_report.md`,
+      `${model}_topology_audit_report.md`,
+      `${model}_final_audit_report.md`
+    ];
+    const missing = requiredReports.filter((f) => {
+      const fp = path.join(dir, f);
+      return !fs.existsSync(fp) || fs.statSync(fp).size === 0;
+    });
+    if (missing.length > 0) {
+      console.error(`❌ [AUDIT_REPORTS_INCOMPLETE] 缺少或为空的终审报告: ${missing.join(', ')}`);
+      process.exit(1);
+    }
+    const lintScript = path.resolve(__dirname, '../../web/scripts/lint_audit_false_positives.mjs');
+    for (const f of requiredReports.slice(1)) {
+      const fp = path.join(dir, f);
+      const res = spawnSync('node', [lintScript, fp], { stdio: 'inherit' });
+      if ((res.status ?? 1) !== 0) {
+        console.error(`❌ [AUDIT_REPORT_LINT_FAILED] ${f} 未通过反假报错门禁`);
+        process.exit(res.status ?? 1);
+      }
+    }
+    const ctx3Path = path.join(dir, `${model}_context3.md`);
+    const ctx3Text = fs.readFileSync(ctx3Path, 'utf8');
+    const c3Failures = [];
+    if (/未匹配原始段落数\*\*:\s*[1-9]\d*/.test(ctx3Text)) {
+      c3Failures.push('Context 3 存在未匹配原始段落 (>0)');
+    }
+    if (c3Failures.length > 0) {
+      console.error(`❌ [DELIVERABLE_AUDIT_GATE_FAILED] ${c3Failures.join('; ')}`);
+      process.exit(1);
+    }
+
+    const lockPath = path.join(dir, `${model}_three_task_audit_lock.json`);
+    if (fs.existsSync(lockPath)) {
+      const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+      const latestDelivMtime = Math.max(0, ...(lock.deliverables || []).map((d) => Number(d.mtimeMs || 0)));
+      const oldestReportMtime = Math.min(...requiredReports.map((f) => fs.statSync(path.join(dir, f)).mtimeMs));
+      if (latestDelivMtime > 0 && oldestReportMtime < latestDelivMtime) {
+        console.error(`❌ [STALE_AUDIT_REAUDIT_REQUIRED] 交付物在审计报告之后被重新生成，旧审计已失效！请对最新交付物重做三任务审计。`);
+        process.exit(1);
+      }
+      lock.auditStatus = 'VERIFIED';
+      lock.verifiedAt = new Date().toISOString();
+      fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2), 'utf8');
+    }
+    console.log(`✅ [AUDIT_REPORTS_VERIFIED] ${model} 全套 4 份终审报告齐备、晚于交付物且通过反假报错门禁！`);
+    return;
   }
 
   if (options.listPresets) {
@@ -175,6 +272,70 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     slot.unmountTemplate();
     console.log(`✅ [BUILD_TOPOLOGY] 9层拓扑构建完成: ${bundle.sectionsCount} 节 | 完整度=${bundle.completenessCheck?.passedCount}/${bundle.completenessCheck?.totalChecks}`);
     console.log(`   • Bundle: ${topoOut}`);
+    return;
+  }
+
+  if (options.sourceDir) {
+    const srcDir = path.resolve(options.sourceDir);
+    if (!fs.existsSync(srcDir)) {
+      console.error(`❌ [BATCH_SOURCE_DIR_NOT_FOUND] 源目录不存在: ${srcDir}`);
+      process.exit(1);
+    }
+    const batchFiles = fs.readdirSync(srcDir)
+      .filter((f) => f.toLowerCase().endsWith('.docx') && !f.startsWith('~$'))
+      .map((f) => path.join(srcDir, f));
+    if (batchFiles.length === 0) {
+      console.error(`❌ [BATCH_SOURCE_DIR_EMPTY] 源目录下未找到有效 .docx 文件: ${srcDir}`);
+      process.exit(1);
+    }
+    const baseOutRoot = options.targetDir ? path.resolve(options.targetDir) : path.resolve(__dirname, 'output');
+    console.log(`🚀 [BATCH_MODE] 发现 ${batchFiles.length} 份源文件，并发度=${options.concurrency}，输出根目录=${baseOutRoot}`);
+    const batchResults = [];
+    for (let idx = 0; idx < batchFiles.length; idx += options.concurrency) {
+      const slice = batchFiles.slice(idx, idx + options.concurrency);
+      const settled = await Promise.allSettled(slice.map(async (fp) => {
+        const itemModel = (extractModelCodeFromPath(fp) || path.basename(fp, '.docx')).toUpperCase();
+        const itemTargetDir = path.join(baseOutRoot, itemModel);
+        let itemFacts = {};
+        const autoTrans = path.join(itemTargetDir, `${itemModel}_context2_translations.json`);
+        if (options.approveContext2 && fs.existsSync(autoTrans)) {
+          itemFacts.translations = JSON.parse(fs.readFileSync(autoTrans, 'utf8'));
+        }
+        const res = await produceStandardDeliverables({
+          sourceFilePath: fp,
+          documentId: itemModel,
+          modelCode: itemModel,
+          outputNamePattern: options.outputNamePattern,
+          namingPatternId: options.namingPatternId,
+          targetDir: itemTargetDir,
+          wordDir: options.wordDir,
+          pdfDir: options.pdfDir,
+          userSyncDir: options.userSyncDir,
+          facts: itemFacts,
+          presets: options.presets,
+          formats: options.formats,
+          languages: options.languages,
+          confirmRequirements: options.confirmRequirements,
+          apiBase: options.apiBase,
+          templatePath: options.template,
+          topologyPath: options.topology,
+          legacy8FormatAudit: options.legacy8FormatAudit,
+          prepareOnly: options.prepareOnly,
+          approveContext2: options.approveContext2,
+          skipAudit: options.skipAudit,
+          skipUserSync: options.skipUserSync
+        });
+        return { file: fp, model: itemModel, status: res.status || 'SUCCESS', targetDir: itemTargetDir };
+      }));
+      for (let j = 0; j < settled.length; j++) {
+        const s = settled[j];
+        if (s.status === 'fulfilled') batchResults.push({ ok: true, ...s.value });
+        else batchResults.push({ ok: false, file: slice[j], error: s.reason?.message || String(s.reason) });
+      }
+    }
+    const failCount = batchResults.filter((r) => !r.ok).length;
+    console.log(JSON.stringify({ total: batchResults.length, succeeded: batchResults.length - failCount, failed: failCount, results: batchResults }, null, 2));
+    if (failCount > 0) process.exit(1);
     return;
   }
 
@@ -255,11 +416,23 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     return;
   }
 
+  const lockPath = path.join(result.targetDir || targetDir, `${result.modelCode}_three_task_audit_lock.json`);
+  const delivEntries = (result.deliverables || [])
+    .filter((p) => typeof p === 'string' && fs.existsSync(p))
+    .map((p) => ({ path: p, mtimeMs: fs.statSync(p).mtimeMs }));
+  fs.writeFileSync(lockPath, JSON.stringify({
+    modelCode: result.modelCode,
+    auditStatus: 'PENDING_AGENT_THREE_TASK_AUDIT',
+    generatedAt: new Date().toISOString(),
+    deliverables: delivEntries
+  }, null, 2), 'utf8');
+
   console.log(`\n============================================================`);
   console.log(`🎉 [SUCCESS] 🏆 ${result.modelCode} 标准七步覆写与机械审计全绿完成！`);
   console.log(`   • 总耗时: ${result.totalDurationSec} 秒`);
   console.log(`   • 交付目录: ${result.targetDir}`);
-  console.log(`   • 下一步（强制）: 请立即触发 Agent 三任务审计（任务 1 合并 Context 3 内容审计 + 任务 2 7 维度拓扑审计 + 任务 3 无删减并集清单）！`);
+  console.log(`   • 审计状态锁: ${lockPath} (PENDING_AGENT_THREE_TASK_AUDIT)`);
+  console.log(`   • 下一步（强制 AWAITING_CALLER_COGNITIVE_ACTION）: Agent 必须亲自执行三任务审计并输出 4 份 .md 报告，最后运行 --verifyAuditReports 解锁！`);
   console.log(`============================================================\n`);
 }
 

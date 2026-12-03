@@ -1003,12 +1003,27 @@ export function extractAdaptiveRevisionDate(engine) {
 }
 
 
-export function updateHeaderFooterData(engine, patch = {}) {
+export function updateHeaderFooterData(engine, patch = {}, options = {}) {
   if (!engine) return null;
   const current = extractHeaderFooterData(engine) || {};
   const next = { ...current, ...patch };
 
   const targetModel = String(next.model || '').trim();
+  const placeholderTokens = Array.from(new Set(
+    (Array.isArray(options.placeholderTokens)
+      ? options.placeholderTokens
+      : (Array.isArray(patch.placeholderTokens)
+          ? patch.placeholderTokens
+          : (Array.isArray(engine?.headerFooterData?.placeholderTokens)
+              ? engine.headerFooterData.placeholderTokens
+              : (current.model && targetModel && current.model !== targetModel ? [current.model] : []))))
+      .map((t) => String(t || '').trim())
+      .filter((t) => t && t !== targetModel)
+  ));
+  const placeholderRegexes = placeholderTokens.map((tok) => {
+    const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/-/g, '\\s*-\\s*');
+    return new RegExp(escaped, 'gi');
+  });
   const targetCompany = String(next.company || '').trim();
   const targetDate = String(next.revisionDate || '').trim();
   const targetVersion = String(next.version || '').trim();
@@ -1393,11 +1408,11 @@ export function updateHeaderFooterData(engine, patch = {}) {
       }
       if (modified) {
         let serialized = serializer().serializeToString(doc);
-        if (targetModel) {
-          serialized = serialized.replace(/P\s*EA\s*-\s*4139/g, targetModel)
-                                 .replace(/PEA\s*-\s*4139/g, targetModel);
+        if (targetModel && placeholderRegexes.length > 0) {
+          for (const re of placeholderRegexes) {
+            serialized = serialized.replace(re, targetModel);
+          }
         }
-        serialized = serialized.replace(/P修订日期/g, '修订日期');
         engine.supportingXml[partName] = serialized;
       }
     } catch (e) {
@@ -1405,17 +1420,24 @@ export function updateHeaderFooterData(engine, patch = {}) {
     }
   }
 
-  // 同步正文 documentXml 中的示例型号 (如果包含 PEA-4139 等)
-  if (targetModel) {
+  // 同步正文 documentXml 中的模板占位型号 (由外部或拓扑识别传入 placeholderTokens，零型号字面量)
+  if (targetModel && placeholderRegexes.length > 0) {
     try {
       const tNodes = Array.from(engine.documentXml.getElementsByTagNameNS(W_NS, 't'));
       for (const t of tNodes) {
-        if (/PEA-4139/i.test(t.textContent)) {
-          t.textContent = t.textContent.replace(/PEA-4139/g, targetModel);
+        let txt = t.textContent || '';
+        let changed = false;
+        for (const re of placeholderRegexes) {
+          if (re.test(txt)) {
+            re.lastIndex = 0;
+            txt = txt.replace(re, targetModel);
+            changed = true;
+          }
         }
+        if (changed) t.textContent = txt;
       }
     } catch (e) {
-      console.warn('[ooxml-io] Failed to parse header/footer part:', partName, e?.message || e);
+      console.warn('[ooxml-io] Failed to update documentXml placeholder tokens:', e?.message || e);
     }
   }
 
@@ -3001,10 +3023,15 @@ export function classifyLabelTier(cell, row, paragraph, record) {
 }
 
 
-export function extractProductModelFromEngine(engine) {
+export function extractProductModelFromEngine(engine, options = {}) {
   if (!engine) return '';
   const sec1 = engine.records?.find((r) => r.kind === 'table' && r.rows);
   if (!sec1 || !sec1.rows) return '';
+
+  const denyRe = options.placeholderDenyPattern instanceof RegExp
+    ? options.placeholderDenyPattern
+    : (typeof options.placeholderDenyPattern === 'string' ? new RegExp(options.placeholderDenyPattern) : null);
+  const slotMatchers = Array.isArray(options.slotMatchers) ? options.slotMatchers : [];
 
   for (const r of sec1.rows) {
     for (const c of r.cells) {
@@ -3012,15 +3039,22 @@ export function extractProductModelFromEngine(engine) {
       const label = (role.labelText || '').trim();
       const val = (role.valueText || '').trim();
       if (!val) continue;
-      if (/此处填写|待填|待确定|待完善|N\/A|---/.test(val)) continue;
+      if (denyRe && denyRe.test(val)) continue;
+      if (/^[-—\s]+$/.test(val) || /^N\/A$/i.test(val)) continue;
 
-      if (/产品名称|Product name|Trade name|品名|型号/i.test(label)) {
-        const m = val.match(/([A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+)/);
-        if (m) return m[1];
-        if (val.length <= 30) return val;
-      }
-
-      if (/中文名称|Name of substance/i.test(label)) {
+      if (slotMatchers.length > 0) {
+        for (const matcher of slotMatchers) {
+          const lblRe = matcher.labelPattern instanceof RegExp ? matcher.labelPattern : new RegExp(matcher.labelPattern, 'i');
+          if (lblRe.test(label)) {
+            const valRe = matcher.valuePattern instanceof RegExp
+              ? matcher.valuePattern
+              : (matcher.valuePattern ? new RegExp(matcher.valuePattern) : /([A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+)/);
+            const m = val.match(valRe);
+            if (m) return m[1] || m[0];
+            if (matcher.maxLength && val.length <= matcher.maxLength) return val;
+          }
+        }
+      } else {
         const m = val.match(/([A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+)/);
         if (m) return m[1];
       }
@@ -3030,11 +3064,14 @@ export function extractProductModelFromEngine(engine) {
 }
 
 
-export function extractModelFromText(text) {
+export function extractModelFromText(text, options = {}) {
   if (!text) return '';
   const clean = text.replace(/\.(?:docx|pdf|doc|txt)$/i, '');
+  const noiseRe = options.stripNoisePattern instanceof RegExp
+    ? options.stripNoisePattern
+    : /\(\d+\)/g;
   const stripped = clean
-    .replace(/(?:正式模板|模板|msds|tds|CN|EN|原件|编辑后|source|converted|test_export|current_matching|\(\d+\))/gi, ' ')
+    .replace(noiseRe, ' ')
     .replace(/^[\s_-]+|[\s_-]+$/g, '')
     .trim();
   const m = stripped.match(/([A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+)/);
