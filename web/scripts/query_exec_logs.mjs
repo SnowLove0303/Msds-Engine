@@ -17,7 +17,7 @@ import {
   queryAuditFindings,
   updateFindingResolution,
   closeUserExecDb
-} from '../src/user-exec-db.js';
+} from '../src/legacy/user-exec-db.js';
 
 function parseArgs() {
   const args = process.argv.slice(2);

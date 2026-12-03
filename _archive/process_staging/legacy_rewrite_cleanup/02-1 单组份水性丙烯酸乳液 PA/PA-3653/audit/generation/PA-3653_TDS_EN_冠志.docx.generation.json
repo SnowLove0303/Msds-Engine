@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.3.25",
+  "variant_id": "TDS_EN_冠志模板",
+  "template": "templates/active/TDS_EN_冠志模板.docx",
+  "template_sha256": "2165efbe143be1238e5680c2850cf9adf5938de9cbb0a552d0b32b8cf373e537",
+  "output": "F:\\App Location\\Guanzhi Tong\\Skill\\TDS Skill\\_work\\pa-3653_tds_auto\\WORD\\PA-3653_TDS_EN_冠志.docx",
+  "output_sha256": "b134b90916128f459e94f41329d52dc2959e455c6617f26477bb2984ff94b88e",
+  "generated_at": "2026-11-18T07:48:57.721065+00:00",
+  "fresh_clone": true,
+  "source_led_performance_rows": true,
+  "performance_table_topology": "4-col",
+  "performance_extra_rows": 5,
+  "feature_extra_items": 1,
+  "hidden_fields": [
+    "product.supply_form"
+  ],
+  "hidden_paragraphs": [
+    12,
+    13,
+    14
+  ],
+  "body_blank_paragraphs_trimmed": 7,
+  "body_blank_paragraph_count": 0,
+  "english_vertical_budget_applied": true,
+  "english_vertical_budget_level": 1,
+  "english_vertical_budget_line_spacing_preserved": true,
+  "tail_blank_paragraphs_trimmed": 0,
+  "sample_fact_leaks": [],
+  "source_fidelity": "pass",
+  "normalization_model_status": "approved",
+  "translation_source": "normalized_model",
+  "decision_ledger_entries": 17,
+  "execution_log_file": "audit/execution_logs/PA-3653_TDS_EN_冠志.docx.overwrite.log.json",
+  "ready_for_user_proofreading": true,
+  "customer_ready": false
+}

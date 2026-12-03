@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { recognizeTemplateTopology } from '../src/template-topology-recognizer.js';
-import { matchContext1ToDynamicTemplateTopology } from '../src/smart-matching.js';
+import { matchContext1ToDynamicTemplateTopology } from '../src/legacy/smart-matching.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

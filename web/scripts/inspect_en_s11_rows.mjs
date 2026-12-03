@@ -5,7 +5,7 @@ const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { buildBaseChineseEngine, buildBaseEnglishEngine } from '../src/pipeline-engine.js';
+import { buildBaseChineseEngine, buildBaseEnglishEngine } from '../src/legacy/pipeline-engine.js';
 
 async function main() {
   const userSourcePath = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/源文件材料/1-1 单组份水性聚氨酯树脂 PU/PU-6088E/PU-6088E msds_CN 冠志.docx';

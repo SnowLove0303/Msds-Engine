@@ -5,11 +5,11 @@ import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 globalThis.DOMParser = DOMParser;
 globalThis.XMLSerializer = XMLSerializer;
 
-import { recognizeSourceDocx } from '../src/recognition-engine.js';
+import { recognizeSourceDocx } from '../src/msds-source-semantic-adapter.js';
 import { governContext } from '../src/context-governor.js';
-import { writeDeliverableViaEditor } from '../src/editor-writer.js';
+import { writeDeliverableViaEditor } from '../src/legacy/editor-writer.js';
 import { applyCompanyPreset, TEMPLATE_LIBRARY } from '../src/template-editor.js';
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 console.log('🧪 开始终轮集成测试: MSDS-Engine 7 阶通用工作流闭环与预设解耦 (全量终审验证)...');
 

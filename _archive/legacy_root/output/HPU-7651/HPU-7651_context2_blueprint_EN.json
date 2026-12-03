@@ -1,0 +1,579 @@
+{
+  "modelCode": "HPU-7651",
+  "variant": "EN",
+  "isNonHazardous": true,
+  "extractedAt": "2026-11-13T02:33:08.138Z",
+  "blueprintStage": "STAGE_1_MATCHING_ENGINE_TOPOLOGY",
+  "sections": [
+    {
+      "sectionNumber": 1,
+      "sectionName": "Section 1 Chemical Product and Company Identification",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "1.1_product_name",
+          "label": "Product name",
+          "value": "羟基聚氨酯分散体",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "1.1_model_code",
+          "label": "Model code",
+          "value": "HPU-7651",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "1.1_recommended_use",
+          "label": "Recommended use",
+          "value": "工业涂料用树脂",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "1.2_company_name",
+          "label": "Manufacturer/Supplier",
+          "value": "广州市冠志新材料科技有限公司",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "1.2_emergency_phone",
+          "label": "Emergency telephone",
+          "value": "020-82001201",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 1
+        }
+      ]
+    },
+    {
+      "sectionNumber": 2,
+      "sectionName": "Section 2 Hazards Identification",
+      "layoutType": "FULL_WIDTH",
+      "slots": [
+        {
+          "slotKey": "2.1_ghs_classification",
+          "label": "GHS classification",
+          "value": "Not classified as a hazardous chemical according to GHS.",
+          "semanticType": "EXPLANATION",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 2
+        }
+      ]
+    },
+    {
+      "sectionNumber": 3,
+      "sectionName": "Section 3 Composition/Information on Ingredients",
+      "layoutType": "MULTI_COLUMN",
+      "slots": [
+        {
+          "slotKey": "3.1_chemical_nature",
+          "label": "Chemical nature",
+          "value": "Mixture",
+          "semanticType": "HEADER",
+          "sourceOrigin": "template_grounded"
+        },
+        {
+          "slotKey": "3.2_component_1",
+          "label": "聚氨酯聚合物",
+          "value": "CAS: 商业机密 | 浓度: ＞30",
+          "semanticType": "VALUE",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "3.2_component_2",
+          "label": "水",
+          "value": "CAS: 7732-18-5 | 浓度: ＞60",
+          "semanticType": "VALUE",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "3.2_component_3",
+          "label": "N,N-二甲基乙醇胺",
+          "value": "CAS: 108-01-0 | 浓度: 1-5",
+          "semanticType": "VALUE",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 3
+        },
+        {
+          "op": "insertRow",
+          "sectionNumber": 3,
+          "targetRowIndex": 3,
+          "cloneFromRowIndex": 1
+        }
+      ]
+    },
+    {
+      "sectionNumber": 4,
+      "sectionName": "Section 4 First Aid Measures",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "4.1_title",
+          "label": "title",
+          "value": "4.急救措施",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 4
+        }
+      ]
+    },
+    {
+      "sectionNumber": 5,
+      "sectionName": "Section 5 Fire Fighting Measures",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "5.1_title",
+          "label": "title",
+          "value": "5.消防措施",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 5
+        }
+      ]
+    },
+    {
+      "sectionNumber": 6,
+      "sectionName": "Section 6 Accidental Release Measures",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "6.1_title",
+          "label": "title",
+          "value": "6.意外泄漏措施",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 6
+        }
+      ]
+    },
+    {
+      "sectionNumber": 7,
+      "sectionName": "Section 7 Handling and Storage",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "7.1_title",
+          "label": "title",
+          "value": "7.操作和储存",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 7
+        }
+      ]
+    },
+    {
+      "sectionNumber": 8,
+      "sectionName": "Section 8 Exposure Controls/Personal Protection",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "8.1_control_parameters",
+          "label": "Control parameters",
+          "value": "未制定职业接触限值。",
+          "semanticType": "PARENT_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "8.2_engineering_controls",
+          "label": "Engineering controls",
+          "value": "作业场所应保持良好通风。",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "8.2_personal_protection",
+          "label": "Personal protective equipment",
+          "value": "佩戴防渗透化学品手套。",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 8
+        }
+      ]
+    },
+    {
+      "sectionNumber": 9,
+      "sectionName": "Section 9 Physical and Chemical Properties",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "9.1_外观与性状",
+          "label": "外观与性状",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.2_pH值",
+          "label": "pH值",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.3_熔点/凝固点",
+          "label": "熔点/凝固点",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.4_初沸点和沸程",
+          "label": "初沸点和沸程",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.5_闪点",
+          "label": "闪点",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.6_蒸发速率",
+          "label": "蒸发速率",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.7_易燃性(固体、气体)",
+          "label": "易燃性(固体、气体)",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.8_燃烧上限/下限或爆炸上限/下限",
+          "label": "燃烧上限/下限或爆炸上限/下限",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.9_蒸气压",
+          "label": "蒸气压",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.10_蒸气密度",
+          "label": "蒸气密度",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.11_相对密度(水=1)",
+          "label": "相对密度(水=1)",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.12_溶解性",
+          "label": "溶解性",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.13_正辛醇/水分配系数",
+          "label": "正辛醇/水分配系数",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.14_自燃温度",
+          "label": "自燃温度",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.15_分解温度",
+          "label": "分解温度",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.16_黏度",
+          "label": "黏度",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.17_爆炸特性",
+          "label": "爆炸特性",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.18_氧化性",
+          "label": "氧化性",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.19_固含量",
+          "label": "固含量",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "9.20_离子性",
+          "label": "离子性",
+          "value": "9. 物理和化学特性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 9
+        },
+        {
+          "op": "formatLaserTabs",
+          "sectionNumber": 9,
+          "rowIndex": 0,
+          "cellIndex": 1
+        }
+      ]
+    },
+    {
+      "sectionNumber": 10,
+      "sectionName": "Section 10 Stability and Reactivity",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "10.1_title",
+          "label": "title",
+          "value": "10.稳定性和反应性",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 10
+        }
+      ]
+    },
+    {
+      "sectionNumber": 11,
+      "sectionName": "Section 11 Toxicological Information",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "11.1_acute_toxicity",
+          "label": "Acute toxicity",
+          "value": "经口 LD50 > 5000 mg/kg（大鼠，基于成分评估）。",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "11.1_skin_corrosion",
+          "label": "Skin corrosion/irritation",
+          "value": "无刺激性（基于成分评估）。",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "11.1_serious_eye_damage",
+          "label": "Serious eye damage/irritation",
+          "value": "可能引起轻微暂时性眼刺激。",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 11
+        }
+      ]
+    },
+    {
+      "sectionNumber": 12,
+      "sectionName": "Section 12 Ecological Information",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "12.1_ecotoxicity",
+          "label": "Ecotoxicity",
+          "value": "未见水生生物毒性数据。",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "12.2_persistence_degradability",
+          "label": "Persistence and degradability",
+          "value": "部分成分在环境中可生物降解。",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 12
+        }
+      ]
+    },
+    {
+      "sectionNumber": 13,
+      "sectionName": "Section 13 Disposal Considerations",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "13.1_title",
+          "label": "title",
+          "value": "13.处理注意事项",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 13
+        }
+      ]
+    },
+    {
+      "sectionNumber": 14,
+      "sectionName": "Section 14 Transport Information",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "14.1_un_number",
+          "label": "UN number",
+          "value": "Not applicable",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "14.2_shipping_name",
+          "label": "UN proper shipping name",
+          "value": "Not classified as dangerous goods",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "14.3_transport_hazard_class",
+          "label": "Transport hazard class",
+          "value": "Not applicable",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        },
+        {
+          "slotKey": "14.4_packing_group",
+          "label": "Packing group",
+          "value": "Not applicable",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 14
+        }
+      ]
+    },
+    {
+      "sectionNumber": 15,
+      "sectionName": "Section 15 Regulatory Information",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "15.1_title",
+          "label": "title",
+          "value": "15.法规信息",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 15
+        }
+      ]
+    },
+    {
+      "sectionNumber": 16,
+      "sectionName": "Section 16 Other Information",
+      "layoutType": "TWO_COLUMN",
+      "slots": [
+        {
+          "slotKey": "16.1_title",
+          "label": "title",
+          "value": "16.其他信息",
+          "semanticType": "CHILD_LABEL",
+          "sourceOrigin": "source_grounded"
+        }
+      ],
+      "editorIntents": [
+        {
+          "op": "clearSectionValues",
+          "sectionNumber": 16
+        }
+      ]
+    }
+  ]
+}

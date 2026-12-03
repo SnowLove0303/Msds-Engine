@@ -15,7 +15,7 @@ const REPO_ROOT = path.resolve(__dirname, '../..');
 const {
   executeEightDeliverablesPipeline,
   GHS_H_TO_CATEGORY_EN
-} = await import('../src/pipeline-engine.js');
+} = await import('../src/legacy/pipeline-engine.js');
 
 const { runBipolarBilayerAudit } = await import('./audit_bipolar_bilayer.mjs');
 const { auditTranslationDualDisplay } = await import('./audit_translation_dual_display.mjs');

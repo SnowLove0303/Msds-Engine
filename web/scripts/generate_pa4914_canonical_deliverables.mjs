@@ -21,7 +21,7 @@ const {
   standardizeEnglishTypographyAndLabels,
   assertZeroChinese,
   GHS_H_TO_CATEGORY_EN
-} = await import('../src/pipeline-engine.js');
+} = await import('../src/legacy/pipeline-engine.js');
 
 const {
   loadDocx,
@@ -32,14 +32,14 @@ const {
   enforceTableStandardBorders,
   enableCrossPageBreaksForAllSections,
   renumberRecord
-} = await import('../src/docx-engine.js');
+} = await import('../src/legacy/docx-engine.js');
 
 const {
   bindEntityPresetToDocument,
   applyGlobalTypographyProjection
 } = await import('../src/universal-editor-primitives.js');
 
-const { getPresetById } = await import('../src/msds-db.js');
+const { getPresetById } = await import('../src/legacy/msds-db.js');
 const { convertBatchDocxToPdf } = await import('../src/pdf-converter.js');
 const { runBipolarBilayerAudit } = await import('./audit_bipolar_bilayer.mjs');
 const { auditTranslationDualDisplay } = await import('./audit_translation_dual_display.mjs');

@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0.0",
+  "status": "completed",
+  "variant_id": "TDS_CN_国彩模板",
+  "output": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_4_audit\\PA-4840\\WORD\\PA-4840_TDS_CN_国彩.docx",
+  "started_at": "2026-11-27T04:19:09.748553+00:00",
+  "events": [
+    {
+      "at": "2026-11-27T04:19:09.748553+00:00",
+      "event": "overwrite_started"
+    },
+    {
+      "at": "2026-11-27T04:19:09.752238+00:00",
+      "event": "mapping_loaded",
+      "language": "zh-CN",
+      "field_count": 11,
+      "slot_count": 11
+    },
+    {
+      "at": "2026-11-27T04:19:09.754262+00:00",
+      "event": "template_opened",
+      "paragraph_count": 30,
+      "table_count": 1
+    },
+    {
+      "at": "2026-11-27T04:19:09.756267+00:00",
+      "event": "semantic_fields_written",
+      "field_ids": [
+        "performance.appearance",
+        "performance.eew",
+        "performance.ph_25c",
+        "performance.solid_content",
+        "performance.viscosity_25c",
+        "product.application",
+        "product.description",
+        "product.features",
+        "product.storage",
+        "product.supply_form",
+        "product.title"
+      ]
+    },
+    {
+      "at": "2026-11-27T04:19:09.756772+00:00",
+      "event": "feature_list_extended",
+      "added": 2,
+      "cloned_from": 21
+    },
+    {
+      "at": "2026-11-27T04:19:09.756772+00:00",
+      "event": "slot_paragraphs_expanded",
+      "field_id": "product.application",
+      "lines": 2,
+      "cloned_from": 25
+    },
+    {
+      "at": "2026-11-27T04:19:09.756772+00:00",
+      "event": "slot_paragraphs_expanded",
+      "field_id": "product.storage",
+      "lines": 2,
+      "cloned_from": 29
+    },
+    {
+      "at": "2026-11-27T04:19:09.759782+00:00",
+      "event": "performance_rows_written",
+      "row_count": 5,
+      "source_led": true,
+      "topology": "4-col"
+    },
+    {
+      "at": "2026-11-27T04:19:09.761779+00:00",
+      "event": "body_blank_paragraphs_trimmed",
+      "count": 9
+    },
+    {
+      "at": "2026-11-27T04:19:09.762782+00:00",
+      "event": "english_vertical_budget_applied",
+      "total_items": 10,
+      "level": 1,
+      "line_spacing_preserved": true,
+      "item_after_twips": 40
+    },
+    {
+      "at": "2026-11-27T04:19:09.762782+00:00",
+      "event": "sections_finalized",
+      "hidden_paragraph_count": 0,
+      "english_headings": false
+    },
+    {
+      "at": "2026-11-27T04:19:09.772868+00:00",
+      "event": "docx_written",
+      "output_bytes": 15920
+    },
+    {
+      "at": "2026-11-27T04:19:09.785411+00:00",
+      "event": "leak_scan_passed"
+    }
+  ],
+  "finished_at": "2026-11-27T04:19:09.788020+00:00",
+  "output_sha256": "5dbb28f9399f1209070e5628c34f930f16dce5db873480a4cd89db9a9621d29d"
+}

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const originalPath = path.resolve(__dirname, '../src/smart-matching.js');
+const originalPath = path.resolve(__dirname, '../src/legacy/smart-matching.js');
 const proposedPath = path.resolve(__dirname, '../data/proposed_smart-matching.js');
 
 let content = fs.readFileSync(originalPath, 'utf8');

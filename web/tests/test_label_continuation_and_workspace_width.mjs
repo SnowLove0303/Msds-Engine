@@ -6,8 +6,8 @@ const dom = new JSDOM('<!doctype html><html><head><style id="app-style"></style>
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { loadDocx } from '../src/docx-engine.js';
-import { runSmartMatching, applyMatchResultToEditor } from '../src/smart-matching.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
+import { runSmartMatching, applyMatchResultToEditor } from '../src/legacy/smart-matching.js';
 import { renderParagraph, sourceCellStyle, renderEditorTable } from '../src/render-utils.js';
 
 console.log('=================================================================');

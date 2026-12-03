@@ -1,0 +1,4090 @@
+{
+  "sourceName": "PA-3612 msds_CN 冠志.docx",
+  "recognizedAt": "2026-11-16T01:55:28.695Z",
+  "isEnglish": false,
+  "revisionDate": null,
+  "modelCode": "PA-3612",
+  "productName": "水性丙烯酸共聚物乳液",
+  "sections": {
+    "1": {
+      "sectionNumber": 1,
+      "title": "1.物料及供应商标识",
+      "rowsCount": 10,
+      "structureSummary": {
+        "twoColumnCount": 9,
+        "explanationRowCount": 0,
+        "fullWidthCount": 1,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "1.物料及供应商标识",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "v1.物料及供应商标识",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "1.1产品名称：",
+          "value": "PA-3612",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "1.1产品名称：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "PA-3612",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "中文名称：",
+          "value": "水性丙烯酸共聚物乳液",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "中文名称：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "水性丙烯酸共聚物乳液",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "化学品分类：",
+          "value": "改性丙烯酸乳液",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "化学品分类：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "改性丙烯酸乳液",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 4,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "1.2产品使用建议和使用限制：",
+          "value": "油墨、涂料",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "1.2产品使用建议和使用限制：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "油墨、涂料",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 5,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "1.3 供应商信息：",
+          "value": "—",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "1.3供应商信息：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 6,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "供应商名称：",
+          "value": "广州冠志新材料科技有限公司",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "供应商名称：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "广州冠志新材料科技有限公司",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 7,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "供应商地址：",
+          "value": "广州市萝岗区科学城掬泉路3号广州国际企业孵化器A区1106室",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "供应商地址：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "广州市萝岗区科学城掬泉路3号广州国际企业孵化器A区1106室",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 8,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "电话：",
+          "value": "86-20-82567990",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "电话：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "86-20-82567990",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 9,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "传真：",
+          "value": "86-20-32214789",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "传真：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "86-20-32214789",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "2": {
+      "sectionNumber": 2,
+      "title": "2.危险性概述",
+      "rowsCount": 4,
+      "structureSummary": {
+        "twoColumnCount": 0,
+        "explanationRowCount": 0,
+        "fullWidthCount": 1,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "2.危险性概述",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "2.危险性概述",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "物质或混合物分类",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "物质或混合物分类",
+              "typography": {
+                "isBold": true
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "GHS分类：",
+          "value": "根据GHS不属于危险物",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "GHS分类：",
+              "typography": {
+                "isBold": true
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "根据GHS不属于危险物",
+              "typography": {
+                "isBold": false
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "GHS象形图：",
+          "value": "根据GHS不属于危险物",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "GHS象形图：",
+              "typography": {
+                "isBold": true
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "根据GHS不属于危险物",
+              "typography": {
+                "isBold": false
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "3": {
+      "sectionNumber": 3,
+      "title": "3.成分/组成资料",
+      "rowsCount": 5,
+      "structureSummary": {
+        "twoColumnCount": 1,
+        "explanationRowCount": 0,
+        "fullWidthCount": 1,
+        "multiColumnCount": 3
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "3.成分/组成资料",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "3. 成分/组成资料",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "3.1产品类型：",
+          "value": "混合物",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "3.1产品类型：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "混合物",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "MULTI_COLUMN",
+          "semanticType": "组分数据",
+          "label": "3.2成分",
+          "value": "CAS: — | 浓度: —",
+          "columnCount": 3,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "3.2成分",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 2,
+              "text": "",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "MULTI_COLUMN",
+          "semanticType": "表头",
+          "label": "化学品名称 | CAS编号 | %（w/w）",
+          "value": "—",
+          "columnCount": 3,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "化学品名称",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "CAS编号",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 2,
+              "text": "%（w/w）",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "center",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 4,
+          "structureType": "MULTI_COLUMN",
+          "semanticType": "组分数据",
+          "label": "丙烯酸树脂\r\n去离子水",
+          "value": "CAS: 商业机密\r\n7732-18-5 | 浓度: 43-45\r\n55-57",
+          "columnCount": 3,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "丙烯酸树脂\r\n去离子水",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "商业机密\r\n7732-18-5",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "center",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 2,
+              "text": "43-45\r\n55-57",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "center",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "4": {
+      "sectionNumber": 4,
+      "title": "4.急救措施",
+      "rowsCount": 6,
+      "structureSummary": {
+        "twoColumnCount": 5,
+        "explanationRowCount": 0,
+        "fullWidthCount": 1,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "4.急救措施",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "4.急救措施",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "4.1.一般措施：",
+          "value": "立即脱掉所有被污染的衣物。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "4.1.一般措施：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "立即脱掉所有被污染的衣物。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "4.2.误服：",
+          "value": "禁止催吐，须就医。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "4.2.误服：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "禁止催吐，须就医。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "4.3.接触眼睛：",
+          "value": "撑开眼睑，用温水长时间冲洗（至少10分钟），就诊眼科医生。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "4.3.接触眼睛：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "撑开眼睑，用温水长时间冲洗（至少10分钟），就诊眼科医生。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 4,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "4.4.接触皮肤：",
+          "value": "立即用肥皂和大量的水冲洗。若发生皮肤反应，就医",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "4.4.接触皮肤：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "立即用肥皂和大量的水冲洗。若发生皮肤反应，就医",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 5,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "4.5.吸入：",
+          "value": "若刺激呼吸道，就医。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "4.5.吸入：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "若刺激呼吸道，就医。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "5": {
+      "sectionNumber": 5,
+      "title": "5.消防措施",
+      "rowsCount": 6,
+      "structureSummary": {
+        "twoColumnCount": 4,
+        "explanationRowCount": 1,
+        "fullWidthCount": 1,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "5.消防措施",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "5.消防措施",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "5.1.合适的灭火剂：",
+          "value": "二氧化碳（CO2），泡沫，灭火粉末，大火时应用喷洒水",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "5.1.合适的灭火剂：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "二氧化碳（CO2），泡沫，灭火粉末，大火时应用喷洒水",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "5.2.不合适的灭火剂：",
+          "value": "高流量的水喷射",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "5.2.不合适的灭火剂：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "高流量的水喷射",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "5.3.物质或混合物的特殊危害：",
+          "value": "燃烧时释放一氧化碳、二氧化碳、氮氧化物和少量的氰化氢。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "5.3.物质或混合物的特殊危害：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "燃烧时释放一氧化碳、二氧化碳、氮氧化物和少量的氰化氢。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 4,
+          "structureType": "EXPLANATION_ROW",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "在着火或爆炸情况下，不要吸进烟尘。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "在着火或爆炸情况下，不要吸进烟尘。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 5,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "5.4.消防预防措施和保护设备：",
+          "value": "消防人员必须佩戴自供气式呼吸器。\r\n禁止污染的灭火用水流入土壤，地下水或地表水中。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "5.4.消防预防措施和保护设备：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "消防人员必须佩戴自供气式呼吸器。\r\n禁止污染的灭火用水流入土壤，地下水或地表水中。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "6": {
+      "sectionNumber": 6,
+      "title": "6.意外泄漏措施",
+      "rowsCount": 4,
+      "structureSummary": {
+        "twoColumnCount": 3,
+        "explanationRowCount": 0,
+        "fullWidthCount": 1,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "6.意外泄漏措施",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "6.意外泄漏措施",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "6.1.个人预防措施、应急程序：",
+          "value": "戴防护设备。\r\n确保充分的通风/排气。令未授权人员离开。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "6.1.个人预防措施、应急程序：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "戴防护设备。\r\n确保充分的通风/排气。令未授权人员离开。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "6.2.环境保护措施：",
+          "value": "禁止排入下水道，废水或土壤中。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "6.2.环境保护措施：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "禁止排入下水道，废水或土壤中。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "6.3.污染物收集和清除的方法：",
+          "value": "用化学品吸收材料或必要时用干沙收集，并储存与密闭容器中。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "6.3.污染物收集和清除的方法：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "用化学品吸收材料或必要时用干沙收集，并储存与密闭容器中。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "7": {
+      "sectionNumber": 7,
+      "title": "7.操作和储存",
+      "rowsCount": 3,
+      "structureSummary": {
+        "twoColumnCount": 2,
+        "explanationRowCount": 0,
+        "fullWidthCount": 1,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "7.操作和储存",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "7.操作和储存",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "7.1安全操作防范：",
+          "value": "操作时遵守化学品的常见预防措施。避免与皮肤和眼睛接触。\r\n远离食物、饮料和烟草。休息以前和工作结束时洗手。将工作服单独存放。\r\n更换被污染或浸湿的衣物",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "7.1安全操作防范：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "操作时遵守化学品的常见预防措施。避免与皮肤和眼睛接触。\r\n远离食物、饮料和烟草。休息以前和工作结束时洗手。将工作服单独存放。\r\n更换被污染或浸湿的衣物",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "7.2安全储存条件：",
+          "value": "容器保持紧闭，存储在干燥通风处。为保持产品质量，必须遵守我们产品信息表的储存条件。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "7.2安全储存条件：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "容器保持紧闭，存储在干燥通风处。为保持产品质量，必须遵守我们产品信息表的储存条件。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "8": {
+      "sectionNumber": 8,
+      "title": "8.接触控制/个人防护",
+      "rowsCount": 13,
+      "structureSummary": {
+        "twoColumnCount": 5,
+        "explanationRowCount": 1,
+        "fullWidthCount": 7,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "8.接触控制/个人防护",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "8.接触控制/个人防护",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "序号标签",
+          "label": "8.1控制参数",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "8.1控制参数",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "根据EC指令2006/121/EG,无可用的接触限值信息",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "根据EC指令2006/121/EG,无可用的接触限值信息",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "序号标签",
+          "label": "8.2暴露控制",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "8.2暴露控制",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 4,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "呼吸系统防护：",
+          "value": "喷涂过程中要求有呼吸防护设备。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "呼吸系统防护：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "喷涂过程中要求有呼吸防护设备。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 5,
+          "structureType": "EXPLANATION_ROW",
+          "semanticType": "父级标签",
+          "label": "手部防护：",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "手部防护：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 6,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "防护手套的合适材料：",
+          "value": "EN 374-3",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "防护手套的合适材料：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "EN 374-3",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 7,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "子标签",
+          "label": "氟化橡胶 –FKM:",
+          "value": "厚度≧0.4mm； 穿透时间≧480min.",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "氟化橡胶 –FKM:  厚度≧0.4mm； 穿透时间≧480min.",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 8,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "子标签",
+          "label": "丁基橡胶 –IIR：",
+          "value": "厚度≧0.5mm； 穿透时间≧480min.",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "丁基橡胶 –IIR：  厚度≧0.5mm； 穿透时间≧480min.",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 9,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "子标签",
+          "label": "丁腈橡胶 – NBR：",
+          "value": "厚度≧0.35mm；穿透时间≧480min.",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "丁腈橡胶 – NBR：厚度≧0.35mm；穿透时间≧480min.",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 10,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "父级标签",
+          "label": "建议：",
+          "value": "污染的手套应废弃。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "建议：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "污染的手套应废弃。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 11,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "眼睛防护：",
+          "value": "戴眼罩/面罩。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "眼睛防护：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "戴眼罩/面罩。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 12,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "身体防护：",
+          "value": "穿着适当的防护服。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "身体防护：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "穿着适当的防护服。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "9": {
+      "sectionNumber": 9,
+      "title": "9.物理和化学特性",
+      "rowsCount": 21,
+      "structureSummary": {
+        "twoColumnCount": 20,
+        "explanationRowCount": 0,
+        "fullWidthCount": 1,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "9.物理和化学特性",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9. 物理和化学特性",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.1外观：",
+          "value": "微黄半透明液体",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.1外观：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "微黄半透明液体",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.2嗅觉阀值：",
+          "value": "无数据",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.2嗅觉阀值：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "无数据",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.3pH值（1%水溶液）：",
+          "value": "7-9",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.3pH值（1%水溶液）：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "7-9",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 4,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.4离子性：",
+          "value": "阴离子",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.4离子性：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "阴离子",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 5,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.5初沸点：",
+          "value": "约100℃",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.5初沸点：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "约100℃",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 6,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.6闪点：",
+          "value": "不适用",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.6闪点：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "不适用",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 7,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.7蒸发速率：",
+          "value": "无数据",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.7蒸发速率：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "无数据",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 8,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.8可燃性（固态、气态）：",
+          "value": "不适用",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.8可燃性（固态、气态）：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "不适用",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 9,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.9燃烧值：",
+          "value": "不适用",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.9燃烧值：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "不适用",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 10,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.10相对蒸气密度：",
+          "value": "无数据",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.10相对蒸气密度：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "无数据",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 11,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.11密度：",
+          "value": "1.0-1.1g/cm3",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.11密度：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "1.0-1.1g/cm3",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 12,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.12水溶性：",
+          "value": "完全混溶",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.12水溶性：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "完全混溶",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 13,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.13表面张力：",
+          "value": "无数据",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.13表面张力：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "无数据",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 14,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.14辛醇/水分配系数的对数值：",
+          "value": "无数据",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.14辛醇/水分配系数的对数值：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "无数据",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 15,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.15自燃温度：",
+          "value": "不适用",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.15自燃温度：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "不适用",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 16,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.16引燃温度：",
+          "value": "无数据",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.16引燃温度：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "无数据",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 17,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.17动力粘度：",
+          "value": "＜1000mPa.s",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.17动力粘度：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "＜1000mPa.s",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 18,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "9.18最低成膜温度MFFT/℃ 7",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.18最低成膜温度MFFT/℃",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "7",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 19,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.19固体含量：",
+          "value": "44±1%",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.19固体含量：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "44±1%",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 20,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "9.20其他信息：",
+          "value": "上述数据非产品指标，产品指标请参见产品技术信息表。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "9.20其他信息：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "上述数据非产品指标，产品指标请参见产品技术信息表。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "10": {
+      "sectionNumber": 10,
+      "title": "10.稳定性和反应性",
+      "rowsCount": 4,
+      "structureSummary": {
+        "twoColumnCount": 3,
+        "explanationRowCount": 0,
+        "fullWidthCount": 1,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "10.稳定性和反应性",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "10.稳定性和反应性",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "10.1化学稳定性：",
+          "value": "根据规范使用，不会发生分解。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "10.1化学稳定性：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "根据规范使用，不会发生分解。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "10.2危险分解产物：",
+          "value": "在热分解过程中生成易燃有害气体。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "10.2危险分解产物：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "在热分解过程中生成易燃有害气体。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "10.3可能的危害反应：",
+          "value": "正确储存或操作时，无危害反应。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "10.3可能的危害反应：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "正确储存或操作时，无危害反应。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "11": {
+      "sectionNumber": 11,
+      "title": "11.毒性资料",
+      "rowsCount": 8,
+      "structureSummary": {
+        "twoColumnCount": 7,
+        "explanationRowCount": 0,
+        "fullWidthCount": 1,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "11.毒性资料",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "11.毒性资料",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "该产品无可用的毒理学研究。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "该产品无可用的毒理学研究。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "类似产品的风险评估数据：",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "类似产品的风险评估数据：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "11.1急性毒性：",
+          "value": "经口：半数致死剂量（LD50）大鼠：＞2，000mg/kg",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "11.1急性毒性：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "经口：半数致死剂量（LD50）大鼠：＞2，000mg/kg",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 4,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "11.2主要皮肤刺激性：",
+          "value": "无刺激",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "11.2主要皮肤刺激性：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "无刺激",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 5,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "11.3主要粘膜刺激性：",
+          "value": "轻微刺激",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "11.3主要粘膜刺激性：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "轻微刺激",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 6,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "11.4致敏性：",
+          "value": "皮肤接触不致敏",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "11.4致敏性：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "皮肤接触不致敏",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 7,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "11.5致突变性：",
+          "value": "在AMES试验中无致突变性。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "11.5致突变性：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "在AMES试验中无致突变性。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "12": {
+      "sectionNumber": 12,
+      "title": "12.生态信息",
+      "rowsCount": 4,
+      "structureSummary": {
+        "twoColumnCount": 3,
+        "explanationRowCount": 0,
+        "fullWidthCount": 1,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "12.生态信息",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "12.生态信息",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "12.1生态毒性：",
+          "value": "该产品无可用的生态毒理学研究。禁止排入下水道，废水或土壤中。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "12.1生态毒性：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "该产品无可用的生态毒理学研究。禁止排入下水道，废水或土壤中。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "12.2持久性和降解性：",
+          "value": "该产品不易生物降解。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "12.2持久性和降解性：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "该产品不易生物降解。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "12.3其他：",
+          "value": "根据生态毒理学资料，该产品被划分为对鱼类和水蚤无害类。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "12.3其他：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "根据生态毒理学资料，该产品被划分为对鱼类和水蚤无害类。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "13": {
+      "sectionNumber": 13,
+      "title": "13.处理注意事项",
+      "rowsCount": 4,
+      "structureSummary": {
+        "twoColumnCount": 1,
+        "explanationRowCount": 0,
+        "fullWidthCount": 3,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "13.处理注意事项",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "13. 处理注意事项",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "必需遵守适用的国标、国家或当地法规进行废弃。",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "必需遵守适用的国标、国家或当地法规进行废弃。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "在欧盟领域内废弃，应根据欧洲废弃物分类（EWC）的适当法规。",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "在欧盟领域内废弃，应根据欧洲废弃物分类（EWC）的适当法规。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "子标签",
+          "label": "处理方法：",
+          "value": "尽可能将容器倒空（例如经倾倒，刮擦或排干直至“滴干”）\r\n可根据化学工业现存的回收方案送往适当的收集点处理。\r\n容器应按照国家法令和环境相关法规进行回收。\r\n不能将废弃物通过废水排放。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "处理方法：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "尽可能将容器倒空（例如经倾倒，刮擦或排干直至“滴干”）\r\n可根据化学工业现存的回收方案送往适当的收集点处理。\r\n容器应按照国家法令和环境相关法规进行回收。\r\n不能将废弃物通过废水排放。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "14": {
+      "sectionNumber": 14,
+      "title": "14.运输信息",
+      "rowsCount": 5,
+      "structureSummary": {
+        "twoColumnCount": 4,
+        "explanationRowCount": 0,
+        "fullWidthCount": 1,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "14.运输信息",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "14. 运输信息",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "14.1公路和铁路运输：",
+          "value": "非危险品陆运输方式，符合ADG准则。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "14.1公路和铁路运输：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "非危险品陆运输方式，符合ADG准则。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "14.2海上运输：",
+          "value": "非危险品海运方式，符合IMDG准则。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "14.2海上运输：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "非危险品海运方式，符合IMDG准则。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "14.3空运：",
+          "value": "非危险品运输方式，符合IATA准则。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "14.3空运：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "非危险品运输方式，符合IATA准则。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 4,
+          "structureType": "TWO_COLUMN",
+          "semanticType": "序号标签",
+          "label": "14.4用户特殊注意事项：",
+          "value": "非危险货物。\r\n温度不可高于+50℃，温度不可低于－5℃。\r\n远离食物、酸和碱。",
+          "columnCount": 2,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "14.4用户特殊注意事项：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            },
+            {
+              "colIndex": 1,
+              "text": "非危险货物。\r\n温度不可高于+50℃，温度不可低于－5℃。\r\n远离食物、酸和碱。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "15": {
+      "sectionNumber": 15,
+      "title": "15.法规信息",
+      "rowsCount": 8,
+      "structureSummary": {
+        "twoColumnCount": 0,
+        "explanationRowCount": 2,
+        "fullWidthCount": 6,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "15.法规信息",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "15. 法规信息",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "物质或混合物的相关安全、健康和环保法律法规",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "物质或混合物的相关安全、健康和环保法律法规",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 2,
+          "structureType": "EXPLANATION_ROW",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "其它的规定：",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "其它的规定：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 3,
+          "structureType": "EXPLANATION_ROW",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "符合下列法规要求：",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "符合下列法规要求：",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 4,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "数据值",
+          "label": "—",
+          "value": "危险化学品安全管理条例，国务院令591号",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "危险化学品安全管理条例，国务院令591号",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 5,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "数据值",
+          "label": "—",
+          "value": "GB/T 16483 化学品安全技术说明书内容和项目顺序",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "GB/T 16483 化学品安全技术说明书内容和项目顺序",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 6,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "数据值",
+          "label": "—",
+          "value": "GB 13690 化学品分类和危险性公示通则",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "GB 13690 化学品分类和危险性公示通则",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 7,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "数据值",
+          "label": "—",
+          "value": "GB 30000.2-29 化学品分类和标签规范\r\nGB 15258 化学品安全标签编写规定",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "GB 30000.2-29 化学品分类和标签规范\r\nGB 15258 化学品安全标签编写规定",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "16": {
+      "sectionNumber": 16,
+      "title": "16.其他信息",
+      "rowsCount": 2,
+      "structureSummary": {
+        "twoColumnCount": 0,
+        "explanationRowCount": 0,
+        "fullWidthCount": 2,
+        "multiColumnCount": 0
+      },
+      "rows": [
+        {
+          "rowIndex": 0,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "章节标题",
+          "label": "16.其他信息",
+          "value": "—",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "16. 其他信息",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": true,
+                "isItalic": false,
+                "alignment": "left",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        },
+        {
+          "rowIndex": 1,
+          "structureType": "FULL_WIDTH",
+          "semanticType": "说明行",
+          "label": "—",
+          "value": "就我们所掌握的知识信息，截止本安全技术说明书发布之日，它提供的资料是正确的。所提供的信息仅仅作为安全处理，使用，生产，储存，运输，处置和排放的指导书，而不是一份担保或品质说明书。本资料只针对所指定的具体物料，而对这种物料与其它物料混合使用或在其它制程中使用的情况，则未必有效（除非在文本中有特别说明）。",
+          "columnCount": 1,
+          "cells": [
+            {
+              "colIndex": 0,
+              "text": "就我们所掌握的知识信息，截止本安全技术说明书发布之日，它提供的资料是正确的。所提供的信息仅仅作为安全处理，使用，生产，储存，运输，处置和排放的指导书，而不是一份担保或品质说明书。本资料只针对所指定的具体物料，而对这种物料与其它物料混合使用或在其它制程中使用的情况，则未必有效（除非在文本中有特别说明）。",
+              "typography": {
+                "fontFamily": null,
+                "fontSizePt": 12,
+                "isBold": false,
+                "isItalic": false,
+                "alignment": "start",
+                "gridSpan": 1,
+                "widthDxa": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "ghs": {
+    "isHazardous": false,
+    "categories": [],
+    "signalWord": null,
+    "hazardStatements": [],
+    "precautionaryStatements": {
+      "prevention": [],
+      "response": [],
+      "storage": [],
+      "disposal": []
+    },
+    "otherHazards": null,
+    "hasPictograms": false,
+    "pictogramCount": 0
+  },
+  "components": [
+    {
+      "name": "丙烯酸树脂",
+      "casNumber": "商业机密",
+      "cas": "商业机密",
+      "concentration": "43-45",
+      "conc": "43-45",
+      "columnCount": 3
+    },
+    {
+      "name": "去离子水",
+      "casNumber": "7732-18-5",
+      "cas": "7732-18-5",
+      "concentration": "55-57",
+      "conc": "55-57",
+      "columnCount": 3
+    }
+  ],
+  "firstAid": {
+    "ingestion": "禁止催吐，须就医。",
+    "inhalation": "若刺激呼吸道，就医。"
+  },
+  "fireFighting": {},
+  "accidentalRelease": {
+    "rawText": "6.意外泄漏措施\n6.1.个人预防措施、应急程序： 戴防护设备。\r\n确保充分的通风/排气。令未授权人员离开。\n6.2.环境保护措施： 禁止排入下水道，废水或土壤中。\n6.3.污染物收集和清除的方法： 用化学品吸收材料或必要时用干沙收集，并储存与密闭容器中。"
+  },
+  "handlingStorage": {
+    "storage": "容器保持紧闭，存储在干燥通风处。为保持产品质量，必须遵守我们产品信息表的储存条件。"
+  },
+  "exposureControls": {
+    "limits": [],
+    "ppe": {
+      "respiratory": "喷涂过程中要求有呼吸防护设备。",
+      "hands": "",
+      "eyes": "戴眼罩/面罩。"
+    }
+  },
+  "physicalProperties": [
+    {
+      "sequence": null,
+      "label": "",
+      "value": "9. 物理和化学特性",
+      "columnCount": 1,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": null,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 1,
+      "label": "9.1外观",
+      "value": "微黄半透明液体",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 2,
+      "label": "9.2嗅觉阀值",
+      "value": "无数据",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 3,
+      "label": "9.3pH值（1%水溶液）",
+      "value": "7-9",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 4,
+      "label": "9.4离子性",
+      "value": "阴离子",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 5,
+      "label": "9.5初沸点",
+      "value": "约100℃",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 6,
+      "label": "9.6闪点",
+      "value": "不适用",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 7,
+      "label": "9.7蒸发速率",
+      "value": "无数据",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 8,
+      "label": "9.8可燃性（固态、气态）",
+      "value": "不适用",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 9,
+      "label": "9.9燃烧值",
+      "value": "不适用",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 10,
+      "label": "9.10相对蒸气密度",
+      "value": "无数据",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 11,
+      "label": "9.11密度",
+      "value": "1.0-1.1g/cm3",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 12,
+      "label": "9.12水溶性",
+      "value": "完全混溶",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 13,
+      "label": "9.13表面张力",
+      "value": "无数据",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 14,
+      "label": "9.14辛醇/水分配系数的对数值",
+      "value": "无数据",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 15,
+      "label": "9.15自燃温度",
+      "value": "不适用",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 16,
+      "label": "9.16引燃温度",
+      "value": "无数据",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 17,
+      "label": "9.17动力粘度",
+      "value": "＜1000mPa.s",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 18,
+      "label": "9.18最低成膜温度MFFT/℃",
+      "value": "7",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 19,
+      "label": "9.19固体含量",
+      "value": "44±1%",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    },
+    {
+      "sequence": 20,
+      "label": "9.20其他信息",
+      "value": "上述数据非产品指标，产品指标请参见产品技术信息表。",
+      "columnCount": 2,
+      "typography": {
+        "fontFamily": null,
+        "fontSizePt": 12,
+        "isBold": false,
+        "isItalic": false,
+        "alignment": "left",
+        "gridSpan": 1,
+        "widthDxa": null
+      }
+    }
+  ],
+  "stabilityReactivity": {
+    "stability": "根据规范使用，不会发生分解。"
+  },
+  "toxicology": {
+    "paradigm": "PARADIGM_2_STANDARD_SLOTS",
+    "acuteToxicity": {
+      "oral": "经口：半数致死剂量（LD50）大鼠：＞2，000mg/kg",
+      "inhalation": null,
+      "dermal": null
+    },
+    "skinIrritation": "无刺激",
+    "eyeDamage": null,
+    "sensitization": "皮肤接触不致敏",
+    "germCellMutagenicity": null,
+    "carcinogenicity": null,
+    "reproductiveToxicity": {
+      "fertility": null,
+      "teratogenicity": null,
+      "raw": null
+    },
+    "stotSingle": null,
+    "stotRepeated": null,
+    "aspirationHazard": null,
+    "additionalInfo": []
+  },
+  "ecology": {
+    "endpoints": [
+      {
+        "label": "",
+        "value": "12.生态信息"
+      },
+      {
+        "label": "12.1生态毒性",
+        "value": "该产品无可用的生态毒理学研究。禁止排入下水道，废水或土壤中。"
+      },
+      {
+        "label": "12.2持久性和降解性",
+        "value": "该产品不易生物降解。"
+      },
+      {
+        "label": "12.3其他",
+        "value": "根据生态毒理学资料，该产品被划分为对鱼类和水蚤无害类。"
+      }
+    ],
+    "rawText": null
+  },
+  "disposal": {
+    "wasteMethod": null,
+    "containerMethod": null,
+    "rawText": "13. 处理注意事项\n必需遵守适用的国标、国家或当地法规进行废弃。\n在欧盟领域内废弃，应根据欧洲废弃物分类（EWC）的适当法规。\n处理方法： 尽可能将容器倒空（例如经倾倒，刮擦或排干直至“滴干”）\r\n可根据化学工业现存的回收方案送往适当的收集点处理。\r\n容器应按照国家法令和环境相关法规进行回收。\r\n不能将废弃物通过废水排放。"
+  },
+  "transport": {
+    "unNumber": "非危险品陆运输方式，符合ADG准则。",
+    "shippingNameCn": "非危险品海运方式，符合IMDG准则。",
+    "shippingNameEn": "CHEMICALS",
+    "hazardClass": "非危险品运输方式，符合IATA准则。",
+    "packingGroup": "非危险货物。\n温度不可高于+50℃，温度不可低于－5℃。\n远离食物、酸和碱。",
+    "marinePollutant": null,
+    "specialPrecautions": {
+      "primaryCn": "非危险货物。\n温度不可高于+50℃，温度不可低于－5℃。\n远离食物、酸和碱。",
+      "primaryEn": "See sections 6-8.",
+      "hasPrecautions": true
+    },
+    "additionalInfo": {
+      "rawCn": null,
+      "itemsCn": [],
+      "itemsEn": []
+    },
+    "marpol": {
+      "valCn": "不适用",
+      "valEn": "Not applicable."
+    },
+    "isNonDangerousGoods": true
+  },
+  "regulations": {
+    "catalogs": [],
+    "rawText": "15. 法规信息\n物质或混合物的相关安全、健康和环保法律法规\n其它的规定：\n符合下列法规要求：\n危险化学品安全管理条例，国务院令591号\nGB/T 16483 化学品安全技术说明书内容和项目顺序\nGB 13690 化学品分类和危险性公示通则\nGB 30000.2-29 化学品分类和标签规范\r\nGB 15258 化学品安全标签编写规定"
+  },
+  "otherInfo": {
+    "revisionInfo": null,
+    "disclaimer": null,
+    "references": null,
+    "rawText": "16. 其他信息\n就我们所掌握的知识信息，截止本安全技术说明书发布之日，它提供的资料是正确的。所提供的信息仅仅作为安全处理，使用，生产，储存，运输，处置和排放的指导书，而不是一份担保或品质说明书。本资料只针对所指定的具体物料，而对这种物料与其它物料混合使用或在其它制程中使用的情况，则未必有效（除非在文本中有特别说明）。"
+  }
+}

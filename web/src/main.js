@@ -137,28 +137,30 @@ function closeVersionModal() {
 
 import { renderAsync } from 'docx-preview';
 import {
+  classifyLabelTier,
+  DocxEngineError,
+  extractHeaderFooterData,
+  loadDocx,
+  normalizedSequence,
+  portableModel,
+  restoreSectionToTemplate,
+  updateHeaderFooterData,
+  writeCellLabel,
+  writeCellValue,
+  clearCellValue,
+  clearSectionValues,
+  deleteRow,
+} from './ooxml-io.js';
+import {
   addNoteRowAfter,
   addRowAfter,
   moveRowUp,
   moveRowDown,
   auditEngine,
   buildExportDocxName,
-  extractHeaderFooterData,
-  updateHeaderFooterData,
   cellRole,
-  classifyLabelTier,
-  deleteRow,
-  DocxEngineError,
-  loadDocx,
-  normalizedSequence,
-  portableModel,
   recordById,
   renumberRecord,
-  restoreSectionToTemplate,
-  writeCellLabel,
-  writeCellValue,
-  clearCellValue,
-  clearSectionValues,
   applyPresetPriorityOverlay,
   PresetStore,
   DraftStore,
@@ -168,7 +170,7 @@ import {
   applySemanticOverrides,
   SYSTEM_BUILTIN_PRESETS,
   TEMPLATE_BASELINES,
-} from './docx-engine.js';
+} from './legacy/docx-engine.js';
 import {
   escapeHtml,
   twipsToPx,
@@ -189,7 +191,7 @@ import {
 import {
   runSmartMatching,
   applyMatchResultToEditor,
-} from './smart-matching.js';
+} from './legacy/smart-matching.js';
 import JSZip from 'jszip';
 import {
   initReviewSession,
@@ -208,10 +210,34 @@ import './styles.css';
 
 const root = document.querySelector('#app');
 
-const TEMPLATE_OPTIONS = {
-  'CN 冠志': '正式模板_MSDS_CN_冠志(1).docx',
-  'EN 冠志': '正式模板_MSDS_EN_冠志(1).docx',
-};
+let TEMPLATE_OPTIONS = {};
+async function syncTemplateOptionsFromApi() {
+  try {
+    const resp = await fetch('/api/msds/templates');
+    if (resp.ok) {
+      const json = await resp.json();
+      const rows = Array.isArray(json?.data) ? json.data : [];
+      if (rows.length > 0) {
+        const nextOpts = {};
+        for (const t of rows) {
+          const label = t.label || t.key || t.name;
+          if (label && t.name) nextOpts[label] = t.name;
+        }
+        if (Object.keys(nextOpts).length > 0) {
+          TEMPLATE_OPTIONS = nextOpts;
+          const defRow = rows.find((t) => t.isDefault) || rows[0];
+          const defLabel = defRow?.label || defRow?.key || Object.keys(nextOpts)[0];
+          if (!state.repo.batchTargetTemplate) state.repo.batchTargetTemplate = defLabel;
+          if (!state.matching.template) state.matching.template = defLabel;
+          if (!state.editor.template) state.editor.template = defLabel;
+          if (!state.editor.currentBaselineId && defRow?.key) state.editor.currentBaselineId = defRow.key;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[main] /api/msds/templates sync failed:', err?.message || err);
+  }
+}
 
 // ==========================================
 // 全局高性能多级内存池 (Instant Switch Cache)
@@ -281,16 +307,6 @@ const state = {
     zoomScale: 'fit',
     isWidePreview: false,
   },
-  dynamicTemplates: [],
-  productionGate: {
-    modalOpen: false,
-    targetDir: '',
-    modelCode: '',
-    loading: false,
-    context2State: null,
-    auditReport: null,
-    error: null,
-  },
   pdfCapability: null, // 服务端 PDF 转换能力描述（来自 GET /api/msds/health），用于导出前呈现
   pendingScrollSection: { inspect: null, matching: null, editor: null },
   previewScrollPositions: { inspect: 0, matching: 0, editor: 0 },
@@ -357,7 +373,8 @@ function scrollToSectionInPreview(container, sectionNumber) {
       state.previewScrollPositions[container.dataset.preview] = Math.max(0, targetScroll);
     }
   } else {
-    const ratio = Math.max(0, Math.min(1, (sectionNumber - 1) / 16));
+    const totalSec = Math.max(1, state.editor.currentTopology?.sectionsCount || state.editor.engine?.records?.length || 1);
+    const ratio = Math.max(0, Math.min(1, (sectionNumber - 1) / totalSec));
     const targetScroll = container.scrollHeight * ratio;
     container.scrollTo({
       top: targetScroll,
@@ -432,7 +449,7 @@ function navMarkup() {
           <span class="nav-icon">✦</span><span>模板编辑器</span><small>03</small>
         </button>
       </nav>
-      <div class="topbar-meta"><button class="button button-secondary button-sm" data-action="open-production-gate-modal" type="button" title="两段式 Context 2 门禁与 16 节机械审计">门禁与审计</button><button class="nav-version-badge" data-action="open-version-modal" type="button" title="点击查看系统版本与极速更新中心"><span class="version-dot"></span>v${APP_VERSION}</button><span class="topbar-divider"></span><span class="local-dot"></span>浏览器本地处理<span class="topbar-divider"></span><span>16 sections ready</span></div>
+      <div class="topbar-meta"><button class="nav-version-badge" data-action="open-version-modal" type="button" title="点击查看系统版本与极速更新中心"><span class="version-dot"></span>v${APP_VERSION}</button><span class="topbar-divider"></span><span class="local-dot"></span>浏览器本地处理<span class="topbar-divider"></span><span>${state.editor.currentTopology?.sectionsCount ? `${state.editor.currentTopology.sectionsCount} sections ready` : (state.editor.engine ? `${tableRecords(state.editor.engine).length} sections ready` : '动态拓扑就绪')}</span></div>
     </header>
   `;
 }
@@ -1217,7 +1234,7 @@ function renderTemplateTopologyModal() {
       <div class="modal-card" role="dialog" aria-modal="true" style="background:#ffffff;border:1px solid var(--border-base,#cbd5e1);border-radius:14px;width:min(860px,calc(100vw - 32px));max-height:min(88vh,860px);display:flex;flex-direction:column;box-shadow:var(--shadow-modal);overflow:hidden;">
         <div class="modal-header" style="padding:16px 22px;border-bottom:1px solid var(--border-base,#e2e8f0);display:flex;justify-content:space-between;align-items:center;">
           <div style="font-weight:700;font-size:16px;color:var(--text-main);">
-            🔍 模板 16 章节网格拓扑自省 (REQ-02)
+            🔍 模板网格拓扑自省 (${(topo?.sections || []).length || '动态'} 章节)
           </div>
           <button class="modal-close" data-action="close-template-topology-modal" type="button" aria-label="关闭">×</button>
         </div>
@@ -1225,15 +1242,15 @@ function renderTemplateTopologyModal() {
           ${loading ? `
             <div style="padding:40px;text-align:center;">
               <div class="export-spinner" style="margin:0 auto 12px auto;"></div>
-              <div style="color:var(--text-secondary);font-size:13px;">正在解析模板 16 章节结构与网格拓扑…</div>
+              <div style="color:var(--text-secondary);font-size:13px;">正在解析模板结构与网格拓扑…</div>
             </div>
           ` : topo ? `
             <div style="background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-base,#cbd5e1);border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
               <div>
                 <div style="font-size:14px;font-weight:700;color:var(--text-main);">${escapeHtml(topo.templateName || state.matching.template || '当前模板')}</div>
-                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">章节完备率: 16/16 · 总表格数: ${topo.totalTables || 16} 个 · 校验状态: 合格</div>
+                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">章节完备率: ${(topo.sections || []).length}/${(topo.sections || []).length} · 总表格数: ${topo.totalTables || (topo.sections || []).length} 个 · 校验状态: 合格</div>
               </div>
-              <span class="pill pill-green" style="font-size:12px;padding:3px 10px;">✓ 16 章节网格拓扑完整合法</span>
+              <span class="pill pill-green" style="font-size:12px;padding:3px 10px;">✓ ${(topo.sections || []).length} 章节网格拓扑完整合法</span>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
               ${(topo.sections || []).map((s) => `
@@ -1262,56 +1279,6 @@ function renderTemplateTopologyModal() {
             </label>
           </div>
           <button type="button" class="button button-quiet" data-action="close-template-topology-modal">关闭窗口</button>
-        </div>
-      </div>
-    </div>
-  `;
-}
-function renderProductionGateModal() {
-  const pg = state.productionGate;
-  if (!pg || !pg.modalOpen) return '';
-  const c2 = pg.context2State;
-  const audit = pg.auditReport;
-  return `
-    <div class="modal-backdrop" data-backdrop="true" style="position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:99999;">
-      <div class="modal-card" role="dialog" aria-modal="true" style="background:var(--bg-panel);border:1px solid var(--border-base);border-radius:14px;width:760px;max-width:95vw;box-shadow:var(--shadow-modal);overflow:hidden;color:var(--text-main);">
-        <div class="modal-header" style="padding:16px 22px;border-bottom:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;background:var(--bg-subtle);">
-          <div>
-            <div style="font-weight:700;font-size:16px;">两段式 Context 2 门禁 &amp; 全 16 节机械审计</div>
-            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">对齐后端 Production Orchestrator 与 Staged Mechanical Audit</div>
-          </div>
-          <button class="modal-close" data-action="close-production-gate-modal" type="button" style="background:transparent;border:none;color:var(--text-secondary);font-size:22px;cursor:pointer;">×</button>
-        </div>
-        <div class="modal-body" style="padding:18px 22px;max-height:72vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px;">
-          <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;">
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
-              <span>目标交付目录 (targetDir)</span>
-              <input id="pg-target-dir" class="input" type="text" value="${escapeHtml(pg.targetDir)}" placeholder="例如 F:\\App Location\\...\\交付目录" />
-            </label>
-            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
-              <span>产品型号 (modelCode)</span>
-              <input id="pg-model-code" class="input" type="text" value="${escapeHtml(pg.modelCode)}" placeholder="例如 HPU-8028" />
-            </label>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="button button-secondary button-sm" data-action="load-context2-gate" ${pg.loading ? 'disabled' : ''}>读取 Context 2 门禁状态</button>
-            <button type="button" class="button button-primary button-sm" data-action="approve-context2-gate" ${pg.loading ? 'disabled' : ''}>确认校对并放行 (approved_context_2)</button>
-            <button type="button" class="button button-secondary button-sm" data-action="run-mechanical-audit-gate" ${pg.loading ? 'disabled' : ''}>执行全 16 节机械审计</button>
-          </div>
-          ${pg.error ? `<div style="padding:10px 12px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:12px;">${escapeHtml(pg.error)}</div>` : ''}
-          ${c2 ? `
-            <div style="padding:12px;border-radius:10px;border:1px solid var(--border-base);background:var(--bg-subtle);font-size:12px;">
-              <div style="font-weight:600;margin-bottom:6px;">Context 2 状态：${c2.hasApproved ? '<span style="color:var(--green);">已确认放行</span>' : (c2.hasProofread ? '<span style="color:#d97706;">待人工校对确认</span>' : '<span style="color:var(--text-secondary);">未生成 proofread</span>')}</div>
-              ${c2.proofread ? `<pre style="max-height:180px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:10px;border-radius:8px;font-size:11px;">${escapeHtml(JSON.stringify(c2.proofread, null, 2))}</pre>` : ''}
-            </div>
-          ` : ''}
-          ${audit ? `
-            <div style="padding:12px;border-radius:10px;border:1px solid var(--border-base);background:var(--bg-subtle);font-size:12px;">
-              <div style="font-weight:600;margin-bottom:6px;">机械审计结论：${audit.success ? '<span style="color:var(--green);">全部通过 (PASS)</span>' : '<span style="color:#dc2626;">存在阻断项 (FAIL)</span>'}</div>
-              <div>DOCX 审计：${audit.docxAudit?.passed ? 'PASS' : 'FAIL'}（错误 ${audit.docxAudit?.errors?.length || 0} / 警告 ${audit.docxAudit?.warnings?.length || 0}） · PDF 审计：${audit.pdfAudit?.passed ? 'PASS' : 'FAIL'}</div>
-              ${(audit.docxAudit?.errors?.length || 0) > 0 ? `<pre style="margin-top:8px;max-height:160px;overflow:auto;background:#0f172a;color:#fca5a5;padding:10px;border-radius:8px;font-size:11px;">${escapeHtml(JSON.stringify(audit.docxAudit.errors, null, 2))}</pre>` : ''}
-            </div>
-          ` : ''}
         </div>
       </div>
     </div>
@@ -1678,7 +1645,7 @@ function renderApp() {
     `;
   }
 
-  root.innerHTML = `${navMarkup()}<main class="page-shell ${state.view === 'matching' ? 'matching-shell' : ''}">${content}</main>${toastMarkup()}${renderAnnotationDrawer()}${renderAnnotationModal()}${renderUnifiedExportModal()}${renderPresetManagerModal()}${renderVersionModal()}${renderBatchImportModal()}${renderTemplateTopologyModal()}${renderProductionGateModal()}`;
+  root.innerHTML = `${navMarkup()}<main class="page-shell ${state.view === 'matching' ? 'matching-shell' : ''}">${content}</main>${toastMarkup()}${renderAnnotationDrawer()}${renderAnnotationModal()}${renderUnifiedExportModal()}${renderPresetManagerModal()}${renderVersionModal()}${renderBatchImportModal()}${renderTemplateTopologyModal()}`;
   bindEvents();
   if (lastFocusedModalControlSelector) {
     const selToRestore = lastFocusedModalControlSelector;
@@ -1735,12 +1702,22 @@ function renderInspector() {
   `;
 }
 
+function getEditorTopologySection(record) {
+  const sections = state.editor.currentTopology?.sections;
+  if (!Array.isArray(sections) || !record) return null;
+  return sections.find((s) => s.sectionNumber === record.sectionNumber || s.tableIndex === record.tableIndex) || null;
+}
+
 function sectionNav(records, selectedId, query, mode, engine = null) {
   let hfNavItem = '';
+  let bodyFlowNavItem = '';
+  const activeTopology = mode === 'editor' ? state.editor.currentTopology : null;
   if (mode === 'editor') {
     const isHfSelected = selectedId === '__header_footer__';
     const hf = engine?.headerFooterData || (engine ? extractHeaderFooterData(engine) : null);
-    const modelBadge = hf?.model ? escapeHtml(hf.model) : '待配置';
+    const hfTopo = activeTopology?.headerFooterTopology;
+    const slotCount = (Object.keys(hfTopo?.headers || {}).length + Object.keys(hfTopo?.footers || {}).length);
+    const modelBadge = hf?.model ? escapeHtml(hf.model) : (slotCount ? `${slotCount} 插槽` : '待配置');
     hfNavItem = `
       <button class="section-nav-row hf-nav-row ${isHfSelected ? 'active' : ''}" data-record-id="__header_footer__">
         <span class="section-index hf-index">00</span>
@@ -1748,16 +1725,64 @@ function sectionNav(records, selectedId, query, mode, engine = null) {
         <i class="hf-model-badge">${modelBadge}</i>
       </button>
     `;
+    const bf = activeTopology?.bodyFlow;
+    const bfCount = (bf?.preambleBlocks?.length || 0) + (bf?.trailingBlocks?.length || 0);
+    if (bfCount > 0) {
+      bodyFlowNavItem = `
+        <button class="section-nav-row ${selectedId === '__body_flow__' ? 'active' : ''}" data-record-id="__body_flow__">
+          <span class="section-index">BF</span>
+          <span>正文前后置区 (BodyFlow)</span>
+          <i>${bfCount} 块</i>
+        </button>
+      `;
+    }
   }
-  const bodyNavItems = Array.from({ length: 16 }, (_, index) => {
-    const section = index + 1;
-    const record = records.find((item) => item.sectionNumber === section);
-    const visible = !query || record?.searchText?.toLowerCase().includes(query);
-    if (!record) return `<div class="section-nav-row missing"><span class="section-index">${String(section).padStart(2, '0')}</span><span>Section ${section}</span><i>缺失</i></div>`;
-    if (!visible) return `<div class="section-nav-row filtered"><span class="section-index">${String(section).padStart(2, '0')}</span><span>Section ${section}</span><i>过滤</i></div>`;
-    return recordNavItem(record, selectedId, mode);
-  }).join('');
-  return hfNavItem + bodyNavItems;
+
+  const topoSections = Array.isArray(activeTopology?.sections) && activeTopology.sections.length > 0
+    ? activeTopology.sections
+    : null;
+
+  if (mode === 'editor' && (topoSections || records.length > 0)) {
+    const orderedRecords = [];
+    const usedIds = new Set();
+    if (topoSections) {
+      for (const tSec of topoSections) {
+        const matched = records.find((r) => r.sectionNumber === tSec.sectionNumber || r.tableIndex === tSec.tableIndex);
+        if (matched) {
+          orderedRecords.push({ sectionNumber: tSec.sectionNumber, record: matched, topoSec: tSec });
+          usedIds.add(matched.id);
+        } else {
+          orderedRecords.push({ sectionNumber: tSec.sectionNumber, record: null, topoSec: tSec });
+        }
+      }
+    }
+    for (const r of records) {
+      if (!usedIds.has(r.id)) {
+        orderedRecords.push({ sectionNumber: r.sectionNumber, record: r, topoSec: null });
+      }
+    }
+
+    const bodyNavItems = orderedRecords.map(({ sectionNumber, record, topoSec }, idx) => {
+      if (!record) {
+        const label = topoSec?.title || `Section ${sectionNumber || idx + 1}`;
+        return `<div class="section-nav-row missing"><span class="section-index">${String(sectionNumber || idx + 1).padStart(2, '0')}</span><span>${escapeHtml(label)}</span><i>${topoSec?.columnWidths?.length || 0} 列</i></div>`;
+      }
+      const visible = !query || record.searchText?.toLowerCase().includes(query);
+      if (!visible) return `<div class="section-nav-row filtered"><span class="section-index">${String(record.sectionNumber || idx + 1).padStart(2, '0')}</span><span>${escapeHtml(record.title || `Section ${record.sectionNumber}`)}</span><i>过滤</i></div>`;
+      return recordNavItem(record, selectedId, mode);
+    }).join('');
+    return hfNavItem + bodyFlowNavItem + bodyNavItems;
+  }
+
+  if (records.length > 0) {
+    const bodyNavItems = records.map((record, index) => {
+      const visible = !query || record?.searchText?.toLowerCase().includes(query);
+      if (!visible) return `<div class="section-nav-row filtered"><span class="section-index">${String(record.sectionNumber || index + 1).padStart(2, '0')}</span><span>${escapeHtml(record.title || `Section ${record.sectionNumber || index + 1}`)}</span><i>过滤</i></div>`;
+      return recordNavItem(record, selectedId, mode);
+    }).join('');
+    return hfNavItem + bodyNavItems;
+  }
+  return hfNavItem;
 }
 
 function recordNavItem(record, selectedId, extra = '') {
@@ -2231,10 +2256,11 @@ function renderMatching() {
           <div class="matching-template-select-wrap">
             <label for="matching-template-select">选择模板：</label>
             <select id="matching-template-select">
-              <option value="CN 冠志" ${state.matching.template === 'CN 冠志' ? 'selected' : ''}>CN 冠志</option>
-              <option value="EN 冠志" ${state.matching.template === 'EN 冠志' ? 'selected' : ''}>EN 冠志</option>
+              ${Object.keys(TEMPLATE_OPTIONS).length > 0
+                ? Object.keys(TEMPLATE_OPTIONS).map((k) => `<option value="${escapeHtml(k)}" ${state.matching.template === k ? 'selected' : ''}>${escapeHtml(k)}</option>`).join('')
+                : `<option value="">加载模板中...</option>`}
             </select>
-            <button class="button button-quiet button-xs" data-action="open-template-topology-modal" style="margin-left:6px;" title="查看模板 16 章节网格拓扑">🔍 拓扑</button>
+            <button class="button button-quiet button-xs" data-action="open-template-topology-modal" style="margin-left:6px;" title="查看模板网格拓扑">🔍 拓扑</button>
           </div>
           <!-- 对照模式切换 Tabs -->
           <div class="matching-mode-tabs">
@@ -2260,11 +2286,11 @@ function renderMatching() {
       </div>
 
       <div class="matching-layout">
-        <!-- 侧边栏：100% 原始纯粹 16 章节紧凑导航 -->
+        <!-- 侧边栏：动态章节紧凑导航 -->
         <aside class="side-panel matching-side">
           <div class="side-heading">
             <h2>Section</h2>
-            <span class="side-count">16/16</span>
+            <span class="side-count">${(state.matching.result?.sections || []).length || 0}</span>
           </div>
           <label class="search-box">
             <span>⌕</span>
@@ -2352,11 +2378,16 @@ function renderEditorToolbarButtons() {
     `;
   }
   return `
+    <button class="button button-secondary button-sm" data-action="trigger-upload-docx" title="从本地上传任意 .docx 模板并实时解析拓扑">上传模板 (.docx)</button>
+    <button class="button button-secondary button-sm" data-action="trigger-import-topology" title="导入导出的 MsdsEngineStandardTopology (.json) 拓扑包">导入拓扑 (.json)</button>
+    <input id="editor-upload-docx-input" type="file" accept=".docx" hidden />
+    <input id="editor-import-topology-input" type="file" accept=".json,application/json" hidden />
     <button class="button button-secondary button-sm" data-action="run-audit" title="运行模板规则合规审计">审计</button>
     <button class="button button-secondary button-sm" data-action="toggle-review-drawer" title="查看或管理批注清单">批注 (${openAnnotations})</button>
     <button class="button button-primary button-sm" data-action="quick-export-current-docx" title="直接导出当前正在编辑的 DOCX 文件（所见即所得）">导出当前文档</button>
     <button class="button button-secondary button-sm" data-action="open-unified-export-modal" title="交付全基准与预设多格式">批量导出...</button>
     <button class="button button-secondary button-sm" data-action="open-preset-manager-modal" title="打开预设配置管理中心">预设管理</button>
+    ${state.editor.currentTopology ? '<button class="button button-secondary button-sm" data-action="unmount-editor-topology" title="卸载当前动态拓扑并恢复未载入默认状态">卸载拓扑</button>' : ''}
     <button class="button button-secondary button-sm" data-action="reset-all-template" title="清空修改恢复至初始模板">恢复模板</button>
   `;
 }
@@ -2380,17 +2411,22 @@ function renderHeaderFooterEditor(engine, records, query) {
         <span class="file-ribbon-name-wrap">
           <span>导出文件名：</span>
           <input id="quick-export-name-input" class="quick-export-name-input" value="${escapeHtml(currentExportName)}" title="直接修改导出文件名，回车或失焦生效" />
+          <select id="editor-naming-pattern-select" class="button button-secondary button-sm" title="选择已保存的可复用命名格式（SQLite）" style="max-width:140px;">
+            <option value="">命名预设...</option>
+            ${(state.editor.namingPatterns || []).map((np) => `<option value="${escapeHtml(np.id)}" ${state.editor.selectedNamingPatternId === np.id ? 'selected' : ''}>${escapeHtml(np.name)}</option>`).join('')}
+          </select>
+          <button class="button button-secondary button-sm" data-action="save-naming-pattern" title="保存当前命名格式为可复用规则">+</button>
           <button class="button button-secondary button-sm" data-action="reset-filename-to-standard" title="恢复标准命名规则">↺</button>
         </span>
       </div>
       ${renderBaselineSelectorMarkup()}
       <label class="toggle-control"><input id="allow-label-edit" type="checkbox" ${state.editor.allowLabelEdit ? 'checked' : ''}><span class="toggle-track"></span><span>特殊情况：允许修改标签文本</span></label>
       <label class="toggle-control"><input id="manage-cell-editability" type="checkbox" ${state.editor.manageCellEditability ? 'checked' : ''}><span class="toggle-track"></span><span>特殊情况：配置值格编辑权限</span></label>
-      <div class="file-ribbon-coverage"><span class="pulse-dot"></span>${records.filter((record) => record.sectionNumber).length}/16</div>
+      <div class="file-ribbon-coverage"><span class="pulse-dot"></span>${records.filter((record) => record.sectionNumber).length}/${state.editor.currentTopology?.sectionsCount || records.length || 0}</div>
     </div>
     <div class="inspector-layout editor-layout">
       <aside class="side-panel editor-side">
-        <div class="side-heading" data-toolbar-scope="editor-section-heading"><h2>Section</h2><span class="side-count">${records.filter((record) => record.sectionNumber).length}/16</span></div>
+        <div class="side-heading" data-toolbar-scope="editor-section-heading"><h2>Section</h2><span class="side-count">${records.filter((record) => record.sectionNumber).length}/${state.editor.currentTopology?.sectionsCount || records.length || 0}</span></div>
         <label class="search-box"><span>⌕</span><input id="editor-search" type="search" placeholder="搜索标签、序号…" value="${escapeHtml(state.editor.query)}" /><kbd>⌘ K</kbd></label>
         <div class="section-list">${sectionNav(records, state.editor.selectedRecordId, query, 'editor', engine)}</div>
         <div class="side-footer"><span class="file-signal"></span><span>${state.editor.dirty ? '有未导出修改' : '工作副本干净'}</span></div>
@@ -2462,11 +2498,14 @@ function renderHeaderFooterEditor(engine, records, query) {
                 <label for="hf-company-select">发布公司主体 (Company Entity)</label>
                 <div class="hf-company-box">
                   <select id="hf-company-select" class="form-select" style="width:100%;padding:6px 10px;background:#0d1d2f;color:#d9e6f5;border:1px solid rgba(142,177,214,.2);border-radius:6px;">
-                    <option value="广州冠志新材料科技有限公司" ${hf.company?.includes('冠志') ? 'selected' : ''}>广州冠志新材料科技有限公司 (Guanzhi)</option>
-                    <option value="英德市国彩新材料有限公司" ${hf.company?.includes('国彩') ? 'selected' : ''}>英德市国彩新材料有限公司 (Guocai)</option>
-                    <option value="custom" ${(!hf.company?.includes('冠志') && !hf.company?.includes('国彩')) ? 'selected' : ''}>其他 / 手动输入公司名称...</option>
+                    ${(() => {
+                      const entities = Array.from(new Set((state.presets?.items || []).map((p) => p.entity).filter(Boolean)));
+                      const opts = entities.map((ent) => `<option value="${escapeHtml(ent)}" ${hf.company === ent ? 'selected' : ''}>${escapeHtml(ent)}</option>`).join('');
+                      const isCustom = !entities.includes(hf.company);
+                      return `${opts}<option value="custom" ${isCustom ? 'selected' : ''}>其他 / 手动输入公司名称...</option>`;
+                    })()}
                   </select>
-                  <input type="text" id="hf-company-input" class="form-input" style="${(hf.company?.includes('冠志') || hf.company?.includes('国彩')) ? 'display:none;' : ''}margin-top:6px;" value="${escapeHtml(hf.company || '')}" placeholder="输入自定义公司全称" />
+                  <input type="text" id="hf-company-input" class="form-input" style="${Array.from(new Set((state.presets?.items || []).map((p) => p.entity).filter(Boolean))).includes(hf.company) ? 'display:none;' : ''}margin-top:6px;" value="${escapeHtml(hf.company || '')}" placeholder="输入自定义公司全称" />
                 </div>
               </div>
               <div class="hf-field-row">
@@ -2528,20 +2567,48 @@ function renderHeaderFooterEditor(engine, records, query) {
   `;
 }
 
+function renderBodyFlowEditor(engine, records, query) {
+  const bf = state.editor.currentTopology?.bodyFlow || { preambleBlocks: [], trailingBlocks: [], pageBreakBetweenTablesCount: 0 };
+  const totalSections = state.editor.currentTopology?.sectionsCount || records.length || 0;
+  return `
+    ${headerBand('模板编辑器', '', '', renderEditorToolbarButtons(), 'editor-top-actions')}
+    ${renderEditorBanner()}
+    <div class="inspector-layout editor-layout">
+      <aside class="side-panel editor-side">
+        <div class="side-heading"><h2>Section</h2><span class="side-count">${records.filter((r) => r.sectionNumber).length}/${totalSections}</span></div>
+        <label class="search-box"><span>⌕</span><input id="editor-search" type="search" placeholder="搜索标签、序号…" value="${escapeHtml(state.editor.query)}" /><kbd>⌘ K</kbd></label>
+        <div class="section-list">${sectionNav(records, state.editor.selectedRecordId, query, 'editor', engine)}</div>
+      </aside>
+      <section class="content-panel editor-content structured-panel">
+        <div class="panel-heading"><h2>📄 正文前后置区 (BodyFlow)</h2><div class="heading-pills"><span class="pill pill-blue">前置 ${bf.preambleBlocks?.length || 0} 块</span><span class="pill">后置 ${bf.trailingBlocks?.length || 0} 块</span><span class="pill">表间分页 ${bf.pageBreakBetweenTablesCount || 0}</span></div></div>
+        <div class="hf-form-grid">
+          <div class="hf-card"><div class="hf-card-head"><div><h3>前置区 (Preamble)</h3><small>主表格之前的正文段落</small></div></div><div class="hf-card-body">${(bf.preambleBlocks || []).length ? bf.preambleBlocks.map((b, i) => `<p><strong>#${i + 1}</strong> ${escapeHtml(b.text || '(空段)')}</p>`).join('') : '<p class="muted">当前模板无前置正文段</p>'}</div></div>
+          <div class="hf-card"><div class="hf-card-head"><div><h3>后置区 (Trailing)</h3><small>末表之后的正文段落</small></div></div><div class="hf-card-body">${(bf.trailingBlocks || []).length ? bf.trailingBlocks.map((b, i) => `<p><strong>#${i + 1}</strong> ${escapeHtml(b.text || '(空段)')}</p>`).join('') : '<p class="muted">当前模板无后置正文段</p>'}</div></div>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
 function renderEditor() {
   const engine = state.editor.engine;
-  if (!engine) return `${headerBand('模板编辑器')}${emptyWorkspace('editor')}`;
+  if (!engine) return `${headerBand('模板编辑器', '', '', renderEditorToolbarButtons(), 'editor-top-actions')}${emptyWorkspace('editor')}`;
   const records = tableRecords(engine);
-    const query = state.editor.query.trim().toLowerCase();
+  const query = state.editor.query.trim().toLowerCase();
   if (state.editor.selectedRecordId === '__header_footer__') {
     return renderHeaderFooterEditor(engine, records, query);
+  }
+  if (state.editor.selectedRecordId === '__body_flow__') {
+    return renderBodyFlowEditor(engine, records, query);
   }
   const selected = selectedRecord(engine, state.editor.selectedRecordId);
   if (selected) state.editor.selectedRecordId = selected.id;
   const errors = auditEngine(engine);
-    const visibleRecords = records.filter((record) => !query || record.searchText.toLowerCase().includes(query));
+  const visibleRecords = records.filter((record) => !query || record.searchText.toLowerCase().includes(query));
   const selectedVisible = visibleRecords.find((record) => record.id === selected?.id) || visibleRecords[0] || selected;
   if (selectedVisible) state.editor.selectedRecordId = selectedVisible.id;
+  const totalSections = state.editor.currentTopology?.sectionsCount || records.filter((record) => record.sectionNumber).length || records.length || 0;
+  const activeTopoSec = getEditorTopologySection(selectedVisible);
   return `
     ${headerBand('模板编辑器', '', '', renderEditorToolbarButtons(), 'editor-top-actions')}
     ${renderEditorBanner()}
@@ -2558,11 +2625,11 @@ function renderEditor() {
       ${renderBaselineSelectorMarkup()}
       <label class="toggle-control"><input id="allow-label-edit" type="checkbox" ${state.editor.allowLabelEdit ? 'checked' : ''}><span class="toggle-track"></span><span>特殊情况：允许修改标签文本</span></label>
       <label class="toggle-control"><input id="manage-cell-editability" type="checkbox" ${state.editor.manageCellEditability ? 'checked' : ''}><span class="toggle-track"></span><span>特殊情况：配置值格编辑权限</span></label>
-      <div class="file-ribbon-coverage"><span class="pulse-dot"></span>${records.filter((record) => record.sectionNumber).length}/16</div>
+      <div class="file-ribbon-coverage"><span class="pulse-dot"></span>${records.filter((record) => record.sectionNumber).length}/${totalSections}${state.editor.currentTopology?.completenessCheck?.ok ? ' · 9/9 拓扑已挂载' : ''}</div>
     </div>
     <div class="inspector-layout editor-layout ${state.editor.isWidePreview ? 'preview-expanded' : ''}">
       <aside class="side-panel editor-side">
-        <div class="side-heading"><h2>Section</h2><span class="side-count">${records.filter((record) => record.sectionNumber).length}/16</span></div>
+        <div class="side-heading"><h2>Section</h2><span class="side-count">${records.filter((record) => record.sectionNumber).length}/${totalSections}</span></div>
         <label class="search-box"><span>⌕</span><input id="editor-search" type="search" placeholder="搜索标签、序号…" value="${escapeHtml(state.editor.query)}" /><kbd>⌘ K</kbd></label>
         <div class="section-list">${sectionNav(records, state.editor.selectedRecordId, query, 'editor', engine)}</div>
         <div class="side-footer"><span class="file-signal"></span><span>${state.editor.dirty ? '有未导出修改' : '工作副本干净'}</span></div>
@@ -2612,6 +2679,9 @@ function renderEditorTable(record) {
     cellEditableOverrides: state.editor.cellEditableOverrides || {},
     roleStyles: state.editor.engine?.roleStyles || null,
     isPresetMode: state.editor.isPresetEditing,
+    topologySection: getEditorTopologySection(record),
+    typographyProfile: state.editor.currentTopology?.typographyProfile || null,
+    docDefaults: state.editor.currentTopology?.docDefaults || null,
   });
 }
 
@@ -2787,19 +2857,77 @@ function bindEvents() {
 
   root.querySelectorAll('[data-action="reset-filename-to-standard"]').forEach((btn) => btn.addEventListener('click', () => {
     state.editor.customFileName = '';
+    state.editor.selectedNamingPatternId = '';
     renderApp();
     showToast('已按当前产品型号与规则恢复标准导出文件名。', 'info');
   }));
 
+  if (!state.editor.namingPatternsLoaded) {
+    state.editor.namingPatternsLoaded = true;
+    fetch('/api/msds/naming-patterns')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.success && Array.isArray(json.namingPatterns)) {
+          state.editor.namingPatterns = json.namingPatterns;
+          if (json.namingPatterns.length > 0) renderApp();
+        }
+      })
+      .catch(() => {});
+  }
+
+  root.querySelector('#editor-naming-pattern-select')?.addEventListener('change', (e) => {
+    const id = e.target.value;
+    state.editor.selectedNamingPatternId = id;
+    const found = (state.editor.namingPatterns || []).find((np) => np.id === id);
+    if (found?.pattern) {
+      const hf = state.editor.engine?.headerFooterData || {};
+      const resolved = found.pattern
+        .replace(/\{model\}/gi, hf.model || 'MODEL')
+        .replace(/\{lang\}/gi, state.editor.template?.includes('EN') ? 'EN' : 'CN')
+        .replace(/\{company\}/gi, hf.company || '')
+        .replace(/\{ext\}/gi, 'docx');
+      state.editor.customFileName = resolved;
+      const curDraft = state.editor.drafts?.[state.editor.currentBaselineId];
+      if (curDraft) curDraft.customFileName = resolved;
+      renderApp();
+      showToast(`已应用命名规则【${found.name}】：${resolved}`, 'info');
+    }
+  });
+
+  root.querySelector('[data-action="save-naming-pattern"]')?.addEventListener('click', async () => {
+    const name = window.prompt('请输入命名规则名称（例如：客户A标准命名）：', '自定义命名规则');
+    if (!name || !name.trim()) return;
+    const defaultPat = state.editor.customFileName || '{model} MSDS_{lang}.{ext}';
+    const pattern = window.prompt('请输入可复用命名模板（支持 {model}, {lang}, {company}, {ext} 占位符）：', defaultPat);
+    if (!pattern || !pattern.trim()) return;
+    try {
+      const resp = await fetch('/api/msds/naming-patterns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), pattern: pattern.trim() })
+      });
+      const json = await resp.json();
+      if (!resp.ok || !json?.success) throw new Error(json?.error?.message || '保存失败');
+      const listResp = await fetch('/api/msds/naming-patterns');
+      const listJson = await listResp.json();
+      state.editor.namingPatterns = listJson?.namingPatterns || [...(state.editor.namingPatterns || []), json.data];
+      state.editor.selectedNamingPatternId = json.data?.id || '';
+      renderApp();
+      showToast(`命名规则【${name.trim()}】已持久化至 SQLite！`, 'success');
+    } catch (err) {
+      showToast(`保存命名规则失败：${err.message}`, 'error');
+    }
+  });
+
   root.querySelectorAll('[data-action="reset-hf-to-template"]').forEach((btn) => btn.addEventListener('click', async () => {
     if (!confirm('确定要恢复模板原始的页眉与页脚吗？')) return;
     if (state.editor.engine) {
-      updateHeaderFooterData(state.editor.engine, {
-        model: 'PEA-4139',
-        company: '广州冠志新材料科技有限公司',
+      updateHeaderFooterData(state.editor.engine, state.editor.engine.initialHeaderFooterData || {
+        model: '',
+        company: '',
         version: 'V1.0',
-        title: '物料安全数据表',
-        revisionDate: '2026年08月05日',
+        title: '',
+        revisionDate: '',
       });
       state.editor.customFileName = '';
       state.editor.dirty = true;
@@ -2920,9 +3048,110 @@ function bindEvents() {
   root.querySelector('[data-action="export-json"]')?.addEventListener('click', exportJson);
   root.querySelector('[data-action="run-audit"]')?.addEventListener('click', () => {
     const errors = auditEngine(state.editor.engine);
-    showToast(errors.length ? `审计完成：发现 ${errors.length} 个问题。` : '审计完成：16 节结构通过。', errors.length ? 'error' : 'success');
+    const secCount = state.editor.currentTopology?.sectionsCount || tableRecords(state.editor.engine).length;
+    showToast(errors.length ? `审计完成：发现 ${errors.length} 个问题。` : `审计完成：${secCount} 节结构通过。`, errors.length ? 'error' : 'success');
   });
   root.querySelector('[data-action="export-docx"]')?.addEventListener('click', exportDocx);
+  root.querySelector('[data-action="trigger-upload-docx"]')?.addEventListener('click', () => {
+    root.querySelector('#editor-upload-docx-input')?.click();
+  });
+  root.querySelector('#editor-upload-docx-input')?.addEventListener('change', async (event) => {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const engine = await loadDocx(buf.slice(0), file.name);
+      tableRecords(engine).forEach((record) => renumberRecord(record));
+      let topology = null;
+      let savedUserTemplateId = null;
+      const docxBase64 = arrayBufferToBase64(buf);
+      try {
+        const resp = await fetch('/api/msds/templates/inspect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contentBase64: docxBase64,
+            templateKey: file.name,
+            templateName: file.name
+          })
+        });
+        if (resp.ok) {
+          const json = await resp.json();
+          if (json?.success) topology = json.topology || json.data || null;
+        }
+        const saveResp = await fetch('/api/msds/user-templates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: file.name.replace(/\.docx$/i, ''),
+            fileName: file.name,
+            language: /_EN|English/i.test(file.name) ? 'en' : 'zh',
+            docxBase64,
+            topology
+          })
+        });
+        if (saveResp.ok) {
+          const saveJson = await saveResp.json();
+          if (saveJson?.success) savedUserTemplateId = saveJson.template?.id || null;
+        }
+      } catch {
+        // 离线纯前端预览时允许仅以本地 DOCX 引擎继续
+      }
+      state.editor.template = file.name;
+      state.editor.userTemplateId = savedUserTemplateId;
+      state.editor.engine = engine;
+      state.editor.currentTopology = topology;
+      state.editor.selectedRecordId = firstSectionRecord(engine)?.id || null;
+      state.editor.selectedCellId = null;
+      state.editor.dirty = false;
+      state.editor.cellEditableOverrides = {};
+      state.view = 'editor';
+      renderApp();
+      showToast(`已载入自定义模板 ${file.name}${topology ? `（${topology.sectionsCount} 节拓扑已挂载）` : ''}。`, 'success');
+    } catch (error) {
+      showToast(`上传模板失败：${error.message}`, 'error');
+    } finally {
+      event.target.value = '';
+    }
+  });
+  root.querySelector('[data-action="trigger-import-topology"]')?.addEventListener('click', () => {
+    root.querySelector('#editor-import-topology-input')?.click();
+  });
+  root.querySelector('#editor-import-topology-input')?.addEventListener('change', async (event) => {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || !Array.isArray(parsed.sections)) {
+        throw new Error('无效的拓扑包：缺少 sections 数组');
+      }
+      state.editor.currentTopology = parsed;
+      state.editor.template = parsed.templateKey || file.name.replace(/\.json$/i, '');
+      if (!state.editor.engine) {
+        state.editor.engine = buildSyntheticEngineFromTopology(parsed);
+      }
+      state.editor.selectedRecordId = firstSectionRecord(state.editor.engine)?.id || null;
+      state.editor.selectedCellId = null;
+      state.editor.dirty = false;
+      state.view = 'editor';
+      renderApp();
+      showToast(`已导入标准拓扑包 ${state.editor.template}（${parsed.sectionsCount || parsed.sections.length} 节）。`, 'success');
+    } catch (error) {
+      showToast(`导入拓扑包失败：${error.message}`, 'error');
+    } finally {
+      event.target.value = '';
+    }
+  });
+  root.querySelector('[data-action="unmount-editor-topology"]')?.addEventListener('click', () => {
+    state.editor.currentTopology = null;
+    state.editor.engine = null;
+    state.editor.selectedRecordId = null;
+    state.editor.selectedCellId = null;
+    state.editor.dirty = false;
+    renderApp();
+    showToast('已卸载动态拓扑，编辑器已恢复未载入默认状态。', 'success');
+  });
   root.querySelector('[data-action="reset-all-template"]')?.addEventListener('click', async () => {
     if (!state.editor.engine) return;
     if (!window.confirm(`确认将整份文档恢复至【${state.editor.template}】初始模板状态吗？\n\n当前所有章节未导出的修改都将被清空还原。`)) {
@@ -3246,7 +3475,12 @@ function bindEvents() {
     const record = recordById(state.editor.engine, button.dataset.recordId);
     if (!record) return;
     try {
-      const updated = addRowAfter(state.editor.engine, record, record.rows.length - 1);
+      const topoSec = getEditorTopologySection(record);
+      const preferredClone = topoSec?.rowTemplates?.dataCloneRowIndex ?? topoSec?.rowTemplates?.kvCloneRowIndex;
+      const cloneAnchor = (preferredClone !== null && preferredClone !== undefined && preferredClone < record.rows.length)
+        ? preferredClone
+        : record.rows.length - 1;
+      const updated = addRowAfter(state.editor.engine, record, cloneAnchor);
       state.editor.selectedRecordId = updated?.id || record.id;
       state.editor.dirty = true;
       renderApp();
@@ -3626,38 +3860,6 @@ function bindEvents() {
         e.stopPropagation();
         state.editor.versionModalOpen = true;
         renderApp();
-        return;
-      }
-
-      // 8.2b 两段式 Context 2 门禁与机械审计弹窗
-      if (e.target.closest('[data-action="open-production-gate-modal"]')) {
-        e.preventDefault();
-        state.productionGate.modalOpen = true;
-        renderApp();
-        return;
-      }
-      if (e.target.closest('[data-action="close-production-gate-modal"]')) {
-        e.preventDefault();
-        state.productionGate.modalOpen = false;
-        renderApp();
-        return;
-      }
-      if (e.target.closest('[data-action="load-context2-gate"]')) {
-        e.preventDefault();
-        syncProductionGateInputs();
-        loadContext2GateState();
-        return;
-      }
-      if (e.target.closest('[data-action="approve-context2-gate"]')) {
-        e.preventDefault();
-        syncProductionGateInputs();
-        approveContext2Gate();
-        return;
-      }
-      if (e.target.closest('[data-action="run-mechanical-audit-gate"]')) {
-        e.preventDefault();
-        syncProductionGateInputs();
-        runMechanicalAuditGate();
         return;
       }
 
@@ -4582,6 +4784,7 @@ async function loadEditorTemplate(name) {
     state.editor.dirty = false;
     state.editor.cellEditableOverrides = {};
     state.view = 'editor';
+    inspectCurrentTemplateTopology(name);
     showToast(`已载入 ${name} 内嵌模板。`, 'success');
     renderApp();
   } catch (error) {
@@ -4679,11 +4882,23 @@ function handleRowAction(button) {
   if (!record) return;
   const rowIndex = Number(button.dataset.row);
   const action = button.dataset.rowAction;
+  const topoSec = getEditorTopologySection(record);
+  const lockedRows = Array.isArray(topoSec?.rowTemplates?.lockedRowIndices)
+    ? topoSec.rowTemplates.lockedRowIndices
+    : [];
+  if (action === 'delete' && lockedRows.includes(rowIndex)) {
+    showToast('该行受拓扑锁定保护，不可删除。', 'error');
+    return;
+  }
   try {
     let updated = record;
     let toastMsg = '';
     if (action === 'add') {
-      updated = addRowAfter(state.editor.engine, record, rowIndex);
+      const preferredClone = topoSec?.rowTemplates?.dataCloneRowIndex ?? topoSec?.rowTemplates?.kvCloneRowIndex;
+      const cloneAnchor = (lockedRows.includes(rowIndex) && preferredClone !== null && preferredClone !== undefined && preferredClone < record.rows.length)
+        ? preferredClone
+        : rowIndex;
+      updated = addRowAfter(state.editor.engine, record, cloneAnchor);
       toastMsg = '已复制行结构并完成序号自动重排序。';
     } else if (action === 'add-note') {
       updated = addNoteRowAfter(state.editor.engine, record, rowIndex, '说明：');
@@ -5216,18 +5431,73 @@ async function fetchAndSyncPresets() {
   }
 }
 
-async function inspectCurrentTemplateTopology() {
+function buildSyntheticEngineFromTopology(topology) {
+  const sections = Array.isArray(topology?.sections) ? topology.sections : [];
+  const records = sections.map((sec, sIdx) => {
+    const colWidths = Array.isArray(sec.columnWidths) && sec.columnWidths.length > 0 ? sec.columnWidths : [3500, 5500];
+    const rowMap = new Map();
+    for (const slot of sec.slots || []) {
+      const rIdx = Number(slot.rowIndex ?? 0);
+      if (!rowMap.has(rIdx)) rowMap.set(rIdx, []);
+      rowMap.get(rIdx).push(slot);
+    }
+    if (!rowMap.has(0)) {
+      rowMap.set(0, [{ rowIndex: 0, cellIndex: 0, text: sec.title || `Section ${sec.sectionNumber || sIdx + 1}`, role: 'SECTION_HEADER' }]);
+    }
+    const sortedRowIndices = Array.from(rowMap.keys()).sort((a, b) => a - b);
+    const rows = sortedRowIndices.map((rIdx) => {
+      const slotList = rowMap.get(rIdx).sort((a, b) => Number(a.cellIndex ?? 0) - Number(b.cellIndex ?? 0));
+      const cells = slotList.map((slot, cIdx) => {
+        const isHeader = rIdx === 0;
+        const isLabel = !isHeader && (slot.role === 'CHILD_LABEL' || slot.role === 'PARENT_LABEL' || cIdx === 0 && slotList.length >= 2);
+        const text = String(slot.text || '');
+        return {
+          col: Number(slot.cellIndex ?? cIdx),
+          colspan: Number(slot.gridSpan || 1),
+          rowspan: 1,
+          text,
+          labelText: isLabel ? text : '',
+          valueText: (!isHeader && !isLabel) ? text : '',
+          editable: !isHeader && !isLabel,
+          role: slot.role || (isHeader ? 'section-header' : (isLabel ? 'label' : 'value')),
+          paragraphs: [{ text, rawText: text, runs: [{ text, bold: isHeader || isLabel }] }],
+          format: { width: { value: colWidths[cIdx] || colWidths[0] || 3500 } }
+        };
+      });
+      return { index: rIdx, cells, properties: {} };
+    });
+    const secNum = Number(sec.sectionNumber || sIdx + 1);
+    const title = sec.title || `Section ${secNum}`;
+    return {
+      id: `topo_sec_${secNum}_${sIdx}`,
+      kind: 'table',
+      sectionNumber: secNum,
+      tableIndex: sec.tableIndex ?? sIdx,
+      title,
+      searchText: `${title} ${rows.flatMap((r) => r.cells.map((c) => c.text)).join(' ')}`,
+      structure: { gridWidthsTwips: colWidths, columnCount: colWidths.length },
+      rows
+    };
+  });
+  return {
+    records,
+    headerFooterData: {},
+    roleStyles: topology?.typographyProfile?.roles || null
+  };
+}
+
+async function inspectCurrentTemplateTopology(templateOverride = null) {
   try {
-    const tpl = state.matching.template || 'CN 冠志';
+    const tpl = templateOverride || state.editor.template || state.matching.template || 'CN 冠志';
     const resp = await fetch('/api/msds/templates/inspect', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ templateName: tpl }),
+      body: JSON.stringify({ templateName: tpl, templateKey: tpl }),
     });
     if (resp.ok) {
       const json = await resp.json();
       if (json && json.success) {
-        state.editor.currentTopology = json.data;
+        state.editor.currentTopology = json.topology || json.data || null;
       }
     }
   } catch (err) {
@@ -5238,128 +5508,11 @@ async function inspectCurrentTemplateTopology() {
   }
 }
 
-async function fetchAndSyncTemplates() {
-  try {
-    const resp = await fetch('/api/msds/templates');
-    if (!resp.ok) return;
-    const json = await resp.json();
-    if (json && json.success && Array.isArray(json.data)) {
-      state.dynamicTemplates = json.data;
-      for (const tpl of json.data) {
-        if (tpl.name && tpl.path) {
-          const fileName = tpl.path.split(/[\\/]/).pop();
-          if (fileName) {
-            TEMPLATE_OPTIONS[tpl.name] = tpl.isCustom ? `custom/${fileName}` : fileName;
-          }
-        }
-      }
-      renderApp();
-    }
-  } catch {
-    // 离线或静态模式保留默认 TEMPLATE_OPTIONS
-  }
-}
-
-function syncProductionGateInputs() {
-  const dirEl = document.querySelector('#pg-target-dir');
-  const modelEl = document.querySelector('#pg-model-code');
-  if (dirEl) state.productionGate.targetDir = dirEl.value.trim();
-  if (modelEl) state.productionGate.modelCode = modelEl.value.trim();
-}
-
-async function loadContext2GateState() {
-  const { targetDir } = state.productionGate;
-  if (!targetDir) {
-    state.productionGate.error = '请填写目标交付目录 (targetDir)';
-    renderApp();
-    return;
-  }
-  state.productionGate.loading = true;
-  state.productionGate.error = null;
-  renderApp();
-  try {
-    const resp = await fetch(`/api/msds/production/context2?targetDir=${encodeURIComponent(targetDir)}`);
-    const json = await resp.json();
-    if (!resp.ok || !json.success) {
-      state.productionGate.error = json.error?.message || '读取 Context 2 状态失败';
-    } else {
-      state.productionGate.context2State = json;
-    }
-  } catch (err) {
-    state.productionGate.error = err.message;
-  } finally {
-    state.productionGate.loading = false;
-    renderApp();
-  }
-}
-
-async function approveContext2Gate() {
-  const { targetDir } = state.productionGate;
-  if (!targetDir) {
-    state.productionGate.error = '请填写目标交付目录 (targetDir)';
-    renderApp();
-    return;
-  }
-  state.productionGate.loading = true;
-  state.productionGate.error = null;
-  renderApp();
-  try {
-    const resp = await fetch('/api/msds/production/context2', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetDir }),
-    });
-    const json = await resp.json();
-    if (!resp.ok || !json.success) {
-      state.productionGate.error = json.error?.message || '确认放行失败';
-    } else {
-      state.productionGate.context2State = {
-        ...(state.productionGate.context2State || {}),
-        hasApproved: true,
-        approved: json.approved,
-      };
-      showToast('Context 2 已确认并写入 approved_context_2.json', 'success');
-    }
-  } catch (err) {
-    state.productionGate.error = err.message;
-  } finally {
-    state.productionGate.loading = false;
-    renderApp();
-  }
-}
-
-async function runMechanicalAuditGate() {
-  const { targetDir, modelCode } = state.productionGate;
-  if (!targetDir || !modelCode) {
-    state.productionGate.error = '请填写目标交付目录 (targetDir) 与产品型号 (modelCode)';
-    renderApp();
-    return;
-  }
-  state.productionGate.loading = true;
-  state.productionGate.error = null;
-  renderApp();
-  try {
-    const resp = await fetch('/api/msds/audit/mechanical', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetDir, modelCode }),
-    });
-    const json = await resp.json();
-    state.productionGate.auditReport = json;
-  } catch (err) {
-    state.productionGate.error = err.message;
-  } finally {
-    state.productionGate.loading = false;
-    renderApp();
-  }
-}
-
 async function bootstrap() {
   renderApp();
   loadPdfCapability();
   fetchRepoData();
   fetchAndSyncPresets();
-  fetchAndSyncTemplates();
   PresetStore.fetchPresetsFromApi().then((apiPresets) => {
     if (apiPresets && apiPresets.length > 0) {
       state.editor.presets = apiPresets;
@@ -5393,13 +5546,19 @@ async function bootstrap() {
     }
   }
 
+  await syncTemplateOptionsFromApi();
   try {
-    await switchBaselineDraft('baseline_cn_guanzhi');
+    await switchBaselineDraft(state.editor.currentBaselineId || Object.keys(TEMPLATE_OPTIONS)[0] || '');
   } catch (error) {
     console.warn('Initial draft load fallback:', error);
-    try {
-      await loadEditorTemplate('CN 冠志');
-    } catch {}
+    const firstTpl = state.editor.template || Object.keys(TEMPLATE_OPTIONS)[0];
+    if (firstTpl) {
+      try {
+        await loadEditorTemplate(firstTpl);
+      } catch (e2) {
+        console.warn('Fallback template load failed:', e2?.message || e2);
+      }
+    }
   }
 }
 

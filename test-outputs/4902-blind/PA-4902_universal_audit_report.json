@@ -1,0 +1,1084 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-01T15:21:34.100Z",
+  "modelCode": "PA-4902",
+  "summary": {
+    "deliverablesCount": 2,
+    "docxCount": 1,
+    "pdfCount": 1,
+    "errorCount": 0,
+    "warningCount": 87
+  },
+  "stageAudit": {
+    "ok": true,
+    "stageChecks": [
+      {
+        "stage": "stage0",
+        "status": "COMPLETED",
+        "ok": true
+      },
+      {
+        "stage": "stage1",
+        "status": "COMPLETED",
+        "ok": true
+      },
+      {
+        "stage": "stage2",
+        "status": "COMPLETED",
+        "ok": true
+      },
+      {
+        "stage": "stage3",
+        "status": "COMPLETED",
+        "ok": true
+      },
+      {
+        "stage": "stage4_5",
+        "status": "COMPLETED",
+        "ok": true
+      }
+    ],
+    "findings": []
+  },
+  "docxAudits": [
+    {
+      "file": "PA-4902_ZH_冠志.docx",
+      "tables": 16,
+      "cells": 173,
+      "topologySections": 16,
+      "completeness": "9/9",
+      "topologyParamOk": true,
+      "classificationOk": true,
+      "checkedClassificationNodes": 214,
+      "fingerprintOk": true,
+      "findings": [
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 1,
+          "message": "section[1].borders.insideH.val (dotted) 不符合目标拓扑 (single)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 1,
+          "message": "section[1].borders.insideV.val (dotted) 不符合目标拓扑 (single)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_SECTION_PROP_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 2,
+          "message": "section[2].layoutType (FULL_WIDTH_OUTLINE) 不符合目标拓扑 (KV_TWO_COL)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 3,
+          "message": "section[3].borders.insideH.val (dotted) 不符合目标拓扑 (single)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 3,
+          "message": "section[3].borders.insideV.val (dotted) 不符合目标拓扑 (single)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 4,
+          "message": "section[4].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 4,
+          "message": "section[4].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 5,
+          "message": "section[5].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 5,
+          "message": "section[5].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 6,
+          "message": "section[6].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 6,
+          "message": "section[6].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 7,
+          "message": "section[7].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 7,
+          "message": "section[7].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_SECTION_PROP_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 8,
+          "message": "section[8].layoutType (HYBRID) 不符合目标拓扑 (MULTI_COL_GRID)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 8,
+          "message": "section[8].borders.top.val (single) 不符合目标拓扑 (dotted)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 8,
+          "message": "section[8].borders.bottom.val (single) 不符合目标拓扑 (dotted)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 8,
+          "message": "section[8].borders.left.val (single) 不符合目标拓扑 (dotted)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 8,
+          "message": "section[8].borders.right.val (single) 不符合目标拓扑 (dotted)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 8,
+          "message": "section[8].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 8,
+          "message": "section[8].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 9,
+          "message": "section[9].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 9,
+          "message": "section[9].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 10,
+          "message": "section[10].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 10,
+          "message": "section[10].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_SECTION_PROP_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 11,
+          "message": "section[11].layoutType (FULL_WIDTH_OUTLINE) 不符合目标拓扑 (MULTI_COL_GRID)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 11,
+          "message": "section[11].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 11,
+          "message": "section[11].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_SECTION_PROP_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 12,
+          "message": "section[12].layoutType (KV_TWO_COL) 不符合目标拓扑 (HYBRID)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 12,
+          "message": "section[12].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 12,
+          "message": "section[12].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 13,
+          "message": "section[13].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 13,
+          "message": "section[13].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 14,
+          "message": "section[14].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 14,
+          "message": "section[14].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 15,
+          "message": "section[15].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 15,
+          "message": "section[15].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 16,
+          "message": "section[16].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 16,
+          "message": "section[16].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.SEQUENCED_LABEL.rowHeightDxa (244) 偏离目标拓扑 (265)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.SEQUENCED_LABEL.hAnsiFont (宋体) 不符合目标拓扑 (Arial)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.SEQUENCED_LABEL.separator (tab) 不符合目标拓扑 (space)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.CHILD_LABEL.hAnsiFont (宋体) 不符合目标拓扑 (Arial)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.CHILD_LABEL.szCs (24) 不符合目标拓扑 (21)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.CHILD_LABEL.separator (none) 不符合目标拓扑 (tab)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.TABLE_HEADER.rowHeightDxa (244) 偏离目标拓扑 (285)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.TABLE_HEADER.align (center) 不符合目标拓扑 (left)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.TABLE_HEADER.szCs (24) 不符合目标拓扑 (21)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.TABLE_HEADER.bCs (false) 不符合目标拓扑 (true)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.DATA_ROW.vAlign (center) 不符合目标拓扑 (top)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.DATA_ROW.align (center) 不符合目标拓扑 (left)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.DATA_ROW.u (MISSING) 不符合目标拓扑 (single)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.EXPLANATION.rowHeightDxa (244) 偏离目标拓扑 (258)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.EXPLANATION.keepNext (false) 不符合目标拓扑 (true)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.EXPLANATION.keepLines (false) 不符合目标拓扑 (true)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.EXPLANATION.csFont (宋体) 不符合目标拓扑 (Arial)"
+        },
+        {
+          "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+          "severity": "WARNING",
+          "message": "stylePrototypes.EXPLANATION.bCs (false) 不符合目标拓扑 (true)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 1,
+          "message": "classification[S1.r4.c1:VALUE].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 2,
+          "message": "classification[S2.r1.p0.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 2,
+          "message": "classification[S2.r1.p0.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 2,
+          "message": "classification[S2.r1.p3.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 2,
+          "message": "classification[S2.r1.p3.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 2,
+          "message": "classification[S2.r1.p14.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 2,
+          "message": "classification[S2.r1.p14.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 2,
+          "message": "classification[S2.r1.p19.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 2,
+          "message": "classification[S2.r1.p19.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_ALIGN_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 3,
+          "message": "[S3 r2 \"\"] 分类角色 DATA_ROW 的对齐方式 (left) 不符合统一规定 (center)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_ALIGN_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 3,
+          "message": "[S3 r2 \"\"] 分类角色 DATA_ROW 的对齐方式 (left) 不符合统一规定 (center)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 3,
+          "message": "classification[S3.r6.c0:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 3,
+          "message": "classification[S3.r6.c1:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 3,
+          "message": "classification[S3.r6.c2:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 3,
+          "message": "classification[S3.r7.c0:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 3,
+          "message": "classification[S3.r7.c1:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 3,
+          "message": "classification[S3.r7.c2:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 4,
+          "message": "classification[S4.r1.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 4,
+          "message": "classification[S4.r2.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 4,
+          "message": "classification[S4.r3.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 4,
+          "message": "classification[S4.r4.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 4,
+          "message": "classification[S4.r5.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_SPACING_DRIFT",
+          "severity": "WARNING",
+          "sectionNumber": 7,
+          "message": "[S7 r2 \"\"] 段落行距 (375) 偏离统一规定 (300)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 7,
+          "message": "classification[S7.r2.c1:VALUE].styleProto.lineRule (atLeast) 不符合目标拓扑 (auto)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_HANGING_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 8,
+          "message": "[S8 r3 \"\"] 分类角色 SEQUENCED_LABEL 的悬挂缩进 (0 dxa) 不符合统一规定 (420 dxa)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 10,
+          "message": "classification[S10.r1.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 10,
+          "message": "classification[S10.r2.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 10,
+          "message": "classification[S10.r3.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_SPACING_DRIFT",
+          "severity": "WARNING",
+          "sectionNumber": 13,
+          "message": "[S13 r1 \"\"] 段落行距 (300) 偏离统一规定 (240)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 13,
+          "message": "classification[S13.r1.c0:EXPLANATION].styleProto.lineRule (auto) 不符合目标拓扑 (atLeast)"
+        },
+        {
+          "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+          "severity": "WARNING",
+          "sectionNumber": 16,
+          "message": "classification[S16.r1.c0:EXPLANATION].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "pdfAudits": [
+    {
+      "file": "PA-4902_ZH_冠志.pdf",
+      "sizeBytes": 237176,
+      "validPdfHeader": true,
+      "hasEofMarker": true,
+      "viaStandardConverter": true,
+      "findings": [],
+      "ok": true
+    }
+  ],
+  "findings": [
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 1,
+      "message": "section[1].borders.insideH.val (dotted) 不符合目标拓扑 (single)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 1,
+      "message": "section[1].borders.insideV.val (dotted) 不符合目标拓扑 (single)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_SECTION_PROP_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 2,
+      "message": "section[2].layoutType (FULL_WIDTH_OUTLINE) 不符合目标拓扑 (KV_TWO_COL)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 3,
+      "message": "section[3].borders.insideH.val (dotted) 不符合目标拓扑 (single)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 3,
+      "message": "section[3].borders.insideV.val (dotted) 不符合目标拓扑 (single)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 4,
+      "message": "section[4].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 4,
+      "message": "section[4].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 5,
+      "message": "section[5].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 5,
+      "message": "section[5].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 6,
+      "message": "section[6].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 6,
+      "message": "section[6].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 7,
+      "message": "section[7].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 7,
+      "message": "section[7].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_SECTION_PROP_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 8,
+      "message": "section[8].layoutType (HYBRID) 不符合目标拓扑 (MULTI_COL_GRID)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 8,
+      "message": "section[8].borders.top.val (single) 不符合目标拓扑 (dotted)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 8,
+      "message": "section[8].borders.bottom.val (single) 不符合目标拓扑 (dotted)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 8,
+      "message": "section[8].borders.left.val (single) 不符合目标拓扑 (dotted)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 8,
+      "message": "section[8].borders.right.val (single) 不符合目标拓扑 (dotted)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 8,
+      "message": "section[8].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 8,
+      "message": "section[8].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 9,
+      "message": "section[9].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 9,
+      "message": "section[9].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 10,
+      "message": "section[10].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 10,
+      "message": "section[10].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_SECTION_PROP_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 11,
+      "message": "section[11].layoutType (FULL_WIDTH_OUTLINE) 不符合目标拓扑 (MULTI_COL_GRID)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 11,
+      "message": "section[11].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 11,
+      "message": "section[11].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_SECTION_PROP_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 12,
+      "message": "section[12].layoutType (KV_TWO_COL) 不符合目标拓扑 (HYBRID)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 12,
+      "message": "section[12].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 12,
+      "message": "section[12].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 13,
+      "message": "section[13].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 13,
+      "message": "section[13].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 14,
+      "message": "section[14].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 14,
+      "message": "section[14].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 15,
+      "message": "section[15].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 15,
+      "message": "section[15].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 16,
+      "message": "section[16].borders.insideH.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_BORDER_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 16,
+      "message": "section[16].borders.insideV.val (dotted) 不符合目标拓扑 (none)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.SEQUENCED_LABEL.rowHeightDxa (244) 偏离目标拓扑 (265)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.SEQUENCED_LABEL.hAnsiFont (宋体) 不符合目标拓扑 (Arial)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.SEQUENCED_LABEL.separator (tab) 不符合目标拓扑 (space)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.CHILD_LABEL.hAnsiFont (宋体) 不符合目标拓扑 (Arial)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.CHILD_LABEL.szCs (24) 不符合目标拓扑 (21)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.CHILD_LABEL.separator (none) 不符合目标拓扑 (tab)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.TABLE_HEADER.rowHeightDxa (244) 偏离目标拓扑 (285)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.TABLE_HEADER.align (center) 不符合目标拓扑 (left)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.TABLE_HEADER.szCs (24) 不符合目标拓扑 (21)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.TABLE_HEADER.bCs (false) 不符合目标拓扑 (true)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.DATA_ROW.vAlign (center) 不符合目标拓扑 (top)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.DATA_ROW.align (center) 不符合目标拓扑 (left)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.DATA_ROW.u (MISSING) 不符合目标拓扑 (single)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.EXPLANATION.rowHeightDxa (244) 偏离目标拓扑 (258)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.EXPLANATION.keepNext (false) 不符合目标拓扑 (true)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.EXPLANATION.keepLines (false) 不符合目标拓扑 (true)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.EXPLANATION.csFont (宋体) 不符合目标拓扑 (Arial)"
+    },
+    {
+      "ruleId": "TOPO_PARAM_ROLE_STYLE_MISMATCH",
+      "severity": "WARNING",
+      "message": "stylePrototypes.EXPLANATION.bCs (false) 不符合目标拓扑 (true)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 1,
+      "message": "classification[S1.r4.c1:VALUE].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 2,
+      "message": "classification[S2.r1.p0.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 2,
+      "message": "classification[S2.r1.p0.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 2,
+      "message": "classification[S2.r1.p3.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 2,
+      "message": "classification[S2.r1.p3.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 2,
+      "message": "classification[S2.r1.p14.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 2,
+      "message": "classification[S2.r1.p14.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 2,
+      "message": "classification[S2.r1.p19.c0:SEQUENCED_LABEL].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 2,
+      "message": "classification[S2.r1.p19.c0:SEQUENCED_LABEL].styleProto.vAlign (MISSING) 不符合目标拓扑 (center)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_ALIGN_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 3,
+      "message": "[S3 r2 \"\"] 分类角色 DATA_ROW 的对齐方式 (left) 不符合统一规定 (center)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_ALIGN_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 3,
+      "message": "[S3 r2 \"\"] 分类角色 DATA_ROW 的对齐方式 (left) 不符合统一规定 (center)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 3,
+      "message": "classification[S3.r6.c0:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 3,
+      "message": "classification[S3.r6.c1:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 3,
+      "message": "classification[S3.r6.c2:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 3,
+      "message": "classification[S3.r7.c0:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 3,
+      "message": "classification[S3.r7.c1:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 3,
+      "message": "classification[S3.r7.c2:DATA_ROW].styleProto.lineRule (MISSING) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 4,
+      "message": "classification[S4.r1.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 4,
+      "message": "classification[S4.r2.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 4,
+      "message": "classification[S4.r3.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 4,
+      "message": "classification[S4.r4.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 4,
+      "message": "classification[S4.r5.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_SPACING_DRIFT",
+      "severity": "WARNING",
+      "sectionNumber": 7,
+      "message": "[S7 r2 \"\"] 段落行距 (375) 偏离统一规定 (300)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 7,
+      "message": "classification[S7.r2.c1:VALUE].styleProto.lineRule (atLeast) 不符合目标拓扑 (auto)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_HANGING_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 8,
+      "message": "[S8 r3 \"\"] 分类角色 SEQUENCED_LABEL 的悬挂缩进 (0 dxa) 不符合统一规定 (420 dxa)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 10,
+      "message": "classification[S10.r1.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 10,
+      "message": "classification[S10.r2.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 10,
+      "message": "classification[S10.r3.c1:VALUE].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_SPACING_DRIFT",
+      "severity": "WARNING",
+      "sectionNumber": 13,
+      "message": "[S13 r1 \"\"] 段落行距 (300) 偏离统一规定 (240)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 13,
+      "message": "classification[S13.r1.c0:EXPLANATION].styleProto.lineRule (auto) 不符合目标拓扑 (atLeast)"
+    },
+    {
+      "ruleId": "CLASSIFICATION_STYLE_PROTO_MISMATCH",
+      "severity": "WARNING",
+      "sectionNumber": 16,
+      "message": "classification[S16.r1.c0:EXPLANATION].styleProto.vAlign (center) 不符合目标拓扑 (top)"
+    }
+  ],
+  "deliverables": [
+    "F:\\MSDS-Engine\\test-outputs\\4902-blind\\PA-4902_ZH_冠志.docx",
+    "F:\\MSDS-Engine\\test-outputs\\4902-blind\\PA-4902_ZH_冠志.pdf"
+  ]
+}

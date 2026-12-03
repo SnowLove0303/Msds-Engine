@@ -1,4 +1,4 @@
-import { DocxEngine } from '../src/docx-engine.js';
+import { DocxEngine } from '../src/legacy/docx-engine.js';
 import { JSDOM } from 'jsdom';
 
 const dom = new JSDOM();

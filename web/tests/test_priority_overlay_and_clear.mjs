@@ -19,7 +19,7 @@ const {
   clearSectionValues,
   applyPresetPriorityOverlay,
   updateHeaderFooterData,
-} = await import('../src/docx-engine.js');
+} = await import('../src/legacy/docx-engine.js');
 
 console.log('[Test] 开始测试值清空功能与预设优先级覆盖逻辑...');
 

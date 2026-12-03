@@ -1,0 +1,13 @@
+{
+  "converter": "wpscli-word2pdf",
+  "converter_executable": "D:\\APP\\WPS\\WPS Office\\12.1.0.28043\\office6\\kwpsconvert.exe",
+  "converter_version": "wpscli version 1.1.0, skill version 2.1.0",
+  "source_docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\PA-3654_TDS_CN_国彩.docx",
+  "source_sha256": "24a6958913ece86a6ac7afd613a9132b24f9f60c93dd24296e3a63e6d876f5c5",
+  "output_pdf": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\PA-3654_TDS_CN_国彩.pdf",
+  "output_sha256": "8b5d91008bd507eb0df237b912e229821560215d3af0ef2b54ca1c428ec0cd84",
+  "page_count": 1,
+  "elapsed_seconds": 3.873,
+  "source_is_final_docx": true,
+  "independent_pdf_authoring": false
+}

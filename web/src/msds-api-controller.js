@@ -3,8 +3,13 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
-import { loadDocx } from './docx-engine.js';
-import { runSmartMatching, applyMatchResultToEditor, registerBenchmarkProvider } from './smart-matching.js';
+import {
+  loadDocx,
+  writeCellValue,
+  updateHeaderFooterData,
+  suppressOversizedRowHeights
+} from './ooxml-io.js';
+import { runSmartMatching, applyMatchResultToEditor } from './legacy/smart-matching.js';
 import JSZip from 'jszip';
 import {
   createBatch,
@@ -24,20 +29,50 @@ import {
   setDefaultPreset,
   savePreset,
   deletePreset,
-  getBenchmarkSpecsByCategory,
-} from './msds-db.js';
-registerBenchmarkProvider(getBenchmarkSpecsByCategory);
+  listNamingPatterns,
+  getNamingPatternById,
+  saveNamingPattern,
+  setDefaultNamingPattern,
+  deleteNamingPattern,
+} from './legacy/msds-db.js';
+import {
+  saveUserTemplate,
+  listUserTemplates,
+  getUserTemplateById,
+  setDefaultUserTemplate,
+  deleteUserTemplate,
+  saveUserPreset,
+  listUserPresets,
+  getUserPresetById,
+  getDefaultUserPreset,
+  setDefaultUserPreset,
+  deleteUserPreset,
+  listUserNamingPatterns,
+  saveUserNamingPattern,
+  setDefaultUserNamingPattern,
+  deleteUserNamingPattern,
+  listUserTranslationMemory,
+  saveUserTranslationMemory,
+  deleteUserTranslationMemory,
+  listUserFieldMappings,
+  saveUserFieldMapping,
+  deleteUserFieldMapping,
+  listUserGovernancePolicies,
+  saveUserGovernancePolicy,
+  deleteUserGovernancePolicy,
+  listUserLabelMappings,
+  saveUserLabelMapping,
+  deleteUserLabelMapping,
+  resolveUserGovernanceContext,
+} from './user-config-db.js';
 import {
   applyPresetPriorityOverlay,
   buildExportDocxName,
   renumberRecord,
   applySemanticOverrides,
   findCellBySemanticKey,
-  writeCellValue,
-  updateHeaderFooterData,
   harmonizeTableLabels,
-  suppressOversizedRowHeights,
-} from './docx-engine.js';
+} from './legacy/docx-engine.js';
 
 function tableRecords(engine) {
   return (engine?.records || []).filter((r) => r.kind === 'table');
@@ -55,11 +90,7 @@ import {
   derivePresetEngines,
   batchExportDeliverables,
   executeEightDeliverablesPipeline
-} from './pipeline-engine.js';
-import {
-  auditPhase5DocxFiles,
-  auditPhase6PdfFiles,
-} from './staged-mechanical-audit.js';
+} from './legacy/pipeline-engine.js';
 
 if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>');
@@ -134,18 +165,72 @@ export function listEditorDrafts() {
   }));
 }
 
-function resolveTemplateByBaseline(baselineId = 'baseline_cn_guanzhi') {
+function loadTemplateManifest() {
+  const manifestPath = path.join(TEMPLATES_DIR, 'templates.manifest.json');
+  let entries = [];
+  if (fsSync.existsSync(manifestPath)) {
+    try {
+      const parsed = JSON.parse(fsSync.readFileSync(manifestPath, 'utf8'));
+      if (Array.isArray(parsed?.templates)) entries = parsed.templates;
+    } catch (err) {
+      console.warn('[msds-api-controller] failed to parse templates.manifest.json:', err?.message || err);
+    }
+  }
+  const resolved = [];
+  for (const item of entries) {
+    if (!item?.fileName) continue;
+    const fp = path.join(TEMPLATES_DIR, item.fileName);
+    if (fsSync.existsSync(fp)) {
+      resolved.push({ ...item, path: fp });
+    }
+  }
+  if (resolved.length === 0 && fsSync.existsSync(TEMPLATES_DIR)) {
+    for (const f of fsSync.readdirSync(TEMPLATES_DIR).filter((n) => n.endsWith('.docx') && !n.startsWith('~$'))) {
+      resolved.push({
+        id: path.basename(f, '.docx'),
+        label: path.basename(f, '.docx'),
+        fileName: f,
+        language: /_EN\b|\bEN\b/i.test(f) ? 'EN' : 'CN',
+        entity: '',
+        entityFullName: '',
+        isDefault: resolved.length === 0,
+        aliases: [],
+        path: path.join(TEMPLATES_DIR, f)
+      });
+    }
+  }
+  return resolved;
+}
+
+function resolveTemplateByBaseline(baselineId = '') {
+  const manifest = loadTemplateManifest();
   const norm = String(baselineId || '').toLowerCase();
-  if (norm.includes('en_guocai') || norm.includes('guocai_en')) {
-    return path.join(TEMPLATES_DIR, '正式模板_MSDS_EN_国彩(1).docx');
-  }
+  const exact = manifest.find((t) =>
+    String(t.id || '').toLowerCase() === norm
+    || String(t.label || '').toLowerCase() === norm
+    || (Array.isArray(t.aliases) && t.aliases.some((a) => norm.includes(String(a).toLowerCase())))
+  );
+  if (exact) return exact.path;
   if (norm.includes('en')) {
-    return path.join(TEMPLATES_DIR, '正式模板_MSDS_EN_冠志(1).docx');
+    const enTpl = manifest.find((t) => String(t.language || '').toUpperCase() === 'EN');
+    if (enTpl) return enTpl.path;
   }
-  if (norm.includes('cn_guocai') || norm.includes('guocai_cn') || norm.includes('guocai')) {
-    return path.join(TEMPLATES_DIR, '正式模板_MSDS_CN_国彩(1).docx');
+  const defTpl = manifest.find((t) => t.isDefault) || manifest[0];
+  return defTpl ? defTpl.path : '';
+}
+
+function resolveEntityFromManifestOrPresets(fileName = '') {
+  const manifest = loadTemplateManifest();
+  const matchedTpl = manifest.find((t) => t.entity && new RegExp(t.entity, 'i').test(fileName));
+  if (matchedTpl) return matchedTpl.entity;
+  try {
+    const presets = listUserPresets({ enabledOnly: true }) || [];
+    const matchedPreset = presets.find((p) => p.entity && new RegExp(p.entity, 'i').test(fileName));
+    if (matchedPreset) return matchedPreset.entity;
+  } catch (err) {
+    console.warn('[msds-api-controller] preset lookup failed:', err?.message || err);
   }
-  return path.join(TEMPLATES_DIR, '正式模板_MSDS_CN_冠志(1).docx');
+  return manifest.find((t) => t.isDefault)?.entity || '';
 }
 
 function findCellInEngine(engine, key) {
@@ -206,12 +291,8 @@ function getOrCreateSession(sessionId = 'default') {
   return sessions.get(sessionId);
 }
 
-function resolveTemplatePath(variant = 'CN_GUANZHI') {
-  const norm = String(variant || '').toUpperCase();
-  if (norm.includes('EN')) {
-    return path.join(TEMPLATES_DIR, '正式模板_MSDS_EN_冠志(1).docx');
-  }
-  return path.join(TEMPLATES_DIR, '正式模板_MSDS_CN_冠志(1).docx');
+function resolveTemplatePath(variant = '') {
+  return resolveTemplateByBaseline(variant);
 }
 
 async function parseJsonBody(req) {
@@ -527,9 +608,8 @@ export async function handleApiRequest(req, res) {
           const summary = matchRes.summary || {};
           const model = summary.productName || item.fileName.split(/[_\s]/)[0] || '';
           const lang = matchRes.fileNaming?.language || (item.fileName.includes('_EN') ? 'EN' : 'CN');
-          const isGuocai = /国彩|Guocai/i.test(item.fileName);
-          const entity = isGuocai ? '国彩' : '冠志';
-          const tplVariant = body.templateVariant || (lang === 'EN' ? (isGuocai ? 'EN_GUOCAI' : 'EN_GUANZHI') : (isGuocai ? 'CN_GUOCAI' : 'CN_GUANZHI'));
+          const entity = resolveEntityFromManifestOrPresets(item.fileName);
+          const tplVariant = body.templateVariant || `${lang}_${entity || 'DEFAULT'}`;
 
           const recId = `REC-${model || 'MSDS'}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
           const conflicts = summary.reviewAmbiguousFields || 0;
@@ -591,13 +671,16 @@ export async function handleApiRequest(req, res) {
     // 0.5 预设库管理与优先级应用 (Presets API)
     // ==========================================
 
-    // 0.5.1 GET /api/msds/presets - 获取全部预设（支持 entity/language/enabled 过滤）
+    // 0.5.1 GET /api/msds/presets - 获取全部预设（合并 user_config.db 与 legacy msds-db）
     if (pathname === '/api/msds/presets' && req.method === 'GET') {
       const entity = searchParams.get('entity') || 'all';
       const language = searchParams.get('language') || 'all';
       const enabledOnly = searchParams.get('enabledOnly') === 'true';
 
-      const presets = listPresets({ entity, language, enabledOnly });
+      const userPresets = listUserPresets({ entity, language, enabledOnly });
+      const legacyPresets = listPresets({ entity, language, enabledOnly });
+      const seenIds = new Set(userPresets.map((p) => p.id));
+      const presets = [...userPresets, ...legacyPresets.filter((p) => !seenIds.has(p.id))];
       sendJson(res, 200, {
         success: true,
         total: presets.length,
@@ -609,7 +692,7 @@ export async function handleApiRequest(req, res) {
     // 0.5.1b GET /api/msds/presets/default - 获取当前默认企业预设
     if (pathname === '/api/msds/presets/default' && req.method === 'GET') {
       const lang = searchParams.get('language') || searchParams.get('lang') || 'CN';
-      const def = getDefaultPreset(lang);
+      const def = getDefaultUserPreset(lang) || getDefaultPreset(lang);
       if (!def) {
         sendJson(res, 404, { success: false, error: { message: `未找到语言为 ${lang} 的默认预设` } });
         return true;
@@ -623,7 +706,9 @@ export async function handleApiRequest(req, res) {
     if (presetDefaultMatch && req.method === 'POST') {
       const presetId = decodeURIComponent(presetDefaultMatch[1]);
       try {
-        const updated = setDefaultPreset(presetId);
+        const updated = getUserPresetById(presetId)
+          ? setDefaultUserPreset(presetId)
+          : setDefaultPreset(presetId);
         sendJson(res, 200, { success: true, data: updated, message: `预设【${updated.name}】已成功设为系统默认` });
       } catch (err) {
         sendJson(res, 400, { success: false, error: { message: err.message } });
@@ -635,7 +720,7 @@ export async function handleApiRequest(req, res) {
     const presetDetailMatch = pathname.match(/^\/api\/msds\/presets\/([^\/]+)$/);
     if (presetDetailMatch && req.method === 'GET') {
       const presetId = decodeURIComponent(presetDetailMatch[1]);
-      const p = getPresetById(presetId);
+      const p = getUserPresetById(presetId) || getPresetById(presetId);
       if (!p) {
         sendJson(res, 404, { success: false, error: { message: `未找到 ID 为 ${presetId} 的预设` } });
         return true;
@@ -644,14 +729,14 @@ export async function handleApiRequest(req, res) {
       return true;
     }
 
-    // 0.5.3 POST /api/msds/presets - 新建或保存预设
+    // 0.5.3 POST /api/msds/presets - 新建或保存预设（写入 user_config.db）
     if (pathname === '/api/msds/presets' && req.method === 'POST') {
       const body = await parseJsonBody(req);
       if (!body.name) {
         sendJson(res, 400, { success: false, error: { message: '预设名称（name）为必填字段' } });
         return true;
       }
-      const saved = savePreset(body);
+      const saved = saveUserPreset(body);
       sendJson(res, 200, { success: true, data: saved, message: '预设已成功保存' });
       return true;
     }
@@ -661,7 +746,7 @@ export async function handleApiRequest(req, res) {
       const presetId = decodeURIComponent(presetDetailMatch[1]);
       const body = await parseJsonBody(req);
       body.id = presetId;
-      const updated = savePreset(body);
+      const updated = saveUserPreset(body);
       sendJson(res, 200, { success: true, data: updated, message: '预设已成功更新' });
       return true;
     }
@@ -670,11 +755,203 @@ export async function handleApiRequest(req, res) {
     if (presetDetailMatch && req.method === 'DELETE') {
       const presetId = decodeURIComponent(presetDetailMatch[1]);
       try {
-        const delRes = deletePreset(presetId);
+        const deletedUser = deleteUserPreset(presetId);
+        let deletedLegacy = false;
+        try {
+          if (getPresetById(presetId)) {
+            deletePreset(presetId);
+            deletedLegacy = true;
+          }
+        } catch {
+          // ignore legacy delete errors for built-ins if user preset was deleted
+        }
+        if (!deletedUser && !deletedLegacy) {
+          throw new Error(`未找到 ID 为 ${presetId} 的预设`);
+        }
         sendJson(res, 200, { success: true, id: presetId, message: '预设已成功删除' });
       } catch (err) {
         sendJson(res, 400, { success: false, error: { message: err.message } });
       }
+      return true;
+    }
+
+    // 0.5.5b 可复用产出物命名格式预设 CRUD (/api/msds/naming-patterns -> user-config-db)
+    if (pathname === '/api/msds/naming-patterns' && req.method === 'GET') {
+      sendJson(res, 200, { success: true, namingPatterns: listUserNamingPatterns() });
+      return true;
+    }
+    if (pathname === '/api/msds/naming-patterns' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.name || !body.pattern) {
+        sendJson(res, 400, { success: false, error: { message: 'name 和 pattern 为必填字段' } });
+        return true;
+      }
+      const saved = saveUserNamingPattern(body);
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const npDefaultMatch = pathname.match(/^\/api\/msds\/naming-patterns\/([^/]+)\/default$/);
+    if (npDefaultMatch && req.method === 'POST') {
+      const saved = setDefaultUserNamingPattern(decodeURIComponent(npDefaultMatch[1]));
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const npDetailMatch = pathname.match(/^\/api\/msds\/naming-patterns\/([^/]+)$/);
+    if (npDetailMatch && req.method === 'DELETE') {
+      deleteUserNamingPattern(decodeURIComponent(npDetailMatch[1]));
+      sendJson(res, 200, { success: true, id: decodeURIComponent(npDetailMatch[1]) });
+      return true;
+    }
+
+    // 0.5.5c 用户模板库与 9 层标准拓扑缓存 CRUD (/api/msds/user-templates)
+    if (pathname === '/api/msds/user-templates' && req.method === 'GET') {
+      const includeTopology = url.searchParams.get('includeTopology') === '1';
+      sendJson(res, 200, { success: true, templates: listUserTemplates({ includeTopology }) });
+      return true;
+    }
+    if (pathname === '/api/msds/user-templates' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.name || !body.fileName || !body.contentBase64) {
+        sendJson(res, 400, { success: false, error: { message: 'name, fileName 与 contentBase64 为必填字段' } });
+        return true;
+      }
+      const docxBuffer = Buffer.from(body.contentBase64, 'base64');
+      let topology = body.topology || null;
+      if (!topology) {
+        const { createTopologyPluginSlot } = await import('./topology-plugin-slot.js');
+        const slot = createTopologyPluginSlot();
+        await slot.mountTemplate(docxBuffer, { templateName: body.fileName });
+        topology = slot.exportTopologyBundle();
+        slot.unmountTemplate();
+      }
+      const saved = saveUserTemplate({
+        id: body.id || null,
+        name: body.name,
+        language: body.language || (topology?.typographyProfile?.isEnglish ? 'en' : 'zh'),
+        fileName: body.fileName,
+        docxBuffer,
+        topology,
+        isDefault: Boolean(body.isDefault)
+      });
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const utDefaultMatch = pathname.match(/^\/api\/msds\/user-templates\/([^/]+)\/default$/);
+    if (utDefaultMatch && req.method === 'POST') {
+      const saved = setDefaultUserTemplate(decodeURIComponent(utDefaultMatch[1]));
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const utDetailMatch = pathname.match(/^\/api\/msds\/user-templates\/([^/]+)$/);
+    if (utDetailMatch && req.method === 'GET') {
+      const tpl = getUserTemplateById(decodeURIComponent(utDetailMatch[1]), { includeBlob: false });
+      if (!tpl) {
+        sendJson(res, 404, { success: false, error: { message: '未找到用户模板' } });
+        return true;
+      }
+      sendJson(res, 200, { success: true, data: tpl });
+      return true;
+    }
+    if (utDetailMatch && req.method === 'DELETE') {
+      deleteUserTemplate(decodeURIComponent(utDetailMatch[1]));
+      sendJson(res, 200, { success: true, id: decodeURIComponent(utDetailMatch[1]) });
+      return true;
+    }
+
+    // 0.5.5d Context2 用户治理数据层 CRUD (/api/msds/user-tm, /api/msds/user-mappings, /api/msds/user-policies)
+    if (pathname === '/api/msds/user-tm' && req.method === 'GET') {
+      const scopeType = searchParams.get('scopeType') || null;
+      const scopeId = searchParams.get('scopeId');
+      const targetLang = searchParams.get('targetLang') || null;
+      const enabledOnly = searchParams.get('enabledOnly') === 'true';
+      sendJson(res, 200, { success: true, data: listUserTranslationMemory({ scopeType, scopeId, targetLang, enabledOnly }) });
+      return true;
+    }
+    if (pathname === '/api/msds/user-tm' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.sourceText || !body.targetText) {
+        sendJson(res, 400, { success: false, error: { message: 'sourceText 与 targetText 为必填字段' } });
+        return true;
+      }
+      const saved = saveUserTranslationMemory(body);
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const utmDetailMatch = pathname.match(/^\/api\/msds\/user-tm\/([^/]+)$/);
+    if (utmDetailMatch && req.method === 'DELETE') {
+      const resDel = deleteUserTranslationMemory(decodeURIComponent(utmDetailMatch[1]));
+      sendJson(res, 200, { success: true, ...resDel });
+      return true;
+    }
+
+    if (pathname === '/api/msds/user-mappings' && req.method === 'GET') {
+      const scopeType = searchParams.get('scopeType') || null;
+      const scopeId = searchParams.get('scopeId');
+      const enabledOnly = searchParams.get('enabledOnly') === 'true';
+      sendJson(res, 200, { success: true, data: listUserFieldMappings({ scopeType, scopeId, enabledOnly }) });
+      return true;
+    }
+    if (pathname === '/api/msds/user-mappings' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.slotKey) {
+        sendJson(res, 400, { success: false, error: { message: 'slotKey 为必填字段' } });
+        return true;
+      }
+      const saved = saveUserFieldMapping(body);
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const ufmDetailMatch = pathname.match(/^\/api\/msds\/user-mappings\/([^/]+)$/);
+    if (ufmDetailMatch && req.method === 'DELETE') {
+      const resDel = deleteUserFieldMapping(decodeURIComponent(ufmDetailMatch[1]));
+      sendJson(res, 200, { success: true, ...resDel });
+      return true;
+    }
+
+    if (pathname === '/api/msds/user-policies' && req.method === 'GET') {
+      const scopeType = searchParams.get('scopeType') || null;
+      const scopeId = searchParams.get('scopeId');
+      sendJson(res, 200, { success: true, data: listUserGovernancePolicies({ scopeType, scopeId }) });
+      return true;
+    }
+    if (pathname === '/api/msds/user-policies' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const saved = saveUserGovernancePolicy(body);
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const ugpDetailMatch = pathname.match(/^\/api\/msds\/user-policies\/([^/]+)$/);
+    if (ugpDetailMatch && req.method === 'DELETE') {
+      const resDel = deleteUserGovernancePolicy(decodeURIComponent(ugpDetailMatch[1]));
+      sendJson(res, 200, { success: true, ...resDel });
+      return true;
+    }
+
+    if (pathname === '/api/msds/user-label-mappings' && req.method === 'GET') {
+      const scopeType = searchParams.get('scopeType') || null;
+      const scopeId = searchParams.get('scopeId');
+      const enabledOnly = searchParams.get('enabledOnly') === 'true';
+      sendJson(res, 200, { success: true, data: listUserLabelMappings({ scopeType, scopeId, enabledOnly }) });
+      return true;
+    }
+    if (pathname === '/api/msds/user-label-mappings' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const saved = saveUserLabelMapping(body);
+      sendJson(res, 200, { success: true, data: saved });
+      return true;
+    }
+    const ulmDetailMatch = pathname.match(/^\/api\/msds\/user-label-mappings\/([^/]+)$/);
+    if (ulmDetailMatch && req.method === 'DELETE') {
+      const resDel = deleteUserLabelMapping(decodeURIComponent(ulmDetailMatch[1]));
+      sendJson(res, 200, { success: true, ...resDel });
+      return true;
+    }
+
+    if (pathname === '/api/msds/user-governance-context' && req.method === 'GET') {
+      const presetId = searchParams.get('presetId') || null;
+      const templateId = searchParams.get('templateId') || null;
+      const targetLang = searchParams.get('targetLang') || 'en';
+      sendJson(res, 200, { success: true, data: resolveUserGovernanceContext({ presetId, templateId, targetLang }) });
       return true;
     }
 
@@ -734,18 +1011,25 @@ export async function handleApiRequest(req, res) {
     // 0.5.7 模板中心与 16 章节拓扑自省 API (Templates & Topology Discovery)
     // ==========================================
 
-    // GET /api/msds/templates - 获取全量模板列表及基础元数据
+    // GET /api/msds/templates - 获取全量模板列表及基础元数据（从 manifest 与目录动态加载）
     if (pathname === '/api/msds/templates' && req.method === 'GET') {
-      const tpls = [
-        { key: 'CN_Guanzhi', name: '正式模板_MSDS_CN_通用', language: 'zh', path: path.join(TEMPLATES_DIR, '正式模板_MSDS_CN_冠志(1).docx'), isDefault: true },
-        { key: 'EN_Guanzhi', name: '正式模板_MSDS_EN_通用', language: 'en', path: path.join(TEMPLATES_DIR, '正式模板_MSDS_EN_冠志(1).docx'), isDefault: true }
-      ];
+      const tpls = loadTemplateManifest().map((t) => ({
+        key: t.id,
+        label: t.label || t.id,
+        name: t.fileName,
+        language: String(t.language || 'zh').toLowerCase() === 'en' ? 'en' : 'zh',
+        entity: t.entity || '',
+        entityFullName: t.entityFullName || '',
+        path: t.path,
+        isDefault: Boolean(t.isDefault)
+      }));
       const customDir = path.join(TEMPLATES_DIR, 'custom');
       if (fsSync.existsSync(customDir)) {
         const files = fsSync.readdirSync(customDir).filter((f) => f.endsWith('.docx'));
         for (const f of files) {
           tpls.push({
             key: `custom_${f}`,
+            label: f,
             name: f,
             language: /en|english/i.test(f) ? 'en' : 'zh',
             path: path.join(customDir, f),
@@ -757,7 +1041,7 @@ export async function handleApiRequest(req, res) {
       return true;
     }
 
-    // POST /api/msds/templates/inspect - 16 章节网格拓扑自省
+    // POST /api/msds/templates/inspect - 动态网格拓扑自省
     if (pathname === '/api/msds/templates/inspect' && req.method === 'POST') {
       const body = await parseJsonBody(req);
       let docxBuf = null;
@@ -773,10 +1057,11 @@ export async function handleApiRequest(req, res) {
         docxBuf = fsSync.readFileSync(body.templatePath);
         tplKey = path.basename(body.templatePath, '.docx');
       } else if (body.templateKey) {
-        const isEn = body.templateKey.toLowerCase().includes('en');
-        const tplPath = isEn
-          ? path.join(TEMPLATES_DIR, '正式模板_MSDS_EN_冠志(1).docx')
-          : path.join(TEMPLATES_DIR, '正式模板_MSDS_CN_冠志(1).docx');
+        const tplPath = resolveTemplateByBaseline(body.templateKey);
+        if (!tplPath || !fsSync.existsSync(tplPath)) {
+          sendJson(res, 404, { success: false, error: { message: `未找到模板: ${body.templateKey}` } });
+          return true;
+        }
         docxBuf = fsSync.readFileSync(tplPath);
         tplKey = body.templateKey;
       } else {
@@ -1032,7 +1317,7 @@ export async function handleApiRequest(req, res) {
           fileName,
           model,
           language: matchRes.fileNaming?.language || 'CN',
-          entity: /国彩/i.test(fileName) ? '国彩' : '冠志',
+          entity: resolveEntityFromManifestOrPresets(fileName),
           templateVariant,
           status: (summary.reviewAmbiguousFields || 0) > 0 ? 'HAS_CONFLICTS' : 'PERFECT',
           matchedFields: summary.matchedFields || 0,
@@ -1151,7 +1436,7 @@ export async function handleApiRequest(req, res) {
         for (const sec of structuredSections) {
           md += `## 第 ${sec.sectionNumber} 部分：${sec.title.replace(/^第?\s*\d+\s*[部分.、\s]*/i, '')}\n\n`;
 
-          if (sec.sectionNumber === 3) {
+          if (Array.isArray(sec.components) && sec.components.length > 0) {
             const generalRows = sec.rows.filter((r) => !/化学品名称|CAS编号|含量/i.test(r.label));
             if (generalRows.length) {
               md += `| 标准标签 | 匹配值 | 状态 |\n|---|---|---|\n`;
@@ -1838,87 +2123,6 @@ export async function handleApiRequest(req, res) {
           durationMs: f.durationMs,
           contentBase64: f.buffer.toString('base64'),
         })),
-      });
-      return true;
-    }
-
-    // ==========================================
-    // 7. 两段式 Context 2 门禁与通用机械审计 (Production Gate & Mechanical Audit)
-    // ==========================================
-    if (pathname === '/api/msds/production/context2' && req.method === 'GET') {
-      const targetDir = searchParams.get('targetDir');
-      if (!targetDir) {
-        sendJson(res, 400, { success: false, error: { message: '缺少 targetDir 参数' } });
-        return true;
-      }
-      const proofreadPath = path.join(targetDir, 'agent_context_2_proofread.json');
-      const approvedPath = path.join(targetDir, 'approved_context_2.json');
-      const hasProofread = fsSync.existsSync(proofreadPath);
-      const hasApproved = fsSync.existsSync(approvedPath);
-      const proofread = hasProofread ? JSON.parse(await fs.readFile(proofreadPath, 'utf8')) : null;
-      const approved = hasApproved ? JSON.parse(await fs.readFile(approvedPath, 'utf8')) : null;
-      sendJson(res, 200, {
-        success: true,
-        targetDir,
-        hasProofread,
-        hasApproved,
-        proofread,
-        approved,
-      });
-      return true;
-    }
-
-    if (pathname === '/api/msds/production/context2' && req.method === 'POST') {
-      const body = await parseJsonBody(req);
-      const targetDir = body.targetDir;
-      if (!targetDir) {
-        sendJson(res, 400, { success: false, error: { message: '缺少 targetDir 参数' } });
-        return true;
-      }
-      const proofreadPath = path.join(targetDir, 'agent_context_2_proofread.json');
-      let payload = body.approvedContext2 || null;
-      if (!payload && fsSync.existsSync(proofreadPath)) {
-        payload = JSON.parse(await fs.readFile(proofreadPath, 'utf8'));
-      }
-      if (!payload) {
-        sendJson(res, 404, { success: false, error: { message: '未找到 agent_context_2_proofread.json，请先运行 Phase A 生成校对上下文' } });
-        return true;
-      }
-      payload.approvedAt = new Date().toISOString();
-      payload.approvedBy = body.approvedBy || 'web-studio';
-      const approvedPath = path.join(targetDir, 'approved_context_2.json');
-      await fs.writeFile(approvedPath, JSON.stringify(payload, null, 2), 'utf8');
-      sendJson(res, 200, {
-        success: true,
-        targetDir,
-        approvedPath,
-        approved: payload,
-      });
-      return true;
-    }
-
-    if (pathname === '/api/msds/audit/mechanical' && req.method === 'POST') {
-      const body = await parseJsonBody(req);
-      const targetDir = body.targetDir;
-      const modelCode = body.modelCode || '';
-      if (!targetDir || !modelCode) {
-        sendJson(res, 400, { success: false, error: { message: 'targetDir 与 modelCode 均为必填字段' } });
-        return true;
-      }
-      const companyPresets = listPresets({ enabledOnly: true });
-      const docxAudit = await auditPhase5DocxFiles({
-        targetDir,
-        modelCode,
-        sourcePath: body.sourcePath || null,
-        companyPresets,
-      });
-      const pdfAudit = auditPhase6PdfFiles({ targetDir, modelCode });
-      sendJson(res, 200, {
-        success: docxAudit.passed && pdfAudit.passed,
-        targetDir,
-        modelCode,
-        docxAudit,
-        pdfAudit,
       });
       return true;
     }

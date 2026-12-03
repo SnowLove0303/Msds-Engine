@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { TEMPLATE_BASELINES, SYSTEM_DEFAULT_PRESETS, PresetStore } from '../src/docx-engine.js';
-import { listPresets, savePreset, deletePreset } from '../src/msds-db.js';
+import { TEMPLATE_BASELINES, SYSTEM_DEFAULT_PRESETS, PresetStore } from '../src/legacy/docx-engine.js';
+import { listPresets, savePreset, deletePreset } from '../src/legacy/msds-db.js';
 
 console.log('=== 测试：多模板基准独立编辑与预设归属及统一导出系统 ===\n');
 

@@ -1,0 +1,50 @@
+{
+  "description": "Externalized sensitive/company/historical-sample literals forbidden in pure universal modules.",
+  "forbiddenBrandLiterals": [
+    "冠志",
+    "国彩",
+    "Guanzhi",
+    "Guocai"
+  ],
+  "forbiddenScenarioPatterns": {
+    "recognition-engine.js": [
+      "SECTION_KEYWORDS",
+      "parseSection\\d+",
+      "smart-matching",
+      "\\bGHS\\b",
+      "\\bCAS\\b",
+      "secNum\\s*>\\s*16",
+      "s\\s*<=\\s*16"
+    ],
+    "template-topology-recognizer.js": [
+      "SEMANTIC_KEY_MAP",
+      "STANDARD_TEMPLATES",
+      "有限公司"
+    ],
+    "production-orchestrator.js": [
+      "8\\s*格式",
+      "4\\s*份"
+    ],
+    "context-universal-governor.js": [
+      "CHEMICAL_TRANSLATION_DICT",
+      "UN_PROPER_SHIPPING_NAMES",
+      "TRANSPORT_TRANSLATION_MAP"
+    ],
+    "context-governor.js": [
+      "STANDARD_SECTION_TITLE_EN\\s*=\\s*\\{",
+      "STANDARD_LABEL_EN\\s*=\\s*\\{"
+    ],
+    "audit-planner.js": [
+      "msds_CN\\s*冠志",
+      "msds_EN\\s*Guanzhi"
+    ],
+    "mcp-server.js": [
+      "templateKey\\s*\\|\\|\\s*'CN_Guanzhi'"
+    ],
+    "ooxml-io.js": [
+      "PEA-4139",
+      "水溶性羟基聚丙烯酸酯",
+      "乙二醇丁醚"
+    ]
+  }
+}

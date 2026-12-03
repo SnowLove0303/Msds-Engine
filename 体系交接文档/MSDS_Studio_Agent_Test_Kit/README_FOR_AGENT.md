@@ -1,65 +1,130 @@
-# 🧪 MSDS-Studio 唯一体系交接资料包与新 Agent 标准化操作入口 (v11.0-UNIFIED)
+# MSDS-Studio 标准流程包与新 Agent 作业指南 (Zero-Hardcoding Edition)
 
-> **定位**：本目录（`体系交接文档/MSDS_Studio_Agent_Test_Kit`）为 **MSDS-Engine 持续维护体系 Graph 核心节点**，也是新 Agent 接手时唯一允许调用的**标准化覆写产出与三任务审计操作入口**。
-> **核心技能规范**：完整 SOP 与不变量见本包内 [skill/SKILL.md](./skill/SKILL.md)（与全局 `~/.gemini/config/skills/msds-studio/SKILL.md` 100% 同步）。
-
----
-
-## 🚨【最高法定红线：全封闭冻结、唯一标准七流程、两段式门禁与阻塞汇报铁律】
-
-1. **唯一合法标准七流程入口与两段式 Agent 校对门禁**：所有正式 8 格式（4 DOCX + 4 PDF）MSDS 产出**必须且只能**通过 [run_standard_production.mjs](./run_standard_production.mjs)（底层调度 `web/src/production-orchestrator.js` 7 阶流水线）执行，且必须经过 **`--prepareOnly` → Agent 逐行校对翻译 → `--approveContext2 --translations=...`** 两段式门禁；未传 `--approveContext2` 时流水线直接硬阻断（`[CONTEXT2_AGENT_APPROVAL_REQUIRED]`）。
-2. **全封闭冻结与《禁止改动的程序对象清单》**：系统已进入生产全封闭冻结状态（45 项受保护程序对象锁定于根目录 `FROZEN_PROGRAM_OBJECTS.json`，由 `npm run lint:freeze` 实时校验 SHA-256）。执行覆写产出的 Agent **绝对禁止为了完成单次产出而修改任何 `web/src/*`、`web/scripts/*`、拓扑规则、审计规则、预设或母版模板**，严禁私写分步脚本或调用 LibreOffice 转 PDF。**过程中一旦遇到无法通过 Context 2 译文校对解决的报错或审计失败，必须立即停机，按 `MAINTENANCE_GUIDE.md`《生产阻塞详细故障报告》格式（含型号、阶段、`error_taxonomy` 编码及 Raw vs Context 1/2/3 逐行对照）向用户详细汇报，由用户根据实际情况判断改动对象**。
-3. **审计 Agent 严禁改码、严禁抽检、单型号独立交付 4 份 `.md`**：负责审计的 Agent **严禁修改源码或产出物**，**严禁采用任何形式的抽检**（必须 100% 全量核验双主体 CN/EN DOCX+PDF），每个型号必须独立输出全套 **4 份 `.md` 报告**（`<MODEL>_context3.md`、`<MODEL>_content_audit_report.md`、`<MODEL>_topology_audit_report.md`、`<MODEL>_final_audit_report.md`）并呈报用户最终裁决。
-4. **系统修改与 Graph 同步归口**：仅在用户明确裁决指令下，由主协调修改核心源码与规范，并同步更新本资料包（`run_standard_production.mjs`、`presets/company_presets.json`、`skill/SKILL.md`、`README_FOR_AGENT.md`）后重新分发任务。
+> **定位**：本目录（`体系交接文档/MSDS_Studio_Agent_Test_Kit`）是新 Agent 接手 MSDS 标准化生产与审计任务的**唯一标准流程入口**。
+> **核心原则**：**业务硬编码只允许存在于 L1 用户数据策略层**；本标准流程包**零硬编码**，只负责教会 Agent 如何正确查询 L1 策略层并调度 L2 通用层工具链产出合规文档。
 
 ---
 
-## 一、 资料包资产清单
+## 🚨 一、最高运行红线（不可违背）
 
-| 资产路径 | 角色说明 |
-| :--- | :--- |
-| `skill/SKILL.md` | **完整工业级生产与审计总纲**（与全局 `SKILL.md` 100% 同步） |
-| `run_standard_production.mjs` | **唯一受控两段式覆写生产 Runner**（支持 `--prepareOnly` / `--approveContext2` / `--translations`） |
-| `run_three_task_audit_prep.mjs` | **Agent 审计任务 1 前置采集器**（生成单文件合并版 `<MODEL>_context3.md`） |
-| `presets/company_presets.json` | **企业多主体外置预设真源**（广州冠志黄埔区 / 英德国彩，同步驱动渲染与动态主体隔离审计） |
-| `templates/` & `source/` | **官方中英文正式底模与示例源文件** |
+1. **唯一生产入口与两段式门禁**：所有正式产出**必须且只能**通过 [run_standard_production.mjs](./run_standard_production.mjs) 执行 **`--prepareOnly` → Agent 逐节校对 Context 2 → `--approveContext2`** 两段式流程。未传 `--approveContext2` 时流水线直接硬阻断。
+2. **严格禁止改动任何程序源码（唯一可变面 = Context 2 输入）**：
+   - 产出过程中**只允许**调整 Context 2 确认下来的内容、语义分类、父子层级与译文，以在编辑器中调整输入和产出内容；
+   - **严格禁止修改任何程序源码（`web/src/*`、`web/scripts/*`）以及审计脚本/白名单**，严禁私写 `python-docx`/XML 直改脚本或裸调 LibreOffice；
+   - **如遇到仅靠改动 Context 2 输入内容无法解决的问题（如引擎能力缺失、拓扑异常、机械审计阻断），必须立即停下并向用户详细描述问题**，等待用户裁决，严禁自行改码或绕过门禁。
+3. **三权分立与全量三任务审计**：审计阶段严禁抽检，必须对当前任务确认的全部语言/主体/格式交付物执行 100% 全量核验，输出 **4 份 `.md` 报告**（`<DOC_ID>_context3.md`、`<DOC_ID>_content_audit_report.md`、`<DOC_ID>_topology_audit_report.md`、`<DOC_ID>_final_audit_report.md`）并通过 `--verifyAuditReports` 解锁。
 
 ---
 
-## 二、 标准执行三步走（两段式产出 → 全量三任务审计 → 验收同步 Notion）
+## 二、 流程包与外部权威资产索引（必读清单）
 
-### 第一步：两段式 Agent-in-the-Loop 标准化覆写产出（严禁跳过校对直通）
+| 资产路径 | 所属层级 | 作用说明 |
+| :--- | :--- | :--- |
+| [skill/SKILL.md](./skill/SKILL.md) | L4 流程总纲 | 与主工作区 `.agents/skills/msds-studio/SKILL.md` 100% 同步的生产与工具契约 |
+| [AUDIT_REPORT_TEMPLATES.md](./AUDIT_REPORT_TEMPLATES.md) | L4 审计模板 | 三任务审计报告标准化结构模板与自检清单 |
+| [../../.agents/skills/context2-content-classification/SKILL.md](../../.agents/skills/context2-content-classification/SKILL.md) | L4/L2 治理规范 | **Context 1 → Context 2 分类、拆包、标签值分离与治理核心指南（必读）** |
+| [../../web/src/audit/legal-invariants-oracle.json](../../web/src/audit/legal-invariants-oracle.json) | **L1 法定白名单** | **全系统法定合法改写与免检白名单（审计前必读，防止将合法规范误判为缺陷）** |
+| [../../docs/MSDS_AGENT_COGNITIVE_AUDIT_MANUAL.md](../../docs/MSDS_AGENT_COGNITIVE_AUDIT_MANUAL.md) | L4 认知审计手册 | 敌手审计思维模型、层级树辨析与真假缺陷区分手册 |
+| [run_standard_production.mjs](./run_standard_production.mjs) | L4 受控 Runner | 唯一标准生产与 `--verifyAuditReports` 门禁脚本 |
+| [run_three_task_audit_prep.mjs](./run_three_task_audit_prep.mjs) | L4 审计采集器 | 生成 `<DOC_ID>_context3.md` 与 `--universalAudit` L2 通用识别/拓扑输入 |
+| [presets/company_presets.json](./presets/company_presets.json) | L1 示例夹具 | 外部企业预设数据结构示例（实际可用预设以 `--listPresets` 查询结果为准） |
+| [facts_override_sample.json](./facts_override_sample.json) | L1 示例夹具 | 非标源文件事实覆盖载荷示例 |
+
+---
+
+## 三、 如何用好「L1 策略层 + L2 通用层」（工具调度全景）
+
+不要猜测业务规则，也不要在外部写死任何参数。按以下顺序查询 L1 策略层并调用 L2 通用层工具：
+
+### 3.1 第一步：查询 L1 用户数据策略层（有什么规则、预设与命名格式）
 ```powershell
-# 1. 阶段 A：运行 Context 1 -> Context 2 并导出校对包（不写入编辑器）
-node run_standard_production.mjs --source="<SOURCE_DOCX>" --model=<MODEL> --targetDir="./output/<MODEL>" --prepareOnly
+# 1. 查询当前数据库中可用的企业预设 ID 与元数据
+node run_standard_production.mjs --listPresets
 
-# 2. Agent 逐行校对 <MODEL>_context2_review.md 的中英文翻译，修正/补全 <MODEL>_context2_translations.json
-#    重点核查：产品名称/分类、高分子组分、4.4(soap and plenty of water)、6.1(ventilation and/or exhaust ventilation)、11.7(delayed toxicity)
+# 2. 查询可复用的产出物命名格式预设
+node run_standard_production.mjs --listNamingPatterns
 
-# 3. 阶段 B：Agent 显式批准 Context 2 后，放行写入编辑器、导出 4 DOCX + 4 PDF 与机械审计（含全 16 节全角色 XML、CAS 守恒与动态主体隔离）
-node run_standard_production.mjs --source="<SOURCE_DOCX>" --model=<MODEL> --targetDir="./output/<MODEL>" --approveContext2 --translations="./output/<MODEL>/<MODEL>_context2_translations.json"
-# 如需直接分流至 Word/PDF 目录，可附加：--wordDir="<WORD_DIR>" --pdfDir="<PDF_DIR>" --skipUserSync
+# 3. 查阅法定免检白名单（避免审计时发生假报错）
+#    直接读取: ../../web/src/audit/legal-invariants-oracle.json
+
+# 4. 若本地 API 服务已启动，可查询完整 Context 2 用户治理策略（策略/标签映射/翻译记忆）
+#    GET http://127.0.0.1:5173/api/msds/user-governance-context
 ```
 
-### 第二步：强制 Agent 三任务全量审计（严禁抽检，一型号 4 份 `.md`）
-1. **任务 1（三层对照内容审计）**：**不使用识别模块**直接读取原生源 `.docx` XML 段落（第一层） + 识别模块 Context 1（第二层） + 运行 `run_three_task_audit_prep.mjs` 获取产出物 Context 3（第三层），写入 `<MODEL>_context3.md`。依据**“内容来源于源文件、继承源文件内容”**并结合**局部限制白名单**（含模板标题固定继承、S1/S2/S8/S11 硬规），逐章核查双主体缺漏、非法新增与逐行英译一致性，输出 `<MODEL>_content_audit_report.md`。
-2. **任务 2（7 维度拓扑结构审计）**：对全部 8 份交付物（4 DOCX + 4 PDF，100% 全量覆盖）实测 7 大维度（模板自发现画像 `TemplateProfile` 与示范清零、动态企业预设双主体零串号、全 16 表统一众数宽 `9781 dxa`、S3 `3.2` 父标签左对齐与数据行居中零缩进、S8 `8.1->8.2` 与 `8.2` 两列、S11 2 列网格及 `11.6` 空行分隔、`GLOBAL_ROLE_STYLE_TOKENS` 全 16 节全角色字号/字重/字体、化学式上下标、EN 页脚单行与 WPS COM PDF 渲染），输出 `<MODEL>_topology_audit_report.md`。
-3. **任务 3（综合终审裁决）**：必须综合 **任务 1（内容 `.md`）+ 任务 2（拓扑 `.md`）+ 全局/局部规范** 作出最终放行/阻断裁决（不盲从单一内容审计结论），输出 `<MODEL>_final_audit_report.md`。
+### 3.2 第二步：按需调用 L2 通用层单步探查工具（不产出最终件，纯感知）
+```powershell
+# 1. 纯 L2 无损识别：查看源文件 1:1 物理表格与段落提取结果
+node run_standard_production.mjs --recognizeOnly --source="<SOURCE_DOCX>" --targetDir="./output/<DOC_ID>"
 
-### 第三步：用户验收上传后联动整理专员
-- 用户确认“**已验收 / 已上传**”后，立即交接 **`MSDS/TDS 整理专员`** 核查磁盘交付并同步更新 **Notion 总表**（`是否验收 = 是`、`是否上传 = 是`、`全景评级`）。
+# 2. 纯 L2 9层拓扑构建：查看目标模板提取出的 TemplateProfile / EffectiveTopology
+node run_standard_production.mjs --buildTopology --template="<TEMPLATE_DOCX>" --targetDir="./output/<DOC_ID>"
+
+# 3. 细粒度原子 MCP 工具探查（需要透视单格/查看 Schema 时）
+node ../../web/scripts/msds_mcp_gateway.mjs --list-tools
+```
 
 ---
 
-## 三、 必须死守的局部硬性规范与底层不变量 (`@ANTIGRAVITY_INVARIANT_LOCK`)
+## 四、 标准端到端作业三步走
 
-1. **Section 大标题继承模板（拓扑层规定 > 源文件层规定）**：模板第 0 行识别到章节标题时固定使用模板标题，不受“内容来源于源文件”监管。
-2. **Section 1 中英文规则**：
-   - 中文版：`1.1 产品名称：` 填纯型号，`中文名称：` 必须硬性拼接产品型号（如 `羟基聚氨酯分散体 HPU-7651`）；
-   - 英文版：取消 `Product Chinese name`，将完整英文品名与型号合并写入 `1.1 Product name:`。
-3. **Section 2 非危源文继承**：非危品忠实保留源文 `2.2` 的 `GHS-象形图` 及其值（如 `根据GHS不属于危害化学品`），严格按 4 级缩进，剔除冗余重复非危声明。
-4. **Section 3 & Section 8 居中与父标签规范**：`3.2 成分` / `3.2 Ingredients` 父标签必须左对齐（`jc="left"`）；仅表头与具体成分/OEL 数据行居中且清除 `w:ind`。
-5. **Section 8 顺序与 `8.2` 两列结构**：锁定 `8.1 暴露控制 -> 8.2 控制参数`；无 OEL 多列表时将 `8.2` 下说明行合并为右侧值形成 2 列键值结构；`8.1` 子标签对齐基线。
-6. **Section 11 双范式与父子级括号规范**：删除 `11.1 毒理学效应` 干扰行；多子项父概念（`急性毒性`、`生殖毒性`、`STOT 评估`）统一转为 `父（子）：`；整体概念 `亚急性，亚慢性和延迟毒性` 不加冒号；重建标准 2 列网格并保留 `11.6` 多研究间空行分隔（CN/EN 同构）。
-7. **模板自发现与单拓扑双语投影**：由 `detectTemplateProfile` 自动探测众数表宽、两栏网格与角色字阶；CN 与 EN 共用同一结构拓扑（IR），仅做内容与参数投影。
-8. **PDF 官方通道唯一性**：严禁 LibreOffice 裸转，必须通过 `web/src/pdf-converter.js`（`Windows COM / WPS/Word`）生成高清矢量 PDF。
+### 第一步：两段式 Agent-in-the-Loop 标准化产出
+1. **需求确认（Stage 0）**：先通过 `--listPresets` 与 `--listNamingPatterns` 确认用户需要的企业预设（`--presets`）、语言（`--languages`）、格式（`--formats`）、命名模板与母版（`--template`，不传则使用系统默认）。
+2. **阶段 A（导出 Context 1 & Context 2 校对包）**：
+   ```powershell
+   node run_standard_production.mjs `
+     --source="<SOURCE_DOCX>" `
+     --documentId="<DOC_ID>" `
+     --targetDir="<OUT_DIR>" `
+     --confirmRequirements `
+     --presets="<PRESET_IDS>" `
+     --formats="<docx,pdf>" `
+     --languages="<LANGUAGE_CODES>" `
+     --prepareOnly
+   ```
+   *(多源文件批量模式可用 `--sourceDir="<DIR>" --concurrency=3` 替代 `--source`。)*
+3. **Agent 逐节校对 Context 2（严禁脚本批量代签）**：
+   - 先读取 `context2-content-classification/SKILL.md`；
+   - 核对 `<DOC_ID>_context1_recognition.md` 与 `<DOC_ID>_context2_review.md`，修正 `<DOC_ID>_context2_translations.json`（及按需调整的分类/内容）；
+   - 重点确认：标签与值彻底拆开、带编号子项未被误归为普通说明行、空值父级题头未吞并下行、目标语无漏译与数字/单位/标准号漂移；
+   - **再次提醒**：此步骤只能调整 Context 2 确认的内容与分类，若遇源码级缺陷立即停机向用户汇报。
+4. **阶段 B（批准写入、导出与机械审计）**：
+   ```powershell
+   node run_standard_production.mjs `
+     --source="<SOURCE_DOCX>" `
+     --documentId="<DOC_ID>" `
+     --targetDir="<OUT_DIR>" `
+     --confirmRequirements `
+     --presets="<PRESET_IDS>" `
+     --formats="<docx,pdf>" `
+     --languages="<LANGUAGE_CODES>" `
+     --approveContext2 `
+     --translations="<OUT_DIR>/<DOC_ID>_context2_translations.json"
+   ```
+   *(PDF 转换由 `web/src/pdf-converter.js` 自动调度：优先 Windows Word/WPS COM，无 COM 时自动走内置标准化 LibreOffice 通道，无需且严禁外部另行转 PDF。)*
+
+### 第二步：强制 Agent 三任务全量审计（严禁抽检）
+阶段 B 退出码为 `0` 后，会生成 `<DOC_ID>_three_task_audit_lock.json`（状态 `PENDING_AGENT_THREE_TASK_AUDIT`）。Agent 必须亲自完成以下三任务：
+1. **前置采集**：
+   ```powershell
+   # 生成三方对照 Context 3 报告
+   node run_three_task_audit_prep.mjs --model="<DOC_ID>" --source="<SOURCE_DOCX>" --cn="<CN_DOCX>" --en="<EN_DOCX>" --out="<OUT_DIR>/<DOC_ID>_context3.md"
+
+   # 获取纯 L2 通用识别与 9 层拓扑审计输入
+   node run_three_task_audit_prep.mjs --universalAudit --source="<SOURCE_DOCX>" --target="<TARGET_DOCX>" --outDir="<OUT_DIR>/universal_audit"
+   ```
+2. **撰写 3 份独立审计报告**：严格按照 [AUDIT_REPORT_TEMPLATES.md](./AUDIT_REPORT_TEMPLATES.md) 的结构模板，并对照 `legal-invariants-oracle.json` 与 `MSDS_AGENT_COGNITIVE_AUDIT_MANUAL.md`，全量核验所有交付物（DOCX + PDF），输出：
+   - `<DOC_ID>_content_audit_report.md`（内容审计：三层对照 + L1 白名单核销）
+   - `<DOC_ID>_topology_audit_report.md`（拓扑审计：模板继承 + 预设隔离 + 网格/对齐/字阶 + PDF 渲染）
+   - `<DOC_ID>_final_audit_report.md`（综合终审裁决：综合任务 1 + 任务 2 + L1 法规/白名单）
+3. **解锁终审门禁**：
+   ```powershell
+   node run_standard_production.mjs --verifyAuditReports --model="<DOC_ID>" --targetDir="<OUT_DIR>"
+   ```
+   确认输出 `✅ [AUDIT_REPORTS_VERIFIED]` 后方可向用户交付。
+
+---
+
+## 五、 常见防跑歪自检红线
+1. **切勿拿 `README` 臆测局部特例**：任何具体章节的留空、拼接、法规升级或标签保留规则，一律以 **L1 `legal-invariants-oracle.json`** 为准。
+2. **切勿重用过时报告**：一旦修改 Context 2 或重跑阶段 B，旧审计报告立即失效（`STALE_AUDIT_REAUDIT_REQUIRED`），必须基于最新交付物重新采集并完成三任务审计。
+3. **切勿清理源码或擅自修源码**：遇到 Context 2 调整无法解决的问题，保留现场与报错日志，立即停机向用户详细说明根因并等待指令。

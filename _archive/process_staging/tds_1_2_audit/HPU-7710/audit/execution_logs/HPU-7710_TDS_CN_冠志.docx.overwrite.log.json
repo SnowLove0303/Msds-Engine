@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0.0",
+  "status": "completed",
+  "variant_id": "TDS_CN_冠志模板",
+  "output": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_1_2_audit\\HPU-7710\\WORD\\HPU-7710_TDS_CN_冠志.docx",
+  "started_at": "2026-11-25T04:29:50.707248+00:00",
+  "events": [
+    {
+      "at": "2026-11-25T04:29:50.708248+00:00",
+      "event": "overwrite_started"
+    },
+    {
+      "at": "2026-11-25T04:29:50.711760+00:00",
+      "event": "mapping_loaded",
+      "language": "zh-CN",
+      "field_count": 11,
+      "slot_count": 11
+    },
+    {
+      "at": "2026-11-25T04:29:50.714760+00:00",
+      "event": "template_opened",
+      "paragraph_count": 31,
+      "table_count": 1
+    },
+    {
+      "at": "2026-11-25T04:29:50.717569+00:00",
+      "event": "semantic_fields_written",
+      "field_ids": [
+        "performance.appearance",
+        "performance.eew",
+        "performance.ph_25c",
+        "performance.solid_content",
+        "performance.viscosity_25c",
+        "product.application",
+        "product.description",
+        "product.features",
+        "product.storage",
+        "product.supply_form",
+        "product.title"
+      ]
+    },
+    {
+      "at": "2026-11-25T04:29:50.718574+00:00",
+      "event": "feature_list_extended",
+      "added": 3,
+      "cloned_from": 21
+    },
+    {
+      "at": "2026-11-25T04:29:50.719575+00:00",
+      "event": "slot_paragraphs_expanded",
+      "field_id": "product.storage",
+      "lines": 2,
+      "cloned_from": 29
+    },
+    {
+      "at": "2026-11-25T04:29:50.722572+00:00",
+      "event": "performance_rows_written",
+      "row_count": 6,
+      "source_led": true,
+      "topology": "4-col"
+    },
+    {
+      "at": "2026-11-25T04:29:50.724078+00:00",
+      "event": "body_blank_paragraphs_trimmed",
+      "count": 10
+    },
+    {
+      "at": "2026-11-25T04:29:50.725581+00:00",
+      "event": "english_vertical_budget_applied",
+      "total_items": 10,
+      "level": 1,
+      "line_spacing_preserved": true,
+      "item_after_twips": 40
+    },
+    {
+      "at": "2026-11-25T04:29:50.726584+00:00",
+      "event": "sections_finalized",
+      "hidden_paragraph_count": 0,
+      "english_headings": false
+    },
+    {
+      "at": "2026-11-25T04:29:50.735347+00:00",
+      "event": "docx_written",
+      "output_bytes": 23059
+    },
+    {
+      "at": "2026-11-25T04:29:50.748939+00:00",
+      "event": "leak_scan_passed"
+    }
+  ],
+  "finished_at": "2026-11-25T04:29:50.749945+00:00",
+  "output_sha256": "1da7a71157cc367d764638ea43c8d914ea0be35c2504c95740946323d992d15e"
+}

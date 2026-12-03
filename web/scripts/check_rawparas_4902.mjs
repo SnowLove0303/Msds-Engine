@@ -7,7 +7,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   globalThis.XMLSerializer = dom.window.XMLSerializer;
 }
 
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 async function checkRawParas() {
   const p4902Src = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/源文件材料/2-1 单组份水性丙烯酸乳液 PA/PA-4902/PA-4902msds_CN 冠志___源文件留存.docx';

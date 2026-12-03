@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.2.0",
+  "status": "DOCX_PREFLIGHT_PASS",
+  "release_blocker": false,
+  "docx_count": 4,
+  "pdf_count": 0,
+  "docx_only": true,
+  "errors": [],
+  "warnings": [],
+  "normalization_model_status": "approved",
+  "translation_source": "normalized_model",
+  "variants": [
+    {
+      "variant_id": "TDS_CN_冠志模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_1_audit\\PA-4941\\WORD\\PA-4941_TDS_CN_冠志.docx",
+      "docx_sha256": "6b4047ff5c0854808603c4c38084a1e3cbfde8cce417f2a7e31ae3bc03d74953",
+      "pdf": null,
+      "pdf_sha256": null,
+      "page_count": null,
+      "conversion_evidence": null,
+      "pdf_derived_name_match": null,
+      "geometry": "pass",
+      "feature_format": "pass"
+    },
+    {
+      "variant_id": "TDS_CN_国彩模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_1_audit\\PA-4941\\WORD\\PA-4941_TDS_CN_国彩.docx",
+      "docx_sha256": "a220e2f41f8667732bd47e33a3b9b8eb7d42b4ed822c76c2a6c355500e41d497",
+      "pdf": null,
+      "pdf_sha256": null,
+      "page_count": null,
+      "conversion_evidence": null,
+      "pdf_derived_name_match": null,
+      "geometry": "pass",
+      "feature_format": "pass"
+    },
+    {
+      "variant_id": "TDS_EN_冠志模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_1_audit\\PA-4941\\WORD\\PA-4941_TDS_EN_冠志.docx",
+      "docx_sha256": "20adb96a2619e49bba6088b05b438f8495ff29ae5ed3b8e6ec7bae76b2e83b04",
+      "pdf": null,
+      "pdf_sha256": null,
+      "page_count": null,
+      "conversion_evidence": null,
+      "pdf_derived_name_match": null,
+      "geometry": "pass",
+      "feature_format": "pass"
+    },
+    {
+      "variant_id": "TDS_EN_国彩模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_02_1_audit\\PA-4941\\WORD\\PA-4941_TDS_EN_国彩.docx",
+      "docx_sha256": "8633eb1fa463625aa5bba19e0499a4a6825f5445ff4fef81bb4dbaeff36ea55f",
+      "pdf": null,
+      "pdf_sha256": null,
+      "page_count": null,
+      "conversion_evidence": null,
+      "pdf_derived_name_match": null,
+      "geometry": "pass",
+      "feature_format": "pass"
+    }
+  ],
+  "customer_ready": false,
+  "ready_for_user_proofreading": true
+}

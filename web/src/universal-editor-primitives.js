@@ -1,20 +1,18 @@
-import { W_NS, DocxEngineError, writeCellValue, updateHeaderFooterData } from './docx-engine.js';
+import { W_NS, DocxEngineError, writeCellValue, updateHeaderFooterData, refreshCellText, parseParagraph } from './ooxml-io.js';
+import { buildEffectiveTopology, resolveUnifiedRoleParam, computeSafeSeqTabStopDxa } from './topology-classification-schema.js';
 
-// @ANTIGRAVITY_INVARIANT_LOCK_START: MSDS_UNIVERSAL_DESIGN_TOKENS_IMMUTABLE
 /**
- * MSDS 全文档工业级设计令牌单一真理源 (Single Source of Truth)
- * 彻底隔离内容与排版。上层业务代码只允许写入纯文本事实，严禁在局部私自指定或篡改字阶与字体！
- * 全篇 16 个章节全部受控于本真理源，严格杜绝局部特判与字阶断层。
- * 页眉页脚样式默认继承模板原生定义 (REQ-TOPO-HF-INHERIT-01)，不受本真理源强制覆写。
+ * 通用排版默认设计令牌 (Single Source of Truth Fallback)
+ * 彻底隔离内容与排版；优先消费模板实测 EffectiveTopology，本对象仅作兜底默认字阶。
  */
-export const MSDS_DESIGN_TOKENS = Object.freeze({
+export const DEFAULT_TYPOGRAPHY_TOKENS = Object.freeze({
   CN: Object.freeze({
     SECTION_HEADER: Object.freeze({ font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: true }),
     SUBHEADER: Object.freeze({ font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: true }),
     LABEL_BOLD: Object.freeze({ font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: true }),
     LABEL_SEQ: Object.freeze({ font: 'Times New Roman', asciiFont: 'Times New Roman', sz: '21', szCs: '21', sizePt: 10.5, bold: true }),
     LABEL_SEQ_TIER_B: Object.freeze({ font: 'Times New Roman', asciiFont: 'Times New Roman', sz: '19', szCs: '19', sizePt: 9.5, bold: true }),
-    TABLE_VALUE: Object.freeze({ font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: false }), // 全局 16 章节值格恒为小四号 12pt 宋体常规体
+    TABLE_VALUE: Object.freeze({ font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: false }), // L2 中性兜底值格字阶（仅在 EffectiveTopology 与 docDefaults 均缺失时启用）
     TABLE_HEADER: Object.freeze({ font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: true }),
     PREAMBLE: Object.freeze({ font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: false }),
   }),
@@ -22,14 +20,13 @@ export const MSDS_DESIGN_TOKENS = Object.freeze({
     SECTION_HEADER: Object.freeze({ font: 'Arial', asciiFont: 'Arial', sz: '22', szCs: '22', sizePt: 11, bold: true }),
     SUBHEADER: Object.freeze({ font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: true }),
     LABEL_BOLD: Object.freeze({ font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: true }),
-    LABEL_SEQ: Object.freeze({ font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: true }), // 英文全篇 16 章节所有序号恒定为 9.5pt (sz="19")
+    LABEL_SEQ: Object.freeze({ font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: true }), // L2 中性兜底序号字阶（优先消费 typographyProfile / docDefaults）
     LABEL_SEQ_TIER_B: Object.freeze({ font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: true }),
-    TABLE_VALUE: Object.freeze({ font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: false }), // 全局 16 章节值格恒为五号 9.5pt Arial 常规体
+    TABLE_VALUE: Object.freeze({ font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: false }), // L2 中性兜底值格字阶（优先消费 typographyProfile / docDefaults）
     TABLE_HEADER: Object.freeze({ font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: true }),
     PREAMBLE: Object.freeze({ font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: false }),
   })
 });
-// @ANTIGRAVITY_INVARIANT_LOCK_END
 
 /**
  * 从表格中物理删除指定列，并重新平衡分配网格列宽
@@ -216,7 +213,7 @@ export function writeRichTextToCell(cell, runs = [], options = {}) {
   const tcNode = cell.node;
   const doc = tcNode.ownerDocument;
   const isEn = Boolean(options.isEnglish);
-  const token = isEn ? MSDS_DESIGN_TOKENS.EN.TABLE_VALUE : MSDS_DESIGN_TOKENS.CN.TABLE_VALUE;
+  const token = isEn ? DEFAULT_TYPOGRAPHY_TOKENS.EN.TABLE_VALUE : DEFAULT_TYPOGRAPHY_TOKENS.CN.TABLE_VALUE;
 
   const existingParas = Array.from(tcNode.getElementsByTagNameNS(W_NS, 'p'));
   existingParas.forEach(p => tcNode.removeChild(p));
@@ -274,6 +271,8 @@ export function writeRichTextToCell(cell, runs = [], options = {}) {
   }
 
   tcNode.appendChild(p);
+  cell.paragraphs = [parseParagraph(p)];
+  refreshCellText(cell);
   return { success: true };
 }
 
@@ -309,15 +308,61 @@ export function parseChemicalFormulaRuns(text, baseStyle = {}) {
  * 物理杜绝跨章节字阶脱节、局部 Agent 私自篡改或审计误导修改。
  * 遍历全文档所有 16 个表格的所有行、列、单元格、段落与 Run，以及页眉页脚底层 XML，统一单向强制投影为标准 Design Tokens！
  * 彻底废除任何针对字符长度局部缩小英文序号至 18 或 15 的非标准逻辑！
- * 包含：页眉页脚 XML 投影、16 章节大标题 Row 0 投影、第 0 列序号/标签投影、填写值顶格左对齐常规体投影、复合通栏行原生解耦。
+ * 包含：页眉页脚 XML 投影、全章节大标题 Row 0 投影、第 0 列序号/标签投影、填写值顶格左对齐常规体投影、复合通栏行原生解耦。
  */
-export function applyGlobalTypographyProjection(engine, isEnglish = false) {
+export function applyGlobalTypographyProjection(engine, isEnglish = false, typographyProfile = null, docDefaults = null, options = {}) {
   if (!engine?.documentXml) return;
   const doc = engine.documentXml;
-  const tokens = isEnglish ? MSDS_DESIGN_TOKENS.EN : MSDS_DESIGN_TOKENS.CN;
-  const targetFont = tokens.TABLE_VALUE.font;
-  const targetSz = tokens.TABLE_VALUE.sz;
-  const targetAscii = tokens.TABLE_VALUE.asciiFont || targetFont;
+  const legacyCompat = options?.legacyCompat !== undefined ? Boolean(options.legacyCompat) : !Boolean(typographyProfile);
+  const fallbackTokens = isEnglish ? DEFAULT_TYPOGRAPHY_TOKENS.EN : DEFAULT_TYPOGRAPHY_TOKENS.CN;
+  const profileRoles = typographyProfile?.roles || {};
+  const defaultFont = typographyProfile?.fontFamily || docDefaults?.font || docDefaults?.theme?.minorFont || fallbackTokens.TABLE_VALUE.font;
+  const defaultSz = typographyProfile?.valueFontSize || docDefaults?.sz || fallbackTokens.TABLE_VALUE.sz;
+  const normalizeToken = (roleToken, baseFallback) => {
+    if (!roleToken) {
+      return {
+        ...baseFallback,
+        font: defaultFont || baseFallback.font,
+        asciiFont: defaultFont || baseFallback.asciiFont,
+        sz: defaultSz || baseFallback.sz,
+        szCs: defaultSz || baseFallback.szCs
+      };
+    }
+    const sz = roleToken.sz || defaultSz || baseFallback.sz;
+    return {
+      font: roleToken.font || defaultFont || baseFallback.font,
+      asciiFont: roleToken.asciiFont || roleToken.font || defaultFont || baseFallback.asciiFont,
+      sz,
+      szCs: roleToken.szCs || sz || baseFallback.szCs,
+      bold: roleToken.bold !== undefined ? roleToken.bold : baseFallback.bold
+    };
+  };
+  const tokens = {
+    SECTION_HEADER: normalizeToken(profileRoles.SECTION_HEADER, fallbackTokens.SECTION_HEADER),
+    SUBHEADER: normalizeToken(profileRoles.PARENT_LABEL, fallbackTokens.SUBHEADER),
+    LABEL_BOLD: normalizeToken(profileRoles.CHILD_LABEL, fallbackTokens.LABEL_BOLD),
+    LABEL_SEQ: normalizeToken(profileRoles.CHILD_LABEL, fallbackTokens.LABEL_SEQ),
+    LABEL_SEQ_TIER_B: normalizeToken(profileRoles.CHILD_LABEL, fallbackTokens.LABEL_SEQ_TIER_B),
+    TABLE_VALUE: normalizeToken(profileRoles.VALUE, fallbackTokens.TABLE_VALUE),
+    TABLE_HEADER: normalizeToken(profileRoles.TABLE_HEADER || profileRoles.SECTION_HEADER, fallbackTokens.TABLE_HEADER),
+    PREAMBLE: normalizeToken(profileRoles.EXPLANATION, fallbackTokens.PREAMBLE)
+  };
+  const twoCharFallback = defaultSz ? Math.round(Number(defaultSz) * 10 * 2) : null;
+  const baseTabDxa = docDefaults?.settings?.defaultTabStopDxa || twoCharFallback;
+  const rawTierA = typographyProfile?.tabStops?.tierA ?? typographyProfile?.tiers?.[0] ?? baseTabDxa;
+  const tierA = (rawTierA && rawTierA >= 240) ? rawTierA : baseTabDxa;
+  const seqSzForEnvelope = typographyProfile?.seqFontSize || typographyProfile?.labelFontSize || defaultSz;
+  const computedTierB = computeSafeSeqTabStopDxa({
+    seqText: '10.1',
+    tabStops: typographyProfile?.tabStops,
+    seqFontSize: seqSzForEnvelope,
+    fallbackIndentDxa: tierA
+  });
+  const tierB = computedTierB || tierA;
+  const ruler = { tierA, tierB };
+  const targetFont = typographyProfile?.fontFamily || tokens.TABLE_VALUE.font;
+  const targetSz = typographyProfile?.valueFontSize || tokens.TABLE_VALUE.sz;
+  const targetAscii = typographyProfile?.asciiFontFamily || tokens.TABLE_VALUE.asciiFont || targetFont;
 
   // 1. 页眉页脚样式基座只读公理 (REQ-TOPO-HF-INHERIT-01)
   // 无论母版如何变化，默认完整继承母版原生的页眉页脚样式、字号、字体与底纹，
@@ -353,7 +398,7 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
       }
     }
     const isTierB = (maxSeqDigitCount >= 4);
-    const targetIndent = isTierB ? '560' : '420';
+    const targetIndent = String(isTierB ? ruler.tierB : ruler.tierA);
 
     for (let rIdx = 0; rIdx < rows.length; rIdx++) {
       const row = rows[rIdx];
@@ -386,10 +431,12 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
               szCs.setAttribute('w:val', secHeaderToken.szCs);
               if (!szCs.parentNode) rPr.appendChild(szCs);
               let rFonts = rPr.getElementsByTagNameNS(W_NS, 'rFonts')[0] || doc.createElementNS(W_NS, 'w:rFonts');
-              rFonts.setAttribute('w:ascii', isEnglish ? 'Arial' : 'Times New Roman');
-              rFonts.setAttribute('w:hAnsi', isEnglish ? 'Arial' : 'Times New Roman');
-              rFonts.setAttribute('w:eastAsia', isEnglish ? 'Arial' : '宋体');
-              rFonts.setAttribute('w:cs', isEnglish ? 'Arial' : 'Times New Roman');
+              const hdrAscii = typographyProfile?.asciiFontFamily || typographyProfile?.fontFamily || secHeaderToken.asciiFont;
+              const hdrEa = typographyProfile?.fontFamily || secHeaderToken.font;
+              rFonts.setAttribute('w:ascii', hdrAscii);
+              rFonts.setAttribute('w:hAnsi', hdrAscii);
+              rFonts.setAttribute('w:eastAsia', hdrEa);
+              rFonts.setAttribute('w:cs', hdrAscii);
               if (!rFonts.parentNode) rPr.appendChild(rFonts);
             }
           }
@@ -397,9 +444,17 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
         continue;
       }
 
-      // 2.2 列标题行 (如成分表 CAS编号/含量% 或 依据/类型/数值)
-      const rowText = cells.map(c => (c.textContent || '').trim()).join(' ');
-      if (/化学品名称.*CAS编号|Chemical\s*name.*CAS|物质.*(?:依据|标准来源).*类型|Components.*Basis.*Type|Substance.*(?:Basis|Source).*Type|Component.*CAS/i.test(rowText)) {
+      // 2.2 多列表格列标题行 (纯结构判定：>=3列且所有格为短文本加粗，零业务词硬编码)
+      const isStructuredMultiColHeader = Boolean(
+        cells.length >= 3 &&
+        rIdx >= 1 &&
+        cells.every(c => {
+          const ct = (c.textContent || '').trim();
+          return ct.length > 0 && ct.length <= 36;
+        }) &&
+        cells.every(c => c.getElementsByTagNameNS(W_NS, 'b').length > 0)
+      );
+      if (isStructuredMultiColHeader) {
         const tblHeaderToken = tokens.TABLE_HEADER;
         for (const cell of cells) {
           const ps = Array.from(cell.getElementsByTagNameNS(W_NS, 'p'));
@@ -419,10 +474,12 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
               szCs.setAttribute('w:val', tblHeaderToken.szCs);
               if (!szCs.parentNode) rPr.appendChild(szCs);
               let rFonts = rPr.getElementsByTagNameNS(W_NS, 'rFonts')[0] || doc.createElementNS(W_NS, 'w:rFonts');
-              rFonts.setAttribute('w:ascii', isEnglish ? 'Arial' : 'Times New Roman');
-              rFonts.setAttribute('w:hAnsi', isEnglish ? 'Arial' : 'Times New Roman');
-              rFonts.setAttribute('w:eastAsia', isEnglish ? 'Arial' : '宋体');
-              rFonts.setAttribute('w:cs', isEnglish ? 'Arial' : 'Times New Roman');
+              const hdrAscii = typographyProfile?.asciiFontFamily || typographyProfile?.fontFamily || secHeaderToken.asciiFont;
+              const hdrEa = typographyProfile?.fontFamily || secHeaderToken.font;
+              rFonts.setAttribute('w:ascii', hdrAscii);
+              rFonts.setAttribute('w:hAnsi', hdrAscii);
+              rFonts.setAttribute('w:eastAsia', hdrEa);
+              rFonts.setAttribute('w:cs', hdrAscii);
               if (!rFonts.parentNode) rPr.appendChild(rFonts);
             }
           }
@@ -498,11 +555,11 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
         const labelCell = cells[0];
         const labelText = (labelCell.textContent || '').trim();
         if (labelText) {
-          const targetLblSz = tokens.LABEL_BOLD.sz; // '19' (EN) / '24' (CN)
-          const targetLblFont = isEnglish ? 'Arial' : '宋体';
-          const targetLblAscii = isEnglish ? 'Arial' : 'Times New Roman';
-          const targetSeqSz = isEnglish ? tokens.LABEL_SEQ.sz : (isTierB ? tokens.LABEL_SEQ_TIER_B.sz : tokens.LABEL_SEQ.sz); // '19' (EN) / '21'|'19' (CN)
-          const targetSeqFont = isEnglish ? 'Arial' : 'Times New Roman';
+          const targetLblSz = typographyProfile?.labelFontSize || tokens.LABEL_BOLD.sz;
+          const targetLblFont = typographyProfile?.fontFamily || tokens.LABEL_BOLD.font;
+          const targetLblAscii = typographyProfile?.asciiFontFamily || tokens.LABEL_BOLD.asciiFont;
+          const targetSeqSz = typographyProfile?.seqFontSize || (isTierB ? tokens.LABEL_SEQ_TIER_B.sz : tokens.LABEL_SEQ.sz);
+          const targetSeqFont = typographyProfile?.seqAsciiFontFamily || typographyProfile?.seqFontFamily || tokens.LABEL_SEQ.asciiFont;
 
           const ps = Array.from(labelCell.getElementsByTagNameNS(W_NS, 'p'));
           for (const p of ps) {
@@ -569,7 +626,7 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
                 const rf1 = doc.createElementNS(W_NS, 'w:rFonts');
                 rf1.setAttribute('w:ascii', targetSeqFont);
                 rf1.setAttribute('w:hAnsi', targetSeqFont);
-                rf1.setAttribute('w:eastAsia', isEnglish ? 'Arial' : '宋体');
+                rf1.setAttribute('w:eastAsia', targetFont || targetSeqFont);
                 rf1.setAttribute('w:cs', targetSeqFont);
                 rPr1.appendChild(rf1);
                 rPr1.appendChild(doc.createElementNS(W_NS, 'w:b'));
@@ -730,7 +787,7 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
               rFonts.setAttribute('w:cs', targetAscii);
               if (!rFonts.parentNode) rPr.appendChild(rFonts);
 
-              const isSubLabel = /^(预防措施|事故响应|安全储存|废弃处置|经口|吸入|经皮|物种|分类|结果|重复剂量中毒|病理变化|致畸形|致畸性|致畸|生育力|Oral|Inhalation|Dermal|Species|Classification|Result|Repeated dose toxicity|Pathological changes|Teratogenicity|Fertility|Prevention|Response|Storage|Disposal)[：:]?$/i.test(runText) || /^[：:]$/.test(runText);
+              const isSubLabel = /[：:]$/.test(runText) || /^[：:]$/.test(runText);
               if (!isSubLabel) {
                 const bs = Array.from(rPr.getElementsByTagNameNS(W_NS, 'b'));
                 bs.forEach(b => rPr.removeChild(b));
@@ -741,11 +798,7 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
           }
         }
       } else {
-        // 2.4 单列表格行 (cells.length === 1, 如 Section 2, 11, 15 等通栏行)
-        if (sectionNumber === 11 && rIdx >= 1) {
-          // Section 11 通栏行全量豁免，严禁压平段落或破坏 renderFullWidthRow 的细粒度排版与软回车
-          continue;
-        }
+        // 2.4 单列表格行 (cells.length === 1，纯结构判定，零章节特判与业务词正则)
         const cell = cells[0];
         const ps = Array.from(cell.getElementsByTagNameNS(W_NS, 'p'));
         for (const p of ps) {
@@ -755,13 +808,12 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
           const pText = (p.textContent || '').trim();
           if (!pText) continue;
 
-          // 匹配复合键值对 (如 "2.1 GHS危险性类别：非危险化学品" 或 "Signal word: None")
-          const kvMatch = pText.match(/^(\s*(?:(?:2\.\d+\s*)?(?:GHS\s*危险性类别|GHS\s*分类|Classification of the substance or mixture|GHS\s*Classification|GHS\s*标签要素|Label elements|GHS\s*Label\s*Elements|危险性说明|危害性说明|Hazard\s*statements?(?:\s*\([a-zA-Z0-9]+\))?|防范说明|Precautionary\s*statements?(?:\s*\([a-zA-Z0-9]+\))?|其他危害|其他危险|Other\s*hazards?)|(?:GHS\s*)?(?:象形图|pictograms?)|(?:危险象形标记|Hazard pictograms?)|(?:警告词|信号词|Signal\s*word)|(?:物理化学危险|健康危害|环境危害|Physical and chemical hazards|Health hazards|Environmental hazards)|(?:羟基丙烯酸酯聚合物GHS危险性分类|Hydroxy acrylic polymer GHS classification)|(?:必须列在标签上的有害成[份分]|Hazardous components which must be listed on the label)|(?:需要注意的物质|请注意以下物质|Substances?\s*(?:of\s*concern|to\s*be\s*noted))|(?:预防措施|事故响应|安全存储|安全储存|废弃处置|Prevention|Response|Storage|Disposal)))[:：]\s*(.*)$/i);
-          const s15Match = sectionNumber === 15 && pText.match(/^(\s*(?:其它的规定|其它规定|其他规定|Other provisions|Other regulations|符合下列法规要求|Complies with the following regulations))[:：]\s*(.*)$/i);
-          const s11Match = sectionNumber === 11 && rIdx >= 3 && pText.match(/^(\s*[^：:\n]+[：:])\s*(.*)$/);
+          // 纯结构 KV 匹配：短标签 + 冒号 + 值，且原本带加粗 run
+          const hasExistingBold = p.getElementsByTagNameNS(W_NS, 'b').length > 0;
+          const kvMatch = hasExistingBold ? pText.match(/^(\s*[^：:\n]{1,42})[:：]\s*(.+)$/) : null;
 
-          if (kvMatch || s15Match || s11Match) {
-            const match = kvMatch || s15Match || s11Match;
+          if (kvMatch) {
+            const match = kvMatch;
             const valText = match[2]?.trim() || '';
             let labelText = (match[1].replace(/[:：\s.]+$/, '') + (isEnglish ? ':' : '：')).trim();
             if (isEnglish && valText) {
@@ -817,10 +869,8 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
               p.appendChild(r2);
             }
           } else {
-            // 纯结构性标签行 (如 "2.2 GHS标签要素：" 或 "防范说明：") 或 纯值行
-            const isPureLabel = (sectionNumber === 2 && /^(?:(?:2\.\d+\s*)?(?:GHS\s*危险性类别|GHS\s*分类|Classification of the substance or mixture|GHS\s*Classification|GHS\s*标签要素|Label elements|GHS\s*Label\s*Elements|危险性说明|危害性说明|Hazard\s*statements?|防范说明|Precautionary\s*statements?|其他危害|其他危险|Other\s*hazards?)|(?:GHS\s*)?(?:象形图|pictograms?)|(?:危险象形标记|Hazard pictograms?)|(?:警告词|信号词|Signal\s*word)|(?:物理化学危险|健康危害|环境危害|Physical and chemical hazards|Health hazards|Environmental hazards)|(?:羟基丙烯酸酯聚合物GHS危险性分类|Hydroxy acrylic polymer GHS classification)|(?:需要注意的物质|请注意以下物质|Substances?\s*(?:of\s*concern|to\s*be\s*noted))|(?:预防措施|事故响应|安全存储|安全储存|废弃处置|Prevention|Response|Storage|Disposal))[：:]?$/i.test(pText)) ||
-              (sectionNumber === 15 && /^(?:其它的规定|其它规定|其他规定|Other provisions|符合下列法规要求|Complies with the following regulations)[：:]?$/i.test(pText)) ||
-              (sectionNumber === 11 && /^(?:[^：\n]+[:：]\s*)$/.test(pText) && !/^(?:毒性|刺激性|急性毒性|Toxicity|Irritation|Acute toxicity)[：:]/i.test(pText));
+            // 纯结构性标签行（以冒号结尾）
+            const isPureLabel = /[:：]$/.test(pText);
 
             const runs = Array.from(p.getElementsByTagNameNS(W_NS, 'r'));
             for (const run of runs) {
@@ -851,14 +901,6 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
                 if (!b.parentNode) rPr.appendChild(b);
                 let bCs = rPr.getElementsByTagNameNS(W_NS, 'w:bCs')[0] || doc.createElementNS(W_NS, 'w:bCs');
                 if (!bCs.parentNode) rPr.appendChild(bCs);
-              } else {
-                const isSubLabel = /^(预防措施|事故响应|安全储存|废弃处置|物理化学危险|健康危害|环境危害|羟基丙烯酸酯聚合物GHS危险性分类|经口|吸入|经皮|物种|分类|结果|重复剂量中毒|病理变化|致畸形|致畸性|致畸|生育力|Oral|Inhalation|Dermal|Species|Classification|Result|Repeated dose toxicity|Pathological changes|Teratogenicity|Fertility|Prevention|Response|Storage|Disposal|Physical and chemical hazards|Health hazards|Environmental hazards|Hydroxy acrylic polymer GHS classification)[：:]?$/i.test(runText) || /^[：:]$/.test(runText);
-                if (!isSubLabel) {
-                  const bs = Array.from(rPr.getElementsByTagNameNS(W_NS, 'b'));
-                  bs.forEach(b => rPr.removeChild(b));
-                  const bCss = Array.from(rPr.getElementsByTagNameNS(W_NS, 'bCs'));
-                  bCss.forEach(b => rPr.removeChild(b));
-                }
               }
             }
           }
@@ -879,9 +921,8 @@ export function applyGlobalTypographyProjection(engine, isEnglish = false) {
               tc = tc.replace(/；/g, '; ');
               tc = tc.replace(/([.!?\)])([A-Za-z])/g, '$1 $2');
               const trimmed = tc.trim();
-              const isColHeader = (rIdx <= 4) && /^(?:Chemical\s*name|Components?|CAS\s*NO\.?|Concentration\s*%\s*\(w\/w\)|Basis|Type|Value)$/i.test(trimmed);
-              const isLabelHeader = /[:：]$/.test(trimmed) || (sectionNumber === 15 && /^(?:Other provisions|Complies with the following regulations)/i.test(trimmed));
-              if (rIdx > 0 && !isColHeader && !isLabelHeader && trimmed.length > 15 && !/[.!?:]$/.test(trimmed) && !/\b(?:min|mm|CAS|EC|No|N\/A|None|Concentration|w\/w)\.?$/i.test(trimmed)) {
+              const isLabelHeader = /[:：]$/.test(trimmed);
+              if (rIdx > 0 && !isLabelHeader && trimmed.length > 15 && !/[.!?:]$/.test(trimmed)) {
                 tc = trimmed + '.';
               }
               tc = tc.replace(/[:：]\s*\./g, ':');
@@ -913,71 +954,95 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
   }
 
   const isEn = options.isEnglish ?? (options.lang === 'en' || engine.language === 'en' || engineOrSession.isEnglish);
-  const entityData = preset.entityData || preset.entity || preset;
+  const entityData = preset.entityData || (typeof preset.entity === 'object' && preset.entity !== null ? preset.entity : preset);
+  const fo = preset.fieldOverrides || {};
+  const hf = preset.headerFooter || {};
 
   const companyName = isEn 
-    ? (entityData.name_en || preset.name_en || preset.name)
-    : (entityData.name_zh || preset.name_zh || preset.name);
+    ? (fo.supplier_name || hf.company || entityData.name_en || preset.name_en || preset.companyName || preset.name)
+    : (fo.supplier_name || hf.company || entityData.name_zh || preset.name_zh || preset.companyName || preset.name);
 
   const shortName = isEn
-    ? (entityData.shortName_en || preset.shortName_en || entityData.shortName || preset.shortName || companyName)
-    : (entityData.shortName_zh || preset.shortName_zh || entityData.shortName || preset.shortName || companyName);
+    ? (entityData.shortName_en || preset.shortName_en || entityData.shortName || preset.shortName || (typeof preset.entity === 'string' ? preset.entity : '') || companyName)
+    : (entityData.shortName_zh || preset.shortName_zh || entityData.shortName || preset.shortName || (typeof preset.entity === 'string' ? preset.entity : '') || companyName);
 
   const address = isEn
-    ? (entityData.address_en || preset.address_en || entityData.address || preset.address || '')
-    : (entityData.address_zh || preset.address_zh || entityData.address || preset.address || '');
+    ? (fo.supplier_address || entityData.address_en || preset.address_en || entityData.address || preset.address || '')
+    : (fo.supplier_address || entityData.address_zh || preset.address_zh || entityData.address || preset.address || '');
 
-  const tel = entityData.tel || preset.tel || '';
-  const fax = entityData.fax || preset.fax || '';
+  const tel = fo.phone || entityData.tel || preset.tel || '';
+  const fax = fo.fax || entityData.fax || preset.fax || '';
   const emergencyPhone = isEn
-    ? (entityData.emergencyTel_en || preset.emergencyTel_en || entityData.emergencyPhone || preset.emergencyPhone || tel)
-    : (entityData.emergencyTel_zh || preset.emergencyTel_zh || entityData.emergencyPhone || preset.emergencyPhone || tel);
+    ? (fo.emergency_phone || entityData.emergencyTel_en || preset.emergencyTel_en || entityData.emergencyPhone || preset.emergencyPhone || tel)
+    : (fo.emergency_phone || entityData.emergencyTel_zh || preset.emergencyTel_zh || entityData.emergencyPhone || preset.emergencyPhone || tel);
 
   const appliedSlots = [];
+  const lockedAnchors = new Set();
 
-  const setVal = (cell, text, slot) => {
-    if (!cell) return;
+  const setVal = (cell, text, slot, labelText = '') => {
+    if (!cell || text === undefined || text === null || String(text).trim() === '') return;
     cell.text = text;
     if (cell.node) {
       if (!cell.editable) cell.editable = true;
       try {
         writeCellValue(cell, text);
-      } catch (e) {}
+      } catch (e) {
+      console.warn('[universal-editor-primitives] updateHeaderFooterData failed:', e?.message || e);
+    }
+    }
+    if (labelText) {
+      const norm = String(labelText).replace(/[\s\t:：.．、()（）]/g, '').toLowerCase();
+      if (norm) lockedAnchors.add(norm);
     }
     appliedSlots.push({ slot, value: text });
   };
 
-  // 1. 注入 Section 1 (化学品及企业标识)
-  const s1 = (engine.records || []).find(r => r.sectionNumber === 1);
-  if (s1 && Array.isArray(s1.rows)) {
+  // 1. 注入首节实体元数据表 (动态定位正文首个含 >=2 列的表格，排除页眉页脚，零 sectionNumber===1 硬编码)
+  const bodyTables = (engine.records || []).filter(r => r.kind === 'table' && (!r.part || /document\.xml/i.test(r.part)));
+  const slotMatchers = Array.isArray(options.slotMatchers)
+    ? options.slotMatchers
+    : (Array.isArray(preset?.slotMatchers) ? preset.slotMatchers : []);
+  const fieldValues = { companyName, address, emergencyPhone, tel, fax };
+  const s1 = options.entityRecord || bodyTables.find(r => r.rows?.some(row => row.cells?.length >= 2));
+  if (s1 && Array.isArray(s1.rows) && slotMatchers.length > 0) {
     for (const row of s1.rows) {
       const labelCell = row.cells?.[0];
       const valCell = row.cells?.[1];
       if (!valCell) continue;
 
       const lbl = (labelCell?.text || labelCell?.labelText || '').trim();
-      if (/供应商名称|Company\s*name|Manufacturer|Name\s*of\s*supplier|制造商/i.test(lbl)) {
-        setVal(valCell, companyName, 'COMPANY_NAME');
-      } else if (/供应商地址|地址|Address/i.test(lbl)) {
-        setVal(valCell, address, 'COMPANY_ADDRESS');
-      } else if (/应急电话|应急咨询电话|Emergency\s*telephone|Emergency\s*phone/i.test(lbl)) {
-        setVal(valCell, emergencyPhone, 'EMERGENCY_TEL');
-      } else if (/电话|Telephone|Phone|\bTel\b/i.test(lbl)) {
-        setVal(valCell, tel, 'COMPANY_TEL');
-      } else if (/传真|Fax/i.test(lbl)) {
-        setVal(valCell, fax, 'COMPANY_FAX');
+      for (const matcher of slotMatchers) {
+        const pats = Array.isArray(matcher?.patterns) ? matcher.patterns : [];
+        const hit = pats.some((pat) => {
+          try {
+            return new RegExp(pat, 'i').test(lbl);
+          } catch {
+            return false;
+          }
+        });
+        if (hit) {
+          setVal(valCell, fieldValues[matcher.field] ?? matcher.value, matcher.slot, lbl);
+          break;
+        }
       }
     }
   }
 
-  // 2. 注入 Section 16 免责声明落款
-  const s16 = (engine.records || []).find(r => r.sectionNumber === 16);
-  if (s16 && Array.isArray(s16.rows)) {
+  // 2. 注入末节免责声明落款 (动态取正文末个表格，零 sectionNumber===16 与企业正则硬编码)
+  const s16 = options.disclaimerRecord || bodyTables[bodyTables.length - 1];
+  if (s16 && Array.isArray(s16.rows) && companyName) {
+    const customPattern = preset?.replaceCompanyPattern ? new RegExp(preset.replaceCompanyPattern, 'g') : null;
     for (const row of s16.rows) {
       for (const cell of row.cells || []) {
-        if (cell.text && /广州冠志|英德国彩/i.test(cell.text)) {
-          const updated = cell.text.replace(/广州冠志新材料科技有限公司|英德市国彩精细化工有限公司|英德市国彩新材料有限公司/g, companyName);
-          setVal(cell, updated, 'DISCLAIMER_SIGNATURE');
+        if (!cell.text) continue;
+        if (customPattern && customPattern.test(cell.text)) {
+          setVal(cell, cell.text.replace(customPattern, companyName), 'DISCLAIMER_SIGNATURE');
+        } else if (Array.isArray(preset?.previousCompanyNames) && preset.previousCompanyNames.length > 0) {
+          let updated = cell.text;
+          for (const prev of preset.previousCompanyNames) {
+            if (prev) updated = updated.split(prev).join(companyName);
+          }
+          if (updated !== cell.text) setVal(cell, updated, 'DISCLAIMER_SIGNATURE');
         }
       }
     }
@@ -993,15 +1058,17 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
     updateHeaderFooterData(engine, {
       model: options.modelCode,
       company: companyName,
-      title: isEn ? 'MATERIAL SAFETY DATA SHEET' : '物料安全数据表',
-      version: 'V1.0',
-      docCode: options.modelCode ? `${options.modelCode}-MSDS` : undefined,
+      title: options.docTitle || hf.title || undefined,
+      version: options.docVersion || hf.version || 'V1.0',
+      docCode: options.docCode || options.modelCode || undefined,
       revisionDate: effectiveRevisionDate,
       language: isEn ? 'EN' : 'CN',
       entity: shortName,
       shortName
     });
-  } catch (e) {}
+  } catch (err) {
+    console.warn('[bindEntityPresetToDocument] updateHeaderFooterData failed:', err?.message || err);
+  }
 
   if (engine.headerFooterData || engine.updateHeaderFooterData) {
     const hfUpdates = {
@@ -1023,6 +1090,284 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
     companyName,
     shortName,
     appliedSlotsCount: appliedSlots.length,
-    appliedSlots
+    appliedSlots,
+    lockedAnchors: Array.from(lockedAnchors)
   };
+}
+
+/**
+ * 纯净 v2.0 通用通栏渲染原语 (Zero-Hardcoding, EffectiveTopology-Driven)
+ * 严禁包含任何章节特判或业务关键词正则，100% 消费 EffectiveTopology 与 Context 2 lineMetas。
+ */
+export function renderUniversalFullWidthRow(record, rowIndex, content, options = {}) {
+  const row = record?.rows?.[rowIndex];
+  if (!row?.node) return false;
+  const trNode = row.node;
+  const doc = trNode.ownerDocument;
+  const isEn = Boolean(options.isEnglish);
+  const tokens = isEn ? DEFAULT_TYPOGRAPHY_TOKENS.EN : DEFAULT_TYPOGRAPHY_TOKENS.CN;
+
+  const effectiveTopo = options.effectiveTopology || buildEffectiveTopology(options.topology, options.l1Policy);
+  const outlinePolicy = { ...(effectiveTopo.effectiveOutlinePolicy || {}), ...(options.outlinePolicy || {}) };
+  const roleSource = effectiveTopo.typographyProfile || effectiveTopo.typography || effectiveTopo;
+  const fullWidthAlign = outlinePolicy.fullWidthAlign || null;
+  const spaceBeforeDxa = outlinePolicy.spaceBeforeDxa !== undefined && outlinePolicy.spaceBeforeDxa !== null
+    ? String(outlinePolicy.spaceBeforeDxa)
+    : null;
+  const docLineSpacing = effectiveTopo.docDefaults?.lineSpacing
+    ? String(effectiveTopo.docDefaults.lineSpacing)
+    : (roleSource?.roles?.VALUE?.lineSpacing ? String(roleSource.roles.VALUE.lineSpacing) : null);
+  const docLineRule = effectiveTopo.docDefaults?.lineRule || roleSource?.roles?.VALUE?.lineRule || null;
+
+  const tcs = Array.from(trNode.getElementsByTagNameNS(W_NS, 'tc'));
+  if (!tcs.length) return false;
+  const tcNode = tcs[0];
+  for (let i = 1; i < tcs.length; i++) trNode.removeChild(tcs[i]);
+
+  let tcPr = Array.from(tcNode.childNodes).find((n) => n.localName === 'tcPr');
+  if (!tcPr) {
+    tcPr = doc.createElementNS(W_NS, 'w:tcPr');
+    tcNode.insertBefore(tcPr, tcNode.firstChild);
+  }
+  for (const vm of Array.from(tcPr.childNodes).filter((n) => n.localName === 'vMerge')) {
+    tcPr.removeChild(vm);
+  }
+  const gridSpanVal = Number(options.gridSpan || tcs.length || 1);
+  if (gridSpanVal > 1) {
+    let gs = Array.from(tcPr.childNodes).find((n) => n.localName === 'gridSpan');
+    if (!gs) {
+      gs = doc.createElementNS(W_NS, 'w:gridSpan');
+      tcPr.appendChild(gs);
+    }
+    gs.setAttributeNS(W_NS, 'w:val', String(gridSpanVal));
+  }
+
+  for (const p of Array.from(tcNode.getElementsByTagNameNS(W_NS, 'p'))) {
+    tcNode.removeChild(p);
+  }
+
+  const rawParagraphsInput = Array.isArray(content) ? content : String(content ?? '').split(/\r?\n/);
+  const splitThreshold = Number(outlinePolicy?.splitSemicolonEnumThreshold ?? 2);
+  const normLineKey = (s) => String(s || '').replace(/[\s：:]+/g, '');
+  const findLineMeta = (trimmed, pIdx, totalLen) => {
+    if (!Array.isArray(options.lineMetas)) return null;
+    const normTrimmed = normLineKey(trimmed);
+    return options.lineMetas.find((m) => String(m.textCn || '').trim() === trimmed || String(m.textEn || '').trim() === trimmed)
+      || options.lineMetas.find((m) => normLineKey(m.textCn) === normTrimmed || normLineKey(m.textEn) === normTrimmed)
+      || (options.lineMetas.length === totalLen ? options.lineMetas[pIdx] : null);
+  };
+  const expandedParagraphs = [];
+  for (let pIdx = 0; pIdx < rawParagraphsInput.length; pIdx++) {
+    const pItem = rawParagraphsInput[pIdx];
+    if (pItem && typeof pItem === 'object' && pItem.isDrawing) {
+      expandedParagraphs.push({ item: pItem, meta: null });
+      continue;
+    }
+    const pText = typeof pItem === 'string' ? pItem : String(pItem?.text || '');
+    const trimmed = pText.trim();
+    const meta = findLineMeta(trimmed, pIdx, rawParagraphsInput.length);
+    const isSeq = /^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(trimmed);
+    if (!isSeq && outlinePolicy?.breakBeforeCodedStatements) {
+      const codedKv = trimmed.match(/^([^：:\n]{1,30}?)([：:])\s*((?:[PH]|EUH)\d{3}[^\n]*)$/i);
+      if (codedKv) {
+        const headLine = `${codedKv[1].trim()}${codedKv[2]}`;
+        const codedVal = codedKv[3].trim();
+        expandedParagraphs.push({
+          item: headLine,
+          meta: { roleParamsKey: 'SUB_LABEL', hierarchyLevel: 1, boldLabel: true, boldValue: false, textCn: headLine, textEn: headLine }
+        });
+        expandedParagraphs.push({
+          item: codedVal,
+          meta: { roleParamsKey: 'VALUE_LINE', hierarchyLevel: 2, boldLabel: false, boldValue: false, textCn: codedVal, textEn: codedVal }
+        });
+        continue;
+      }
+    }
+    if (!isSeq && splitThreshold >= 2) {
+      const multiKv = trimmed.split(/[；;]\s*(?=[^；;：:]{1,20}[：:])/).map((x) => x.trim()).filter(Boolean);
+      if (multiKv.length > 1) {
+        for (const kvPart of multiKv) {
+          expandedParagraphs.push({ item: kvPart, meta: meta ? { ...meta, textCn: kvPart, textEn: kvPart } : null });
+        }
+        continue;
+      }
+      const kvM = trimmed.match(/^([^：:]{1,45}?)([：:])\s*(.+)$/);
+      if (kvM && !/[。！？!?]/.test(kvM[1]) && !/^(?:https?|ftp)$/i.test(kvM[1].trim())) {
+        const enumParts = kvM[3].split(/[；;]/).map((x) => x.trim()).filter(Boolean);
+        if (enumParts.length >= splitThreshold) {
+          const headLine = `${kvM[1].trim()}${kvM[2]}`;
+          const baseLvl = Number.isFinite(Number(meta?.hierarchyLevel)) ? Number(meta.hierarchyLevel) : 1;
+          expandedParagraphs.push({
+            item: headLine,
+            meta: meta ? { ...meta, textCn: headLine, textEn: headLine, hierarchyLevel: baseLvl, boldLabel: true } : { roleParamsKey: 'SUB_LABEL', hierarchyLevel: baseLvl, boldLabel: true, boldValue: false }
+          });
+          for (const ep of enumParts) {
+            expandedParagraphs.push({
+              item: ep,
+              meta: { roleParamsKey: 'VALUE_LINE', hierarchyLevel: baseLvl + 1, boldLabel: false, boldValue: false, textCn: ep, textEn: ep }
+            });
+          }
+          continue;
+        }
+      }
+    }
+    expandedParagraphs.push({ item: pItem, meta });
+  }
+
+  const rawParagraphs = expandedParagraphs.map((e) => e.item);
+  const hasSequencedParent = rawParagraphs.some((item) => {
+    const t = (typeof item === 'string' ? item : String(item?.text || '')).trim();
+    return /^\d+(?:\.\d+)+\s+/.test(t);
+  });
+  const fontAscii = effectiveTopo.typography?.asciiFontFamily || tokens.TABLE_VALUE.asciiFont;
+  const fontEastAsia = effectiveTopo.typography?.fontFamily || tokens.TABLE_VALUE.font;
+  const fontSize = String(effectiveTopo.typography?.valueFontSize || tokens.TABLE_VALUE.sz);
+
+  for (let pIdx = 0; pIdx < rawParagraphs.length; pIdx++) {
+    const pItem = rawParagraphs[pIdx];
+    const pText = typeof pItem === 'string' ? pItem : String(pItem?.text || '');
+    const trimmed = pText.trim();
+    const pNode = doc.createElementNS(W_NS, 'w:p');
+    const pPr = doc.createElementNS(W_NS, 'w:pPr');
+
+    const lineMeta = expandedParagraphs[pIdx]?.meta || null;
+
+    const seqMatch = trimmed.match(/^(\d+(?:\.\d+)+)\s+(.*)$/);
+    const roleKey = lineMeta?.roleParamsKey || (seqMatch ? 'SEQUENCED_LABEL' : (lineMeta?.boldLabel ? 'SUB_LABEL' : 'VALUE_LINE'));
+    const unifiedRole = resolveUnifiedRoleParam(roleSource, roleKey, {
+      gridType: 'full_width',
+      isOutline: true,
+      hasSequencedParent,
+      hierarchyLevel: lineMeta?.hierarchyLevel,
+      boldLabel: lineMeta?.boldLabel,
+      boldValue: lineMeta?.boldValue,
+      tierAOverride: options.docSeqTabStopDxa || null
+    });
+
+    const pAlign = unifiedRole.align || fullWidthAlign;
+    if (pAlign && pAlign !== 'inherit') {
+      const jc = doc.createElementNS(W_NS, 'w:jc');
+      jc.setAttributeNS(W_NS, 'w:val', pAlign);
+      pPr.appendChild(jc);
+    }
+
+    const effectiveSpaceBefore = spaceBeforeDxa || (unifiedRole.spaceBeforeDxa ? String(unifiedRole.spaceBeforeDxa) : null);
+    const isParentBlockStart = (unifiedRole.roleKey === 'SEQUENCED_LABEL' || unifiedRole.roleKey === 'PARENT_LABEL' || unifiedRole.hierarchyLevel === 0) && pIdx > 0;
+    if (docLineSpacing || (isParentBlockStart && effectiveSpaceBefore)) {
+      const spacing = doc.createElementNS(W_NS, 'w:spacing');
+      if (docLineSpacing) spacing.setAttributeNS(W_NS, 'w:line', docLineSpacing);
+      if (docLineRule) spacing.setAttributeNS(W_NS, 'w:lineRule', docLineRule);
+      if (isParentBlockStart && effectiveSpaceBefore) {
+        spacing.setAttributeNS(W_NS, 'w:before', effectiveSpaceBefore);
+      }
+      pPr.appendChild(spacing);
+    }
+
+    // 统一类参数驱动缩进：SEQUENCED_LABEL 使用 <w:tabs> + left=hanging=tabStop；无序号 SUB_LABEL / VALUE_LINE 严禁使用 hanging
+    const seqTabStop = seqMatch
+      ? ((Number.isFinite(Number(options.docSeqTabStopDxa)) && Number(options.docSeqTabStopDxa) > 0)
+        ? Number(options.docSeqTabStopDxa)
+        : computeSafeSeqTabStopDxa({
+            seqText: seqMatch[1],
+            tabStops: unifiedRole.tabStops,
+            seqFontSize: unifiedRole.seqFontSize || unifiedRole.fontSize,
+            fallbackIndentDxa: unifiedRole.indentDxa
+          }))
+      : null;
+    const classIndent = seqMatch ? seqTabStop : unifiedRole.indentDxa;
+    const classHanging = seqMatch ? seqTabStop : unifiedRole.hangingDxa;
+    if (seqMatch && seqTabStop && Number(seqTabStop) > 0) {
+      const tabsNode = doc.createElementNS(W_NS, 'w:tabs');
+      const tabNode = doc.createElementNS(W_NS, 'w:tab');
+      tabNode.setAttributeNS(W_NS, 'w:val', 'left');
+      tabNode.setAttributeNS(W_NS, 'w:pos', String(seqTabStop));
+      tabsNode.appendChild(tabNode);
+      pPr.appendChild(tabsNode);
+    }
+    if (classIndent !== null && classIndent !== undefined && Number.isFinite(Number(classIndent))) {
+      const ind = doc.createElementNS(W_NS, 'w:ind');
+      ind.setAttributeNS(W_NS, 'w:left', String(classIndent));
+      if (classHanging !== null && classHanging !== undefined && Number(classHanging) > 0) {
+        ind.setAttributeNS(W_NS, 'w:hanging', String(classHanging));
+      }
+      pPr.appendChild(ind);
+    }
+
+    pNode.appendChild(pPr);
+
+    const effectiveFontAscii = unifiedRole.fontFamily || fontAscii;
+    const effectiveFontEastAsia = unifiedRole.fontFamily || fontEastAsia;
+    const effectiveFontSize = String(unifiedRole.fontSize || fontSize);
+    const seqFontAscii = unifiedRole.seqAsciiFontFamily || effectiveFontAscii;
+    const seqFontEastAsia = unifiedRole.seqFontFamily || effectiveFontEastAsia;
+    const seqFontSize = String(unifiedRole.seqFontSize || effectiveFontSize);
+    const useBoldLabel = unifiedRole.boldLabel !== null ? Boolean(unifiedRole.boldLabel) : Boolean(lineMeta?.boldLabel);
+    const useBoldValue = unifiedRole.boldValue !== null ? Boolean(unifiedRole.boldValue) : Boolean(lineMeta?.boldValue);
+    const useSeqBold = unifiedRole.seqBold !== undefined ? Boolean(unifiedRole.seqBold) : useBoldLabel;
+
+    const prefixRuns = seqMatch
+      ? [{ text: seqMatch[1], bold: useSeqBold, isSeq: true }, { tab: true, bold: useSeqBold, isSeq: true }]
+      : [];
+    const bodyText = seqMatch ? seqMatch[2] : pText;
+
+    let runSpecs = [];
+    if (useBoldLabel && useBoldValue) {
+      runSpecs = [...prefixRuns, { text: bodyText, bold: true }];
+    } else if (useBoldLabel) {
+      const kv = bodyText.match(/^([^：:]+[：:])\s*(.*)$/);
+      if (kv) {
+        runSpecs = [...prefixRuns, { text: kv[1], bold: true }];
+        if (kv[2] && kv[2].trim()) {
+          runSpecs.push({ text: (isEn ? ' ' : '') + kv[2].trim(), bold: false });
+        }
+      } else {
+        runSpecs = [...prefixRuns, { text: bodyText, bold: true }];
+      }
+    } else {
+      runSpecs = [...prefixRuns, { text: bodyText, bold: false }];
+    }
+
+    for (const rSpec of runSpecs) {
+      const rNode = doc.createElementNS(W_NS, 'w:r');
+      const rPr = doc.createElementNS(W_NS, 'w:rPr');
+      const rFonts = doc.createElementNS(W_NS, 'w:rFonts');
+      rFonts.setAttributeNS(W_NS, 'w:ascii', rSpec.isSeq ? seqFontAscii : effectiveFontAscii);
+      rFonts.setAttributeNS(W_NS, 'w:hAnsi', rSpec.isSeq ? seqFontAscii : effectiveFontAscii);
+      rFonts.setAttributeNS(W_NS, 'w:eastAsia', rSpec.isSeq ? seqFontEastAsia : effectiveFontEastAsia);
+      rPr.appendChild(rFonts);
+
+      if (rSpec.bold) {
+        rPr.appendChild(doc.createElementNS(W_NS, 'w:b'));
+        rPr.appendChild(doc.createElementNS(W_NS, 'w:bCs'));
+      } else {
+        const b0 = doc.createElementNS(W_NS, 'w:b');
+        b0.setAttributeNS(W_NS, 'w:val', '0');
+        rPr.appendChild(b0);
+      }
+
+      const runSz = rSpec.isSeq ? seqFontSize : effectiveFontSize;
+      const sz = doc.createElementNS(W_NS, 'w:sz');
+      sz.setAttributeNS(W_NS, 'w:val', runSz);
+      rPr.appendChild(sz);
+      const szCs = doc.createElementNS(W_NS, 'w:szCs');
+      szCs.setAttributeNS(W_NS, 'w:val', runSz);
+      rPr.appendChild(szCs);
+
+      rNode.appendChild(rPr);
+      if (rSpec.tab) {
+        rNode.appendChild(doc.createElementNS(W_NS, 'w:tab'));
+      } else {
+        const t = doc.createElementNS(W_NS, 'w:t');
+        t.setAttribute('xml:space', 'preserve');
+        t.textContent = rSpec.text;
+        rNode.appendChild(t);
+      }
+      pNode.appendChild(rNode);
+    }
+
+    tcNode.appendChild(pNode);
+  }
+
+  record.engine?.refresh?.();
+  return true;
 }

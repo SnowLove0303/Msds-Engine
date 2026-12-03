@@ -7,8 +7,8 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   globalThis.XMLSerializer = dom.window.XMLSerializer;
 }
 
-import { loadDocx } from '../src/docx-engine.js';
-import { parseSection2FromSource } from '../src/pipeline-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
+import { parseSection2FromSource } from '../src/legacy/pipeline-engine.js';
 
 async function testParseS2() {
   const p4840Src = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/源文件材料/2-4 水溶性丙烯酸树脂 PA/PA-4840/PA-4840 msds_CN 冠志_源文件留存.docx';

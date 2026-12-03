@@ -7,8 +7,8 @@ const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { loadDocx } from '../src/docx-engine.js';
-import { runSmartMatching, applyMatchResultToEditor, cleanSlateTemplate } from '../src/smart-matching.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
+import { runSmartMatching, applyMatchResultToEditor, cleanSlateTemplate } from '../src/legacy/smart-matching.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

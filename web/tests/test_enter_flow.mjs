@@ -16,7 +16,7 @@ const {
   applySemanticOverrides,
   updateHeaderFooterData,
   PresetStore
-} = await import('../src/docx-engine.js');
+} = await import('../src/legacy/docx-engine.js');
 
 function tableRecords(engine) {
   return engine?.records?.filter((record) => record.kind === 'table') || [];

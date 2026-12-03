@@ -20,8 +20,8 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
 
 import fs from 'fs';
 import path from 'path';
-import { loadDocx } from '../src/docx-engine.js';
-import { recognizeSourceDocx } from '../src/recognition-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
+import { recognizeSourceDocx } from '../src/msds-source-semantic-adapter.js';
 
 export async function lintSourceGrounding(sourceDocxPath, cnDocxPath, enDocxPath) {
   console.log('========================================================================');
@@ -61,7 +61,7 @@ export async function lintSourceGrounding(sourceDocxPath, cnDocxPath, enDocxPath
 
   // 判定源文件 S8 事实：
   const srcExplicitNoOel = /无可用的接触限值|不含有职业接触限值|未制定|无已知|无数据|2006\/121/i.test(srcS8Text);
-  const srcMentionsWorkplaceParams = /工作场所组分控制参数|职业接触限值|OEL|物质\s*(?:依据|标准来源)\s*类型\s*数值|PC-TWA|PC-STEL|TLVTN|TLVWN|GBZ\s*2\.1/i.test(srcS8Text);
+  const srcMentionsWorkplaceParams = /工作场所组分控制参数|职业接触限值|OEL/i.test(srcS8Text);
   const srcHasNoOel = srcExplicitNoOel || (!srcMentionsWorkplaceParams && !srcS8?.rows?.some(r => r.cells.length === 4));
   const srcHasBoilerplateVentilation = /使用局部排风或全面通风|低于职业接触限值|洗眼器与安全淋浴/i.test(srcS8Text);
   const srcEyeText = srcS8?.rows?.find(r => /眼睛防护/i.test(r.cells[0]?.text || ''))?.cells?.slice(1)?.map(c => c.text.trim())?.join('') || '';

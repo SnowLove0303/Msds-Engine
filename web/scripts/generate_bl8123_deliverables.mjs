@@ -6,7 +6,7 @@ const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-const { executeEightDeliverablesPipeline } = await import('../src/pipeline-engine.js');
+const { executeEightDeliverablesPipeline } = await import('../src/legacy/pipeline-engine.js');
 const { runMasterMsdsAudit } = await import('./run_master_msds_audit.mjs');
 
 const targetDir = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/TDS MSDS 重写版/06-2 水性封闭型异氰酸酯固化剂 BL/BL-8123';

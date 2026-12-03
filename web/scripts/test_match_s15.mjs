@@ -8,7 +8,7 @@ globalThis.XMLSerializer = dom.window.XMLSerializer;
 const {
   buildBaseChineseEngine,
   buildBaseEnglishEngine
-} = await import('../src/pipeline-engine.js');
+} = await import('../src/legacy/pipeline-engine.js');
 
 async function testMatch() {
   const modelCode = 'PA-3654';

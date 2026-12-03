@@ -7,7 +7,7 @@ import {
   setDefaultPreset,
   savePreset,
   deletePreset
-} from '../src/msds-db.js';
+} from '../src/legacy/msds-db.js';
 
 console.log('=== Test 1: Testing DB Initialization and Seed Default Presets ===');
 const db = getDb();

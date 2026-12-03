@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
-import { loadDocx } from '../src/docx-engine.js';
-import { runSmartMatching } from '../src/smart-matching.js';
-import { getDb, getDocxBuffer, updateRecordMatch } from '../src/msds-db.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
+import { runSmartMatching } from '../src/legacy/smart-matching.js';
+import { getDb, getDocxBuffer, updateRecordMatch } from '../src/legacy/msds-db.js';
 
 if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>');

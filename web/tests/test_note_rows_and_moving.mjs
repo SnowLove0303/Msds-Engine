@@ -11,7 +11,7 @@ import {
   moveRowDown,
   auditEngine,
   renumberRecord,
-} from '../src/docx-engine.js';
+} from '../src/legacy/docx-engine.js';
 
 console.log('=== MSDS-Engine 单列说明行创建与自由移动行测试 ===\n');
 

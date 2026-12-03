@@ -1,5 +1,5 @@
 import '../src/recognition-engine.js';
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 import fs from 'fs';
 
 async function test() {

@@ -3,7 +3,7 @@ import { JSDOM } from 'jsdom';
 const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
-const { loadDocx } = await import('../src/docx-engine.js');
+const { loadDocx } = await import('../src/legacy/docx-engine.js');
 
 async function main() {
   const buf = await fs.readFile('F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/web/public/templates/正式模板_MSDS_CN_冠志(1).docx');

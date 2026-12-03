@@ -1,5 +1,5 @@
 import fs from 'fs';
-import { translateToxicologyValueToEnglish } from '../src/pipeline-engine.js';
+import { translateToxicologyValueToEnglish } from '../src/legacy/pipeline-engine.js';
 
 const testCases = [
   { val: '半数致死浓度(LC50)/1h/Rat 雌性: 8.81mg/l(此值仅用于有可吸入的颗粒形成的情况. ).半数致死浓度(LC50)/4h/Rat 雌性: 2.2mg/l.', ep: 'inhalation' },

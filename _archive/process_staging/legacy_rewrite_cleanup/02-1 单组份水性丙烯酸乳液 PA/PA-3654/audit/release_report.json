@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.2.0",
+  "status": "RELEASE_PASS",
+  "release_blocker": false,
+  "docx_count": 4,
+  "pdf_count": 4,
+  "docx_only": false,
+  "errors": [],
+  "warnings": [],
+  "normalization_model_status": "approved",
+  "translation_source": "normalized_model",
+  "variants": [
+    {
+      "variant_id": "TDS_CN_冠志模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\PA-3654_TDS_CN_冠志.docx",
+      "docx_sha256": "bba540698f514ed4b4f727af9d6adbe8bcefe10cde1610aa126f39fd6438a872",
+      "pdf": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\PA-3654_TDS_CN_冠志.pdf",
+      "pdf_sha256": "09abe554f2812b85f57b099ded77678a79ce64fd7e0f988f9143c2127d997fbe",
+      "page_count": 1,
+      "conversion_evidence": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\audit\\pdf_conversion\\PA-3654_TDS_CN_冠志.conversion.json",
+      "pdf_derived_name_match": true,
+      "geometry": "pass",
+      "feature_format": "pass"
+    },
+    {
+      "variant_id": "TDS_CN_国彩模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\PA-3654_TDS_CN_国彩.docx",
+      "docx_sha256": "24a6958913ece86a6ac7afd613a9132b24f9f60c93dd24296e3a63e6d876f5c5",
+      "pdf": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\PA-3654_TDS_CN_国彩.pdf",
+      "pdf_sha256": "8b5d91008bd507eb0df237b912e229821560215d3af0ef2b54ca1c428ec0cd84",
+      "page_count": 1,
+      "conversion_evidence": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\audit\\pdf_conversion\\PA-3654_TDS_CN_国彩.conversion.json",
+      "pdf_derived_name_match": true,
+      "geometry": "pass",
+      "feature_format": "pass"
+    },
+    {
+      "variant_id": "TDS_EN_冠志模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\PA-3654_TDS_EN_冠志.docx",
+      "docx_sha256": "138221cec28442911d3fe7fe08694187841b4591173f1413d3365026e9b56977",
+      "pdf": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\PA-3654_TDS_EN_冠志.pdf",
+      "pdf_sha256": "4c97f7e7bac881b6fa675cdd94dac9a64cf5e7e3bfce034ea1ead44895bdc5c1",
+      "page_count": 1,
+      "conversion_evidence": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\audit\\pdf_conversion\\PA-3654_TDS_EN_冠志.conversion.json",
+      "pdf_derived_name_match": true,
+      "geometry": "pass",
+      "feature_format": "pass"
+    },
+    {
+      "variant_id": "TDS_EN_国彩模板",
+      "docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\PA-3654_TDS_EN_国彩.docx",
+      "docx_sha256": "64e9fe40a10750ac6556cc7ce77dd89695dbbbc817179904793c9ea4a42ea9fc",
+      "pdf": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\PA-3654_TDS_EN_国彩.pdf",
+      "pdf_sha256": "127c49d99e595351e764c1a9947f177065baaabde9092b832bb1f44e987de1f7",
+      "page_count": 1,
+      "conversion_evidence": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\TDS MSDS 重写版\\02-1 单组份水性丙烯酸乳液 PA\\PA-3654\\audit\\pdf_conversion\\PA-3654_TDS_EN_国彩.conversion.json",
+      "pdf_derived_name_match": true,
+      "geometry": "pass",
+      "feature_format": "pass"
+    }
+  ],
+  "customer_ready": false,
+  "ready_for_user_proofreading": true
+}

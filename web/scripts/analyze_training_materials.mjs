@@ -6,7 +6,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
 }
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 function extractTableRows(engine) {
   const records = engine.records?.filter(r => r.kind === 'table') || [];

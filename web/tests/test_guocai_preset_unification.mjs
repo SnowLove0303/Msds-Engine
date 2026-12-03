@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { BUILTIN_COMPANY_PRESETS } from '../src/msds-db.js';
+import { BUILTIN_COMPANY_PRESETS } from '../src/legacy/msds-db.js';
 
 console.log('Testing Task 1 (REQ-01) Guocai Presets Unification...');
 

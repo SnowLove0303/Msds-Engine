@@ -1,4 +1,4 @@
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 import { JSDOM } from 'jsdom';
 import fs from 'fs';
 import path from 'path';

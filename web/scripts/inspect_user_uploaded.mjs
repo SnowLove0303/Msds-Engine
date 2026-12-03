@@ -5,7 +5,7 @@ const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 async function main() {
   const uploadedPath = 'C:/Users/Administrator/.gemini/antigravity/brain/0de56448-63c4-4aba-b1c2-58a349e28746/.user_uploaded/media_1793861950582_103ea337.docx';

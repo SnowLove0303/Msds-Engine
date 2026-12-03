@@ -9,7 +9,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   globalThis.XMLSerializer = dom.window.XMLSerializer;
 }
 
-import { loadDocx, W_NS } from '../src/docx-engine.js';
+import { loadDocx, W_NS } from '../src/legacy/docx-engine.js';
 import { applyGlobalTypographyProjection, MSDS_DESIGN_TOKENS } from '../src/universal-editor-primitives.js';
 
 async function testUnifiedSectionTypography() {

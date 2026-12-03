@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { translateSection9Item } from '../src/pipeline-engine.js';
+import { translateSection9Item } from '../src/legacy/pipeline-engine.js';
 import { translateChemicalTerm } from '../src/context-governor.js';
 import { auditTranslationDualDisplay } from '../scripts/audit_translation_dual_display.mjs';
 

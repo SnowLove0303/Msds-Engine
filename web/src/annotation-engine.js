@@ -135,7 +135,7 @@ export class ReviewSession {
     productModel = '',
     sourceFileName = '',
     sourceHash = '',
-    templateName = 'CN 冠志',
+    templateName = '',
     templateHash = '',
     matchingRunId = '',
     language = 'zh',
@@ -365,7 +365,7 @@ export class Annotation {
     expected = '',
     actual = '',
     suggestedAction = '',
-    author = 'MSDS Reviewer',
+    author = 'Document Reviewer',
     anchor = null,
     sourceEvidence = null,
     matchEvidence = null,
@@ -551,7 +551,7 @@ export function checkExportGate(reviewSession) {
       warnings,
       stale,
       orphaned,
-      message: `存在未处理阻断项：${blockers.length} 个 blocker, ${errors.length} 个 error，禁止导出正式 MSDS！`,
+      message: `存在未处理阻断项：${blockers.length} 个 blocker, ${errors.length} 个 error，禁止导出正式文档！`,
     };
   }
 
@@ -627,7 +627,7 @@ export function parseNdjson(ndjsonText = '') {
 export function buildReviewBundle(reviewSession, options = {}) {
   const gate = checkExportGate(reviewSession);
   const now = new Date().toISOString();
-  const finalMsdsFile = options.finalDocxName || `${reviewSession.productModel || 'MSDS'} msds_CN 冠志.docx`;
+  const finalMsdsFile = options.finalDocxName || `${reviewSession.productModel || 'Document'}_deliverable.docx`;
 
   const total = reviewSession.annotations.length;
   const openCount = reviewSession.annotations.filter((a) => a.status === 'open').length;
@@ -666,7 +666,8 @@ export function buildReviewBundle(reviewSession, options = {}) {
 
   // Section summary json
   const sectionSummary = {};
-  for (let s = 1; s <= 16; s++) {
+  const dynamicSecNums = Array.from(new Set(reviewSession.annotations.map((a) => a.anchor?.sectionNumber).filter((n) => Number.isFinite(Number(n))))).sort((a, b) => a - b);
+  for (const s of dynamicSecNums) {
     const sAnns = reviewSession.annotations.filter((a) => a.anchor?.sectionNumber === s);
     sectionSummary[`section_${s}`] = {
       sectionNumber: s,
@@ -680,7 +681,7 @@ export function buildReviewBundle(reviewSession, options = {}) {
   }
 
   // Human-readable summary markdown
-  const reviewSummaryMd = `# MSDS 审阅报告与批注汇总表
+  const reviewSummaryMd = `# 文档审阅报告与批注汇总表
 
 - **审阅会话**: \`${reviewSession.reviewSessionId}\`
 - **产品型号**: **${reviewSession.productModel || '未提供'}**
@@ -731,7 +732,7 @@ export function initReviewSession({
   matchResult = null,
   templateEngine = null,
   productModel = '',
-  templateName = 'CN 冠志',
+  templateName = '',
 } = {}) {
   const sourceHash = sourceEngine?.originalBytes ? computeContentHash(sourceEngine.originalBytes) : '';
   const templateHash = templateEngine?.originalBytes ? computeContentHash(templateEngine.originalBytes) : '';

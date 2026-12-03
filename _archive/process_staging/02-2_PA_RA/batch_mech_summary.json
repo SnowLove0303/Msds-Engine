@@ -1,0 +1,114 @@
+[
+  {
+    "model": "PA-4000",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4006",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4771",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4772",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4778",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4800",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4804T",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4807",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4808",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4812",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4816",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4817",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4819",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  },
+  {
+    "model": "PA-4835",
+    "ok": true,
+    "passed": 140,
+    "critical": 0,
+    "fail": 0,
+    "warning": 0
+  }
+]

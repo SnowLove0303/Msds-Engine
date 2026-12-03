@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0.0",
+  "status": "completed",
+  "variant_id": "TDS_EN_国彩模板",
+  "output": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_1_2_audit\\HPU-7660\\WORD\\HPU-7660_TDS_EN_国彩.docx",
+  "started_at": "2026-11-25T04:23:44.412700+00:00",
+  "events": [
+    {
+      "at": "2026-11-25T04:23:44.412700+00:00",
+      "event": "overwrite_started"
+    },
+    {
+      "at": "2026-11-25T04:23:44.416698+00:00",
+      "event": "mapping_loaded",
+      "language": "en-US",
+      "field_count": 11,
+      "slot_count": 11
+    },
+    {
+      "at": "2026-11-25T04:23:44.418698+00:00",
+      "event": "template_opened",
+      "paragraph_count": 29,
+      "table_count": 1
+    },
+    {
+      "at": "2026-11-25T04:23:44.419699+00:00",
+      "event": "semantic_fields_written",
+      "field_ids": [
+        "performance.appearance",
+        "performance.eew",
+        "performance.ph_25c",
+        "performance.solid_content",
+        "performance.viscosity_25c",
+        "product.application",
+        "product.description",
+        "product.features",
+        "product.storage",
+        "product.supply_form",
+        "product.title"
+      ]
+    },
+    {
+      "at": "2026-11-25T04:23:44.421698+00:00",
+      "event": "feature_list_extended",
+      "added": 2,
+      "cloned_from": 21
+    },
+    {
+      "at": "2026-11-25T04:23:44.424163+00:00",
+      "event": "performance_rows_written",
+      "row_count": 6,
+      "source_led": true,
+      "topology": "4-col"
+    },
+    {
+      "at": "2026-11-25T04:23:44.429667+00:00",
+      "event": "body_blank_paragraphs_trimmed",
+      "count": 8
+    },
+    {
+      "at": "2026-11-25T04:23:44.430669+00:00",
+      "event": "english_vertical_budget_applied",
+      "total_items": 8,
+      "level": 1,
+      "line_spacing_preserved": true,
+      "item_after_twips": 30
+    },
+    {
+      "at": "2026-11-25T04:23:44.431669+00:00",
+      "event": "sections_finalized",
+      "hidden_paragraph_count": 0,
+      "english_headings": true
+    },
+    {
+      "at": "2026-11-25T04:23:44.440048+00:00",
+      "event": "docx_written",
+      "output_bytes": 14855
+    },
+    {
+      "at": "2026-11-25T04:23:44.448608+00:00",
+      "event": "leak_scan_passed"
+    }
+  ],
+  "finished_at": "2026-11-25T04:23:44.449124+00:00",
+  "output_sha256": "82daa6c0d63816fa0c3cba0da8498b9974caf086a29da563aed86492265c20a7"
+}

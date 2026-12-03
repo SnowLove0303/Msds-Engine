@@ -5,8 +5,8 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-const { buildBaseChineseEngine } = await import('../src/pipeline-engine.js');
-const { writeCellValue, addRowAfter, deleteRow, loadDocx } = await import('../src/docx-engine.js');
+const { buildBaseChineseEngine } = await import('../src/legacy/pipeline-engine.js');
+const { writeCellValue, addRowAfter, deleteRow, loadDocx } = await import('../src/legacy/docx-engine.js');
 
 const sourcePath = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/源文件材料/2-4 水溶性丙烯酸树脂 PA/PA-4914/PA-4914 msds_CN 冠志.docx';
 const srcBuf = await fs.readFile(sourcePath);
@@ -46,9 +46,9 @@ const {
 const {
   enforceStructuralTypographyInvariants,
   enforceGlobalLeftAlignmentAndCleanIndent
-} = await import('../src/pipeline-engine.js');
+} = await import('../src/legacy/pipeline-engine.js');
 
-const { getPresetById } = await import('../src/msds-db.js');
+const { getPresetById } = await import('../src/legacy/msds-db.js');
 
 const preset = await getPresetById('preset_guanzhi_cn');
 

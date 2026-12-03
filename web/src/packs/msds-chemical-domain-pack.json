@@ -1,0 +1,1142 @@
+{
+  "packId": "msds-chemical-domain-default",
+  "version": "1.0.0",
+  "description": "Optional chemical/GHS/transport domain pack extracted from context-governor.js. Overridable by user_config.db.",
+  "chemicalDict": {
+    "脂肪族聚碳化二亚胺": "Aliphatic polycarbodiimide",
+    "聚碳化二亚胺": "Polycarbodiimide",
+    "碳化二亚胺交联剂": "Carbodiimide crosslinker",
+    "噁唑啉改性丙烯酸聚合物": "Oxazoline-modified acrylic polymer",
+    "水性噁唑啉聚合物分散体": "Oxazoline-modified polymer aqueous dispersion",
+    "环氧改性丙烯酸聚合物": "Epoxy modified acrylic polymer",
+    "改性环氧聚合物": "Modified epoxy polymer",
+    "环氧聚合物": "Epoxy polymer",
+    "环氧树脂": "Epoxy resin",
+    "无水环氧树脂": "Anhydrous epoxy resin",
+    "水性环氧固化剂": "Waterborne epoxy curing agent",
+    "环氧固化剂": "Waterborne epoxy curing agent",
+    "环氧胺加成物": "Epoxy amine adduct",
+    "胺类混合物": "Amine mixture",
+    "聚氨酯分散体": "Polyurethane dispersion",
+    "水性聚氨酯": "Waterborne polyurethane",
+    "聚氨酯聚合物": "Polyurethane polymer",
+    "聚氨酯": "Polyurethane",
+    "羟基丙烯酸酯聚合物": "Hydroxy acrylic polymer",
+    "丙烯酸酯聚合物": "Acrylic polymer",
+    "丙烯酸聚合物": "Acrylic polymer",
+    "水性丙烯酸聚合物": "Waterborne acrylic polymer",
+    "丙烯酸树脂": "Acrylic resin",
+    "水性丙烯酸树脂": "Waterborne acrylic resin",
+    "丙烯酸乳液": "Acrylic emulsion",
+    "水性丙烯酸乳液": "Waterborne acrylic emulsion",
+    "单组份水性丙烯酸乳液": "One-component waterborne acrylic emulsion",
+    "水性丙烯酸共聚物乳液": "Waterborne acrylic copolymer emulsion",
+    "水性丙烯酸共聚物": "Waterborne acrylic copolymer",
+    "丙烯酸共聚物乳液": "Acrylic copolymer emulsion",
+    "丙烯酸共聚物": "Acrylic copolymer",
+    "羟基丙烯酸": "Hydroxy acrylic polymer",
+    "羟基丙烯酸树脂": "Hydroxy acrylic resin",
+    "水性羟基丙烯酸乳液": "Waterborne hydroxy acrylic emulsion",
+    "水性羟基丙烯酸树脂": "Waterborne hydroxy acrylic resin",
+    "封闭型脂肪族聚异氰酸酯": "Blocked aliphatic polyisocyanate",
+    "亲水改性异氰酸酯": "Hydrophilically modified polyisocyanate",
+    "六甲撑二异氰酸酯基均聚物": "Hexamethylene diisocyanate homopolymer",
+    "六亚甲基二异氰酸酯均聚物": "Hexamethylene diisocyanate homopolymer",
+    "聚乙烯蜡": "Polyethylene wax",
+    "蜡": "Wax",
+    "2-丁氧基乙醇": "2-Butoxyethanol",
+    "水溶性丙烯酸树脂": "Water-soluble acrylic resin",
+    "水溶性羟基丙烯酸树脂": "Water-soluble hydroxy acrylic resin",
+    "水溶性丙烯酸聚合物树脂": "Water-soluble acrylic polymer resin",
+    "丙烯酸聚合物分散体": "Acrylic polymer dispersion",
+    "根据GHS不属于危险物": "Not classified as a hazardous chemical according to GHS.",
+    "根据GHS不属于危险化学品": "Not classified as a hazardous chemical according to GHS.",
+    "没有明显的已知作用或严重危险。": "No known significant effects or critical hazards.",
+    "没有明显的已知作用或严重危险": "No known significant effects or critical hazards.",
+    "无明显的已知作用或严重危险。": "No known significant effects or critical hazards.",
+    "无明显的已知作用或严重危险": "No known significant effects or critical hazards.",
+    "操作时穿戴必要的防护用品（手套、防护镜、工作服等）。": "Wear necessary personal protective equipment (gloves, goggles, work clothing, etc.) during handling.",
+    "操作后彻底清洗身体接触部位。": "Wash contact areas thoroughly after handling.",
+    "作业场所不得进食，饮水或吸烟。": "Do not eat, drink, or smoke in work areas.",
+    "在室外或通风良好处操作。": "Use only outdoors or in a well-ventilated area.",
+    "吸入：一旦吸入，如有不适，就医。": "Inhalation: If inhaled and feeling unwell, seek medical attention.",
+    "眼睛、皮肤接触；": "Eye and skin contact:",
+    "使用肥皂、清水等清洗即可。": "Wash thoroughly with soap and water.",
+    "如有不适感，就医。": "If feeling unwell, seek medical attention.",
+    "眼睛、皮肤接触；使用肥皂、清水等清洗即可。如有不适感，就医。": "Eye and skin contact: Wash thoroughly with soap and water. If feeling unwell, seek medical attention.",
+    "眼睛、皮肤接触; 使用肥皂、清水等清洗即可。如有不适感, 就医。": "Eye and skin contact: Wash thoroughly with soap and water. If feeling unwell, seek medical attention.",
+    "食入：立即漱口，禁止催吐，立即就医诊治。": "Ingestion: Rinse mouth immediately. Do not induce vomiting. Seek immediate medical attention.",
+    "泄露：收集泄漏物。": "Spill: Collect spillage.",
+    "灭火：火灾时，使用干粉、泡沫、二氧化碳灭火。": "Fire: In case of fire, use dry powder, foam, or carbon dioxide to extinguish.",
+    "请置于避光、阴凉干燥处存放，存储温度应保持在5-35℃，避免霜冻，保持产品包装完整。": "Store in a dark, cool, dry place. Maintain storage temperature between 5-35 °C, avoid freezing, and keep container intact.",
+    "每次取用之后立即密封，打开包装后尽快使用完毕。": "Reseal container immediately after use; use promptly once opened.",
+    "请置于避光、阴凉干燥处存放，存储温度应保持在5-35℃，避免霜冻，保持产品包装完整。每次取用之后立即密封，打开包装后尽快使用完毕。": "Store in a dark, cool, dry place. Maintain storage temperature between 5-35 °C, avoid freezing, and keep container intact. Reseal container immediately after use; use promptly once opened.",
+    "请置于避光、阴凉干燥处存放，存储温度应保持在5-35°C，避免霜冻，保持产品包装完整。每次取用之后立即密封，打开包装后尽快使用完毕。": "Store in a dark, cool, dry place. Maintain storage temperature between 5-35 °C, avoid freezing, and keep container intact. Reseal container immediately after use; use promptly once opened.",
+    "请置于避光、阴凉干燥处存放, 存储温度应保持在5-35°C, 避免霜冻, 保持产品包装完整。每次取用之后立即密封, 打开包装后尽快使用完毕。": "Store in a dark, cool, dry place. Maintain storage temperature between 5-35 °C, avoid freezing, and keep container intact. Reseal container immediately after use; use promptly once opened.",
+    "使用后的空桶未经无害化处理前，不得存储食物及其他物品，以免对人体、环境造成危害；": "Empty drums must not be used to store food or other items before proper decontamination, to prevent hazard to humans and environment;",
+    "包装物的回收、利用、处置应符合国家及当地相关法律、法规规定，因包装物处置不当造成的危害及损失，由处置方承担。": "Recycling, utilization, and disposal of packaging must comply with national and local regulations; liability for improper disposal rests with the disposer.",
+    "使用后的空桶未经无害化处理前，不得存储食物及其他物品，以免对人体、环境造成危害；包装物的回收、利用、处置应符合国家及当地相关法律、法规规定，因包装物处置不当造成的危害及损失，由处置方承担。": "Empty drums must not be used to store food or other items before proper decontamination, to prevent hazard to humans and environment; recycling, utilization, and disposal of packaging must comply with national and local regulations; liability for improper disposal rests with the disposer.",
+    "使用后的空桶未经无害化处理前, 不得存储食物及其他物品, 以免对人体、环境造成危害; 包装物的回收、利用、处置应符合国家及当地相关法律、法规规定, 因包装物处置不当造成的危害及损失, 由处置方承担。": "Empty drums must not be used to store food or other items before proper decontamination, to prevent hazard to humans and environment; recycling, utilization, and disposal of packaging must comply with national and local regulations; liability for improper disposal rests with the disposer.",
+    "物理化学危险：对水体、土壤可造成一定的污染。": "Physical & chemical hazards: May cause some contamination to water bodies and soil.",
+    "物理化学危险：对水体、土壤可造成一定的污染": "Physical & chemical hazards: May cause some contamination to water bodies and soil.",
+    "物理化学危险: 对水体、土壤可造成一定的污染。": "Physical & chemical hazards: May cause some contamination to water bodies and soil.",
+    "物理化学危险: 对水体、土壤可造成一定的污染": "Physical & chemical hazards: May cause some contamination to water bodies and soil.",
+    "健康危害：无": "Health hazards: None.",
+    "健康危害: 无": "Health hazards: None.",
+    "健康危害：无。": "Health hazards: None.",
+    "环境危害：无危险物质释放，防止进入下水道，以防聚合物沉积阻塞下水道。": "Environmental hazards: No hazardous substances released. Prevent entry into sewers to prevent polymer deposition and clogging.",
+    "环境危害：无危险物质释放，防止进入下水道，以防聚合物沉积阻塞下水道": "Environmental hazards: No hazardous substances released. Prevent entry into sewers to prevent polymer deposition and clogging.",
+    "环境危害: 无危险物质释放，防止进入下水道，以防聚合物沉积阻塞下水道。": "Environmental hazards: No hazardous substances released. Prevent entry into sewers to prevent polymer deposition and clogging.",
+    "去离子水": "Deionized water",
+    "水": "Water",
+    "二丙二醇二甲醚": "Dipropylene glycol dimethyl ether",
+    "丙二醇二乙酸酯": "Propylene glycol diacetate",
+    "丙二醇甲醚醋酸酯": "Propylene glycol monomethyl ether acetate (PMA)",
+    "丙二醇甲醚": "1-Methoxy-2-propanol",
+    "1-甲氧基-2-丙醇": "1-Methoxy-2-propanol",
+    "丙二醇单丁醚": "Propylene glycol butyl ether",
+    "丁氧基乙醇": "2-Butoxyethanol",
+    "乙二醇丁醚": "2-Butoxyethanol",
+    "乙醇": "Ethanol",
+    "丙酮": "Acetone",
+    "乙酸": "Acetic acid",
+    "丙酸": "Propionic acid",
+    "二甲基乙酰胺": "N,N-Dimethylacetamide (DMAC)",
+    "N,N-二甲基乙酰胺": "N,N-Dimethylacetamide (DMAC)",
+    "N,N－二甲基乙酰胺": "N,N-Dimethylacetamide (DMAC)",
+    "N,N-二甲基乙酰胺(DMAC)": "N,N-Dimethylacetamide (DMAC)",
+    "N,N－二甲基乙酰胺(DMAC)": "N,N-Dimethylacetamide (DMAC)",
+    "N-甲基吡咯烷酮": "N-Methyl-2-pyrrolidone (NMP)",
+    "N－甲基吡咯烷酮": "N-Methyl-2-pyrrolidone (NMP)",
+    "N-甲基吡咯烷酮(NMP)": "N-Methyl-2-pyrrolidone (NMP)",
+    "N－甲基吡咯烷酮(NMP)": "N-Methyl-2-pyrrolidone (NMP)",
+    "甲基吡咯烷酮": "N-Methyl-2-pyrrolidone (NMP)",
+    "乙基吡咯烷酮": "1-Ethylpyrrolidin-2-one (NEP)",
+    "三乙胺": "Triethylamine",
+    "氢氧化钠": "Sodium hydroxide",
+    "二甲基乙醇胺": "N,N-Dimethylethanolamine",
+    "N,N-二甲基乙醇胺": "N,N-Dimethylethanolamine",
+    "N,N－二甲基乙醇胺": "N,N-Dimethylethanolamine",
+    "N,N二甲基乙醇胺": "N,N-Dimethylethanolamine",
+    "聚丙烯酸酯分散体": "Polyacrylate dispersion",
+    "聚丙烯酸酯": "Polyacrylate",
+    "氨水": "Ammonia water",
+    "氢氧化铵": "Ammonium hydroxide",
+    "羟基聚氨酯分散体": "Hydroxy polyurethane dispersion",
+    "商业机密": "Trade secret",
+    "商业秘密": "Trade secret",
+    "急性毒性4经口吞咽有害": "Harmful if swallowed.",
+    "急性毒性4经口吞咽有害。": "Harmful if swallowed.",
+    "急性毒性4经皮皮肤接触有害": "Harmful in contact with skin.",
+    "急性毒性4经皮皮肤接触有害。": "Harmful in contact with skin.",
+    "急性毒性4吸入性吸入有害": "Harmful if inhaled.",
+    "急性毒性4吸入性吸入有害。": "Harmful if inhaled.",
+    "眼睛刺激2 造成严重的眼刺激": "Causes serious eye irritation.",
+    "眼睛刺激2 造成严重的眼刺激。": "Causes serious eye irritation.",
+    "皮肤刺激2 造成皮肤刺激": "Causes skin irritation.",
+    "皮肤刺激2 造成皮肤刺激，": "Causes skin irritation.",
+    "皮肤刺激2 造成皮肤刺激。": "Causes skin irritation.",
+    "对水生生物有害并具有长期持续影响": "Harmful to aquatic life with long lasting effects.",
+    "对水生生物有害并具有长期持续影响。": "Harmful to aquatic life with long lasting effects.",
+    "H412 对水生生物有害并具有长期持续影响": "H412 Harmful to aquatic life with long lasting effects.",
+    "H412 对水生生物有害并具有长期持续影响。": "H412 Harmful to aquatic life with long lasting effects.",
+    "羟基丙烯酸酯聚合物GHS危险性分类：不适用": "Hydroxy acrylic polymer GHS classification: Not applicable;",
+    "羟基丙烯酸酯聚合物GHS危险性分类：不适用；": "Hydroxy acrylic polymer GHS classification: Not applicable;",
+    "危险象形标记：无": "GHS pictograms: None",
+    "警告词：警告": "Signal word: Warning",
+    "液体": "Liquid",
+    "乳白液体": "Milky white liquid",
+    "乳白色液体": "Milky white liquid",
+    "微黄半透明液体": "Light yellow, semi-transparent liquid",
+    "微黄半透明": "Light yellow, semi-transparent",
+    "半透明液体": "Semi-transparent liquid",
+    "半透明粘稠液体": "Translucent viscous liquid",
+    "粘稠液体": "Viscous liquid",
+    "微黄透明": "Slightly yellow transparent",
+    "微黄色透明液体": "Slightly yellow transparent liquid",
+    "微黄液体": "Light yellow liquid",
+    "黄色液体": "Yellow liquid",
+    "黄色透明液体": "Yellow transparent liquid",
+    "微黄至黄色液体": "Slightly yellow to yellow liquid",
+    "透明液体": "Transparent liquid",
+    "透明至半透明液体": "Transparent to translucent liquid",
+    "初沸点以下无闪点": "No flash point below initial boiling point",
+    "约100℃": "Approx. 100 °C",
+    "约420℃": "Approx. 420 °C",
+    "约1.06g/cm3": "Approx. 1.06 g/cm³",
+    "可混溶": "Miscible",
+    "7-9 （按1:10的比例用水稀释）": "7-9 (diluted with water at a ratio of 1:10).",
+    "上述数据非产品指标，产品指标请参见产品技术信息表。": "The above data are not product specifications. For specifications, please refer to the technical data sheet.",
+    "无特殊气味": "Odorless",
+    "微弱气味": "Slight odor",
+    "轻微特征气味": "Slight characteristic odor",
+    "溶剂气味": "Solvent odor",
+    "全溶于水": "Completely soluble in water",
+    "溶于水": "Soluble in water",
+    "部分溶于水": "Partially soluble in water",
+    "不溶于水": "Insoluble in water",
+    "完全混溶": "Completely miscible",
+    "阴离子": "Anionic",
+    "非离子": "Non-ionic",
+    "不适用": "Not applicable",
+    "无可用数据": "No data available",
+    "无数据": "No data available",
+    "未测定": "Not determined",
+    "无意义": "Not applicable",
+    "无": "None",
+    "P280戴防护手套/穿防护服/戴防护眼镜/戴防护面罩。": "P280 Wear protective gloves/protective clothing/eye protection/face protection.",
+    "P403+P233 在通风良好处储存。保持容器密闭。": "P403+P233 Store in a well-ventilated place. Keep container tightly closed.",
+    "P501将本品或其容器送至有资质的废物处理厂处置。": "P501 Dispose of contents/container to a qualified waste disposal facility.",
+    "否": "No",
+    "参见6-8节": "See sections 6-8",
+    "具可燃性": "Flammable",
+    "具可燃性。温度不可高于+35℃，温度不可低于-10℃。\n远离食物、酸和碱。": "Flammable. Temperature must not exceed +35°C and must not be below -10°C.\nKeep away from food, acids and alkalis.",
+    "预防措施": "Prevention",
+    "预防措施：": "Prevention:",
+    "事故响应": "Response",
+    "事故响应：": "Response:",
+    "安全储存": "Storage",
+    "安全储存：": "Storage:",
+    "废弃处置": "Disposal",
+    "废弃处置：": "Disposal:",
+    "警告": "Warning",
+    "危险": "Danger",
+    "必须列在标签上的有害成分：无": "Hazardous components to be listed on the label: None"
+  },
+  "unProperShippingNames": {
+    "1139": {
+      "cn": "保护层防护液",
+      "en": "COATING SOLUTION"
+    },
+    "1263": {
+      "cn": "油漆或油漆相关材料",
+      "en": "PAINT or PAINT RELATED MATERIAL"
+    },
+    "1866": {
+      "cn": "树脂溶液，易燃",
+      "en": "RESIN SOLUTION, flammable"
+    },
+    "1993": {
+      "cn": "易燃液体，未另作规定的",
+      "en": "FLAMMABLE LIQUID, N.O.S."
+    }
+  },
+  "transportMap": {
+    "非危险品陆运输方式，符合ADG准则。": "Not classified as dangerous goods for land transport, in accordance with the ADG Code.",
+    "非危险品陆运输方式, 符合ADG准则。": "Not classified as dangerous goods for land transport, in accordance with the ADG Code.",
+    "非危险品陆运输方式。": "Not classified as dangerous goods for land transport.",
+    "非危险品运输方式，符合IATA准则。": "Not classified as dangerous goods for air transport, in accordance with IATA regulations.",
+    "非危险品运输方式, 符合IATA准则。": "Not classified as dangerous goods for air transport, in accordance with IATA regulations.",
+    "非危险品空运方式。": "Not classified as dangerous goods for air transport.",
+    "非危险品海运方式。": "Not classified as dangerous goods for sea transport (IMDG).",
+    "非危险品海运方式，符合IMDG准则。": "Not classified as dangerous goods for sea transport, in accordance with IMDG regulations.",
+    "非危险品海运方式, 符合IMDG准则。": "Not classified as dangerous goods for sea transport, in accordance with IMDG regulations.",
+    "非危险货物。": "Not classified as dangerous goods.",
+    "非危险品。": "Not classified as dangerous goods."
+  },
+  "standardSectionTitlesEn": {
+    "1": "1. Identification of the Substance/Mixture and of the Company/Undertaking",
+    "2": "2. Hazards Identification",
+    "3": "3. Composition/Information on Ingredients",
+    "4": "4. First Aid Measures",
+    "5": "5. Firefighting Measures",
+    "6": "6. Accidental Release Measures",
+    "7": "7. Handling and Storage",
+    "8": "8. Exposure Controls/Personal Protection",
+    "9": "9. Physical and Chemical Properties",
+    "10": "10. Stability and Reactivity",
+    "11": "11. Toxicological Information",
+    "12": "12. Ecological Information",
+    "13": "13. Disposal Considerations",
+    "14": "14. Transport Information",
+    "15": "15. Regulatory Information",
+    "16": "16. Other Information"
+  },
+  "defaultFallbacks": {
+    "road": "非危险品陆运输方式。",
+    "sea": "非危险品海运方式。",
+    "air": "非危险品运输方式。",
+    "wasteMethod": "按照当地、区域、国家和国际法规处置。",
+    "containerMethod": "彻底清空容器后回收或作为受控废弃物处置。",
+    "precautionsCnNonDangerous": "非危险货物。",
+    "precautionsCnDangerous": "参见第6-8节。",
+    "generalStatementCnNonDangerous": "非危险货物。",
+    "generalStatementCnDangerous": "危险货物。",
+    "wasteMethodEn": "Dispose of contents in accordance with local, regional, national, and international regulations.",
+    "containerMethodEn": "Dispose of container after completely emptying, or recycle in accordance with local regulations.",
+    "precautionsEnNonDangerous": "Not regulated as dangerous goods.",
+    "precautionsEnDangerous": "See sections 6-8.",
+    "generalStatementEnNonDangerous": "Not classified as dangerous goods.",
+    "generalStatementEnDangerous": "Dangerous goods."
+  },
+  "defaultPolicyFlags": {
+    "appendModelToProductName": false,
+    "enforceS8Order": true,
+    "pruneS11Preamble": true
+  },
+  "standardLabelsEn": {
+    "产品名称": "Product name",
+    "中文名称": "Product Chinese name",
+    "化学品分类": "Chemical category",
+    "产品使用建议和使用限制": "Recommended use & restrictions",
+    "供应商信息": "Supplier information",
+    "供应商名称": "Name of supplier",
+    "供应商地址": "Supplier address",
+    "电话": "Tel",
+    "传真": "Fax",
+    "一般措施": "General measures",
+    "误服": "Ingestion",
+    "接触眼睛": "Eye contact",
+    "接触皮肤": "Skin contact",
+    "吸入": "Inhalation",
+    "合适的灭火剂": "Suitable extinguishing media",
+    "不合适的灭火剂": "Unsuitable extinguishing media",
+    "物质或混合物的特殊危害": "Special hazards of mixture",
+    "消防预防措施和保护设备": "Firefighting precautions & PPE",
+    "个人预防措施、应急程序": "Personal precautions & emergency procedures",
+    "环境保护措施": "Environmental precautions",
+    "污染物收集和清除的方法": "Containment & clean-up methods",
+    "安全操作防范": "Safe handling precautions",
+    "安全储存条件": "Safe storage conditions",
+    "运输危险级别": "Transport hazard class(es)",
+    "包装类型": "Packing group",
+    "环境危险": "Environmental hazards",
+    "特殊防范措施": "Special precautions for user",
+    "附加信息": "Additional information",
+    "按《MARPOL73/78》公约附则II和IBC规则": "Transport in bulk according to Annex II of MARPOL73/78 and the IBC Code",
+    "控制参数": "Control parameters",
+    "暴露控制": "Exposure controls",
+    "呼吸系统防护": "Respiratory protection",
+    "手部防护": "Hand protection",
+    "防护手套的合适材料": "Suitable glove material",
+    "建议": "Recommendation",
+    "眼睛防护": "Eye protection",
+    "身体防护": "Body protection",
+    "工程控制": "Engineering controls",
+    "化学稳定性": "Chemical stability",
+    "危险分解产物": "Hazardous decomposition products",
+    "可能的危害反应": "Hazardous reactions",
+    "生态毒性": "Ecotoxicity",
+    "持久性和降解性": "Persistence & degradability",
+    "其他不利的影响": "Other adverse effects",
+    "处理方法": "Disposal methods",
+    "公路和铁路运输": "Road and rail transport",
+    "海上运输": "Maritime transport",
+    "空运": "Air transport",
+    "用户特殊注意事项": "User precautions",
+    "联合国编号": "UN Number",
+    "联合国运输名称": "UN Proper Shipping Name",
+    "水溶性": "Water solubility",
+    "粘度/25℃": "Viscosity / 25°C",
+    "密度": "Density",
+    "羟基含量": "Hydroxyl content",
+    "自燃温度": "Auto-ignition temperature",
+    "闪点（闭口）": "Flash point (closed cup)",
+    "离子性": "Ionicity",
+    "分解温度": "Decomposition temperature",
+    "爆炸特性": "Explosive properties",
+    "粉尘爆炸级别": "Dust explosion class",
+    "急性毒性": "Acute toxicity",
+    "急性毒性（经口）": "Acute toxicity (oral)",
+    "急性毒性（经皮）": "Acute toxicity (dermal)",
+    "急性毒性（吸入）": "Acute toxicity (inhalation)",
+    "亚急性，亚慢性和延迟毒性": "Subacute, subchronic and delayed toxicity",
+    "生殖毒性（生育力）": "Reproductive toxicity (fertility)",
+    "生殖毒性（致畸形）": "Reproductive toxicity (teratogenicity)",
+    "STOT评估（一次性接触）": "STOT assessment (single exposure)",
+    "STOT 评估（一次性接触）": "STOT assessment (single exposure)",
+    "STOT评估（重复性接触）": "STOT assessment (repeated exposure)",
+    "STOT 评估（重复性接触）": "STOT assessment (repeated exposure)",
+    "最低成膜温度MFFT/℃": "Minimum film-forming temperature (MFFT)/°C",
+    "最低成膜温度MFFT": "Minimum film-forming temperature (MFFT)",
+    "玻璃化温度Tg/℃": "Glass transition temperature (Tg)/°C",
+    "玻璃化温度Tg": "Glass transition temperature (Tg)",
+    "其它的规定": "Other provisions",
+    "其它规定": "Other provisions",
+    "符合下列法规要求": "Complies with the following regulations"
+  },
+  "section3NotesRules": [
+    {
+      "pattern": "羟基丙烯酸酯聚合物.*GHS危险性分类[：:\\s]*不适用",
+      "flags": "i",
+      "exact": true,
+      "replacement": "Hydroxyacrylate polymer GHS hazard classification: Not applicable."
+    },
+    {
+      "pattern": "请注意以下物质",
+      "flags": "i",
+      "exact": true,
+      "replacement": "Please note the following substances:"
+    },
+    {
+      "pattern": "N,N[-－]?二甲基乙醇胺",
+      "flags": "g",
+      "replacement": "N,N-Dimethylethanolamine"
+    },
+    {
+      "pattern": "，中和剂",
+      "flags": "g",
+      "replacement": ", neutralizer"
+    },
+    {
+      "pattern": "，已键合为盐",
+      "flags": "g",
+      "replacement": ", bonded as salt"
+    },
+    {
+      "pattern": "，质量浓度",
+      "flags": "g",
+      "replacement": ", mass concentration "
+    },
+    {
+      "pattern": "急性毒性[（(]经口[)）]",
+      "flags": "g",
+      "replacement": "Acute toxicity (oral)"
+    },
+    {
+      "pattern": "急性毒性[（(]经皮[)）]",
+      "flags": "g",
+      "replacement": "Acute toxicity (dermal)"
+    },
+    {
+      "pattern": "急性毒性[（(]吸入[)）]",
+      "flags": "g",
+      "replacement": "Acute toxicity (inhalation)"
+    },
+    {
+      "pattern": "GHS分类[：:\\s]*",
+      "flags": "gi",
+      "replacement": "GHS Classification: "
+    },
+    {
+      "pattern": "依然液体|易燃液体",
+      "flags": "g",
+      "replacement": "Flammable liquid "
+    },
+    {
+      "pattern": "急性毒性",
+      "flags": "g",
+      "replacement": "Acute toxicity "
+    },
+    {
+      "pattern": "吸入性|吸入",
+      "flags": "g",
+      "replacement": "Inhalation "
+    },
+    {
+      "pattern": "经皮",
+      "flags": "g",
+      "replacement": "Dermal "
+    },
+    {
+      "pattern": "经口",
+      "flags": "g",
+      "replacement": "Oral "
+    },
+    {
+      "pattern": "皮肤腐蚀",
+      "flags": "g",
+      "replacement": "Skin corrosion "
+    },
+    {
+      "pattern": "皮肤刺激",
+      "flags": "g",
+      "replacement": "Skin irritation "
+    },
+    {
+      "pattern": "严重眼睛损伤|眼睛刺激",
+      "flags": "g",
+      "replacement": "Eye damage/irritation "
+    },
+    {
+      "pattern": "特异性靶器官系统毒性（一次接触）|特异性靶器官毒性（一次接触）",
+      "flags": "g",
+      "replacement": "STOT SE "
+    },
+    {
+      "pattern": "特异性靶器官系统毒性（反复接触）|特异性靶器官毒性（反复接触）",
+      "flags": "g",
+      "replacement": "STOT RE "
+    },
+    {
+      "pattern": "特定(?:阈值|浓度|极限)?浓度[：:\\s]*",
+      "flags": "gi",
+      "replacement": "Specific concentration limit: "
+    },
+    {
+      "pattern": "CAS(?:号|编号)[：:\\s]*保留",
+      "flags": "gi",
+      "replacement": "CAS No.: Reserved"
+    },
+    {
+      "pattern": "CAS(?:号|编号)[：:\\s]*",
+      "flags": "gi",
+      "replacement": "CAS No.: "
+    },
+    {
+      "pattern": "羟基丙烯酸酯聚合物",
+      "flags": "g",
+      "replacement": "Hydroxyacrylate polymer"
+    }
+  ],
+  "regexTermRules": [
+    {
+      "pattern": "^急性毒性[（(]经口[)）][：:]?$",
+      "flags": "i",
+      "replacement": "Acute toxicity (oral)"
+    },
+    {
+      "pattern": "^急性毒性[（(]经皮[)）][：:]?$",
+      "flags": "i",
+      "replacement": "Acute toxicity (dermal)"
+    },
+    {
+      "pattern": "^急性毒性[（(]吸入[)）][：:]?$",
+      "flags": "i",
+      "replacement": "Acute toxicity (inhalation)"
+    },
+    {
+      "pattern": "^亚急性[，,\\s]*亚慢性和延迟毒性[：:]?$",
+      "flags": "i",
+      "replacement": "Subacute, subchronic and delayed toxicity"
+    },
+    {
+      "pattern": "^生殖毒性[（(\\s/]*生育力[)）]?[：:]?$",
+      "flags": "i",
+      "replacement": "Reproductive toxicity (fertility)"
+    },
+    {
+      "pattern": "^生殖毒性[（(\\s/]*致畸形[)）]?[：:]?$",
+      "flags": "i",
+      "replacement": "Reproductive toxicity (teratogenicity)"
+    },
+    {
+      "pattern": "^STOT\\s*评估\\s*[（(\\s\\-–—]*(?:一次性接触|单次接触)[)）]?[：:]?$",
+      "flags": "i",
+      "replacement": "STOT assessment (single exposure)"
+    },
+    {
+      "pattern": "^STOT\\s*评估\\s*[（(\\s\\-–—]*(?:重复性接触|重复接触)[)）]?[：:]?$",
+      "flags": "i",
+      "replacement": "STOT assessment (repeated exposure)"
+    },
+    {
+      "pattern": "碳化二亚胺.*脂肪族|脂肪族.*碳化二亚胺",
+      "flags": "i",
+      "replacement": "Aliphatic polycarbodiimide"
+    },
+    {
+      "pattern": "碳化二亚胺.*交联剂",
+      "flags": "i",
+      "replacement": "Carbodiimide crosslinker"
+    },
+    {
+      "pattern": "碳化二亚胺",
+      "flags": "i",
+      "replacement": "Polycarbodiimide"
+    },
+    {
+      "pattern": "溶剂.*气味|溶剂",
+      "flags": "i",
+      "replacement": "Solvent odor"
+    },
+    {
+      "pattern": "半透明.*(?:粘稠|粘性)|(?:粘稠|粘性).*半透明",
+      "flags": "i",
+      "replacement": "Translucent viscous liquid"
+    },
+    {
+      "pattern": "透明.*(?:粘稠|粘性)|(?:粘稠|粘性).*透明",
+      "flags": "i",
+      "replacement": "Transparent viscous liquid"
+    },
+    {
+      "pattern": "粘稠.*液体|粘性.*液体",
+      "flags": "i",
+      "replacement": "Viscous liquid"
+    },
+    {
+      "pattern": "透明.*半透明",
+      "flags": "i",
+      "replacement": "Transparent to translucent liquid"
+    },
+    {
+      "pattern": "初沸点以下无闪点",
+      "flags": "i",
+      "replacement": "No flash point below initial boiling point"
+    },
+    {
+      "pattern": "完全混溶",
+      "flags": "i",
+      "replacement": "Completely miscible"
+    },
+    {
+      "pattern": "可混溶",
+      "flags": "i",
+      "replacement": "Miscible"
+    },
+    {
+      "pattern": "上述数据非产品指标",
+      "flags": "i",
+      "replacement": "The above data are not product specifications. For specifications, please refer to the technical data sheet."
+    },
+    {
+      "pattern": "羟基聚氨酯",
+      "flags": "i",
+      "replacement": "Hydroxy polyurethane dispersion"
+    },
+    {
+      "pattern": "生物基.*聚氨酯.*分散体",
+      "flags": "i",
+      "replacement": "Bio-based polyurethane dispersion"
+    },
+    {
+      "pattern": "生物基.*聚氨酯",
+      "flags": "i",
+      "replacement": "Bio-based polyurethane"
+    },
+    {
+      "pattern": "聚氨酯.*分散体",
+      "flags": "i",
+      "replacement": "Polyurethane dispersion"
+    },
+    {
+      "pattern": "水性.*聚氨酯",
+      "flags": "i",
+      "replacement": "Waterborne polyurethane"
+    },
+    {
+      "pattern": "聚氨酯",
+      "flags": "i",
+      "replacement": "Polyurethane"
+    },
+    {
+      "pattern": "微黄.*半透明",
+      "flags": "i",
+      "replacement": "Light yellow, semi-transparent liquid"
+    },
+    {
+      "pattern": "微黄.*透明",
+      "flags": "i",
+      "replacement": "Light yellow transparent liquid"
+    },
+    {
+      "pattern": "水性.*羟基.*丙烯酸",
+      "flags": "i",
+      "replacement": "Waterborne hydroxy acrylic emulsion"
+    },
+    {
+      "pattern": "羟基.*丙烯酸",
+      "flags": "i",
+      "replacement": "Hydroxy acrylic polymer"
+    },
+    {
+      "pattern": "水性.*丙烯酸.*聚合物",
+      "flags": "i",
+      "replacement": "Waterborne acrylic polymer"
+    },
+    {
+      "pattern": "丙烯酸.*聚合物",
+      "flags": "i",
+      "replacement": "Acrylic polymer"
+    },
+    {
+      "pattern": "丙烯酸.*共聚物",
+      "flags": "i",
+      "replacement": "Waterborne acrylic copolymer emulsion"
+    },
+    {
+      "pattern": "噁唑啉.*丙烯酸",
+      "flags": "i",
+      "replacement": "Oxazoline-modified acrylic polymer"
+    },
+    {
+      "pattern": "水性.*噁唑啉",
+      "flags": "i",
+      "replacement": "Oxazoline-modified polymer aqueous dispersion"
+    },
+    {
+      "pattern": "环氧.*丙烯酸",
+      "flags": "i",
+      "replacement": "Epoxy modified acrylic polymer"
+    },
+    {
+      "pattern": "丙烯酸树脂",
+      "flags": "i",
+      "replacement": "Acrylic resin"
+    },
+    {
+      "pattern": "丙烯酸乳液",
+      "flags": "i",
+      "replacement": "Acrylic emulsion"
+    },
+    {
+      "pattern": "二甲基乙酰胺",
+      "flags": "i",
+      "replacement": "N,N-Dimethylacetamide (DMAC)"
+    },
+    {
+      "pattern": "甲基吡咯烷酮",
+      "flags": "i",
+      "replacement": "N-Methyl-2-pyrrolidone (NMP)"
+    },
+    {
+      "pattern": "乙基吡咯烷酮",
+      "flags": "i",
+      "replacement": "1-Ethylpyrrolidin-2-one (NEP)"
+    },
+    {
+      "pattern": "氨水",
+      "flags": "i",
+      "replacement": "Ammonia water"
+    },
+    {
+      "pattern": "去离子水",
+      "flags": "i",
+      "replacement": "Deionized water"
+    },
+    {
+      "pattern": "^水$|纯水|蒸馏水",
+      "flags": "i",
+      "replacement": "Water"
+    },
+    {
+      "pattern": "商业机密|商业秘密",
+      "flags": "i",
+      "replacement": "Trade secret"
+    },
+    {
+      "pattern": "非危险品.*ADG",
+      "flags": "i",
+      "replacement": "Not classified as dangerous goods for land transport, in accordance with the ADG Code."
+    },
+    {
+      "pattern": "非危险品.*IATA",
+      "flags": "i",
+      "replacement": "Not classified as dangerous goods for air transport, in accordance with IATA regulations."
+    },
+    {
+      "pattern": "非危险品.*IMDG",
+      "flags": "i",
+      "replacement": "Not classified as dangerous goods for sea transport, in accordance with IMDG regulations."
+    },
+    {
+      "pattern": "^非危险(?:品|货物)[。.]?$",
+      "flags": "i",
+      "replacement": "Not classified as dangerous goods."
+    },
+    {
+      "pattern": "含聚碳酸酯结构.*多元醇.*聚合物",
+      "flags": "i",
+      "replacement": "Polycarbonate-containing polyol polymer"
+    },
+    {
+      "pattern": "含聚酯结构.*多元醇.*聚合物",
+      "flags": "i",
+      "replacement": "Polyester-containing polyol polymer"
+    },
+    {
+      "pattern": "多元醇.*分散体",
+      "flags": "i",
+      "replacement": "Polyol dispersion"
+    },
+    {
+      "pattern": "多元醇.*聚合物",
+      "flags": "i",
+      "replacement": "Polyol polymer"
+    },
+    {
+      "pattern": "丙烯酸.*多元醇",
+      "flags": "i",
+      "replacement": "Acrylic polyol"
+    },
+    {
+      "pattern": "多元醇",
+      "flags": "i",
+      "replacement": "Polyol"
+    },
+    {
+      "pattern": "树脂溶液",
+      "flags": "i",
+      "replacement": "Resin solution"
+    },
+    {
+      "pattern": "溶剂型.*丙烯酸",
+      "flags": "i",
+      "replacement": "Solvent-based acrylic resin"
+    }
+  ],
+  "phraseReplaceRules": [
+    {
+      "pattern": "若刺激呼吸道[，,]?\\s*就医[。.]?",
+      "flags": "g",
+      "replacement": "If respiratory irritation occurs, seek medical advice."
+    },
+    {
+      "pattern": "二氧化碳（CO2）[，,]?\\s*泡沫[，,]?\\s*灭火粉末[，,]?\\s*大火时应用喷洒水[。.]?",
+      "flags": "g",
+      "replacement": "Carbon dioxide (CO2), foam, extinguishing powder. For large fires, use water spray."
+    },
+    {
+      "pattern": "高流量的水喷射[。.]?",
+      "flags": "g",
+      "replacement": "High-volume water jet."
+    },
+    {
+      "pattern": "戴防护设备[。.]?",
+      "flags": "g",
+      "replacement": "Wear protective equipment."
+    },
+    {
+      "pattern": "确保充分的通风\\/排气[。.]?\\s*令未授权人员离开[。.]?",
+      "flags": "g",
+      "replacement": "Ensure adequate ventilation and/or exhaust ventilation. Keep unauthorized persons away."
+    },
+    {
+      "pattern": "禁止排入下水道[，,]?\\s*废水或土壤中[。.]?",
+      "flags": "g",
+      "replacement": "Do not discharge into drains, wastewater, or soil."
+    },
+    {
+      "pattern": "根据EC指令2006\\/121\\/E[GC][，,]?\\s*无可用的接触限值信息[。.]?",
+      "flags": "gi",
+      "replacement": "No exposure limit information is available under EC Directive 2006/121/EC."
+    },
+    {
+      "pattern": "戴眼罩\\/面罩[。.]?",
+      "flags": "g",
+      "replacement": "Wear protective goggles/face shield."
+    },
+    {
+      "pattern": "穿着适当的防护服[。.]?",
+      "flags": "g",
+      "replacement": "Wear appropriate protective clothing."
+    },
+    {
+      "pattern": "污染的手套应废弃[。.]?",
+      "flags": "g",
+      "replacement": "Discard contaminated gloves."
+    },
+    {
+      "pattern": "喷涂过程中要求有呼吸防护设备[。.]?",
+      "flags": "g",
+      "replacement": "Respiratory protection equipment is required during spraying."
+    },
+    {
+      "pattern": "非危险品陆运输方式[。.]?",
+      "flags": "g",
+      "replacement": "Not classified as dangerous goods for land transport."
+    },
+    {
+      "pattern": "非危险品海运方式[，,]?\\s*符合IMDG准则[。.]?",
+      "flags": "g",
+      "replacement": "Not classified as dangerous goods for sea transport, in accordance with IMDG Code."
+    },
+    {
+      "pattern": "非危险品运输方式[，,]?\\s*符合IATA准则[。.]?",
+      "flags": "g",
+      "replacement": "Not classified as dangerous goods for air transport, in accordance with IATA Dangerous Goods Regulations."
+    },
+    {
+      "pattern": "非危险(?:品|货物)[。.]?\\s*",
+      "flags": "g",
+      "replacement": "Not classified as dangerous goods. "
+    },
+    {
+      "pattern": "远离食物、酸和碱[。.]?",
+      "flags": "g",
+      "replacement": "Keep away from food, acids and bases."
+    },
+    {
+      "pattern": "物质或混合物的相关安全、健康和环保法律法规",
+      "flags": "g",
+      "replacement": "Relevant safety, health and environmental regulations for the substance or mixture."
+    },
+    {
+      "pattern": "危险化学品安全管理条例[，,]?\\s*国务院令(?:591|344)号",
+      "flags": "g",
+      "replacement": "Regulations on the Safety Management of Hazardous Chemicals, State Council Decree No. 591."
+    },
+    {
+      "pattern": "GB\\/T\\s*16483(?:-2008)?[^\\n]*",
+      "flags": "g",
+      "replacement": "GB/T 16483 Safety data sheet for chemical products - Content and order of sections."
+    },
+    {
+      "pattern": "GB\\s*13690(?:-2009)?[^\\n]*",
+      "flags": "g",
+      "replacement": "GB 13690 General rules for classification and hazard communication of chemicals."
+    },
+    {
+      "pattern": "GB\\s*(?:30000\\.2-29|20576[^\\n]*)",
+      "flags": "g",
+      "replacement": "GB 30000.2-29 Rules for classification and labelling of chemicals."
+    },
+    {
+      "pattern": "GB\\s*15258[^\\n]*",
+      "flags": "g",
+      "replacement": "GB 15258 General rules for preparation of precautionary label for chemicals."
+    }
+  ],
+  "scenarioPostRules": [
+    {
+      "id": "anhydrous_epoxy_isolation",
+      "modelCodePattern": "无水|非水|无溶剂",
+      "valuePattern": "epoxy",
+      "replacements": [
+        {
+          "pattern": "waterborne\\s*epoxy",
+          "flags": "gi",
+          "replacement": "Anhydrous epoxy"
+        },
+        {
+          "pattern": "epoxy\\s*dispersion",
+          "flags": "gi",
+          "replacement": "Anhydrous epoxy resin"
+        }
+      ]
+    }
+  ],
+  "outlineNormalizationRules": {
+    "nonHazardousChildPrune": {
+      "childLabelPattern": "^(?:GHS[-\\s]*象形图|危险象形标记|信号词|警告词|必须列在标签上的有害成[份分])(?:[：:]\\s*(?:无|None)?)?$",
+      "anyHeaderPattern": "^(?:2\\.\\d+\\s*|(?:GHS\\s*)?标签要素|物质或混合物的?分类|GHS[-\\s]*分类|GHS[-\\s]*象形图|危险象形标记|信号词|警告词|必须列在标签上的有害成[份分]|危险性说明|危害性说明|防范说明|预防措施|事故响应|安全储存|安全存储|废弃处置|其他危害|其他危险)"
+    },
+    "parentLabelEnsure": {
+      "parentPattern": "^(?:2\\.\\d+\\s*)?(?:GHS\\s*)?标签要素[：:]?$",
+      "childPattern": "^(?:GHS[-\\s]*象形图|危险象形标记|警告词|信号词|必须列在标签上的有害成[份分])[：:]",
+      "parentLabel": "2.2 标签要素"
+    },
+    "codeGroupSublabels": {
+      "existingPattern": "^(?:预防措施|事故响应|安全储存|安全存储|废弃处置)[：:]?$",
+      "groups": [
+        {
+          "pattern": "^P2\\d+",
+          "label": "预防措施："
+        },
+        {
+          "pattern": "^P3\\d+",
+          "label": "事故响应："
+        },
+        {
+          "pattern": "^P4\\d+",
+          "label": "安全储存："
+        },
+        {
+          "pattern": "^P5\\d+",
+          "label": "废弃处置："
+        }
+      ]
+    },
+    "inlineLabelColonPattern": "^(2\\.\\d+\\s*(?:其他危害|其他危险))\\s+([^：:].+)$"
+  },
+  "toxicologyParadigmRules": {
+    "endpointPattern": "^(?:急性毒性[，,\\s]*(?:经口|经皮|吸入)|急性毒性[（(](?:经口|经皮|吸入)[)）]|原发性(?:皮肤|粘膜|黏膜|眼睛)刺激|皮肤刺激|眼睛刺激|致敏性|皮肤致敏性|亚急性[，,\\s]*亚慢性和延迟毒性|致癌性|生殖毒性(?:\\s*\\/\\s*|\\s*[（(])(?:生育力|致畸形)[)）]?|体外遗传毒性|体内基因毒性|STOT\\s*评估(?:\\s*[-–—]\\s*|\\s*[（(])(?:一次性接触|重复性接触|单次接触|重复接触)[)）]?|吸入危害|CMR\\s*评估)[：:]?$",
+    "subLinePattern": "^(?:半数致死|方法[：:]|物种[：:]|结果[：:]|分类[：:]|试验环境[：:]|评估[：:]|测试种类[：:]|代谢活化[：:]|致癌性[：:]|致突变性[：:]|致畸性[：:]|生殖毒性|根据Buehler|皮肤致敏性|对类似产品|基于现有数据|无数据资料|11\\.\\d+\\s*)",
+    "introPattern": "^(?:该产品无可用的毒理学研究|下面是这些成分的毒理学数据)[。.]?$",
+    "dropHeadingPattern": "^11\\.\\d+\\s*毒理学效应[：:]?$",
+    "paradigm1HintPattern": "毒性[：:]|刺激性[：:]|LD50",
+    "substanceExcludePattern": "^(?:毒理学|LD50|LC50|>|<|≥|≤|\\d)",
+    "componentHeaderExcludePattern": "^(?:毒性|刺激性|急性毒性|主要|原发性|致敏性|皮肤致敏性|致突变性|致癌性|生殖毒性|特异性靶器官|体外遗传毒性|体内基因毒性|吸入危害|STOT|CMR|亚急性|半数致死|方法[：:]|物种[：:]|结果[：:]|分类[：:]|试验环境[：:]|评估[：:]|测试种类[：:]|代谢活化[：:]|致畸性[：:]|根据Buehler|对类似产品|基于现有数据|无数据资料|吸入|经皮|经口|LD50)",
+    "noProductStudiesCn": "该产品无可用的毒理学研究。",
+    "noProductStudiesEn": "No toxicological studies are available on the product.",
+    "ingredientDataIntroCn": "下面是这些成分的毒理学数据。",
+    "ingredientDataIntroEn": "The following is toxicological data for these ingredients:",
+    "stripIntroPatterns": [
+      "^该产品无可用的毒理学研究[。.]?\\s*",
+      "^下面是这些成分的毒理学数据[。.]?\\s*"
+    ]
+  },
+  "l1Policies": [
+    {
+      "id": "msds_non_hazardous_skip_ghs_elements",
+      "stage": "slot_refine",
+      "priority": 10,
+      "match": {
+        "isNonHazardous": true,
+        "labelOrKeyPattern": "象形图|pictogram|信号词|signal\\s*word"
+      },
+      "op": "skip_slot",
+      "params": {}
+    },
+    {
+      "id": "msds_s2_outline_sanitize_and_normalize",
+      "stage": "pre_outline",
+      "priority": 10,
+      "match": {
+        "textPattern": "危险性概述|物质或混合物的?分类|GHS|危害性说明|防范说明|宇防护服|P403\\+\\.P233|废物外理厂"
+      },
+      "op": "text_replace_and_split",
+      "params": {
+        "replacements": [
+          { "pattern": "宇防护服", "flags": "g", "replacement": "穿防护服" },
+          { "pattern": "P403\\+\\.P233", "flags": "g", "replacement": "P403+P233" },
+          { "pattern": "废物外理厂", "flags": "g", "replacement": "废物处理厂" },
+          { "pattern": "([：:])[ \\t]{2,}", "flags": "g", "replacement": "$1 " }
+        ],
+        "splitRules": [
+          { "pattern": "^(?:GHS-?象形图\\s+)?(必须列在标签上的有害成[份分])[：:\\s]+(危害性?说明[：:]?)$", "flags": "i", "firstSuffix": "：" },
+          { "pattern": "^([^：:]{1,20}[：:]\\s*\\S+?)\\s*(警示性说明[：:]|危害性?说明[：:]|危险性?说明[：:])$", "flags": "" }
+        ],
+        "unwrapCommaContinuations": true,
+        "nextLineStartPattern": "^(?:2\\.\\d+|(?:P|H|EUH)\\d{3}|[^：:]{1,24}[：:])",
+        "emptyCompletions": [
+          {
+            "triggerPattern": "^必须列在标签上的有害成[份分][：:]?$",
+            "nextBoundaryPattern": "^(?:2\\.\\d+|危害性?说明|危险性?说明|防范说明|预防措施|事故响应|安全储存|安全存储|废弃处置|GHS|信号词|警告词|其他危[害险])",
+            "completedLine": "必须列在标签上的有害成分：无"
+          }
+        ],
+        "parentUpgrade": {
+          "presentSeqPattern": "^2\\.\\d+\\s*物质或混合物的?分类",
+          "bareParentPattern": "^物质或混合物的?分类[：:]?$",
+          "upgradedTitle": "2.1 物质或混合物的分类"
+        },
+        "dedupeHeaderPattern": "^(?:2\\.\\d+)?(?:物质或混合物的?分类|紧急情况概述|GHS?标签要素|标签要素|危害性说明|危险性说明|防范说明)$"
+      }
+    },
+    {
+      "id": "msds_s3_polymer_note_migrate",
+      "stage": "row_filter",
+      "priority": 10,
+      "match": {
+        "textPattern": "(?:请注意以下物质|中和剂|已键合为盐|聚合物GHS危险性分类)"
+      },
+      "op": "mark_migrated",
+      "params": {
+        "role": "MIGRATED_TO_S2",
+        "note": "已按规范迁移至 Section 2，Section 3 物理剔除"
+      }
+    },
+    {
+      "id": "msds_s8_oel_flat_table_split",
+      "stage": "row_transform",
+      "priority": 10,
+      "match": {
+        "cellCount": 1,
+        "textPattern": "工作场所.*控制参数[\\s\\S]*物质[\\r\\n]+依据[\\r\\n]+类型[\\r\\n]+数值"
+      },
+      "op": "flat_to_table",
+      "params": {
+        "headerTokens": ["物质", "依据", "类型", "数值"],
+        "headerEn": ["Substance", "Basis", "Type", "Value"],
+        "titleEnFallback": "Workplace component control parameters"
+      }
+    },
+    {
+      "id": "msds_s8_glove_inline_kv_split",
+      "stage": "row_transform",
+      "priority": 20,
+      "match": {
+        "cellCount": 1,
+        "textPattern": "^(?:氟化橡胶|丁基橡胶|丁腈橡胶)[^：:]*[：:]"
+      },
+      "op": "inline_kv_split",
+      "params": {
+        "splitPattern": "^((?:氟化橡胶|丁基橡胶|丁腈橡胶)[^：:]*[：:])\\s*(.*)$",
+        "labelReplacements": [
+          { "pattern": "氟化橡胶\\s*[–-]\\s*FKM[：:]?", "replacement": "Fluororubber – FKM:" },
+          { "pattern": "丁基橡胶\\s*[–-]\\s*IIR[：:]?", "replacement": "Butyl rubber – IIR:" },
+          { "pattern": "丁腈橡胶\\s*[–-]\\s*NBR[：:]?", "replacement": "Nitrile rubber – NBR:" }
+        ]
+      }
+    },
+    {
+      "id": "msds_s8_exposure_control_before_parameters",
+      "stage": "post_section_items",
+      "priority": 10,
+      "match": {
+        "hasItemPattern": "暴露控制|Exposure\\s*controls?"
+      },
+      "op": "reorder_and_merge_groups",
+      "params": {
+        "groups": [
+          {
+            "id": "exposure_controls",
+            "matchPattern": "暴露控制|Exposure\\s*controls?",
+            "assignSeq": "8.1",
+            "assignRole": "SEQ_LABEL",
+            "assignLabelCn": "8.1 暴露控制：",
+            "assignLabelEn": "8.1 Exposure controls:",
+            "assignCleanKey": "暴露控制"
+          },
+          {
+            "id": "control_parameters",
+            "matchPattern": "^(?:\\d+\\.\\d+\\s*)?控制参数|Control\\s*parameters?",
+            "excludePattern": "工作场所.*控制参数",
+            "assignSeq": "8.2",
+            "assignRole": "SEQ_LABEL",
+            "assignLabelCn": "8.2 控制参数：",
+            "assignLabelEn": "8.2 Control parameters:",
+            "assignCleanKey": "控制参数"
+          }
+        ],
+        "adjacentMerge": {
+          "targetGroupId": "control_parameters",
+          "nextTextPattern": "根据\\s*EC\\s*指令|无可用的接触限值|No\\s+exposure\\s+limit"
+        }
+      }
+    },
+    {
+      "id": "msds_s1_append_model_to_chinese_name",
+      "stage": "kv_enrich",
+      "priority": 10,
+      "match": {
+        "policyFlag": "appendModelToProductName",
+        "cleanKeyPattern": "中文名称|产品中文名称"
+      },
+      "op": "append_model_if_missing",
+      "params": {}
+    }
+  ],
+  "sourceExtractionRules": {
+    "multiColTableHeaderPattern": "化学品名称|CAS编号|%\\s*（w\\/w）|Component|CAS|Basis|Type|Value|暴露限值|职业接触限值|MAC|PC-TWA",
+    "oelHeaderPattern": "物质|CAS|TWA|STEL|限值|OEL|组分|MAC",
+    "componentHeaderExcludePattern": "化学品名称|CAS|质量分数|浓度|Component|Concentration",
+    "componentNameExcludePattern": "^(?:3\\.\\d.*|化学品名称.*|CAS.*|成分.*|混合物|物质)$",
+    "specialHazardPattern": "(?:特殊危害|特别危险性|5\\.3)",
+    "multiRowAggregators": [
+      {
+        "targetSlot": "exposureControls.ppe.hands",
+        "startPattern": "手部防护[：:]",
+        "stopPattern": "眼睛防护|身体防护|呼吸系统防护|工程控制|8\\.\\d",
+        "excludeSelfPattern": "手部防护"
+      }
+    ]
+  },
+  "handoffRules": {
+    "componentHeaderRequiredPatterns": [
+      "化学品名称|chemical name",
+      "cas(?:编号|号| number)",
+      "含量|concentration|%"
+    ],
+    "columnKeyRules": [
+      { "key": "name", "pattern": "化学品名称|chemicalname|成分名称" },
+      { "key": "cas", "pattern": "cas编号|cas号|casnumber" },
+      { "key": "concentration", "pattern": "含量|concentration|ww" }
+    ],
+    "excludeFieldFacts": [
+      {
+        "slotId": "acute_toxicity",
+        "valuePrefixPattern": "^(?:经口|食入|吞咽|吸入|经皮|皮肤)\\s*[：:]"
+      }
+    ]
+  },
+  "factualFidelityRules": [
+    {
+      "id": "msds_s11_toxicology_fidelity",
+      "match": {
+        "textPattern": "毒理学|Toxicological|LD50|LC50|皮肤刺激|眼睛刺激"
+      },
+      "numberPattern": "\\d+(?:[.,]\\d+)?(?:mg\\/[kl]g?)?",
+      "criticalKeywords": [
+        "造成皮肤刺激",
+        "轻度的皮肤刺激",
+        "严重的眼睛刺激",
+        "轻度的眼睛刺激",
+        "经皮吸收危险",
+        "饮酒精饮料会加剧毒性影响"
+      ]
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import assert from 'assert';
+import { resolveDefaultTemplate } from '../src/template-editor.js';
 
 async function testMcpTopologicalPrimitives() {
   console.log('========================================================================');
@@ -57,7 +58,7 @@ async function testMcpTopologicalPrimitives() {
   const s1TopoRes = await send('tools/call', {
     name: 'msds_get_section_topology',
     arguments: {
-      templateKey: 'CN_Guanzhi',
+      templateKey: resolveDefaultTemplate('zh'),
       sectionNumber: 1
     }
   });
@@ -73,7 +74,7 @@ async function testMcpTopologicalPrimitives() {
   const morphRes = await send('tools/call', {
     name: 'msds_morph_section_topology',
     arguments: {
-      templateKey: 'CN_Guanzhi',
+      templateKey: resolveDefaultTemplate('zh'),
       outputPath: morphOutDocx,
       sectionNumber: 11,
       action: 'reshapeRows',
@@ -123,7 +124,7 @@ async function testMcpTopologicalPrimitives() {
   const batchRes = await send('tools/call', {
     name: 'msds_execute_editor_ops',
     arguments: {
-      templateKey: 'CN_Guanzhi',
+      templateKey: resolveDefaultTemplate('zh'),
       outputPath: batchOutDocx,
       operations: [
         { op: 'morphToFullWidth', sectionNumber: 2, rowIndex: 0, content: '根据GHS不属于危险物' },
@@ -146,7 +147,7 @@ async function testMcpTopologicalPrimitives() {
     await send('tools/call', {
       name: 'msds_morph_section_topology',
       arguments: {
-        templateKey: 'CN_Guanzhi',
+        templateKey: resolveDefaultTemplate('zh'),
         outputPath: path.join(tmpDir, 'invalid.docx'),
         sectionNumber: 2,
         action: 'illegal_unknown_action'

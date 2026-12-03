@@ -2,7 +2,7 @@ import fs from 'fs';
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 global.DOMParser = DOMParser;
 global.XMLSerializer = XMLSerializer;
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 function inspectS8Details(filePath, title) {
   const buf = fs.readFileSync(filePath);
@@ -31,7 +31,7 @@ function parseDoc(buf) {
 }
 
 // Write async wrapper
-import { loadDocx as loadAsync } from '../src/docx-engine.js';
+import { loadDocx as loadAsync } from '../src/legacy/docx-engine.js';
 async function run() {
   const srcEngine = await loadAsync(fs.readFileSync('F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/源文件材料/4-2 水性环氧固化剂 EC/EC-1804/EC-1804 msds_CN 冠志(1).docx'));
   const tplEngine = await loadAsync(fs.readFileSync('F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/web/public/templates/正式模板_MSDS_CN_冠志(1).docx'));

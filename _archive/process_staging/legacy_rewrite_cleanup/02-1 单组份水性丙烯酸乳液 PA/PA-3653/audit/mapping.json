@@ -1,0 +1,2160 @@
+{
+  "schema_version": "1.3.0",
+  "source_facts": [
+    "F:\\App Location\\Guanzhi Tong\\Skill\\TDS Skill\\_work\\pa-3653_tds_auto\\audit\\PA-3653 TDS（冠志）_zh-CN.json"
+  ],
+  "mapped_fields": {
+    "product.title": {
+      "field_id": "product.title",
+      "values": {
+        "zh-CN": "PA-3653 技术说明书 (TDS)",
+        "en-US": "Waterborne Acrylic Emulsion PA-3653"
+      },
+      "source_values": {
+        "zh-CN": "PA-3653 技术说明书 (TDS)"
+      },
+      "sources": {
+        "zh-CN": {
+          "paragraph_index": 0,
+          "text": "PA-3653 技术说明书 (TDS)"
+        }
+      }
+    },
+    "product.description": {
+      "field_id": "product.description",
+      "values": {
+        "zh-CN": "PA-3653是一款水性环保型丙烯酸乳液，其具备较高成膜温度，酒精稀释稳定，在水性油墨印刷中表现出极佳的抗回粘性、复溶性、耐热回粘性。",
+        "en-US": "PA-3653 is an eco-friendly waterborne acrylic emulsion featuring a high minimum film-forming temperature and excellent alcohol dilution stability. In water-based ink printing, it demonstrates outstanding anti-blocking, resolubility, and heat-blocking resistance."
+      },
+      "source_values": {
+        "zh-CN": "PA-3653是一款水性环保型丙烯酸乳液，其具备较高成膜温度，酒精稀释稳定，在水性油墨印刷中表现出极佳的抗回粘性、复溶性、耐热回粘性。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "PA-3653是一款水性环保型丙烯酸乳液，其具备较高成膜温度，酒精稀释稳定，在水性油墨印刷中表现出极佳的抗回粘性、复溶性、耐热回粘性。",
+          "locations": [
+            3
+          ]
+        }
+      }
+    },
+    "product.features": {
+      "field_id": "product.features",
+      "values": {
+        "zh-CN": "树脂乳液具备极佳的酒精稀释性，1比1重量比酒精开稀不会发白。\n树脂乳液具备极佳的抗回粘性能，可以提高油墨抗回粘性和耐热回粘性。\n树脂乳液具备极佳的复溶性，可以改善油墨堵板和雾版性。",
+        "en-US": "Excellent alcohol dilution stability: no whitening when diluted with alcohol at a 1:1 weight ratio.\nOutstanding anti-blocking performance: significantly improves anti-blocking and heat-blocking resistance of inks.\nSuperior resolubility: effectively improves plate clogging and plate fogging in printing."
+      },
+      "source_values": {
+        "zh-CN": "树脂乳液具备极佳的酒精稀释性，1比1重量比酒精开稀不会发白。\n树脂乳液具备极佳的抗回粘性能，可以提高油墨抗回粘性和耐热回粘性。\n树脂乳液具备极佳的复溶性，可以改善油墨堵板和雾版性。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "树脂乳液具备极佳的酒精稀释性，1比1重量比酒精开稀不会发白。\n树脂乳液具备极佳的抗回粘性能，可以提高油墨抗回粘性和耐热回粘性。\n树脂乳液具备极佳的复溶性，可以改善油墨堵板和雾版性。",
+          "locations": [
+            6,
+            7,
+            8
+          ]
+        }
+      }
+    },
+    "product.application": {
+      "field_id": "product.application",
+      "values": {
+        "zh-CN": "推荐搭配成膜乳液如我司的PA-3654丙烯酸乳液，调配出符合要求的印刷油墨。",
+        "en-US": "Recommended to be formulated in combination with film-forming emulsions such as our PA-3654 acrylic emulsion to prepare printing inks that meet technical requirements."
+      },
+      "source_values": {
+        "zh-CN": "推荐搭配成膜乳液如我司的PA-3654丙烯酸乳液，调配出符合要求的印刷油墨。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "推荐搭配成膜乳液如我司的PA-3654丙烯酸乳液，调配出符合要求的印刷油墨。",
+          "locations": [
+            10
+          ]
+        }
+      }
+    },
+    "product.storage": {
+      "field_id": "product.storage",
+      "values": {
+        "zh-CN": "50KG或120KG/蓝色塑料桶或吨桶；\n存放于密闭塑料容器内，防高温，5-45℃避光阴凉处；\n保质期6个月。",
+        "en-US": "50 kg or 120 kg blue plastic drum or IBC container;\nStore in sealed plastic containers protected from high temperatures, in a cool and dry place away from light at 5-45°C;\nShelf life is 6 months."
+      },
+      "source_values": {
+        "zh-CN": "50KG或120KG/蓝色塑料桶或吨桶；\n存放于密闭塑料容器内，防高温，5-45℃避光阴凉处；\n保质期6个月。"
+      },
+      "sources": {
+        "zh-CN": {
+          "text": "50KG或120KG/蓝色塑料桶或吨桶；\n存放于密闭塑料容器内，防高温，5-45℃避光阴凉处；\n保质期6个月。",
+          "locations": [
+            12,
+            13,
+            14
+          ]
+        }
+      }
+    },
+    "performance.appearance": {
+      "field_id": "performance.appearance",
+      "values": {
+        "zh-CN": "微黄半透明液体",
+        "en-US": "微黄半透明液体"
+      },
+      "source_values": {
+        "zh-CN": "微黄半透明液体"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 1,
+          "source_column_count": 4,
+          "item": "外观",
+          "value": "微黄半透明液体",
+          "unit": "",
+          "test_method": "目测",
+          "source_location": "table[0].row[1]"
+        }
+      },
+      "unit": "",
+      "test_method": "目测"
+    },
+    "performance.solid_content": {
+      "field_id": "performance.solid_content",
+      "values": {
+        "zh-CN": "40±2",
+        "en-US": "40±2"
+      },
+      "source_values": {
+        "zh-CN": "40±2"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 2,
+          "source_column_count": 4,
+          "item": "固体份含量",
+          "value": "40±2",
+          "unit": "%",
+          "test_method": "150℃ 30min，鼓风烘箱",
+          "source_location": "table[0].row[2]"
+        }
+      },
+      "unit": "%",
+      "test_method": "150℃ 30min，鼓风烘箱"
+    },
+    "performance.viscosity_25c": {
+      "field_id": "performance.viscosity_25c",
+      "values": {
+        "zh-CN": "＜1000",
+        "en-US": "＜1000"
+      },
+      "source_values": {
+        "zh-CN": "＜1000"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 3,
+          "source_column_count": 4,
+          "item": "粘度(25℃)",
+          "value": "＜1000",
+          "unit": "mPa·S",
+          "test_method": "GB/T13217.4-2020",
+          "source_location": "table[0].row[3]"
+        }
+      },
+      "unit": "mPa·S",
+      "test_method": "GB/T13217.4-2020"
+    },
+    "performance.eew": {
+      "field_id": "performance.eew",
+      "values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "source_values": {},
+      "sources": {}
+    },
+    "product.supply_form": {
+      "field_id": "product.supply_form",
+      "values": {},
+      "source_values": {},
+      "sources": {}
+    },
+    "performance.ph_25c": {
+      "field_id": "performance.ph_25c",
+      "values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "source_values": {},
+      "sources": {}
+    }
+  },
+  "normalized_model": {
+    "schema_version": "1.3.0",
+    "status": "approved",
+    "fields": {
+      "product.title": {
+        "field_id": "product.title",
+        "source_values": {
+          "zh-CN": "PA-3653 技术说明书 (TDS)"
+        },
+        "normalized_values": {
+          "zh-CN": "PA-3653 技术说明书 (TDS)",
+          "en-US": "Waterborne Acrylic Emulsion PA-3653"
+        },
+        "provenance": {
+          "zh-CN": {
+            "paragraph_index": 0,
+            "text": "PA-3653 技术说明书 (TDS)"
+          }
+        }
+      },
+      "product.description": {
+        "field_id": "product.description",
+        "source_values": {
+          "zh-CN": "PA-3653是一款水性环保型丙烯酸乳液，其具备较高成膜温度，酒精稀释稳定，在水性油墨印刷中表现出极佳的抗回粘性、复溶性、耐热回粘性。"
+        },
+        "normalized_values": {
+          "zh-CN": "PA-3653是一款水性环保型丙烯酸乳液，其具备较高成膜温度，酒精稀释稳定，在水性油墨印刷中表现出极佳的抗回粘性、复溶性、耐热回粘性。",
+          "en-US": "PA-3653 is an eco-friendly waterborne acrylic emulsion featuring a high minimum film-forming temperature and excellent alcohol dilution stability. In water-based ink printing, it demonstrates outstanding anti-blocking, resolubility, and heat-blocking resistance."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "PA-3653是一款水性环保型丙烯酸乳液，其具备较高成膜温度，酒精稀释稳定，在水性油墨印刷中表现出极佳的抗回粘性、复溶性、耐热回粘性。",
+            "locations": [
+              3
+            ]
+          }
+        }
+      },
+      "product.features": {
+        "field_id": "product.features",
+        "source_values": {
+          "zh-CN": "树脂乳液具备极佳的酒精稀释性，1比1重量比酒精开稀不会发白。\n树脂乳液具备极佳的抗回粘性能，可以提高油墨抗回粘性和耐热回粘性。\n树脂乳液具备极佳的复溶性，可以改善油墨堵板和雾版性。"
+        },
+        "normalized_values": {
+          "zh-CN": "树脂乳液具备极佳的酒精稀释性，1比1重量比酒精开稀不会发白。\n树脂乳液具备极佳的抗回粘性能，可以提高油墨抗回粘性和耐热回粘性。\n树脂乳液具备极佳的复溶性，可以改善油墨堵板和雾版性。",
+          "en-US": "Excellent alcohol dilution stability: no whitening when diluted with alcohol at a 1:1 weight ratio.\nOutstanding anti-blocking performance: significantly improves anti-blocking and heat-blocking resistance of inks.\nSuperior resolubility: effectively improves plate clogging and plate fogging in printing."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "树脂乳液具备极佳的酒精稀释性，1比1重量比酒精开稀不会发白。\n树脂乳液具备极佳的抗回粘性能，可以提高油墨抗回粘性和耐热回粘性。\n树脂乳液具备极佳的复溶性，可以改善油墨堵板和雾版性。",
+            "locations": [
+              6,
+              7,
+              8
+            ]
+          }
+        }
+      },
+      "product.application": {
+        "field_id": "product.application",
+        "source_values": {
+          "zh-CN": "推荐搭配成膜乳液如我司的PA-3654丙烯酸乳液，调配出符合要求的印刷油墨。"
+        },
+        "normalized_values": {
+          "zh-CN": "推荐搭配成膜乳液如我司的PA-3654丙烯酸乳液，调配出符合要求的印刷油墨。",
+          "en-US": "Recommended to be formulated in combination with film-forming emulsions such as our PA-3654 acrylic emulsion to prepare printing inks that meet technical requirements."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "推荐搭配成膜乳液如我司的PA-3654丙烯酸乳液，调配出符合要求的印刷油墨。",
+            "locations": [
+              10
+            ]
+          }
+        }
+      },
+      "product.storage": {
+        "field_id": "product.storage",
+        "source_values": {
+          "zh-CN": "50KG或120KG/蓝色塑料桶或吨桶；\n存放于密闭塑料容器内，防高温，5-45℃避光阴凉处；\n保质期6个月。"
+        },
+        "normalized_values": {
+          "zh-CN": "50KG或120KG/蓝色塑料桶或吨桶；\n存放于密闭塑料容器内，防高温，5-45℃避光阴凉处；\n保质期6个月。",
+          "en-US": "50 kg or 120 kg blue plastic drum or IBC container;\nStore in sealed plastic containers protected from high temperatures, in a cool and dry place away from light at 5-45°C;\nShelf life is 6 months."
+        },
+        "provenance": {
+          "zh-CN": {
+            "text": "50KG或120KG/蓝色塑料桶或吨桶；\n存放于密闭塑料容器内，防高温，5-45℃避光阴凉处；\n保质期6个月。",
+            "locations": [
+              12,
+              13,
+              14
+            ]
+          }
+        }
+      },
+      "performance.appearance": {
+        "field_id": "performance.appearance",
+        "source_values": {
+          "zh-CN": "微黄半透明液体"
+        },
+        "normalized_values": {
+          "zh-CN": "微黄半透明液体",
+          "en-US": "微黄半透明液体"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 1,
+            "source_column_count": 4,
+            "item": "外观",
+            "value": "微黄半透明液体",
+            "unit": "",
+            "test_method": "目测",
+            "source_location": "table[0].row[1]"
+          }
+        }
+      },
+      "performance.solid_content": {
+        "field_id": "performance.solid_content",
+        "source_values": {
+          "zh-CN": "40±2"
+        },
+        "normalized_values": {
+          "zh-CN": "40±2",
+          "en-US": "40±2"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 2,
+            "source_column_count": 4,
+            "item": "固体份含量",
+            "value": "40±2",
+            "unit": "%",
+            "test_method": "150℃ 30min，鼓风烘箱",
+            "source_location": "table[0].row[2]"
+          }
+        }
+      },
+      "performance.viscosity_25c": {
+        "field_id": "performance.viscosity_25c",
+        "source_values": {
+          "zh-CN": "＜1000"
+        },
+        "normalized_values": {
+          "zh-CN": "＜1000",
+          "en-US": "＜1000"
+        },
+        "provenance": {
+          "zh-CN": {
+            "table_index": 0,
+            "row_index": 3,
+            "source_column_count": 4,
+            "item": "粘度(25℃)",
+            "value": "＜1000",
+            "unit": "mPa·S",
+            "test_method": "GB/T13217.4-2020",
+            "source_location": "table[0].row[3]"
+          }
+        }
+      },
+      "performance.eew": {
+        "field_id": "performance.eew",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {}
+      },
+      "product.supply_form": {
+        "field_id": "product.supply_form",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {}
+      },
+      "performance.ph_25c": {
+        "field_id": "performance.ph_25c",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {}
+      }
+    },
+    "performance_rows": [
+      {
+        "field_id": "performance.row.001",
+        "source_label_values": {
+          "zh-CN": "外观"
+        },
+        "source_values": {
+          "zh-CN": "微黄半透明液体"
+        },
+        "source_unit_values": {
+          "zh-CN": ""
+        },
+        "source_test_method_values": {
+          "zh-CN": "目测"
+        },
+        "normalized_label_values": {
+          "zh-CN": "外观",
+          "en-US": "Appearance"
+        },
+        "normalized_values": {
+          "zh-CN": "微黄半透明液体",
+          "en-US": "Slightly yellow translucent liquid"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "目测",
+          "en-US": "Visual"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[1]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.002",
+        "source_label_values": {
+          "zh-CN": "固体份含量"
+        },
+        "source_values": {
+          "zh-CN": "40±2"
+        },
+        "source_unit_values": {
+          "zh-CN": "%"
+        },
+        "source_test_method_values": {
+          "zh-CN": "150℃ 30min，鼓风烘箱"
+        },
+        "normalized_label_values": {
+          "zh-CN": "固体份含量",
+          "en-US": "Solid content"
+        },
+        "normalized_values": {
+          "zh-CN": "40±2",
+          "en-US": "40±2"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "%",
+          "en-US": "%"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "150℃ 30min，鼓风烘箱",
+          "en-US": "150°C, 30 min, forced-air oven"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[2]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.003",
+        "source_label_values": {
+          "zh-CN": "粘度(25℃)"
+        },
+        "source_values": {
+          "zh-CN": "＜1000"
+        },
+        "source_unit_values": {
+          "zh-CN": "mPa·S"
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB/T13217.4-2020"
+        },
+        "normalized_label_values": {
+          "zh-CN": "粘度(25℃)",
+          "en-US": "Viscosity (25°C)"
+        },
+        "normalized_values": {
+          "zh-CN": "＜1000",
+          "en-US": "<1000"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "mPa·S",
+          "en-US": "mPa·s"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB/T13217.4-2020",
+          "en-US": "GB/T13217.4-2020"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[3]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.004",
+        "source_label_values": {
+          "zh-CN": "涂4#杯粘度"
+        },
+        "source_values": {
+          "zh-CN": "10-60"
+        },
+        "source_unit_values": {
+          "zh-CN": "秒"
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB/T13217.4-2020"
+        },
+        "normalized_label_values": {
+          "zh-CN": "涂4#杯粘度",
+          "en-US": "Viscosity (Ford Cup #4)"
+        },
+        "normalized_values": {
+          "zh-CN": "10-60",
+          "en-US": "10-60"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "秒",
+          "en-US": "s"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB/T13217.4-2020",
+          "en-US": "GB/T13217.4-2020"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[4]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.005",
+        "source_label_values": {
+          "zh-CN": "PH值"
+        },
+        "source_values": {
+          "zh-CN": "7.0-9.0"
+        },
+        "source_unit_values": {
+          "zh-CN": ""
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB/T 6920-1986"
+        },
+        "normalized_label_values": {
+          "zh-CN": "PH值",
+          "en-US": "pH value"
+        },
+        "normalized_values": {
+          "zh-CN": "7.0-9.0",
+          "en-US": "7.0-9.0"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB/T 6920-1986",
+          "en-US": "GB/T 6920-1986"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[5]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.006",
+        "source_label_values": {
+          "zh-CN": "离子性"
+        },
+        "source_values": {
+          "zh-CN": "阴离子"
+        },
+        "source_unit_values": {
+          "zh-CN": ""
+        },
+        "source_test_method_values": {
+          "zh-CN": ""
+        },
+        "normalized_label_values": {
+          "zh-CN": "离子性",
+          "en-US": "Ionicity"
+        },
+        "normalized_values": {
+          "zh-CN": "阴离子",
+          "en-US": "Anionic"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[6]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.007",
+        "source_label_values": {
+          "zh-CN": "MFFT"
+        },
+        "source_values": {
+          "zh-CN": "约80"
+        },
+        "source_unit_values": {
+          "zh-CN": "℃"
+        },
+        "source_test_method_values": {
+          "zh-CN": "GB/T 9267-1988"
+        },
+        "normalized_label_values": {
+          "zh-CN": "MFFT",
+          "en-US": "MFFT"
+        },
+        "normalized_values": {
+          "zh-CN": "约80",
+          "en-US": "Approx. 80"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "℃",
+          "en-US": "°C"
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "GB/T 9267-1988",
+          "en-US": "GB/T 9267-1988"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[7]"
+          ]
+        }
+      },
+      {
+        "field_id": "performance.row.008",
+        "source_label_values": {
+          "zh-CN": "中和剂"
+        },
+        "source_values": {
+          "zh-CN": "氨水"
+        },
+        "source_unit_values": {
+          "zh-CN": ""
+        },
+        "source_test_method_values": {
+          "zh-CN": ""
+        },
+        "normalized_label_values": {
+          "zh-CN": "中和剂",
+          "en-US": "Neutralizing Agent"
+        },
+        "normalized_values": {
+          "zh-CN": "氨水",
+          "en-US": "Ammonia water"
+        },
+        "normalized_unit_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "normalized_test_method_values": {
+          "zh-CN": "",
+          "en-US": ""
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[8]"
+          ]
+        }
+      }
+    ],
+    "performance_table_topology": {
+      "zh-CN": "4-col"
+    },
+    "decision_ledger": [
+      {
+        "field_id": "performance.row.001",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "外观"
+        },
+        "source_values": {
+          "zh-CN": "微黄半透明液体"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[1]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.appearance"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.002",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "固体份含量"
+        },
+        "source_values": {
+          "zh-CN": "40±2"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[2]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.solid_content"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.003",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "粘度(25℃)"
+        },
+        "source_values": {
+          "zh-CN": "＜1000"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[3]"
+          ]
+        },
+        "canonical_field_ids": {
+          "zh-CN": "performance.viscosity_25c"
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.004",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "涂4#杯粘度"
+        },
+        "source_values": {
+          "zh-CN": "10-60"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[4]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.005",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "PH值"
+        },
+        "source_values": {
+          "zh-CN": "7.0-9.0"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[5]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.006",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "离子性"
+        },
+        "source_values": {
+          "zh-CN": "阴离子"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[6]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.007",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "MFFT"
+        },
+        "source_values": {
+          "zh-CN": "约80"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[7]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.row.008",
+        "kind": "performance_row",
+        "source_labels": {
+          "zh-CN": "中和剂"
+        },
+        "source_values": {
+          "zh-CN": "氨水"
+        },
+        "provenance": {
+          "zh-CN": [
+            "table[0].row[8]"
+          ]
+        },
+        "canonical_field_ids": {},
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.title",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "PA-3653 技术说明书 (TDS)"
+        },
+        "normalized_values": {
+          "zh-CN": "PA-3653 技术说明书 (TDS)"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.description",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "PA-3653是一款水性环保型丙烯酸乳液，其具备较高成膜温度，酒精稀释稳定，在水性油墨印刷中表现出极佳的抗回粘性、复溶性、耐热回粘性。"
+        },
+        "normalized_values": {
+          "zh-CN": "PA-3653是一款水性环保型丙烯酸乳液，其具备较高成膜温度，酒精稀释稳定，在水性油墨印刷中表现出极佳的抗回粘性、复溶性、耐热回粘性。"
+        },
+        "provenance": {
+          "zh-CN": [
+            3
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.features",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "树脂乳液具备极佳的酒精稀释性，1比1重量比酒精开稀不会发白。\n树脂乳液具备极佳的抗回粘性能，可以提高油墨抗回粘性和耐热回粘性。\n树脂乳液具备极佳的复溶性，可以改善油墨堵板和雾版性。"
+        },
+        "normalized_values": {
+          "zh-CN": "树脂乳液具备极佳的酒精稀释性，1比1重量比酒精开稀不会发白。\n树脂乳液具备极佳的抗回粘性能，可以提高油墨抗回粘性和耐热回粘性。\n树脂乳液具备极佳的复溶性，可以改善油墨堵板和雾版性。"
+        },
+        "provenance": {
+          "zh-CN": [
+            6,
+            7,
+            8
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.application",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "推荐搭配成膜乳液如我司的PA-3654丙烯酸乳液，调配出符合要求的印刷油墨。"
+        },
+        "normalized_values": {
+          "zh-CN": "推荐搭配成膜乳液如我司的PA-3654丙烯酸乳液，调配出符合要求的印刷油墨。"
+        },
+        "provenance": {
+          "zh-CN": [
+            10
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.storage",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "50KG或120KG/蓝色塑料桶或吨桶；\n存放于密闭塑料容器内，防高温，5-45℃避光阴凉处；\n保质期6个月。"
+        },
+        "normalized_values": {
+          "zh-CN": "50KG或120KG/蓝色塑料桶或吨桶；\n存放于密闭塑料容器内，防高温，5-45℃避光阴凉处；\n保质期6个月。"
+        },
+        "provenance": {
+          "zh-CN": [
+            12,
+            13,
+            14
+          ]
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.appearance",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "微黄半透明液体"
+        },
+        "normalized_values": {
+          "zh-CN": "微黄半透明液体"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.solid_content",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "40±2"
+        },
+        "normalized_values": {
+          "zh-CN": "40±2"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "performance.viscosity_25c",
+        "kind": "text",
+        "source_values": {
+          "zh-CN": "＜1000"
+        },
+        "normalized_values": {
+          "zh-CN": "＜1000"
+        },
+        "provenance": {
+          "zh-CN": []
+        },
+        "decision": "agent_approved_source_preservation",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+      },
+      {
+        "field_id": "product.supply_form",
+        "kind": "text",
+        "source_values": {},
+        "normalized_values": {},
+        "provenance": {},
+        "decision": "hide_no_source",
+        "confidence": "high",
+        "needs_judgment": false,
+        "reason": "源文件无本章节证据；核对确认后整节隐藏。"
+      }
+    ],
+    "translation": {
+      "source": "normalized_model",
+      "method": "agent-guided-professional-technical-translation",
+      "requires_agent_judgment": true,
+      "english_source_role": "evidence_and_cross_check_only"
+    }
+  },
+  "performance_rows": [
+    {
+      "field_id": "performance.row.001",
+      "label_values": {
+        "zh-CN": "外观"
+      },
+      "values": {
+        "zh-CN": "微黄半透明液体"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "目测"
+      },
+      "source_label_values": {
+        "zh-CN": "外观"
+      },
+      "source_values": {
+        "zh-CN": "微黄半透明液体"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "目测"
+      },
+      "normalized_label_values": {
+        "zh-CN": "外观",
+        "en-US": "Appearance"
+      },
+      "normalized_values": {
+        "zh-CN": "微黄半透明液体",
+        "en-US": "Slightly yellow translucent liquid"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "目测",
+        "en-US": "Visual"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 1,
+          "source_column_count": 4,
+          "item": "外观",
+          "value": "微黄半透明液体",
+          "unit": "",
+          "test_method": "目测",
+          "source_location": "table[0].row[1]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.appearance"
+      }
+    },
+    {
+      "field_id": "performance.row.002",
+      "label_values": {
+        "zh-CN": "固体份含量"
+      },
+      "values": {
+        "zh-CN": "40±2"
+      },
+      "unit_values": {
+        "zh-CN": "%"
+      },
+      "test_method_values": {
+        "zh-CN": "150℃ 30min，鼓风烘箱"
+      },
+      "source_label_values": {
+        "zh-CN": "固体份含量"
+      },
+      "source_values": {
+        "zh-CN": "40±2"
+      },
+      "source_unit_values": {
+        "zh-CN": "%"
+      },
+      "source_test_method_values": {
+        "zh-CN": "150℃ 30min，鼓风烘箱"
+      },
+      "normalized_label_values": {
+        "zh-CN": "固体份含量",
+        "en-US": "Solid content"
+      },
+      "normalized_values": {
+        "zh-CN": "40±2",
+        "en-US": "40±2"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "%",
+        "en-US": "%"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "150℃ 30min，鼓风烘箱",
+        "en-US": "150°C, 30 min, forced-air oven"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 2,
+          "source_column_count": 4,
+          "item": "固体份含量",
+          "value": "40±2",
+          "unit": "%",
+          "test_method": "150℃ 30min，鼓风烘箱",
+          "source_location": "table[0].row[2]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.solid_content"
+      }
+    },
+    {
+      "field_id": "performance.row.003",
+      "label_values": {
+        "zh-CN": "粘度(25℃)"
+      },
+      "values": {
+        "zh-CN": "＜1000"
+      },
+      "unit_values": {
+        "zh-CN": "mPa·S"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T13217.4-2020"
+      },
+      "source_label_values": {
+        "zh-CN": "粘度(25℃)"
+      },
+      "source_values": {
+        "zh-CN": "＜1000"
+      },
+      "source_unit_values": {
+        "zh-CN": "mPa·S"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T13217.4-2020"
+      },
+      "normalized_label_values": {
+        "zh-CN": "粘度(25℃)",
+        "en-US": "Viscosity (25°C)"
+      },
+      "normalized_values": {
+        "zh-CN": "＜1000",
+        "en-US": "<1000"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "mPa·S",
+        "en-US": "mPa·s"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T13217.4-2020",
+        "en-US": "GB/T13217.4-2020"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 3,
+          "source_column_count": 4,
+          "item": "粘度(25℃)",
+          "value": "＜1000",
+          "unit": "mPa·S",
+          "test_method": "GB/T13217.4-2020",
+          "source_location": "table[0].row[3]"
+        }
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.viscosity_25c"
+      }
+    },
+    {
+      "field_id": "performance.row.004",
+      "label_values": {
+        "zh-CN": "涂4#杯粘度"
+      },
+      "values": {
+        "zh-CN": "10-60"
+      },
+      "unit_values": {
+        "zh-CN": "秒"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T13217.4-2020"
+      },
+      "source_label_values": {
+        "zh-CN": "涂4#杯粘度"
+      },
+      "source_values": {
+        "zh-CN": "10-60"
+      },
+      "source_unit_values": {
+        "zh-CN": "秒"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T13217.4-2020"
+      },
+      "normalized_label_values": {
+        "zh-CN": "涂4#杯粘度",
+        "en-US": "Viscosity (Ford Cup #4)"
+      },
+      "normalized_values": {
+        "zh-CN": "10-60",
+        "en-US": "10-60"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "秒",
+        "en-US": "s"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T13217.4-2020",
+        "en-US": "GB/T13217.4-2020"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 4,
+          "source_column_count": 4,
+          "item": "涂4#杯粘度",
+          "value": "10-60",
+          "unit": "秒",
+          "test_method": "GB/T13217.4-2020",
+          "source_location": "table[0].row[4]"
+        }
+      },
+      "canonical_field_ids": {}
+    },
+    {
+      "field_id": "performance.row.005",
+      "label_values": {
+        "zh-CN": "PH值"
+      },
+      "values": {
+        "zh-CN": "7.0-9.0"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 6920-1986"
+      },
+      "source_label_values": {
+        "zh-CN": "PH值"
+      },
+      "source_values": {
+        "zh-CN": "7.0-9.0"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 6920-1986"
+      },
+      "normalized_label_values": {
+        "zh-CN": "PH值",
+        "en-US": "pH value"
+      },
+      "normalized_values": {
+        "zh-CN": "7.0-9.0",
+        "en-US": "7.0-9.0"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 6920-1986",
+        "en-US": "GB/T 6920-1986"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 5,
+          "source_column_count": 4,
+          "item": "PH值",
+          "value": "7.0-9.0",
+          "unit": "",
+          "test_method": "GB/T 6920-1986",
+          "source_location": "table[0].row[5]"
+        }
+      },
+      "canonical_field_ids": {}
+    },
+    {
+      "field_id": "performance.row.006",
+      "label_values": {
+        "zh-CN": "离子性"
+      },
+      "values": {
+        "zh-CN": "阴离子"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": ""
+      },
+      "source_label_values": {
+        "zh-CN": "离子性"
+      },
+      "source_values": {
+        "zh-CN": "阴离子"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": ""
+      },
+      "normalized_label_values": {
+        "zh-CN": "离子性",
+        "en-US": "Ionicity"
+      },
+      "normalized_values": {
+        "zh-CN": "阴离子",
+        "en-US": "Anionic"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 6,
+          "source_column_count": 4,
+          "item": "离子性",
+          "value": "阴离子",
+          "unit": "",
+          "test_method": "",
+          "source_location": "table[0].row[6]"
+        }
+      },
+      "canonical_field_ids": {}
+    },
+    {
+      "field_id": "performance.row.007",
+      "label_values": {
+        "zh-CN": "MFFT"
+      },
+      "values": {
+        "zh-CN": "约80"
+      },
+      "unit_values": {
+        "zh-CN": "℃"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 9267-1988"
+      },
+      "source_label_values": {
+        "zh-CN": "MFFT"
+      },
+      "source_values": {
+        "zh-CN": "约80"
+      },
+      "source_unit_values": {
+        "zh-CN": "℃"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 9267-1988"
+      },
+      "normalized_label_values": {
+        "zh-CN": "MFFT",
+        "en-US": "MFFT"
+      },
+      "normalized_values": {
+        "zh-CN": "约80",
+        "en-US": "Approx. 80"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "℃",
+        "en-US": "°C"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 9267-1988",
+        "en-US": "GB/T 9267-1988"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 7,
+          "source_column_count": 4,
+          "item": "MFFT",
+          "value": "约80",
+          "unit": "℃",
+          "test_method": "GB/T 9267-1988",
+          "source_location": "table[0].row[7]"
+        }
+      },
+      "canonical_field_ids": {}
+    },
+    {
+      "field_id": "performance.row.008",
+      "label_values": {
+        "zh-CN": "中和剂"
+      },
+      "values": {
+        "zh-CN": "氨水"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": ""
+      },
+      "source_label_values": {
+        "zh-CN": "中和剂"
+      },
+      "source_values": {
+        "zh-CN": "氨水"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": ""
+      },
+      "normalized_label_values": {
+        "zh-CN": "中和剂",
+        "en-US": "Neutralizing Agent"
+      },
+      "normalized_values": {
+        "zh-CN": "氨水",
+        "en-US": "Ammonia water"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "",
+        "en-US": ""
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 8,
+          "source_column_count": 4,
+          "item": "中和剂",
+          "value": "氨水",
+          "unit": "",
+          "test_method": "",
+          "source_location": "table[0].row[8]"
+        }
+      },
+      "canonical_field_ids": {}
+    }
+  ],
+  "performance_table_topology": {
+    "zh-CN": "4-col"
+  },
+  "performance_extra_rows": [
+    {
+      "field_id": "performance.row.004",
+      "label_values": {
+        "zh-CN": "涂4#杯粘度"
+      },
+      "values": {
+        "zh-CN": "10-60"
+      },
+      "unit_values": {
+        "zh-CN": "秒"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T13217.4-2020"
+      },
+      "source_label_values": {
+        "zh-CN": "涂4#杯粘度"
+      },
+      "source_values": {
+        "zh-CN": "10-60"
+      },
+      "source_unit_values": {
+        "zh-CN": "秒"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T13217.4-2020"
+      },
+      "normalized_label_values": {
+        "zh-CN": "涂4#杯粘度"
+      },
+      "normalized_values": {
+        "zh-CN": "10-60"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "秒"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T13217.4-2020"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 4,
+          "source_column_count": 4,
+          "item": "涂4#杯粘度",
+          "value": "10-60",
+          "unit": "秒",
+          "test_method": "GB/T13217.4-2020",
+          "source_location": "table[0].row[4]"
+        }
+      }
+    },
+    {
+      "field_id": "performance.row.005",
+      "label_values": {
+        "zh-CN": "PH值"
+      },
+      "values": {
+        "zh-CN": "7.0-9.0"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 6920-1986"
+      },
+      "source_label_values": {
+        "zh-CN": "PH值"
+      },
+      "source_values": {
+        "zh-CN": "7.0-9.0"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 6920-1986"
+      },
+      "normalized_label_values": {
+        "zh-CN": "PH值"
+      },
+      "normalized_values": {
+        "zh-CN": "7.0-9.0"
+      },
+      "normalized_unit_values": {
+        "zh-CN": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 6920-1986"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 5,
+          "source_column_count": 4,
+          "item": "PH值",
+          "value": "7.0-9.0",
+          "unit": "",
+          "test_method": "GB/T 6920-1986",
+          "source_location": "table[0].row[5]"
+        }
+      }
+    },
+    {
+      "field_id": "performance.row.006",
+      "label_values": {
+        "zh-CN": "离子性"
+      },
+      "values": {
+        "zh-CN": "阴离子"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": ""
+      },
+      "source_label_values": {
+        "zh-CN": "离子性"
+      },
+      "source_values": {
+        "zh-CN": "阴离子"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": ""
+      },
+      "normalized_label_values": {
+        "zh-CN": "离子性"
+      },
+      "normalized_values": {
+        "zh-CN": "阴离子"
+      },
+      "normalized_unit_values": {
+        "zh-CN": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": ""
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 6,
+          "source_column_count": 4,
+          "item": "离子性",
+          "value": "阴离子",
+          "unit": "",
+          "test_method": "",
+          "source_location": "table[0].row[6]"
+        }
+      }
+    },
+    {
+      "field_id": "performance.row.007",
+      "label_values": {
+        "zh-CN": "MFFT"
+      },
+      "values": {
+        "zh-CN": "约80"
+      },
+      "unit_values": {
+        "zh-CN": "℃"
+      },
+      "test_method_values": {
+        "zh-CN": "GB/T 9267-1988"
+      },
+      "source_label_values": {
+        "zh-CN": "MFFT"
+      },
+      "source_values": {
+        "zh-CN": "约80"
+      },
+      "source_unit_values": {
+        "zh-CN": "℃"
+      },
+      "source_test_method_values": {
+        "zh-CN": "GB/T 9267-1988"
+      },
+      "normalized_label_values": {
+        "zh-CN": "MFFT"
+      },
+      "normalized_values": {
+        "zh-CN": "约80"
+      },
+      "normalized_unit_values": {
+        "zh-CN": "℃"
+      },
+      "normalized_test_method_values": {
+        "zh-CN": "GB/T 9267-1988"
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 7,
+          "source_column_count": 4,
+          "item": "MFFT",
+          "value": "约80",
+          "unit": "℃",
+          "test_method": "GB/T 9267-1988",
+          "source_location": "table[0].row[7]"
+        }
+      }
+    },
+    {
+      "field_id": "performance.row.008",
+      "label_values": {
+        "zh-CN": "中和剂"
+      },
+      "values": {
+        "zh-CN": "氨水"
+      },
+      "unit_values": {
+        "zh-CN": ""
+      },
+      "test_method_values": {
+        "zh-CN": ""
+      },
+      "source_label_values": {
+        "zh-CN": "中和剂"
+      },
+      "source_values": {
+        "zh-CN": "氨水"
+      },
+      "source_unit_values": {
+        "zh-CN": ""
+      },
+      "source_test_method_values": {
+        "zh-CN": ""
+      },
+      "normalized_label_values": {
+        "zh-CN": "中和剂"
+      },
+      "normalized_values": {
+        "zh-CN": "氨水"
+      },
+      "normalized_unit_values": {
+        "zh-CN": ""
+      },
+      "normalized_test_method_values": {
+        "zh-CN": ""
+      },
+      "sources": {
+        "zh-CN": {
+          "table_index": 0,
+          "row_index": 8,
+          "source_column_count": 4,
+          "item": "中和剂",
+          "value": "氨水",
+          "unit": "",
+          "test_method": "",
+          "source_location": "table[0].row[8]"
+        }
+      }
+    }
+  ],
+  "decision_ledger": [
+    {
+      "field_id": "performance.row.001",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "外观"
+      },
+      "source_values": {
+        "zh-CN": "微黄半透明液体"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[1]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.appearance"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.002",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "固体份含量"
+      },
+      "source_values": {
+        "zh-CN": "40±2"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[2]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.solid_content"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.003",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "粘度(25℃)"
+      },
+      "source_values": {
+        "zh-CN": "＜1000"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[3]"
+        ]
+      },
+      "canonical_field_ids": {
+        "zh-CN": "performance.viscosity_25c"
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.004",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "涂4#杯粘度"
+      },
+      "source_values": {
+        "zh-CN": "10-60"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[4]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.005",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "PH值"
+      },
+      "source_values": {
+        "zh-CN": "7.0-9.0"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[5]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.006",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "离子性"
+      },
+      "source_values": {
+        "zh-CN": "阴离子"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[6]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.007",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "MFFT"
+      },
+      "source_values": {
+        "zh-CN": "约80"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[7]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.row.008",
+      "kind": "performance_row",
+      "source_labels": {
+        "zh-CN": "中和剂"
+      },
+      "source_values": {
+        "zh-CN": "氨水"
+      },
+      "provenance": {
+        "zh-CN": [
+          "table[0].row[8]"
+        ]
+      },
+      "canonical_field_ids": {},
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.title",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "PA-3653 技术说明书 (TDS)"
+      },
+      "normalized_values": {
+        "zh-CN": "PA-3653 技术说明书 (TDS)"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.description",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "PA-3653是一款水性环保型丙烯酸乳液，其具备较高成膜温度，酒精稀释稳定，在水性油墨印刷中表现出极佳的抗回粘性、复溶性、耐热回粘性。"
+      },
+      "normalized_values": {
+        "zh-CN": "PA-3653是一款水性环保型丙烯酸乳液，其具备较高成膜温度，酒精稀释稳定，在水性油墨印刷中表现出极佳的抗回粘性、复溶性、耐热回粘性。"
+      },
+      "provenance": {
+        "zh-CN": [
+          3
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.features",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "树脂乳液具备极佳的酒精稀释性，1比1重量比酒精开稀不会发白。\n树脂乳液具备极佳的抗回粘性能，可以提高油墨抗回粘性和耐热回粘性。\n树脂乳液具备极佳的复溶性，可以改善油墨堵板和雾版性。"
+      },
+      "normalized_values": {
+        "zh-CN": "树脂乳液具备极佳的酒精稀释性，1比1重量比酒精开稀不会发白。\n树脂乳液具备极佳的抗回粘性能，可以提高油墨抗回粘性和耐热回粘性。\n树脂乳液具备极佳的复溶性，可以改善油墨堵板和雾版性。"
+      },
+      "provenance": {
+        "zh-CN": [
+          6,
+          7,
+          8
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.application",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "推荐搭配成膜乳液如我司的PA-3654丙烯酸乳液，调配出符合要求的印刷油墨。"
+      },
+      "normalized_values": {
+        "zh-CN": "推荐搭配成膜乳液如我司的PA-3654丙烯酸乳液，调配出符合要求的印刷油墨。"
+      },
+      "provenance": {
+        "zh-CN": [
+          10
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.storage",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "50KG或120KG/蓝色塑料桶或吨桶；\n存放于密闭塑料容器内，防高温，5-45℃避光阴凉处；\n保质期6个月。"
+      },
+      "normalized_values": {
+        "zh-CN": "50KG或120KG/蓝色塑料桶或吨桶；\n存放于密闭塑料容器内，防高温，5-45℃避光阴凉处；\n保质期6个月。"
+      },
+      "provenance": {
+        "zh-CN": [
+          12,
+          13,
+          14
+        ]
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.appearance",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "微黄半透明液体"
+      },
+      "normalized_values": {
+        "zh-CN": "微黄半透明液体"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.solid_content",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "40±2"
+      },
+      "normalized_values": {
+        "zh-CN": "40±2"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "performance.viscosity_25c",
+      "kind": "text",
+      "source_values": {
+        "zh-CN": "＜1000"
+      },
+      "normalized_values": {
+        "zh-CN": "＜1000"
+      },
+      "provenance": {
+        "zh-CN": []
+      },
+      "decision": "agent_approved_source_preservation",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "Agent 审核确认专业标准化与中英文技术翻译一致。"
+    },
+    {
+      "field_id": "product.supply_form",
+      "kind": "text",
+      "source_values": {},
+      "normalized_values": {},
+      "provenance": {},
+      "decision": "hide_no_source",
+      "confidence": "high",
+      "needs_judgment": false,
+      "reason": "源文件无本章节证据；核对确认后整节隐藏。"
+    }
+  ],
+  "source_fidelity": {
+    "schema_version": "1.0.0",
+    "strict_language": "zh-CN",
+    "source_facts_sha256": {
+      "F:\\App Location\\Guanzhi Tong\\Skill\\TDS Skill\\_work\\pa-3653_tds_auto\\audit\\PA-3653 TDS（冠志）_zh-CN.json": "55042cd8b36f1823516921a3aef5b441b891b217809155445eba8a5c48d28c68"
+    },
+    "field_sha256": {
+      "product.title": {
+        "zh-CN": "126191114fb8afc8aee1cafb63afba1aa377fab56f025673f3ab0aac8a64a5cb"
+      },
+      "product.description": {
+        "zh-CN": "a8e960043e9fee35d371954e040d0bc0d16e718af39f48bd37652a7b45c003db"
+      },
+      "product.features": {
+        "zh-CN": "8defb2331f70efb9899f83958b3716fc812104aef3dfd98fe21924d63957028b"
+      },
+      "product.application": {
+        "zh-CN": "23f213e2de889be9f2224596b9a6b91a6d9143f2b571c485846b5babbddfaac0"
+      },
+      "product.storage": {
+        "zh-CN": "a76c601adab75ecd4fafa6377ad65e7d917b25ef476fda30a49831942422a3e2"
+      },
+      "performance.appearance": {
+        "zh-CN": "b32456e84f07878f4b575355e6de7802fc15a31fe220784f1d3454ad3fc2b363"
+      },
+      "performance.solid_content": {
+        "zh-CN": "99316ac550b5fe239ff143839cee8d928fb615381cfca110652b2c7088c2047f"
+      },
+      "performance.viscosity_25c": {
+        "zh-CN": "e0251db1773beb1987026ef4b2356527d4f2785d540201ae7044a50d51b267c6"
+      }
+    },
+    "performance_row_sha256": {
+      "performance.row.001": {
+        "zh-CN": {
+          "label": "86a63f23a076b11ec0243cce0399ae90d8f0b36f2941d4dad7b08c0133a04d24",
+          "value": "b32456e84f07878f4b575355e6de7802fc15a31fe220784f1d3454ad3fc2b363",
+          "unit": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "test_method": "9342205dd8453cebd74faf06b99d0e0a85139664142d481559f8fa5362f8ed39"
+        }
+      },
+      "performance.row.002": {
+        "zh-CN": {
+          "label": "2e936d35e566ef45a04a6ab70380a349233cccc7c91c2ee783faf6bae3c986eb",
+          "value": "99316ac550b5fe239ff143839cee8d928fb615381cfca110652b2c7088c2047f",
+          "unit": "bbf3f11cb5b43e700273a78d12de55e4a7eab741ed2abf13787a4d2dc832b8ec",
+          "test_method": "5cb6094e85a7a8c7fb5698d2875ef0ae67bf79c62446faf87c64424e8a9c92f9"
+        }
+      },
+      "performance.row.003": {
+        "zh-CN": {
+          "label": "a460172ef67736982b1d6665471a95a40de62371cd2db89cc58c3ca88cb9fb9d",
+          "value": "e0251db1773beb1987026ef4b2356527d4f2785d540201ae7044a50d51b267c6",
+          "unit": "c3868a8450c8d4eacea3cef9478612364bf5b6e88d2611cbabc62b2a2d554bda",
+          "test_method": "a85178dcf87451b70160b1b2711597b631a7cf03d9fbe1124a6f5b6482c27c7c"
+        }
+      },
+      "performance.row.004": {
+        "zh-CN": {
+          "label": "02a1f2ea0f91adaa98730e65eb74a297ff8c891cfd83280ebc7a9b2b562e02c5",
+          "value": "1b7b3f773efb67f1d1b6c155c990a1acf104cf292d9638b74a97ea5de008efd9",
+          "unit": "9dcdc2b289b9d23314e89a7830623090087aaeda0bffe3b606bdd466e61e98f1",
+          "test_method": "a85178dcf87451b70160b1b2711597b631a7cf03d9fbe1124a6f5b6482c27c7c"
+        }
+      },
+      "performance.row.005": {
+        "zh-CN": {
+          "label": "be72f1dd00d55c8a565ee1c4a1d4ad3e3d382c34818cab991399520bff77318c",
+          "value": "af9004c734a340c99115071a31c9a318c36f7d5443e34412a92625fcb4853a4e",
+          "unit": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "test_method": "22e22f7902db8b1f1a1677ddb01a51c1da9ed28ce6845db4d3078c040dea49e8"
+        }
+      },
+      "performance.row.006": {
+        "zh-CN": {
+          "label": "80a0a575627da4abee68fd33c3058fee03cd29d99ab7e0d1bc7e3abb059509be",
+          "value": "56e9b6c7bed04516d63b269fa48c891dc54dfc7e1dbb00cb4c78d1d2867ee610",
+          "unit": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "test_method": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "performance.row.007": {
+        "zh-CN": {
+          "label": "255501fdbfa21621fbefc6317950daa85bc47f94c88852c3665ebd70b2aaa236",
+          "value": "e579255f5e746e7f705e94a9d169f85b18f683ff1dfe63b36c3505c82cc1ae30",
+          "unit": "ce450d730581b92dc2c6dc3a04bb2a6bf9dcea858d21ad3d5e908e62fd21189b",
+          "test_method": "6c9550e0169db083a75670c112bcbcda7760327e42b4f578a9f06ef22f2adae3"
+        }
+      },
+      "performance.row.008": {
+        "zh-CN": {
+          "label": "23c34b619f4d7413182b9387a220baaf6c790d52f002e3e13ff08f492d778989",
+          "value": "c76860330fb6fe99355d6994980336fbbb436514232fd5d74c87e6324a0a8dd5",
+          "unit": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "test_method": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    }
+  },
+  "blockers": [],
+  "status": "ready",
+  "allowed_source_tokens": [
+    "pa-3653",
+    "53±2",
+    "150℃30min",
+    "50 ±2",
+    "50±2",
+    "PA-3653",
+    "6000-20000",
+    "150℃ 30min",
+    "900-1100",
+    "200-5000"
+  ]
+}

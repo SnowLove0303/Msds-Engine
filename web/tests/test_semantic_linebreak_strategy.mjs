@@ -1,14 +1,14 @@
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 import {
   runSmartMatching,
   applyMatchResultToEditor,
   sanitizeTypographyAndSymbols,
   groupPrecautionaryStatements,
   LINE_BREAK_POLICIES,
-} from '../src/smart-matching.js';
+} from '../src/legacy/smart-matching.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;

@@ -15,7 +15,7 @@ const {
   extractHeaderFooterData,
   updateHeaderFooterData,
   buildExportDocxName,
-} = await import('../src/docx-engine.js');
+} = await import('../src/legacy/docx-engine.js');
 
 async function runTest() {
   console.log('[Test] 开始验证 docx-engine 页眉页脚与文件名管理...');

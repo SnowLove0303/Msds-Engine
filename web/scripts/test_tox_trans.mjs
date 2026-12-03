@@ -1,4 +1,4 @@
-import { buildBaseChineseEngine, translateToxicologyValueToEnglish } from '../src/pipeline-engine.js';
+import { buildBaseChineseEngine, translateToxicologyValueToEnglish } from '../src/legacy/pipeline-engine.js';
 import { JSDOM } from 'jsdom';
 import fs from 'fs';
 

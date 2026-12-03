@@ -3,8 +3,8 @@ const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { loadDocx } from '../src/docx-engine.js';
-import { runSmartMatching } from '../src/smart-matching.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
+import { runSmartMatching } from '../src/legacy/smart-matching.js';
 import fs from 'fs';
 
 async function test() {

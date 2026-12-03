@@ -19,7 +19,8 @@ import {
   validateTopologicalInvariants,
   checkpoint,
   rollback,
-  saveSession
+  saveSession,
+  resolveDefaultTemplate
 } from '../src/template-editor.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -31,7 +32,7 @@ async function runTopologicalPrimitivesTest() {
   const tmpDir = path.join(os.tmpdir(), `topo_primitives_test_${Date.now()}`);
   fs.mkdirSync(tmpDir, { recursive: true });
 
-  const session = await createWorkSession('CN_Guanzhi', tmpDir);
+  const session = await createWorkSession(resolveDefaultTemplate('zh'), tmpDir);
   console.log('✅ 1. 成功创建工作会话:', session.sessionId);
 
   // 1. 测试 getSectionTopology

@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "status": "completed",
+  "variant_id": "TDS_CN_冠志模板",
+  "output": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_1_2_audit\\HPU-7660\\WORD\\HPU-7660_TDS_CN_冠志.docx",
+  "started_at": "2026-11-25T04:23:44.297897+00:00",
+  "events": [
+    {
+      "at": "2026-11-25T04:23:44.297897+00:00",
+      "event": "overwrite_started"
+    },
+    {
+      "at": "2026-11-25T04:23:44.301901+00:00",
+      "event": "mapping_loaded",
+      "language": "zh-CN",
+      "field_count": 11,
+      "slot_count": 11
+    },
+    {
+      "at": "2026-11-25T04:23:44.305404+00:00",
+      "event": "template_opened",
+      "paragraph_count": 31,
+      "table_count": 1
+    },
+    {
+      "at": "2026-11-25T04:23:44.308407+00:00",
+      "event": "semantic_fields_written",
+      "field_ids": [
+        "performance.appearance",
+        "performance.eew",
+        "performance.ph_25c",
+        "performance.solid_content",
+        "performance.viscosity_25c",
+        "product.application",
+        "product.description",
+        "product.features",
+        "product.storage",
+        "product.supply_form",
+        "product.title"
+      ]
+    },
+    {
+      "at": "2026-11-25T04:23:44.308911+00:00",
+      "event": "feature_list_extended",
+      "added": 2,
+      "cloned_from": 21
+    },
+    {
+      "at": "2026-11-25T04:23:44.311919+00:00",
+      "event": "performance_rows_written",
+      "row_count": 6,
+      "source_led": true,
+      "topology": "4-col"
+    },
+    {
+      "at": "2026-11-25T04:23:44.314332+00:00",
+      "event": "body_blank_paragraphs_trimmed",
+      "count": 10
+    },
+    {
+      "at": "2026-11-25T04:23:44.314332+00:00",
+      "event": "sections_finalized",
+      "hidden_paragraph_count": 0,
+      "english_headings": false
+    },
+    {
+      "at": "2026-11-25T04:23:44.323533+00:00",
+      "event": "docx_written",
+      "output_bytes": 22948
+    },
+    {
+      "at": "2026-11-25T04:23:44.338155+00:00",
+      "event": "leak_scan_passed"
+    }
+  ],
+  "finished_at": "2026-11-25T04:23:44.338155+00:00",
+  "output_sha256": "a5f997587d1a8dea98743e0c187f66bfafea7078df44d7e97cbafeb9f274ec3f"
+}

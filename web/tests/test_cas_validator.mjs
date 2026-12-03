@@ -5,7 +5,7 @@ import {
   auditSection3CasList,
   auditSection2HazardousCasCoherence,
   COMMON_CHEMICAL_CAS_MAP
-} from '../src/cas-validator.js';
+} from '../src/legacy/cas-validator.js';
 
 console.log('>>> [TEST] 开始执行 CAS 国际标准校验和与变异反欺诈单元测试套件...');
 

@@ -6,7 +6,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
 }
 
 import path from 'path';
-import { executeEightDeliverablesPipeline } from '../src/pipeline-engine.js';
+import { executeEightDeliverablesPipeline } from '../src/legacy/pipeline-engine.js';
 import { verifyAuditContract, planAuditTargets } from '../src/audit-planner.js';
 import { runBipolarBilayerAudit } from '../scripts/audit_bipolar_bilayer.mjs';
 

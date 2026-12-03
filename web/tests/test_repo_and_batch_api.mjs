@@ -13,7 +13,7 @@ import {
   updateRecordMatch,
   updateRecordAnnotations,
   getRepoStats,
-} from '../src/msds-db.js';
+} from '../src/legacy/msds-db.js';
 import { handleApiRequest } from '../src/msds-api-controller.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');

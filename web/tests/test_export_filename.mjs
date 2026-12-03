@@ -11,7 +11,7 @@ import {
   loadDocx,
   buildExportDocxName,
   extractModelFromText,
-} from '../src/docx-engine.js';
+} from '../src/legacy/docx-engine.js';
 
 console.log('=== MSDS-Engine 导出 DOCX 文件命名规范自动化测试 ===\n');
 

@@ -20,7 +20,7 @@ const {
   applySemanticOverrides,
   PresetStore,
   SYSTEM_BUILTIN_PRESETS,
-} = await import('../src/docx-engine.js');
+} = await import('../src/legacy/docx-engine.js');
 
 console.log('[Test] 开始测试语义化键与预设引擎...');
 

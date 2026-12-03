@@ -1,0 +1,912 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DEFAULT_DATA_DIR = path.resolve(__dirname, '../data');
+const DEFAULT_DB_PATH = process.env.MSDS_USER_CONFIG_DB_PATH || path.resolve(DEFAULT_DATA_DIR, 'user_config.db');
+
+const dbInstances = new Map();
+
+export function getUserConfigDb(customDbPath = null) {
+  const dbPath = path.resolve(customDbPath || DEFAULT_DB_PATH);
+  if (dbInstances.has(dbPath)) return dbInstances.get(dbPath);
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  const db = new DatabaseSync(dbPath);
+  initUserConfigSchema(db);
+  if (!customDbPath) {
+    migrateLegacyRepoConfigsIfNeeded(db);
+  }
+  dbInstances.set(dbPath, db);
+  return db;
+}
+
+/**
+ * 幂等迁移旧版 msds_repo.db 中的 presets / naming_patterns 到 V2 user_config.db（仅当默认库表为空时触发一次）
+ */
+function migrateLegacyRepoConfigsIfNeeded(db) {
+  const legacyDbPath = path.resolve(DEFAULT_DATA_DIR, 'msds_repo.db');
+  if (!fs.existsSync(legacyDbPath)) return;
+  let legacyDb = null;
+  try {
+    const presetCount = Number(db.prepare('SELECT COUNT(1) AS cnt FROM user_presets').get()?.cnt || 0);
+    const namingCount = Number(db.prepare('SELECT COUNT(1) AS cnt FROM user_naming_patterns').get()?.cnt || 0);
+    if (presetCount > 0 && namingCount > 0) return;
+
+    legacyDb = new DatabaseSync(legacyDbPath, { readOnly: true });
+    const now = Date.now();
+
+    if (presetCount === 0) {
+      const hasPresets = legacyDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='presets'").get();
+      if (hasPresets) {
+        const cols = new Set(legacyDb.prepare('PRAGMA table_info(presets)').all().map((c) => c.name));
+        const rows = legacyDb.prepare('SELECT * FROM presets').all();
+        const insertPreset = db.prepare(`
+          INSERT OR IGNORE INTO user_presets (
+            id, name, entity, language, target_template_id,
+            header_footer_json, field_overrides_json, enabled, is_default, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const r of rows) {
+          if (!r?.id || !r?.name) continue;
+          insertPreset.run(
+            r.id,
+            r.name,
+            r.entity || '',
+            r.language || 'zh',
+            (cols.has('target_template') ? r.target_template : '') || '',
+            (cols.has('header_footer_json') ? r.header_footer_json : '{}') || '{}',
+            (cols.has('field_overrides_json') ? r.field_overrides_json : '{}') || '{}',
+            cols.has('enabled_for_export') ? (r.enabled_for_export ? 1 : 0) : 1,
+            cols.has('is_default') ? (r.is_default ? 1 : 0) : 0,
+            Number(r.updated_at || now),
+            Number(r.updated_at || now)
+          );
+        }
+      }
+    }
+
+    if (namingCount === 0) {
+      const hasNaming = legacyDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='naming_patterns'").get();
+      if (hasNaming) {
+        const rows = legacyDb.prepare('SELECT * FROM naming_patterns').all();
+        const insertNaming = db.prepare(`
+          INSERT OR IGNORE INTO user_naming_patterns (id, name, pattern, description, is_default, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const r of rows) {
+          if (!r?.id || !r?.name || !r?.pattern) continue;
+          insertNaming.run(
+            r.id,
+            r.name,
+            r.pattern,
+            r.description || '',
+            r.is_default ? 1 : 0,
+            Number(r.created_at || now),
+            Number(r.updated_at || now)
+          );
+        }
+      }
+    }
+  } catch {
+    // 旧库不存在或只读打开失败时静默跳过，不影响 V2 主库启动
+  } finally {
+    if (legacyDb) {
+      try { legacyDb.close(); } catch {}
+    }
+  }
+}
+
+export function closeUserConfigDb(customDbPath = null) {
+  const dbPath = path.resolve(customDbPath || DEFAULT_DB_PATH);
+  const db = dbInstances.get(dbPath);
+  if (db) {
+    try { db.close(); } catch {}
+    dbInstances.delete(dbPath);
+  }
+}
+
+export function initUserConfigSchema(db) {
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = NORMAL;
+
+    CREATE TABLE IF NOT EXISTS user_templates (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      language TEXT DEFAULT 'zh',
+      file_name TEXT NOT NULL,
+      sha256 TEXT DEFAULT '',
+      docx_blob BLOB,
+      topology_json TEXT DEFAULT '{}',
+      completeness_ok INTEGER DEFAULT 0,
+      sections_count INTEGER DEFAULT 0,
+      is_default INTEGER DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_utpl_default ON user_templates(is_default, updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS topology_temp_cache (
+      cache_key TEXT PRIMARY KEY,
+      template_sha256 TEXT NOT NULL,
+      schema_version TEXT NOT NULL,
+      template_name TEXT DEFAULT '',
+      topology_json TEXT NOT NULL,
+      effective_topology_json TEXT DEFAULT '{}',
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_topo_temp_sha_ver ON topology_temp_cache(template_sha256, schema_version);
+
+    CREATE TABLE IF NOT EXISTS user_presets (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      entity TEXT DEFAULT '',
+      language TEXT DEFAULT 'zh',
+      target_template_id TEXT DEFAULT '',
+      header_footer_json TEXT DEFAULT '{}',
+      field_overrides_json TEXT DEFAULT '{}',
+      enabled INTEGER DEFAULT 1,
+      is_default INTEGER DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_upreset_enabled ON user_presets(enabled, is_default, updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS user_naming_patterns (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      pattern TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      is_default INTEGER DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_translation_memory (
+      id TEXT PRIMARY KEY,
+      scope_type TEXT DEFAULT 'global',
+      scope_id TEXT DEFAULT '',
+      target_lang TEXT DEFAULT 'en',
+      source_text TEXT NOT NULL,
+      target_text TEXT NOT NULL,
+      origin TEXT DEFAULT 'user',
+      priority INTEGER DEFAULT 100,
+      enabled INTEGER DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_utm_scope ON user_translation_memory(scope_type, scope_id, target_lang, enabled);
+
+    CREATE TABLE IF NOT EXISTS user_field_mappings (
+      id TEXT PRIMARY KEY,
+      scope_type TEXT DEFAULT 'global',
+      scope_id TEXT DEFAULT '',
+      section_hint TEXT DEFAULT '',
+      slot_key TEXT NOT NULL,
+      alias_keys_json TEXT DEFAULT '[]',
+      transform_rule_json TEXT DEFAULT '{}',
+      enabled INTEGER DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ufm_scope ON user_field_mappings(scope_type, scope_id, slot_key, enabled);
+
+    CREATE TABLE IF NOT EXISTS user_governance_policies (
+      id TEXT PRIMARY KEY,
+      scope_type TEXT DEFAULT 'global',
+      scope_id TEXT DEFAULT '',
+      policy_json TEXT DEFAULT '{}',
+      is_default INTEGER DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ugp_scope ON user_governance_policies(scope_type, scope_id, is_default);
+
+    CREATE TABLE IF NOT EXISTS user_label_mappings (
+      id TEXT PRIMARY KEY,
+      scope_type TEXT DEFAULT 'global',
+      scope_id TEXT DEFAULT '',
+      section_hint TEXT DEFAULT '',
+      source_label TEXT NOT NULL,
+      aliases_json TEXT DEFAULT '[]',
+      target_label TEXT NOT NULL,
+      parent_group TEXT DEFAULT '',
+      target_role TEXT DEFAULT '',
+      hierarchy_level INTEGER,
+      enabled INTEGER DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ulm_scope ON user_label_mappings(scope_type, scope_id, enabled);
+  `);
+
+  const npCount = db.prepare('SELECT COUNT(*) AS cnt FROM user_naming_patterns').get();
+  if (!npCount || npCount.cnt === 0) {
+    const now = Date.now();
+    db.prepare(`
+      INSERT INTO user_naming_patterns (id, name, pattern, description, is_default, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 1, ?, ?)
+    `).run('default_standard', '通用标准命名', '{docId}_{lang}_{preset}', '通用占位符: {docId}, {lang}, {preset}, {date}', now, now);
+  }
+}
+
+// =========================================================================
+// 1. User Templates (含 9 层 MsdsEngineStandardTopology 持久化缓存)
+// =========================================================================
+
+function mapTemplateRow(r, includeBlob = false) {
+  if (!r) return null;
+  let topology = null;
+  try { topology = JSON.parse(r.topology_json || '{}'); } catch { topology = null; }
+  const out = {
+    id: r.id,
+    name: r.name,
+    language: r.language || 'zh',
+    fileName: r.file_name,
+    sha256: r.sha256 || '',
+    topology,
+    completenessOk: Boolean(r.completeness_ok),
+    sectionsCount: Number(r.sections_count || 0),
+    isDefault: Boolean(r.is_default),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+  if (includeBlob && r.docx_blob) {
+    out.docxBuffer = Buffer.from(r.docx_blob);
+  }
+  return out;
+}
+
+export function saveUserTemplate({
+  id = null,
+  name,
+  language = 'zh',
+  fileName,
+  docxBuffer = null,
+  topology = null,
+  isDefault = false
+} = {}, customDbPath = null) {
+  if (!name || !fileName) throw new Error('模板 name 和 fileName 不能为空');
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const targetId = id || `tpl_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  const buf = docxBuffer ? (Buffer.isBuffer(docxBuffer) ? docxBuffer : Buffer.from(docxBuffer)) : null;
+  const sha256 = buf ? crypto.createHash('sha256').update(buf).digest('hex') : (topology?.sourceSha256 || '');
+  const completenessOk = topology?.completenessCheck?.ok ? 1 : 0;
+  const sectionsCount = Number(topology?.sectionsCount || topology?.sections?.length || 0);
+  const topologyJson = JSON.stringify(topology || {});
+
+  if (isDefault) db.prepare('UPDATE user_templates SET is_default = 0').run();
+  const existing = db.prepare('SELECT id FROM user_templates WHERE id = ?').get(targetId);
+  if (existing) {
+    db.prepare(`
+      UPDATE user_templates
+      SET name = ?, language = ?, file_name = ?, sha256 = ?, docx_blob = COALESCE(?, docx_blob),
+          topology_json = ?, completeness_ok = ?, sections_count = ?, is_default = ?, updated_at = ?
+      WHERE id = ?
+    `).run(name, language, fileName, sha256, buf, topologyJson, completenessOk, sectionsCount, isDefault ? 1 : 0, now, targetId);
+  } else {
+    db.prepare(`
+      INSERT INTO user_templates (id, name, language, file_name, sha256, docx_blob, topology_json, completeness_ok, sections_count, is_default, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(targetId, name, language, fileName, sha256, buf, topologyJson, completenessOk, sectionsCount, isDefault ? 1 : 0, now, now);
+  }
+  return getUserTemplateById(targetId, { includeBlob: false }, customDbPath);
+}
+
+export function listUserTemplates({ language = null, includeTopology = false } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const rows = language
+    ? db.prepare('SELECT * FROM user_templates WHERE language = ? ORDER BY is_default DESC, updated_at DESC').all(language)
+    : db.prepare('SELECT * FROM user_templates ORDER BY is_default DESC, updated_at DESC').all();
+  return rows.map((r) => {
+    const mapped = mapTemplateRow(r, false);
+    if (!includeTopology) delete mapped.topology;
+    return mapped;
+  });
+}
+
+export function getUserTemplateById(id, { includeBlob = false } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const r = db.prepare('SELECT * FROM user_templates WHERE id = ?').get(id);
+  return mapTemplateRow(r, includeBlob);
+}
+
+export function getDefaultUserTemplate(language = null, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const r = language
+    ? db.prepare('SELECT * FROM user_templates WHERE language = ? ORDER BY is_default DESC, updated_at DESC LIMIT 1').get(language)
+    : db.prepare('SELECT * FROM user_templates ORDER BY is_default DESC, updated_at DESC LIMIT 1').get();
+  return mapTemplateRow(r, false);
+}
+
+export function setDefaultUserTemplate(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  if (!db.prepare('SELECT id FROM user_templates WHERE id = ?').get(id)) {
+    throw new Error(`未找到用户模板: ${id}`);
+  }
+  db.prepare('UPDATE user_templates SET is_default = 0').run();
+  db.prepare('UPDATE user_templates SET is_default = 1, updated_at = ? WHERE id = ?').run(Date.now(), id);
+  return getUserTemplateById(id, { includeBlob: false }, customDbPath);
+}
+
+export function deleteUserTemplate(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  db.prepare('DELETE FROM user_templates WHERE id = ?').run(id);
+  return { deleted: true, id };
+}
+
+export function saveTempTopologyCache({
+  templateSha256,
+  schemaVersion,
+  templateName = '',
+  topology = null,
+  effectiveTopology = null,
+  ttlMs = 1000 * 60 * 60 * 24
+} = {}, customDbPath = null) {
+  if (!templateSha256 || !schemaVersion || !topology) {
+    throw new Error('saveTempTopologyCache 需要 templateSha256、schemaVersion 与 topology');
+  }
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const expiresAt = now + Math.max(1000, Number(ttlMs) || 86400000);
+  const cacheKey = `${templateSha256}:${schemaVersion}`;
+  const topoJson = JSON.stringify(topology);
+  const effJson = JSON.stringify(effectiveTopology || {});
+  db.prepare(`
+    INSERT INTO topology_temp_cache (cache_key, template_sha256, schema_version, template_name, topology_json, effective_topology_json, created_at, expires_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(cache_key) DO UPDATE SET
+      template_name = excluded.template_name,
+      topology_json = excluded.topology_json,
+      effective_topology_json = excluded.effective_topology_json,
+      expires_at = excluded.expires_at
+  `).run(cacheKey, templateSha256, schemaVersion, templateName, topoJson, effJson, now, expiresAt);
+  return { cacheKey, templateSha256, schemaVersion, expiresAt };
+}
+
+export function getValidTempTopologyCache({
+  templateSha256,
+  schemaVersion
+} = {}, customDbPath = null) {
+  if (!templateSha256 || !schemaVersion) return null;
+  const db = getUserConfigDb(customDbPath);
+  const cacheKey = `${templateSha256}:${schemaVersion}`;
+  const row = db.prepare('SELECT * FROM topology_temp_cache WHERE cache_key = ?').get(cacheKey);
+  if (!row) return null;
+  if (Number(row.expires_at || 0) <= Date.now()) {
+    db.prepare('DELETE FROM topology_temp_cache WHERE cache_key = ?').run(cacheKey);
+    return null;
+  }
+  try {
+    return {
+      cacheKey: row.cache_key,
+      templateSha256: row.template_sha256,
+      schemaVersion: row.schema_version,
+      templateName: row.template_name,
+      topology: JSON.parse(row.topology_json || '{}'),
+      effectiveTopology: JSON.parse(row.effective_topology_json || '{}'),
+      createdAt: row.created_at,
+      expiresAt: row.expires_at
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function promoteTempTopologyToUserTemplate({
+  templateSha256,
+  schemaVersion,
+  id = null,
+  name,
+  language = 'zh',
+  fileName = 'promoted-topology.docx',
+  docxBuffer = null,
+  isDefault = false
+} = {}, customDbPath = null) {
+  const cached = getValidTempTopologyCache({ templateSha256, schemaVersion }, customDbPath);
+  if (!cached) {
+    throw new Error(`未找到有效临时拓扑缓存 (${templateSha256}:${schemaVersion})，请先重新识别模板`);
+  }
+  return saveUserTemplate({
+    id,
+    name: name || cached.templateName || fileName,
+    language,
+    fileName,
+    docxBuffer,
+    topology: cached.topology,
+    isDefault
+  }, customDbPath);
+}
+
+// =========================================================================
+// 2. User Presets (零硬编码用户主体/内容预设)
+// =========================================================================
+
+function mapPresetRow(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    name: r.name,
+    entity: r.entity || '',
+    language: r.language || 'zh',
+    targetTemplateId: r.target_template_id || '',
+    headerFooter: JSON.parse(r.header_footer_json || '{}'),
+    fieldOverrides: JSON.parse(r.field_overrides_json || '{}'),
+    enabled: Boolean(r.enabled),
+    isDefault: Boolean(r.is_default),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+export function saveUserPreset({
+  id = null,
+  name,
+  entity = '',
+  language = 'zh',
+  targetTemplateId = '',
+  headerFooter = {},
+  fieldOverrides = {},
+  enabled = true,
+  isDefault = false
+} = {}, customDbPath = null) {
+  if (!name) throw new Error('预设 name 不能为空');
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const targetId = id || `up_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  if (isDefault) db.prepare('UPDATE user_presets SET is_default = 0').run();
+  const existing = db.prepare('SELECT id FROM user_presets WHERE id = ?').get(targetId);
+  if (existing) {
+    db.prepare(`
+      UPDATE user_presets
+      SET name = ?, entity = ?, language = ?, target_template_id = ?, header_footer_json = ?, field_overrides_json = ?, enabled = ?, is_default = ?, updated_at = ?
+      WHERE id = ?
+    `).run(name, entity, language, targetTemplateId, JSON.stringify(headerFooter || {}), JSON.stringify(fieldOverrides || {}), enabled ? 1 : 0, isDefault ? 1 : 0, now, targetId);
+  } else {
+    db.prepare(`
+      INSERT INTO user_presets (id, name, entity, language, target_template_id, header_footer_json, field_overrides_json, enabled, is_default, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(targetId, name, entity, language, targetTemplateId, JSON.stringify(headerFooter || {}), JSON.stringify(fieldOverrides || {}), enabled ? 1 : 0, isDefault ? 1 : 0, now, now);
+  }
+  return getUserPresetById(targetId, customDbPath);
+}
+
+export function listUserPresets({ enabledOnly = false, language = null } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  let sql = 'SELECT * FROM user_presets WHERE 1=1';
+  const params = [];
+  if (enabledOnly) { sql += ' AND enabled = 1'; }
+  if (language) { sql += ' AND language = ?'; params.push(language); }
+  sql += ' ORDER BY is_default DESC, updated_at DESC';
+  return db.prepare(sql).all(...params).map(mapPresetRow);
+}
+
+export function getUserPresetById(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  return mapPresetRow(db.prepare('SELECT * FROM user_presets WHERE id = ?').get(id));
+}
+
+export function getDefaultUserPreset(language = null, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  let row;
+  if (language) {
+    row = db.prepare('SELECT * FROM user_presets WHERE enabled = 1 AND is_default = 1 AND UPPER(language) = UPPER(?) ORDER BY updated_at DESC LIMIT 1').get(language);
+  }
+  if (!row) {
+    row = db.prepare('SELECT * FROM user_presets WHERE enabled = 1 AND is_default = 1 ORDER BY updated_at DESC LIMIT 1').get();
+  }
+  return mapPresetRow(row);
+}
+
+export function setDefaultUserPreset(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  if (!db.prepare('SELECT id FROM user_presets WHERE id = ?').get(id)) {
+    throw new Error(`未找到用户预设: ${id}`);
+  }
+  db.prepare('UPDATE user_presets SET is_default = 0').run();
+  db.prepare('UPDATE user_presets SET is_default = 1, updated_at = ? WHERE id = ?').run(Date.now(), id);
+  return getUserPresetById(id, customDbPath);
+}
+
+export function deleteUserPreset(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  db.prepare('DELETE FROM user_presets WHERE id = ?').run(id);
+  return { deleted: true, id };
+}
+
+// =========================================================================
+// 3. User Naming Patterns (可复用产出物命名格式)
+// =========================================================================
+
+function mapNamingRow(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    name: r.name,
+    pattern: r.pattern,
+    description: r.description || '',
+    isDefault: Boolean(r.is_default),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+export function listUserNamingPatterns(customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  return db.prepare('SELECT * FROM user_naming_patterns ORDER BY is_default DESC, updated_at DESC').all().map(mapNamingRow);
+}
+
+export function getUserNamingPatternById(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  return mapNamingRow(db.prepare('SELECT * FROM user_naming_patterns WHERE id = ?').get(id));
+}
+
+export function saveUserNamingPattern({ id = null, name, pattern, description = '', isDefault = false } = {}, customDbPath = null) {
+  if (!name || !pattern) throw new Error('命名格式预设的 name 和 pattern 不能为空');
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const targetId = id || `unp_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  if (isDefault) db.prepare('UPDATE user_naming_patterns SET is_default = 0').run();
+  const existing = db.prepare('SELECT id FROM user_naming_patterns WHERE id = ?').get(targetId);
+  if (existing) {
+    db.prepare(`
+      UPDATE user_naming_patterns SET name = ?, pattern = ?, description = ?, is_default = ?, updated_at = ?
+      WHERE id = ?
+    `).run(String(name), String(pattern), String(description || ''), isDefault ? 1 : 0, now, targetId);
+  } else {
+    db.prepare(`
+      INSERT INTO user_naming_patterns (id, name, pattern, description, is_default, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(targetId, String(name), String(pattern), String(description || ''), isDefault ? 1 : 0, now, now);
+  }
+  return getUserNamingPatternById(targetId, customDbPath);
+}
+
+export function setDefaultUserNamingPattern(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  if (!db.prepare('SELECT id FROM user_naming_patterns WHERE id = ?').get(id)) {
+    throw new Error(`未找到命名格式预设: ${id}`);
+  }
+  db.prepare('UPDATE user_naming_patterns SET is_default = 0').run();
+  db.prepare('UPDATE user_naming_patterns SET is_default = 1, updated_at = ? WHERE id = ?').run(Date.now(), id);
+  return getUserNamingPatternById(id, customDbPath);
+}
+
+export function deleteUserNamingPattern(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  if (id === 'default_standard') throw new Error('系统通用默认命名预设不可删除');
+  db.prepare('DELETE FROM user_naming_patterns WHERE id = ?').run(id);
+  return { deleted: true, id };
+}
+
+// =========================================================================
+// 4. Context2 User Governance Layer (TM / Field Mappings / Policies)
+// =========================================================================
+
+function mapTmRow(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    scopeType: r.scope_type || 'global',
+    scopeId: r.scope_id || '',
+    targetLang: r.target_lang || 'en',
+    sourceText: r.source_text,
+    targetText: r.target_text,
+    origin: r.origin || 'user',
+    priority: Number(r.priority ?? 100),
+    enabled: Boolean(r.enabled),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+export function listUserTranslationMemory({ scopeType = null, scopeId = null, targetLang = null, enabledOnly = false } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const clauses = [];
+  const params = [];
+  if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
+  if (scopeId !== null && scopeId !== undefined) { clauses.push('scope_id = ?'); params.push(String(scopeId)); }
+  if (targetLang) { clauses.push('LOWER(target_lang) = LOWER(?)'); params.push(String(targetLang)); }
+  if (enabledOnly) { clauses.push('enabled = 1'); }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  return db.prepare(`SELECT * FROM user_translation_memory ${where} ORDER BY priority DESC, updated_at DESC`).all(...params).map(mapTmRow);
+}
+
+export function saveUserTranslationMemory({
+  id = null,
+  scopeType = 'global',
+  scopeId = '',
+  targetLang = 'en',
+  sourceText,
+  targetText,
+  origin = 'user',
+  priority = 100,
+  enabled = true
+} = {}, customDbPath = null) {
+  if (!sourceText || !targetText) throw new Error('sourceText 与 targetText 不能为空');
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const normSource = String(sourceText).replace(/\r\n/g, '\n').trim();
+  const normTarget = String(targetText).replace(/\r\n/g, '\n').trim();
+  const targetId = id || `utm_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  const existing = db.prepare('SELECT id FROM user_translation_memory WHERE id = ?').get(targetId);
+  if (existing) {
+    db.prepare(`
+      UPDATE user_translation_memory
+      SET scope_type = ?, scope_id = ?, target_lang = ?, source_text = ?, target_text = ?,
+          origin = ?, priority = ?, enabled = ?, updated_at = ?
+      WHERE id = ?
+    `).run(String(scopeType), String(scopeId || ''), String(targetLang || 'en'), normSource, normTarget, String(origin), Number(priority), enabled ? 1 : 0, now, targetId);
+  } else {
+    db.prepare(`
+      INSERT INTO user_translation_memory (
+        id, scope_type, scope_id, target_lang, source_text, target_text,
+        origin, priority, enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(targetId, String(scopeType), String(scopeId || ''), String(targetLang || 'en'), normSource, normTarget, String(origin), Number(priority), enabled ? 1 : 0, now, now);
+  }
+  return mapTmRow(db.prepare('SELECT * FROM user_translation_memory WHERE id = ?').get(targetId));
+}
+
+export function deleteUserTranslationMemory(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const res = db.prepare('DELETE FROM user_translation_memory WHERE id = ?').run(id);
+  return { deleted: res.changes > 0, id };
+}
+
+function mapFieldMappingRow(r) {
+  if (!r) return null;
+  let aliasKeys = [];
+  let transformRule = {};
+  try { aliasKeys = JSON.parse(r.alias_keys_json || '[]'); } catch {}
+  try { transformRule = JSON.parse(r.transform_rule_json || '{}'); } catch {}
+  return {
+    id: r.id,
+    scopeType: r.scope_type || 'global',
+    scopeId: r.scope_id || '',
+    sectionHint: r.section_hint || '',
+    slotKey: r.slot_key,
+    aliasKeys: Array.isArray(aliasKeys) ? aliasKeys : [],
+    transformRule,
+    enabled: Boolean(r.enabled),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+export function listUserFieldMappings({ scopeType = null, scopeId = null, enabledOnly = false } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const clauses = [];
+  const params = [];
+  if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
+  if (scopeId !== null && scopeId !== undefined) { clauses.push('scope_id = ?'); params.push(String(scopeId)); }
+  if (enabledOnly) { clauses.push('enabled = 1'); }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  return db.prepare(`SELECT * FROM user_field_mappings ${where} ORDER BY updated_at DESC`).all(...params).map(mapFieldMappingRow);
+}
+
+export function saveUserFieldMapping({
+  id = null,
+  scopeType = 'global',
+  scopeId = '',
+  sectionHint = '',
+  slotKey,
+  aliasKeys = [],
+  transformRule = {},
+  enabled = true
+} = {}, customDbPath = null) {
+  if (!slotKey) throw new Error('slotKey 不能为空');
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const targetId = id || `ufm_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  const existing = db.prepare('SELECT id FROM user_field_mappings WHERE id = ?').get(targetId);
+  if (existing) {
+    db.prepare(`
+      UPDATE user_field_mappings
+      SET scope_type = ?, scope_id = ?, section_hint = ?, slot_key = ?,
+          alias_keys_json = ?, transform_rule_json = ?, enabled = ?, updated_at = ?
+      WHERE id = ?
+    `).run(String(scopeType), String(scopeId || ''), String(sectionHint || ''), String(slotKey), JSON.stringify(aliasKeys || []), JSON.stringify(transformRule || {}), enabled ? 1 : 0, now, targetId);
+  } else {
+    db.prepare(`
+      INSERT INTO user_field_mappings (
+        id, scope_type, scope_id, section_hint, slot_key,
+        alias_keys_json, transform_rule_json, enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(targetId, String(scopeType), String(scopeId || ''), String(sectionHint || ''), String(slotKey), JSON.stringify(aliasKeys || []), JSON.stringify(transformRule || {}), enabled ? 1 : 0, now, now);
+  }
+  return mapFieldMappingRow(db.prepare('SELECT * FROM user_field_mappings WHERE id = ?').get(targetId));
+}
+
+export function deleteUserFieldMapping(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const res = db.prepare('DELETE FROM user_field_mappings WHERE id = ?').run(id);
+  return { deleted: res.changes > 0, id };
+}
+
+function mapPolicyRow(r) {
+  if (!r) return null;
+  let policy = {};
+  try { policy = JSON.parse(r.policy_json || '{}'); } catch {}
+  return {
+    id: r.id,
+    scopeType: r.scope_type || 'global',
+    scopeId: r.scope_id || '',
+    policy,
+    isDefault: Boolean(r.is_default),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+export function listUserGovernancePolicies({ scopeType = null, scopeId = null } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const clauses = [];
+  const params = [];
+  if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
+  if (scopeId !== null && scopeId !== undefined) { clauses.push('scope_id = ?'); params.push(String(scopeId)); }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  return db.prepare(`SELECT * FROM user_governance_policies ${where} ORDER BY is_default DESC, updated_at DESC`).all(...params).map(mapPolicyRow);
+}
+
+export function saveUserGovernancePolicy({
+  id = null,
+  scopeType = 'global',
+  scopeId = '',
+  policy = {},
+  isDefault = false
+} = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const targetId = id || `ugp_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  if (isDefault) db.prepare('UPDATE user_governance_policies SET is_default = 0').run();
+  const existing = db.prepare('SELECT id FROM user_governance_policies WHERE id = ?').get(targetId);
+  if (existing) {
+    db.prepare(`
+      UPDATE user_governance_policies
+      SET scope_type = ?, scope_id = ?, policy_json = ?, is_default = ?, updated_at = ?
+      WHERE id = ?
+    `).run(String(scopeType), String(scopeId || ''), JSON.stringify(policy || {}), isDefault ? 1 : 0, now, targetId);
+  } else {
+    db.prepare(`
+      INSERT INTO user_governance_policies (
+        id, scope_type, scope_id, policy_json, is_default, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(targetId, String(scopeType), String(scopeId || ''), JSON.stringify(policy || {}), isDefault ? 1 : 0, now, now);
+  }
+  return mapPolicyRow(db.prepare('SELECT * FROM user_governance_policies WHERE id = ?').get(targetId));
+}
+
+export function deleteUserGovernancePolicy(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const res = db.prepare('DELETE FROM user_governance_policies WHERE id = ?').run(id);
+  return { deleted: res.changes > 0, id };
+}
+
+function mapLabelMappingRow(r) {
+  if (!r) return null;
+  let aliases = [];
+  try { aliases = JSON.parse(r.aliases_json || '[]'); } catch {}
+  return {
+    id: r.id,
+    scopeType: r.scope_type || 'global',
+    scopeId: r.scope_id || '',
+    sectionHint: r.section_hint || '',
+    sourceLabel: r.source_label,
+    aliases: Array.isArray(aliases) ? aliases : [],
+    targetLabel: r.target_label,
+    parentGroup: r.parent_group || '',
+    targetRole: r.target_role || '',
+    hierarchyLevel: r.hierarchy_level !== null && r.hierarchy_level !== undefined ? Number(r.hierarchy_level) : null,
+    enabled: Boolean(r.enabled),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+export function listUserLabelMappings({ scopeType = null, scopeId = null, enabledOnly = false } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const clauses = [];
+  const params = [];
+  if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
+  if (scopeId !== null && scopeId !== undefined) { clauses.push('scope_id = ?'); params.push(String(scopeId)); }
+  if (enabledOnly) { clauses.push('enabled = 1'); }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  return db.prepare(`SELECT * FROM user_label_mappings ${where} ORDER BY updated_at DESC`).all(...params).map(mapLabelMappingRow);
+}
+
+export function saveUserLabelMapping({
+  id = null,
+  scopeType = 'global',
+  scopeId = '',
+  sectionHint = '',
+  sourceLabel,
+  aliases = [],
+  targetLabel,
+  parentGroup = '',
+  targetRole = '',
+  hierarchyLevel = null,
+  enabled = true
+} = {}, customDbPath = null) {
+  if (!sourceLabel || !targetLabel) throw new Error('sourceLabel 与 targetLabel 不能为空');
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const targetId = id || `ulm_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  const existing = db.prepare('SELECT id FROM user_label_mappings WHERE id = ?').get(targetId);
+  const lvl = hierarchyLevel !== null && hierarchyLevel !== undefined && hierarchyLevel !== '' ? Number(hierarchyLevel) : null;
+  if (existing) {
+    db.prepare(`
+      UPDATE user_label_mappings
+      SET scope_type = ?, scope_id = ?, section_hint = ?, source_label = ?,
+          aliases_json = ?, target_label = ?, parent_group = ?, target_role = ?,
+          hierarchy_level = ?, enabled = ?, updated_at = ?
+      WHERE id = ?
+    `).run(String(scopeType), String(scopeId || ''), String(sectionHint || ''), String(sourceLabel).trim(), JSON.stringify(aliases || []), String(targetLabel).trim(), String(parentGroup || '').trim(), String(targetRole || '').trim(), lvl, enabled ? 1 : 0, now, targetId);
+  } else {
+    db.prepare(`
+      INSERT INTO user_label_mappings (
+        id, scope_type, scope_id, section_hint, source_label, aliases_json,
+        target_label, parent_group, target_role, hierarchy_level, enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(targetId, String(scopeType), String(scopeId || ''), String(sectionHint || ''), String(sourceLabel).trim(), JSON.stringify(aliases || []), String(targetLabel).trim(), String(parentGroup || '').trim(), String(targetRole || '').trim(), lvl, enabled ? 1 : 0, now, now);
+  }
+  return mapLabelMappingRow(db.prepare('SELECT * FROM user_label_mappings WHERE id = ?').get(targetId));
+}
+
+export function deleteUserLabelMapping(id, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const res = db.prepare('DELETE FROM user_label_mappings WHERE id = ?').run(id);
+  return { deleted: res.changes > 0, id };
+}
+
+/**
+ * 按作用域优先级 (global < template < preset) 合并用户治理资产
+ */
+export function resolveUserGovernanceContext({ presetId = null, templateId = null, targetLang = 'en' } = {}, customDbPath = null) {
+  const tmRows = listUserTranslationMemory({ targetLang, enabledOnly: true }, customDbPath);
+  const mappingRows = listUserFieldMappings({ enabledOnly: true }, customDbPath);
+  const labelMappingRows = listUserLabelMappings({ enabledOnly: true }, customDbPath);
+  const policyRows = listUserGovernancePolicies({}, customDbPath);
+
+  const scopeRank = (row) => {
+    if (row.scopeType === 'preset' && presetId && row.scopeId === presetId) return 4;
+    if (row.scopeType === 'template' && templateId && row.scopeId === templateId) return 3;
+    if (row.scopeType === 'language' && targetLang && row.scopeId === targetLang) return 2;
+    if (row.scopeType === 'global') return 1;
+    return 0;
+  };
+
+  const tmMap = {};
+  for (const row of tmRows.filter((r) => scopeRank(r) > 0).sort((a, b) => scopeRank(a) - scopeRank(b) || a.priority - b.priority)) {
+    tmMap[row.sourceText] = row.targetText;
+  }
+
+  const fieldMappings = mappingRows
+    .filter((r) => scopeRank(r) > 0)
+    .sort((a, b) => scopeRank(b) - scopeRank(a));
+
+  const labelMappings = labelMappingRows
+    .filter((r) => scopeRank(r) > 0)
+    .sort((a, b) => scopeRank(b) - scopeRank(a));
+
+  let mergedPolicy = {
+    entitySlotMatchers: [
+      { slot: 'COMPANY_NAME', field: 'companyName', patterns: ['供应商名称', 'Company\\s*name', 'Manufacturer', 'Name\\s*of\\s*supplier', '制造商'] },
+      { slot: 'COMPANY_ADDRESS', field: 'address', patterns: ['供应商地址', '地址', 'Address'] },
+      { slot: 'EMERGENCY_TEL', field: 'emergencyPhone', patterns: ['应急电话', '应急咨询电话', 'Emergency\\s*telephone', 'Emergency\\s*phone'] },
+      { slot: 'COMPANY_TEL', field: 'tel', patterns: ['电话', 'Telephone', 'Phone', '\\bTel\\b'] },
+      { slot: 'COMPANY_FAX', field: 'fax', patterns: ['传真', 'Fax'] }
+    ]
+  };
+  for (const row of policyRows.filter((r) => scopeRank(r) > 0).sort((a, b) => scopeRank(a) - scopeRank(b))) {
+    mergedPolicy = { ...mergedPolicy, ...(row.policy || {}) };
+  }
+
+  return { tmMap, fieldMappings, labelMappings, policy: mergedPolicy };
+}

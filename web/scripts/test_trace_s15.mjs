@@ -12,7 +12,7 @@ const {
   standardizeEnglishTypographyAndLabels,
   applyGlobalTypographyProjection,
   enforceStructuralTypographyInvariants
-} = await import('../src/pipeline-engine.js');
+} = await import('../src/legacy/pipeline-engine.js');
 const { applyGlobalTypographyProjection: applyProj } = await import('../src/universal-editor-primitives.js');
 
 async function testS15() {

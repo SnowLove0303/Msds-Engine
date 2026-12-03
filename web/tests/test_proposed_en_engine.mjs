@@ -4,7 +4,7 @@ globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
 import * as pe from '../src/proposed_pipeline_engine.js';
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 import fs from 'fs';
 
 const modelCode = 'OS-9547 PGDA80';

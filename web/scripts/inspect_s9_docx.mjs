@@ -3,7 +3,7 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-import { loadDocx, W_NS } from '../src/docx-engine.js';
+import { loadDocx, W_NS } from '../src/legacy/docx-engine.js';
 import fs from 'fs';
 
 async function main() {

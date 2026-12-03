@@ -2,7 +2,7 @@ import fs from 'fs';
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 global.DOMParser = DOMParser;
 global.XMLSerializer = XMLSerializer;
-import { loadDocx } from '../src/docx-engine.js';
+import { loadDocx } from '../src/legacy/docx-engine.js';
 
 const dir = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/TDS MSDS 重写版/04-2 水性环氧固化剂 EC/EC-1804';
 

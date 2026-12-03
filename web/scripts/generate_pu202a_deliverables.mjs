@@ -7,7 +7,7 @@ const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
 globalThis.XMLSerializer = dom.window.XMLSerializer;
 
-const { executeEightDeliverablesPipeline } = await import('../src/pipeline-engine.js');
+const { executeEightDeliverablesPipeline } = await import('../src/legacy/pipeline-engine.js');
 const { runBipolarBilayerAudit } = await import('./audit_bipolar_bilayer.mjs');
 
 const targetDir = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/PU-202A';

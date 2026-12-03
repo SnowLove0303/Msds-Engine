@@ -1,8 +1,26 @@
 # AGENTS.md
 
+## System Vision & Universality Principles (核心构建愿景与通用性准则 — 每次必读)
+
+- **核心构建愿景**: 不论源 MSDS 原来长什么样，通过手脚层（无损感知 + 拓扑参数提取 + 万能编辑器原语 + 参数化门禁）的搭建给 Agent，让 Agent 大脑将其内容结构化、标准化；手脚层永远不替 Agent 预设“MSDS 应该长什么样”。
+- **避免硬编码硬情境，务必站在通用性角度进行思考（最高工程思维铁律）**:
+  - 面对任何新任务、新源文件或新缺陷，**严禁针对当前样本的特定文字、型号、章节号或表格表头编写硬编码特判**；
+  - 内容识别与角色划分（如章节主标题、父级分组标题、序号/无序号键值对、通栏子标签、纯值延续行、多列数据行、法规条款、说明行）必须基于**表格几何、合并跨度、缩进、冒号边界、换行对齐及数值/CAS 校验模式**等通用结构信号；
+  - 所有具体客户抬头、术语翻译、错别字纠偏与合规取舍策略，一律下沉至 **L1 用户数据层（`user_config.db`）或可插拔公用情境包**；未经跨源无关性与多样本通用性证明，严禁修改 L2 通用层。
+- **通用性准则（拓扑即参数 / 反硬编码 / 反情景化）**:
+  - 严禁在引擎或标准工作流中写死特定企业预设（如 `冠志`/`国彩`）、固定交付矩阵（如 `8 格式`）、固定页数（如 `5 页`）、固定章节数（如 `16 节` 或 `Section 2 通栏`）或固定几何常数（如 `420/560 dxa`、`80.28pt`）；
+  - 模板的所有结构与排版参数必须由 `template-topology-recognizer.js` 从目标母版中动态提取（`Template Profile`），编辑器与审计器只消费该参数；既有的“冠志/国彩 8 格式”仅作为外部示例配置包 `profiles/guanzhi-guocai-8x/` 存在。
+- **Ps-openspec L0–L4 分层与 Class A–D 源码修改红绿灯（Axiom 84 / 95，与治理 Skill 三层口径对齐）**:
+  - **L0（协议与标准不变量）**：标准协议状态码、OOXML 命名空间、文件魔数与数学常数（`Category 4` 白名单）。
+  - **L1（可插拔 Schema、配置与用户数据）**：`user_config.db`、`profiles/*`、`packs/*`、`openspec/`、`Template Profile`（对应治理 Skill 的 L1）。所有业务词表、占位令牌、审计阈值与章节策略一律下沉于此。
+  - **L2（通用引擎内核）**：`ooxml-io.js`、`template-topology-recognizer.js`、`topology-classification-schema.js`、`topology-matcher.js`、`topology-plugin-slot.js`、`template-editor.js`、`universal-editor-primitives.js`、`context-universal-governor.js`、`recognition-engine.js`、`sentence-translator.js`、`pdf-converter.js`、`production-orchestrator.js`、`audit-planner.js`、`universal-mechanical-audit.js` 等纯算法与原语层（对应治理 Skill 的 L2 核心）。严禁业务字面量、固定章节号、几何魔数、DB 直连与静默 `catch {}`。
+  - **L3（ACL 边界防腐适配层）**：`context-governor.js`、`msds-source-semantic-adapter.js`、`msds-handoff.js`（负责脏输入清洗与异构归一化；在治理 Skill 三层口径中暂归入 L2/L3 过渡带，同样禁止在控制流中写死可外置至 L1 的行业词表与固定章节分支）。
+  - **L4（接口与交互表现层）**：`api-server.mjs`、`msds-api-controller.js`、`mcp-server.js`、`main.js`、`render-utils.js`、`annotation-engine.js`（对应治理 Skill 的 L3 交互入口层）。
+  - **Class A–D 源码修改红绿灯**：Class A（样本/模板特异）与 Class B（策略/词表可变）🔴 **严禁改 L2 Core**，仅在 L1 求解；Class C（脏输入清洗）🟡 **仅限 L3 ACL**；Class D（通用原语/机制缺失）🟢 **准入 L2 Core**（须零业务词 + 参数化 + Axiom 85 四维通用性论证 + $\ge 2$ 正交场景验证）。
+
 ## Project (项目概述与技术基线)
 
-- 项目定位: MSDS-Engine (化学品安全技术说明书智能处理引擎)，专为化学品安全技术说明书（MSDS / SDS）打造的高保真纯本地结构化识别、智能语义匹配规约、模板安全覆写工作台与 AI Agent REST API 驱动中枢；统一管理 8 格式交付物矩阵（4 DOCX + 4 PDF：冠志/国彩 × 中/英）。
+- 项目定位: MSDS-Engine (化学品安全技术说明书智能处理引擎)，专为化学品安全技术说明书（MSDS / SDS）打造的高保真纯本地结构化识别、通用拓扑参数化模板装配、AI Agent 工作流与参数化审计中枢；支持任意模板、任意企业预设与任意交付格式组合（按需派生，不锁死固定格式矩阵）。
 - 开发语言与运行时: Node.js (>=18/20 LTS, 原生 ES Modules, `"type": "module"`), Python 3 辅助测试与比对。
 - 前端技术栈: 原生 ES Modules, HTML5, CSS3, Vite 7, `docx-preview`。
 - 后端与引擎技术栈: Node.js 原生 HTTP / Vite 中间件，`jszip` (3.10.1), `@xmldom/xmldom` (0.8.10), `jsdom` (26.0.0)。
@@ -11,19 +29,9 @@
 
 ## Operating Invariants (工程不变量与操作准则)
 
-- 🔒 **【最高法定红线：全封闭生产冻结与《禁止改动的程序对象清单》】**：
-  1. **产出期底层全封闭冻结**：当前 MSDS-Engine 体系已完备且足以支持 MSDS 标准化产出。**严禁为了完成任何单次 MSDS 产出任务而修改任何系统底层**（包含识别、Context 2 治理、拓扑匹配、编辑器原语、审计规则、Lint 门禁及官方母版）；
-  2. **《禁止改动的程序对象清单》（45 项 SHA-256 锁定，权威真源 `FROZEN_PROGRAM_OBJECTS.json`）**：
-     - **核心引擎与协议层（`web/src/`，27 项）**：`recognition-engine.js`、`context-governor.js`、`smart-matching.js`、`topology-matcher.js`、`template-topology-recognizer.js`、`docx-engine.js`、`template-editor.js`、`universal-editor-primitives.js`、`editor-writer.js`、`pipeline-engine.js`、`production-orchestrator.js`、`pdf-converter.js`、`bilingual-mapping-set.js`、`sentence-translator.js`、`cas-validator.js`、`annotation-engine.js`、`audit-planner.js`、`staged-mechanical-audit.js`、`mcp-server.js`、`api-server.mjs`、`msds-api-controller.js`、`msds-db.js`、`msds-handoff.js`、`optimization-corpus-db.js`、`translation-map.json`、`translation-memory.json`、`audit/legal-invariants-oracle.json`；
-     - **标准七流程与交接入口层（`体系交接文档/MSDS_Studio_Agent_Test_Kit/`，4 项）**：`run_standard_production.mjs`、`run_three_task_audit_prep.mjs`、`presets/company_presets.json`、`skill/SKILL.md`；
-     - **机械审计、Lint 与语料脚本层（`web/scripts/`，10 项）**：`lint_code_invariants.mjs`、`check-browser-boundary.mjs`、`lint_source_grounding.mjs`、`lint_audit_false_positives.mjs`、`run_master_msds_audit.mjs`、`audit_bipolar_bilayer.mjs`、`audit_16_sections_bilingual_fidelity.mjs`、`capture_optimization_specimen.mjs`、`run_corpus_regression.mjs`、`query_optimization_corpus.mjs`；
-     - **锁定官方母版层（`templates/`，4 项）**：`web/public/templates/` 与 `Test_Kit/templates/` 下的冠志 CN/EN 官方母版。
-     - 校验命令：`npm run lint:freeze`（已串联进 `npm run lint`），任何未授权改动直接退出码 `1` 阻断。
-  3. **唯一标准七流程铁律**：所有工作流**必须且只能**通过 `体系交接文档/MSDS_Studio_Agent_Test_Kit/run_standard_production.mjs`（两段式 `--prepareOnly` → Agent 校对 `--translations` → `--approveContext2` 调度 7 阶流水线）及 `run_three_task_audit_prep.mjs` 执行，严禁任何绕道直改或私写脚本。
-  4. **阻塞立即停机并详细汇报协议**：产出或审计过程中一旦遇到标准七流程及 Context 2 人工译文校对无法解决的问题，**必须立即停机**，严禁私自改码强行过关；必须按 `MAINTENANCE_GUIDE.md` 中的《生产阻塞详细故障报告》模板（含问题型号、失败阶段、`msds_optimization_corpus.db` `error_taxonomy` 编码、Raw/Context 1/2/3 原位逐行对照与只读根因定位）向用户完整汇报，**由用户根据实际情况判断并明确授权改动对象**。
 - 宪法级四大法定维护支柱: 以后核心维护与开发项严格锁定为 1. 编辑器本身能力；2. MCP与API；3. 全局规范与局部规范（用于审计）；4. Skill。核心维护唯一服务于让 Agent 真正正确真实使用 MSDS Engine 本身的能力并实现稳定产出，过程采用 SOP 操作标准化，赋予 Agent 编辑器的各大编辑能力。
 - 最高防私改与防特判禁令: 任何任务必须严格遵循 `PROJECT_CONSTITUTION.md`。非用户明确允许，严禁直接为了单一目的（如应对特定型号或临时字段）而改造通用底层工具！严禁针对特定型号编写特判 `if (model === 'xxx')` 伪答案；严禁脱离通用几何通道直改 DOCX；必须坚持“ADD 逆向设计前置锁定契约”与“通用编辑器多态操作”。
-- 确认交互式双门禁与 12 阶实时播报范式: 凡处理 MSDS 任务，必须严格遵循 `docs/MSDS_STUDIO_MCP_SKILL_WORKFLOW_SOP.md` 与 `msds-studio` Skill v4.0 规程：
+- 确认交互式双门禁与 12 阶实时播报范式: 凡处理 MSDS 任务，必须严格遵循 `docs/MSDS_STUDIO_MCP_SKILL_WORKFLOW_SOP.md` 与 `msds-studio` Skill v4.0 规程；**在标准七流程中执行 `Context 1 -> Context 2` 内容分类与治理时，必须强制读取并遵循 `.agents/skills/context2-content-classification/SKILL.md`**：
   1. 动工前必须经过【门禁 1: 交付矩阵与模板确认门禁】与【门禁 2: 方案、英译与调用报文确认门禁】，严格等待用户明确指令后方可动工；
   2. 执行过程绝对严禁长时间黑盒静默，必须实时输出 Phase 1~12 标准化状态播报；
   3. 交付必须附带 1:1 事实物理对账（`actionableGaps === 0`）与【两阶双轨机械+Agent敌手自审计双重最高门禁】全绿凭据。

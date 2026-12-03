@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { JSDOM } from 'jsdom';
-import { loadDocx, renumberRecord, writeCellValue } from '../src/docx-engine.js';
+import { loadDocx, renumberRecord, writeCellValue } from '../src/legacy/docx-engine.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const templateDir = path.resolve(here, '..', 'public', 'templates');

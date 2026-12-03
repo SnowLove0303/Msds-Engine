@@ -1,4 +1,4 @@
-import { harmonizeWithBenchmarkDatabase } from '../src/smart-matching.js';
+import { harmonizeWithBenchmarkDatabase } from '../src/legacy/smart-matching.js';
 
 const mockMatchResult = {
   fileNaming: { model: 'PA-3654' },

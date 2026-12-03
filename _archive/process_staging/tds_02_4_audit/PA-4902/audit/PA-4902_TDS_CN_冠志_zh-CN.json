@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0.0",
+  "source_docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\算法训练材料\\源文件材料\\02-4 水溶性丙烯酸树脂 PA\\PA-4902\\PA-4902_TDS_CN_冠志.docx",
+  "source_docx_sha256": "fe80942ce85c5bbabcc80a9a635196591836edac9c44cc6f55ab06141cfa2042",
+  "language": "zh-CN",
+  "title": {
+    "paragraph_index": 7,
+    "text": "水性羟基丙烯酸树脂 PA-4902"
+  },
+  "sections": {
+    "product.description": {
+      "text": "PA-4902是一款水溶性羟基丙烯酸树脂，可与水性氨基树脂配合应用于水性单组份氨基烤漆涂料。",
+      "locations": [
+        10
+      ]
+    },
+    "product.supply_form": {
+      "text": "约50%溶解于水/乙二醇丁醚中，用N,N-二甲基乙醇胺中和，比例约20:25。",
+      "locations": [
+        12
+      ]
+    },
+    "product.features": {
+      "text": "具有极佳的光泽，丰满度高；\n对氨基树脂手搅性好，具有优异的耐化性能；\n具有较为均衡的产品性能，施工性能优异。\n通用附着力强，性价比高，优异的耐水煮性能。",
+      "locations": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    "product.application": {
+      "text": "PA-4902 特别适用于工业烤漆等应用领域；本产品尤其适用于酒瓶、小五金等具有耐化性以及耐水煮性能要求的烤漆体系。",
+      "locations": [
+        20
+      ]
+    },
+    "product.storage": {
+      "text": "建议储存在5-35℃通风干燥的环境下，严禁冰冻。本产品自生产日期起保质期为6 个月，但不代表超过6 个月无法使用，建议使用前进行产品性能评估，以确保使用安全。本品的粘度与PH 值有关，存储过程中pH 值可能会降低造成粘度减小，属于正常现象，不影响产品性能，可添加少量二甲基乙醇胺的水溶液，粘度即可恢复。",
+      "locations": [
+        22
+      ]
+    }
+  },
+  "performance_rows": [
+    {
+      "table_index": 0,
+      "row_index": 1,
+      "source_column_count": 4,
+      "item": "外观",
+      "value": "透明状液体",
+      "unit": "",
+      "test_method": "目测",
+      "source_location": "table[0].row[1]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 2,
+      "source_column_count": 4,
+      "item": "固体份含量",
+      "value": "50 ±2",
+      "unit": "%",
+      "test_method": "150℃30min，鼓风烘箱",
+      "source_location": "table[0].row[2]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 3,
+      "source_column_count": 4,
+      "item": "羟基含量（基于固体份）",
+      "value": "2.5",
+      "unit": "%",
+      "test_method": "理论值",
+      "source_location": "table[0].row[3]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 4,
+      "source_column_count": 4,
+      "item": "粘度(25℃)",
+      "value": "2000-10000",
+      "unit": "mPa·S",
+      "test_method": "GB/T 2794-2022",
+      "source_location": "table[0].row[4]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 5,
+      "source_column_count": 4,
+      "item": "pH 值",
+      "value": "7-9",
+      "unit": "",
+      "test_method": "GB/T 6920-1986",
+      "source_location": "table[0].row[5]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 6,
+      "source_column_count": 4,
+      "item": "密度(25℃)",
+      "value": "约1.06",
+      "unit": "g/cm3",
+      "test_method": "GB/T 4472-2011",
+      "source_location": "table[0].row[6]"
+    }
+  ]
+}

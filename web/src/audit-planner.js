@@ -1,17 +1,21 @@
 import fs from 'fs';
 import path from 'path';
 import { execSync } from 'child_process';
-import { audit16SectionsBilingualFidelity } from '../scripts/audit_16_sections_bilingual_fidelity.mjs';
 
 /**
  * MSDS-Engine 前置审计目标规划引擎 (Audit-Driven by Design / ADD)
- * 在编辑动工前，根据源文件事实与全局/局部规范自动生成不可篡改的《终审审计目标清单 (Audit Target Contract)》。
+ * 在编辑动工前，根据 EffectiveTopology 与 L1 策略动态生成《终审审计目标清单 (Audit Target Contract)》。
  */
 
 export function planAuditTargets(modelCode, sourceFacts = {}, options = {}) {
   const model = modelCode || sourceFacts.modelCode || 'PRODUCT';
   const isHazardous = sourceFacts.ghs?.isHazardous ?? true;
-  const isEnglish = options.isEnglish || false;
+  const effectiveTopology = options.effectiveTopology || null;
+  const l1Expectations = options.l1Policy?.auditExpectations || options.sectionExpectations || {};
+
+  const expectedFiles = Array.isArray(options.expectedFiles)
+    ? options.expectedFiles
+    : [];
 
   const contract = {
     modelCode: model,
@@ -19,60 +23,17 @@ export function planAuditTargets(modelCode, sourceFacts = {}, options = {}) {
     isHazardous,
     targets: {
       global: {
-        canonicalDeliverablesCount: 8,
-        expectedFiles: [
-          `${model} msds_CN 冠志.docx`,
-          `${model} msds_CN 冠志.pdf`,
-          `${model} msds_CN 国彩.docx`,
-          `${model} msds_CN 国彩.pdf`,
-          `${model} msds_EN Guanzhi.docx`,
-          `${model} msds_EN Guanzhi.pdf`,
-          `${model} msds_EN Guocai.docx`,
-          `${model} msds_EN Guocai.pdf`,
-        ],
+        canonicalDeliverablesCount: options.canonicalDeliverablesCount ?? expectedFiles.length,
+        expectedFiles,
         zeroJunkFiles: true,
-        maxTimestampDifferenceSeconds: 300,
-        pdfPreambleFontSizePt: 9.5,
-        section9LaserAlignX0Pt: 80.28,
-        laserAlignTolerancePt: 1.2,
+        maxTimestampDifferenceSeconds: l1Expectations.maxTimestampDifferenceSeconds ?? 300,
         opcContentTypesVerified: true,
-        zeroChineseInEnglish: true,
-        assertNoEmptyTrailingPage: true
+        zeroChineseInEnglish: options.zeroChineseInEnglish ?? true,
+        assertNoEmptyTrailingPage: true,
+        ...(effectiveTopology?.geometryProfile ? { geometryProfile: effectiveTopology.geometryProfile } : {}),
+        ...(effectiveTopology?.typographyProfile ? { typographyProfile: effectiveTopology.typographyProfile } : {})
       },
-      section2: {
-        isFullWidth: true,
-        expectedTrsCount: 2,
-        expectedTcsCount: 1,
-        gridSpan: '2',
-        widthDxa: '9795',
-        signalWord: sourceFacts.ghs?.signalWord || '危险',
-        categoriesCount: sourceFacts.ghs?.categories?.length || 0,
-        categories: sourceFacts.ghs?.categories || [],
-        indentLeftTwips: '960',
-        forbiddenFirstLineTwips: '1200',
-        spacingBeforeTwips: '240',
-        otherHazardsLabelBold: true
-      },
-      section9: {
-        expectedRowsCount: 23,
-        laserTabAlignment: true,
-        zeroStutteringPrefixes: true,
-        forbiddenPrefixes: ['temperature:', 'pressure:', 'partition coefficient:']
-      },
-      section11: {
-        paradigm: sourceFacts.toxicology?.paradigm || 'PARADIGM_2_STANDARD_SLOTS',
-        expectedRowsCount: 15,
-        valueColumnBoldCount: 0,
-        preambleFontSizeEn: '19', // 9.5pt
-        preambleFontSizeCn: '24', // 12pt
-        endpointsMustExist: ['oral', 'inhalation', 'dermal']
-      },
-      section13: {
-        labelAlign: 'center',
-        labelBold: true,
-        contentAlignCn: 'both',
-        contentAlignEn: 'left'
-      }
+      sections: l1Expectations.sections || {}
     }
   };
 
@@ -82,7 +43,7 @@ export function planAuditTargets(modelCode, sourceFacts = {}, options = {}) {
 /**
  * 校验指定交付目录是否 100% 达成前置审计契约
  */
-export async function verifyAuditContract(targetDir, contract) {
+export async function verifyAuditContract(targetDir, contract, options = {}) {
   const model = contract.modelCode;
   const targets = contract.targets;
 
@@ -92,7 +53,8 @@ export async function verifyAuditContract(targetDir, contract) {
     targetDir,
     failCount: 0,
     failures: [],
-    passes: []
+    passes: [],
+    warnings: []
   };
 
   const assert = (cond, msg, detail = null) => {
@@ -144,19 +106,20 @@ export async function verifyAuditContract(targetDir, contract) {
       assert(bodyBlocksCount > 0,
         `G-40 避免末页纯空门禁: ${pdfFile} 最后一页必须包含主体内容，实测主体块数: ${bodyBlocksCount}`);
     } catch (e) {
-      // 容灾忽略非关键执行环境异常
+      results.warnings.push(`PDF 末页空白检测执行异常 (${pdfFile}): ${e?.message || e}`);
     }
   }
 
-  // 4. G-41 ~ G-46 中英文 16 章节 1:1 双向物理对账门禁 (Universal 16-Section Bilingual Fidelity Gate)
-  const cnDocx = path.join(targetDir, `${model} msds_CN 冠志.docx`);
-  const enDocx = path.join(targetDir, `${model} msds_EN Guanzhi.docx`);
-  if (fs.existsSync(cnDocx) && fs.existsSync(enDocx)) {
+  // 4. 可插拔双语保真度终审门禁 (通过 IoC 注入领域审计器，L2 不直接绑定专有脚本)
+  const bilingualAuditor = options.bilingualFidelityAuditor || contract.bilingualFidelityAuditor || null;
+  const cnDocx = targets.global.cnDocxPath || null;
+  const enDocx = targets.global.enDocxPath || null;
+  if (typeof bilingualAuditor === 'function' && cnDocx && enDocx && fs.existsSync(cnDocx) && fs.existsSync(enDocx)) {
     try {
-      const biRes = await audit16SectionsBilingualFidelity(cnDocx, enDocx);
-      assert(biRes.success, `G-41~G-46 中英文 16 章节 1:1 逐句逐槽位双向物理对账终审门禁 (Passes: ${biRes.passes}/${biRes.totalAssertions})`, biRes.failures);
+      const biRes = await bilingualAuditor(cnDocx, enDocx);
+      assert(biRes.success, `双语 1:1 物理对账终审门禁 (Passes: ${biRes.passes}/${biRes.totalAssertions})`, biRes.failures);
     } catch (e) {
-      assert(false, `G-41~G-46 双语对账终审门禁执行异常: ${e.message}`);
+      assert(false, `双语对账终审门禁执行异常: ${e.message}`);
     }
   }
 

@@ -1,3 +1,10 @@
+import domainPack from './packs/msds-chemical-domain-pack.json' with { type: 'json' };
+
+function getHandoffRules(overrideRules = null) {
+  if (overrideRules && typeof overrideRules === 'object') return overrideRules;
+  return domainPack?.handoffRules || {};
+}
+
 const SECTION_ALIAS_GROUPS = {
   1: [
     ['product_model', '产品名称', 'product name', 'model'],
@@ -204,17 +211,22 @@ function dedupeFacts(facts) {
   });
 }
 
-function extractComponentFacts(record) {
-  const headerIndex = record.rows.findIndex((row) => row.cells.some((cell) => /化学品名称|chemical name/i.test(cell.text))
-    && row.cells.some((cell) => /cas(?:编号|号| number)/i.test(cell.text))
-    && row.cells.some((cell) => /含量|concentration|%/i.test(cell.text)));
-  if (headerIndex < 0) return { facts: [], issues: [{ section: 3, rowIndex: null, issue: 'component_header_unresolved', sourceText: 'Section 3 component columns could not be identified.' }] };
+function findComponentHeaderIndex(record, rules = {}) {
+  const reqPatterns = Array.isArray(rules.componentHeaderRequiredPatterns) ? rules.componentHeaderRequiredPatterns : [];
+  if (reqPatterns.length === 0 || !Array.isArray(record?.rows)) return -1;
+  const res = reqPatterns.map((p) => new RegExp(p, 'i'));
+  return record.rows.findIndex((row) => res.every((re) => row.cells.some((cell) => re.test(cell.text))));
+}
+
+function extractComponentFacts(record, headerIndex, rules = {}) {
+  if (headerIndex < 0) return { facts: [], issues: [] };
   const header = record.rows[headerIndex];
+  const colRules = Array.isArray(rules.columnKeyRules) ? rules.columnKeyRules : [];
   const columnKeys = header.cells.map((cell) => {
     const key = normalizeSlotLabel(cell.text);
-    if (/化学品名称|chemicalname|成分名称/.test(key)) return 'name';
-    if (/cas编号|cas号|casnumber/.test(key)) return 'cas';
-    if (/含量|concentration|ww/.test(key)) return 'concentration';
+    for (const cr of colRules) {
+      if (cr?.pattern && new RegExp(cr.pattern, 'i').test(key)) return cr.key;
+    }
     return null;
   });
   const indexes = Object.fromEntries(['name', 'cas', 'concentration'].map((key) => [key, columnKeys.indexOf(key)]));
@@ -227,12 +239,12 @@ function extractComponentFacts(record) {
     const lengths = ['name', 'cas', 'concentration'].map((key) => lines[indexes[key]]?.length || 0);
     const count = Math.max(...lengths);
     if (new Set(lengths.filter(Boolean)).size > 1) {
-      issues.push({ section: 3, rowIndex: row.index, issue: 'component_cell_line_count_mismatch', sourceText: row.cells.map((cell) => cell.text).join(' | ') });
+      issues.push({ section: record.sectionNumber, rowIndex: row.index, issue: 'component_cell_line_count_mismatch', sourceText: row.cells.map((cell) => cell.text).join(' | ') });
       continue;
     }
     for (let itemIndex = 0; itemIndex < count; itemIndex += 1) {
       facts.push({
-        section: 3,
+        section: record.sectionNumber,
         rowIndex: row.index,
         itemIndex,
         label: 'composition_component',
@@ -252,16 +264,19 @@ function extractComponentFacts(record) {
   return { facts, issues };
 }
 
-function sourceFactsForRecord(record) {
+function sourceFactsForRecord(record, rules = {}) {
   const facts = [];
   const issues = [];
-  if (record.sectionNumber === 3) {
-    const components = extractComponentFacts(record);
+  const headerIndex = findComponentHeaderIndex(record, rules);
+  if (headerIndex >= 0) {
+    const components = extractComponentFacts(record, headerIndex, rules);
     facts.push(...components.facts);
     issues.push(...components.issues);
   }
+  const headerRowIndex = headerIndex >= 0 ? record.rows[headerIndex]?.index : null;
+  const excludeRules = Array.isArray(rules.excludeFieldFacts) ? rules.excludeFieldFacts : [];
   for (const row of record.rows.slice(1)) {
-    if (record.sectionNumber === 3 && row.index >= 3) continue;
+    if (headerRowIndex !== null && row.index >= headerRowIndex) continue;
     let rowFacts = [];
     for (let cellIndex = 0; cellIndex < row.cells.length; cellIndex += 1) {
       rowFacts.push(...splitParagraphFacts(record.sectionNumber, row, row.cells[cellIndex], cellIndex, record.id));
@@ -281,9 +296,10 @@ function sourceFactsForRecord(record) {
     rowFacts = dedupeFacts([...rowFacts, ...priorFieldFacts]);
     const fieldFacts = rowFacts.filter((fact) => fact.kind === 'field' && fact.value);
     if (fieldFacts.length) {
-      const filtered = fieldFacts.filter((fact) => !(record.sectionNumber === 11
-        && canonicalSlotId(11, fact.label) === 'acute_toxicity'
-        && /^(?:经口|食入|吞咽|吸入|经皮|皮肤)\s*[：:]/.test(String(fact.value || '').trim())));
+      const filtered = fieldFacts.filter((fact) => !excludeRules.some((ex) => {
+        if (ex.slotId && canonicalSlotId(record.sectionNumber, fact.label) !== ex.slotId) return false;
+        return ex.valuePrefixPattern ? new RegExp(ex.valuePrefixPattern, 'i').test(String(fact.value || '').trim()) : true;
+      }));
       facts.push(...filtered);
       continue;
     }
@@ -310,12 +326,16 @@ function sourceFactsForRecord(record) {
   return { facts: dedupeFacts(facts), issues };
 }
 
-export function extractSourceFacts(engine) {
+export function extractSourceFacts(engine, options = {}) {
+  const rules = getHandoffRules(options.handoffRules);
+  const tableRecords = (engine?.records || []).filter((r) => r.kind === 'table' && Number(r.sectionNumber) > 0);
+  const maxSectionNumber = Number(options.maxSections || options.templateTopology?.sectionsCount || 0)
+    || Math.max(0, ...tableRecords.map((r) => Number(r.sectionNumber) || 0));
   const facts = [];
   const issues = [];
-  for (const record of engine?.records || []) {
-    if (record.kind !== 'table' || !Number(record.sectionNumber) || record.sectionNumber < 1 || record.sectionNumber > 16) continue;
-    const extracted = sourceFactsForRecord(record);
+  for (const record of tableRecords) {
+    if (record.sectionNumber < 1 || (maxSectionNumber > 0 && record.sectionNumber > maxSectionNumber)) continue;
+    const extracted = sourceFactsForRecord(record, rules);
     facts.push(...extracted.facts);
     issues.push(...extracted.issues);
   }
@@ -340,14 +360,12 @@ function targetNoteKey(section, rowText) {
   return classifyNote(section, rowText);
 }
 
-export function collectTemplateSlots(engine) {
+export function collectTemplateSlots(engine, options = {}) {
+  const rules = getHandoffRules(options.handoffRules);
   const slots = [];
   for (const record of engine?.records || []) {
     if (record.kind !== 'table' || !record.sectionNumber) continue;
-    const componentHeaderIndex = record.sectionNumber === 3
-      ? record.rows.findIndex((row) => row.cells.some((cell) => /化学品名称|chemical name/i.test(cell.text))
-        && row.cells.some((cell) => /cas(?:编号|号| number)/i.test(cell.text)))
-      : -1;
+    const componentHeaderIndex = findComponentHeaderIndex(record, rules);
     for (const row of record.rows.slice(1)) {
       const rowText = row.cells.map((cell) => cell.text || '').filter(Boolean).join('\n');
       const detectedNoteKey = targetNoteKey(record.sectionNumber, rowText);
@@ -369,7 +387,7 @@ export function collectTemplateSlots(engine) {
         rowText,
         cell: row.cells[valueCellIndex] || null,
         row,
-        componentRow: record.sectionNumber === 3 && row.cells.length >= 3 && componentHeaderIndex >= 0 && row.index > componentHeaderIndex
+        componentRow: row.cells.length >= 3 && componentHeaderIndex >= 0 && row.index > componentHeaderIndex
           && row.cells.some((cell) => cell.valueNodes?.length || cell.editable),
       });
     }

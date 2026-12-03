@@ -10,13 +10,24 @@ const originalConsoleError = console.error;
 console.log = (...args) => process.stderr.write(args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ') + '\n');
 console.error = (...args) => process.stderr.write(args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ') + '\n');
 
-import { recognizeSourceDocx, serializeFactsToMarkdown } from './recognition-engine.js';
+import { getDefaultUserTemplate, listUserTemplates } from './user-config-db.js';
+import { recognizeSourceDocx, serializeFactsToMarkdown } from './msds-source-semantic-adapter.js';
+
+function resolveDefaultTemplateKey(explicitKey = null) {
+  if (explicitKey) return explicitKey;
+  const def = getDefaultUserTemplate();
+  if (def?.id) return def.id;
+  const all = listUserTemplates();
+  return all?.[0]?.id || null;
+}
+import { getMcpVisionInstructions, SYSTEM_VISION_CORE } from './system-vision.js';
 import { buildStructuredContext2, serializeContext2ToMarkdown, saveTranslationsToMemory } from './context-governor.js';
 import { compileTopologyOps, formatTopologyPlanMarkdown } from './topology-matcher.js';
-import { loadDocx } from './docx-engine.js';
+import { loadDocx } from './ooxml-io.js';
 import {
   createWorkSession,
   saveSession,
+  executeFiveStepEditorPipeline,
   clearTemplateValues,
   clearSectionValuesInSession,
   restoreSectionInSession,
@@ -461,12 +472,12 @@ export async function handleToolCall(name, args) {
       translations = JSON.parse(fs.readFileSync(args.translationsJsonPath, 'utf8'));
     }
     const ctx2 = buildStructuredContext2(context1, { translations });
-    const schema = await inspectTemplateSchema(args.templateKey || 'CN_Guanzhi');
+    const schema = await inspectTemplateSchema(resolveDefaultTemplateKey(args.templateKey));
     const compiled = compileTopologyOps(ctx2, schema, { presetKey: args.presetKey });
     let execResult = null;
     if (args.execute && args.outputPath) {
       execResult = await handleToolCall('msds_execute_editor_ops', {
-        templateKey: args.templateKey || 'CN_Guanzhi',
+        templateKey: resolveDefaultTemplateKey(args.templateKey),
         outputPath: args.outputPath,
         operations: compiled.operations
       });
@@ -509,6 +520,7 @@ export async function handleToolCall(name, args) {
     const buf = fs.readFileSync(filePath);
     const facts = await recognizeSourceDocx(buf, path.basename(filePath));
     return {
+      _systemVision: SYSTEM_VISION_CORE,
       ...facts,
       context1Markdown: serializeFactsToMarkdown(facts)
     };
@@ -568,7 +580,25 @@ export async function handleToolCall(name, args) {
     const sectionDiffs = [];
     const actionableGaps = [];
 
-    for (let s = 1; s <= 16; s++) {
+    const allSectionNums = Array.from(new Set([
+      ...Object.keys(srcFacts.sections || {}).map(Number),
+      ...Object.keys(outFacts.sections || {}).map(Number)
+    ].filter((n) => Number.isFinite(n) && n > 0))).sort((a, b) => a - b);
+
+    let fidelityRules = Array.isArray(args.factualFidelityRules) ? args.factualFidelityRules : null;
+    if (!fidelityRules) {
+      try {
+        const packPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'packs', 'msds-chemical-domain-pack.json');
+        if (fs.existsSync(packPath)) {
+          fidelityRules = JSON.parse(fs.readFileSync(packPath, 'utf8')).factualFidelityRules || [];
+        }
+      } catch (err) {
+        console.warn('[mcp-server] failed to load factualFidelityRules:', err?.message || err);
+        fidelityRules = [];
+      }
+    }
+
+    for (const s of allSectionNums) {
       const sSec = srcFacts.sections[s];
       const oSec = outFacts.sections[s];
       const sText = (sSec?.rows || []).flatMap(r => r.cells.map(c => c.text)).join('').replace(/\s+/g, '');
@@ -593,37 +623,38 @@ export async function handleToolCall(name, args) {
           sectionNumber: s,
           type: 'MISSING_CONTENT',
           detail: `第 ${s} 节源事实包含 ${sText.length} 字，产出文档仅有 ${oText.length} 字，疑似发生事实丢失`,
-          suggestedAction: s === 2 ? '执行 Recipe B/通栏合并 (writeFullWidth) 补齐防范规程' : '使用 writeCell/writeRichText 补填内容'
+          suggestedAction: oSec?.layoutType === 'FULL_WIDTH' ? '执行 Recipe B/通栏合并 (writeFullWidth) 补齐内容' : '使用 writeCell/writeRichText 补填内容'
         });
-      } else if (s === 3 && Math.abs((sSec?.rowsCount || 0) - (oSec?.rowsCount || 0)) > 2) {
+      } else if (sSec?.layoutType === 'MULTI_COLUMN' && Math.abs((sSec?.rowsCount || 0) - (oSec?.rowsCount || 0)) > 2) {
         actionableGaps.push({
-          sectionNumber: 3,
-          type: 'COMPONENT_COUNT_MISMATCH',
-          detail: `第 3 节组分行数不匹配: 源文件 ${sSec?.rowsCount || 0} 行 vs 产出物 ${oSec?.rowsCount || 0} 行`,
+          sectionNumber: s,
+          type: 'ROW_COUNT_MISMATCH',
+          detail: `第 ${s} 节多列表行数不匹配: 源文件 ${sSec?.rowsCount || 0} 行 vs 产出物 ${oSec?.rowsCount || 0} 行`,
           suggestedAction: '执行 Recipe B (insertRow/deleteRow) 动态平衡组分行数'
         });
       }
 
-      if (s === 11) {
-        // 毒理学实测关键数值保全校验
-        const srcNumbers = Array.from(sText.matchAll(/\d+(?:[.,]\d+)?(?:mg\/[kl]g?)?/gi)).map(m => m[0]);
-        const missingNumbers = srcNumbers.filter(num => !oText.includes(num));
-        if (missingNumbers.length > 0) {
-          actionableGaps.push({
-            sectionNumber: 11,
-            type: 'FACTUAL_INCONSISTENCY',
-            detail: `第 11 节关键实测数值丢失或被篡改: 缺失 [${missingNumbers.slice(0, 5).join(', ')}]`,
-            suggestedAction: '检查 Section 11 排版逻辑，确保真实数值来自 applyMatchResultToEditor 提取的源数据而非写死常量'
-          });
+      const sectionBlob = `${sSec?.title || ''}\n${sText}`;
+      for (const rule of (fidelityRules || [])) {
+        if (rule?.match?.textPattern && !new RegExp(rule.match.textPattern, 'i').test(sectionBlob)) continue;
+        if (rule.numberPattern) {
+          const srcNumbers = Array.from(sText.matchAll(new RegExp(rule.numberPattern, 'gi'))).map(m => m[0]);
+          const missingNumbers = srcNumbers.filter(num => !oText.includes(num));
+          if (missingNumbers.length > 0) {
+            actionableGaps.push({
+              sectionNumber: s,
+              type: 'FACTUAL_INCONSISTENCY',
+              detail: `第 ${s} 节关键实测数值丢失或被篡改: 缺失 [${missingNumbers.slice(0, 5).join(', ')}]`,
+              suggestedAction: '检查排版逻辑，确保真实数值来自源数据而非写死常量'
+            });
+          }
         }
-        // 关键定性事实校验
-        const criticalKeywords = ['造成皮肤刺激', '轻度的皮肤刺激', '严重的眼睛刺激', '轻度的眼睛刺激', '经皮吸收危险', '饮酒精饮料会加剧毒性影响'];
-        for (const kw of criticalKeywords) {
+        for (const kw of (rule.criticalKeywords || [])) {
           if (sText.includes(kw) && !oText.includes(kw)) {
             actionableGaps.push({
-              sectionNumber: 11,
+              sectionNumber: s,
               type: 'FACTUAL_INCONSISTENCY',
-              detail: `第 11 节关键定性结论“${kw}”在产出文档中缺失`,
+              detail: `第 ${s} 节关键定性结论“${kw}”在产出文档中缺失`,
               suggestedAction: '严禁硬编码常量覆盖源文件真实定性结论'
             });
           }
@@ -681,111 +712,30 @@ export async function handleToolCall(name, args) {
     if (srcOpPath && fs.existsSync(srcOpPath)) {
       try {
         session.sourceEngine = await loadDocx(fs.readFileSync(srcOpPath), path.basename(srcOpPath));
-      } catch {}
+      } catch (err) {
+        console.warn('[mcp-server] Failed to preload sourceDocxPath:', srcOpPath, err?.message || err);
+      }
     }
     const initialCheckpointId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     await createCheckpoint(session, initialCheckpointId);
 
     try {
-      for (const op of args.operations || []) {
-        if (op.op === 'clearTemplate') {
-          clearTemplateValues(session);
-        } else if (op.op === 'clearSectionValues') {
-          clearSectionValuesInSession(session, { sectionNumber: op.sectionNumber });
-        } else if (op.op === 'restoreSection') {
-          await restoreSectionInSession(session, { sectionNumber: op.sectionNumber });
-        } else if (op.op === 'applyPreset') {
-          applyCompanyPreset(session, op.presetKey, { modelCode: op.modelCode });
-        } else if (op.op === 'writeCell') {
-          writeCellValueToSession(session, {
-            sectionNumber: op.sectionNumber,
-            rowIndex: op.rowIndex,
-            cellIndex: op.cellIndex,
-            text: op.text || ''
-          });
-        } else if (op.op === 'writeRichText') {
-          writeRichTextToSession(session, {
-            sectionNumber: op.sectionNumber,
-            rowIndex: op.rowIndex,
-            cellIndex: op.cellIndex,
-            runs: op.runs,
-            chemicalFormula: op.chemicalFormula
-          });
-        } else if (op.op === 'writeFullWidth') {
-          writeFullWidthSection(session, {
-            sectionNumber: op.sectionNumber,
-            content: op.content || op.text || '',
-            options: op.options || {}
-          });
-        } else if (op.op === 'formatLaserTabs') {
-          formatSection9LaserTabs(session);
-        } else if (op.op === 'deleteRow') {
-          deleteRowFromSession(session, {
-            sectionNumber: op.sectionNumber,
-            rowIndex: op.rowIndex
-          });
-        } else if (op.op === 'deleteColumn') {
-          deleteColumnFromSession(session, {
-            sectionNumber: op.sectionNumber,
-            colIndex: op.colIndex
-          });
-        } else if (op.op === 'mergeCells') {
-          mergeCellsInSession(session, {
-            sectionNumber: op.sectionNumber,
-            rowIndex: op.rowIndex,
-            colStart: op.colStart,
-            colSpan: op.colSpan
-          });
-        } else if (op.op === 'insertRow') {
-          insertRowIntoSession(session, {
-            sectionNumber: op.sectionNumber,
-            targetRowIndex: op.targetRowIndex || op.rowIndex,
-            cloneFromRowIndex: op.cloneFromRowIndex
-          });
-        } else if (op.op === 'checkpoint') {
-          await createCheckpoint(session, op.checkpointId || 'default');
-        } else if (op.op === 'rollback') {
-          await rollbackSession(session, op.checkpointId || 'default');
-        } else if (op.op === 'insertRowAfter') {
-          insertRowAfter(session, op.sectionNumber, op.rowIndex !== undefined ? op.rowIndex : (op.rowIdx || 0), op.cloneFromRowIndex);
-        } else if (op.op === 'reshapeRows') {
-          reshapeTableRows(session, op.sectionNumber, op.targetRowCount || op.rowCount || 2);
-        } else if (op.op === 'morphToFullWidth') {
-          morphToFullWidth(session, op.sectionNumber, op.rowIndex !== undefined ? op.rowIndex : (op.rowIdx || 0), op.content || op.text || '', op.options || {});
-        } else if (op.op === 'morphToMultiColumn') {
-          morphToMultiColumn(session, op.sectionNumber, op.rowIndex !== undefined ? op.rowIndex : (op.rowIdx || 0), op.colWidths || null, op.options || {});
-        } else if (op.op === 'applyAdaptiveRuler') {
-          applyAdaptiveRuler(session, op.sectionNumber);
-        } else if (op.op === 'enforceFlushLeftValues') {
-          enforceFlushLeftValues(session, op.sectionNumber);
-        } else if (op.op === 'formatSection3Grid') {
-          formatSection3GridCenter(session);
-        } else if (op.op === 'pruneSafely') {
-          pruneRowsSafely(session, op.sectionNumber, op.rowIndices || []);
-        } else if (op.op === 'applyTopologyLock') {
-          applyTopologyTypographyLock(session, op.typographyProfile || null);
-        } else if (op.op === 'validateInvariants') {
-          const invRes = validateTopologicalInvariants(session, op.sectionNumber);
-          if (!invRes.valid) {
-            const errs = (invRes.violations || []).map(v => v.message).join('; ');
-            throw new Error(`拓扑不变量校验失败: ${errs}`);
-          }
-        }
-      }
-
-      const saveRes = await saveSession(session, args.outputPath);
-      return {
-        success: true,
-        outputPath: saveRes.outputPath,
-        sizeBytes: saveRes.sizeBytes,
-        operationsApplied: args.operations?.length || 0
-      };
+      return await executeFiveStepEditorPipeline(session, {
+        operations: args.operations || [],
+        context2: args.context2 || null,
+        outputPath: args.outputPath,
+        typographyProfile: args.typographyProfile || null
+      });
     } catch (err) {
       // 事务自动回滚，恢复初始干净母版
       await rollbackSession(session, initialCheckpointId);
       // 若生成了中间损坏文件，彻底销毁清理
       if (fs.existsSync(args.outputPath)) {
-        try { fs.unlinkSync(args.outputPath); } catch (_) {}
+        try {
+          fs.unlinkSync(args.outputPath);
+        } catch (unlinkErr) {
+          console.warn('[MCP Transaction Auto-Rollback] unlink failed:', unlinkErr?.message || unlinkErr);
+        }
       }
       throw new Error(`[MCP Transaction Auto-Rollback] 操作执行异常已自动回滚并销毁半成品: ${err.message}`);
     }
@@ -822,12 +772,12 @@ export async function handleToolCall(name, args) {
   }
 
   if (name === 'msds_get_section_topology') {
-    const session = await createWorkSession(args.docxPath || args.templateKey || 'CN_Guanzhi');
+    const session = await createWorkSession(args.docxPath || resolveDefaultTemplateKey(args.templateKey));
     return getSectionTopology(session, args.sectionNumber);
   }
 
   if (name === 'msds_morph_section_topology') {
-    const session = await createWorkSession(args.docxPath || args.templateKey || 'CN_Guanzhi');
+    const session = await createWorkSession(args.docxPath || resolveDefaultTemplateKey(args.templateKey));
     const secNum = args.sectionNumber;
     const action = args.action;
     const p = args.params || {};
@@ -862,7 +812,7 @@ export async function handleToolCall(name, args) {
   }
 
   if (name === 'msds_apply_typography_ruler') {
-    const session = await createWorkSession(args.docxPath || args.templateKey || 'CN_Guanzhi');
+    const session = await createWorkSession(args.docxPath || resolveDefaultTemplateKey(args.templateKey));
     const secNum = args.sectionNumber || 0;
     const rule = args.rule;
 
@@ -899,7 +849,7 @@ export async function handleToolCall(name, args) {
   }
 
   if (name === 'msds_validate_topology_invariants') {
-    const session = await createWorkSession(args.docxPath || args.templateKey || 'CN_Guanzhi');
+    const session = await createWorkSession(args.docxPath || resolveDefaultTemplateKey(args.templateKey));
     const res = validateTopologicalInvariants(session, args.sectionNumber !== undefined ? args.sectionNumber : null);
     return {
       passed: res.valid,
@@ -942,7 +892,8 @@ async function startServer() {
             serverInfo: {
               name: 'msds-engine-mcp',
               version: '2.1.0'
-            }
+            },
+            instructions: getMcpVisionInstructions()
           }
         };
         originalStdoutWrite(JSON.stringify(resp) + '\n');

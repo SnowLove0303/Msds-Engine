@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { loadDocx, updateHeaderFooterData, applyPresetPriorityOverlay, SYSTEM_DEFAULT_PRESETS, writeCellValue } from '../src/docx-engine.js';
-import { runSmartMatching, applyMatchResultToEditor } from '../src/smart-matching.js';
+import { loadDocx, updateHeaderFooterData, applyPresetPriorityOverlay, SYSTEM_DEFAULT_PRESETS, writeCellValue } from '../src/legacy/docx-engine.js';
+import { runSmartMatching, applyMatchResultToEditor } from '../src/legacy/smart-matching.js';
 import { convertBatchDocxToPdf, isPdfConverterAvailable } from '../src/pdf-converter.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
@@ -84,7 +84,7 @@ async function buildCnGuocai(baseDoc) {
   const gcSec2 = doc.records.find((r) => r.sectionNumber === 2 && r.kind === 'table');
   const gcPicCell = gcSec2?.rows?.find((r) => /象形图/i.test(r.cells[0]?.text || ''))?.cells?.[1];
   if (drawNodes && gcPicCell) {
-    const { transferDrawingToCell } = await import('../src/docx-engine.js');
+    const { transferDrawingToCell } = await import('../src/legacy/docx-engine.js');
     transferDrawingToCell(srcDoc, doc, drawNodes, gcPicCell);
   }
 
@@ -181,7 +181,7 @@ P501 Dispose of contents/container in accordance with local regulations.`);
 
     const enPicCell = enS2.rows.find((r) => /Pictogram|象形图/i.test(r.cells[0]?.text || ''))?.cells?.[1];
     if (drawNodes && enPicCell) {
-      const { transferDrawingToCell } = await import('../src/docx-engine.js');
+      const { transferDrawingToCell } = await import('../src/legacy/docx-engine.js');
       transferDrawingToCell(srcDoc, doc, drawNodes, enPicCell);
     }
   }

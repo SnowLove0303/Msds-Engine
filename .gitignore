@@ -75,7 +75,8 @@ user_data/
 
 # Test kit outputs & process artifacts (strictly excluded from repo)
 体系交接文档/MSDS_Studio_Agent_Test_Kit/output/
-体系交接文档/_archive_docs/
 process_artifacts/
-_archive/
 
+
+# Dedicated User Config SQLite Database
+web/data/user_config.db*

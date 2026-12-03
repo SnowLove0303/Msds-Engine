@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0.0",
+  "source_docx": "F:\\App Location\\Guanzhi Tong\\Skill\\MSDS-Engine\\process_artifacts\\tds_1_2_audit\\HPU-7790\\source-convert\\HPU-7790 tds_CN 冠志.docx",
+  "source_docx_sha256": "480e1dc83e03ae4b5a20bcc2ccd0280b3921d46268ce7a36998906533e90656d",
+  "language": "zh-CN",
+  "title": {
+    "paragraph_index": 8,
+    "text": "水性羟基柔感树脂 HPU-7790"
+  },
+  "sections": {
+    "product.description": {
+      "text": "HPU-7790是一款含聚碳酸酯结构的多元醇水分散体，可配合异氰酸酯固化剂用于水性双组份聚氨酯柔感涂料。",
+      "locations": [
+        12
+      ]
+    },
+    "product.features": {
+      "text": "良好的耐候性；\n涂膜高弹性，触感极佳，抗刮伤性能良好；\n具有良好的塑料附着力；\n环保无溶剂，不含有机锡。",
+      "locations": [
+        20,
+        22,
+        24,
+        26
+      ]
+    },
+    "product.application": {
+      "text": "主要应用于制备高耐候性、触感弹性、抗刮伤的水性双组份聚氨酯涂料，特别适合用于水性塑胶漆应用。适合的异氰酸酯固化剂有我司的OS-9016、OS-9030等。",
+      "locations": [
+        31
+      ]
+    },
+    "product.storage": {
+      "text": "建议储存在 5-35℃通风干燥的环境下，严禁冰冻。本产品自发货之日起保质期为6个月，但不代表超过6个月无法使用，建议使用前进行产品性能评估，以确保使用安全。",
+      "locations": [
+        37
+      ]
+    }
+  },
+  "performance_rows": [
+    {
+      "table_index": 0,
+      "row_index": 1,
+      "source_column_count": 4,
+      "item": "外观",
+      "value": "乳白状液体",
+      "unit": "",
+      "test_method": "目测",
+      "source_location": "table[0].row[1]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 2,
+      "source_column_count": 4,
+      "item": "固体份含量",
+      "value": "60±2",
+      "unit": "%",
+      "test_method": "150℃ 30min，鼓风烘箱",
+      "source_location": "table[0].row[2]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 3,
+      "source_column_count": 4,
+      "item": "羟基含量（固体份）",
+      "value": "3.2",
+      "unit": "%",
+      "test_method": "理论值",
+      "source_location": "table[0].row[3]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 4,
+      "source_column_count": 4,
+      "item": "粘度(25℃)",
+      "value": "50-1000",
+      "unit": "mPa·S",
+      "test_method": "GB/T 2794-2022",
+      "source_location": "table[0].row[4]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 5,
+      "source_column_count": 4,
+      "item": "PH值",
+      "value": "4.0-7.0",
+      "unit": "",
+      "test_method": "GB/T 6920-86",
+      "source_location": "table[0].row[5]"
+    },
+    {
+      "table_index": 0,
+      "row_index": 6,
+      "source_column_count": 4,
+      "item": "密度(25℃)",
+      "value": "约1.10",
+      "unit": "g/cm3",
+      "test_method": "GB/T 4472-2011",
+      "source_location": "table[0].row[6]"
+    }
+  ]
+}

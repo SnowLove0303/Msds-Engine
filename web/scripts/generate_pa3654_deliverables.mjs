@@ -12,7 +12,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
-const { executeEightDeliverablesPipeline } = await import('../src/pipeline-engine.js');
+const { executeEightDeliverablesPipeline } = await import('../src/legacy/pipeline-engine.js');
 const { runBipolarBilayerAudit } = await import('./audit_bipolar_bilayer.mjs');
 
 const modelCode = 'PA-3654';
