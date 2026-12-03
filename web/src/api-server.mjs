@@ -2,7 +2,7 @@
 import { createServer } from 'node:http';
 import { handleApiRequest } from './msds-api-controller.js';
 
-const defaultPort = 5174;
+const defaultPort = 5176;
 const args = process.argv.slice(2);
 const portIndex = args.indexOf('--port');
 const port = portIndex !== -1 && args[portIndex + 1] ? Number(args[portIndex + 1]) : defaultPort;

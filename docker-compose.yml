@@ -5,13 +5,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: msds-engine
+    container_name: msds-engine-v1
     restart: unless-stopped
     ports:
-      - "5173:5173"
+      - "5175:5175"
     environment:
       - NODE_ENV=production
-      - PORT=5173
+      - PORT=5175
       - HOST=0.0.0.0
     volumes:
       - "F:/MSDS覆写:/data/msds-source"
