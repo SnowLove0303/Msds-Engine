@@ -39,7 +39,6 @@ FROM node:22-bookworm-slim AS runner
 # fontconfig         → 承载下方确定性字体映射
 # poppler-utils      → 保真度回归所需（pdfinfo / pdftotext），不参与生产转换
 RUN printf 'Acquire::Retries "5";\nAcquire::http::Pipeline-Depth "0";\nAcquire::http::No-Cache "true";\n' > /etc/apt/apt.conf.d/99-custom \
- && sed -i 's/deb.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debian.sources \
  && apt-get update \
  && (apt-get install -y --no-install-recommends \
       libreoffice-writer \
