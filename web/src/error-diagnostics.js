@@ -23,6 +23,7 @@ export function collectContext2Diagnostics(context2) {
 
   const diagnostics = [];
   const docId = context2?.modelCode || context2?.documentId || 'DOCUMENT';
+  const targetLang = context2?.targetLanguage || context2?.language || 'en';
   const transHint = `请在 ${docId}_context2_translations.json 中对应源文键修正或补全译文`;
 
   if ((v.emptySectionsCount || 0) > 0) {
@@ -74,7 +75,7 @@ export function collectContext2Diagnostics(context2) {
     diagnostics.push({
       code: 'UNTRANSLATED',
       stage: 'CONTEXT2_VALIDATION',
-      target: 'en',
+      target: targetLang,
       sectionNumber: u.sectionNumber ?? null,
       slotId: u.slotId || (u.rowIndex != null ? `R${u.rowIndex}.${u.field || 'val'}` : null),
       role: u.role || null,
@@ -89,7 +90,7 @@ export function collectContext2Diagnostics(context2) {
     diagnostics.push({
       code: 'NUMERIC_MISMATCH',
       stage: 'CONTEXT2_VALIDATION',
-      target: 'en',
+      target: targetLang,
       sectionNumber: m.sectionNumber ?? null,
       slotId: m.slotId || (m.rowIndex != null ? `R${m.rowIndex}.${m.field || 'val'}` : null),
       role: m.role || null,
@@ -104,7 +105,7 @@ export function collectContext2Diagnostics(context2) {
     diagnostics.push({
       code: 'CAS_MISMATCH',
       stage: 'CONTEXT2_VALIDATION',
-      target: 'en',
+      target: targetLang,
       sectionNumber: c.sectionNumber ?? null,
       slotId: c.slotId || (c.rowIndex != null ? `R${c.rowIndex}` : null),
       role: c.role || null,
@@ -119,7 +120,7 @@ export function collectContext2Diagnostics(context2) {
     diagnostics.push({
       code: fi.ruleId || fi.code || 'FIDELITY_ISSUE',
       stage: 'CONTEXT2_VALIDATION',
-      target: 'en',
+      target: targetLang,
       sectionNumber: fi.sectionNumber ?? null,
       slotId: fi.slotId || null,
       role: fi.role || null,

@@ -445,9 +445,10 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
 
     // 匹配多列表格前的子题头行 (纯结构匹配，零硬编码节号/语言)
     if (preGridHeaderItem && reservedPreHdrRow) {
-      const preHdrText = lang === 'en'
-        ? (getItemTexts(preGridHeaderItem, lang).text || preGridHeaderItem.cellsEn?.[0] || preGridHeaderItem.labelEn || '')
-        : (getItemTexts(preGridHeaderItem, lang).text || preGridHeaderItem.cellsCn?.[0] || preGridHeaderItem.labelCn || '');
+      const isZhLang = lang === 'zh' || lang === 'cn';
+      const preHdrText = isZhLang
+        ? (getItemTexts(preGridHeaderItem, lang).text || preGridHeaderItem.cellsCn?.[0] || preGridHeaderItem.labelCn || '')
+        : (getItemTexts(preGridHeaderItem, lang).text || preGridHeaderItem.cellsEn?.[0] || preGridHeaderItem.labelEn || '');
       if (preHdrText) {
         pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: reservedPreHdrRow.rowIndex, cellIndex: 0, text: preHdrText, bold: true });
         secWrites++;
