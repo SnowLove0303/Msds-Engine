@@ -1,49 +1,26 @@
-# MSDS-Engine (化学品安全技术说明书智能处理引擎)
+# MSDS-Engine (化学品安全技术说明书通用智能处理引擎)
 
-[![Version](https://img.shields.io/badge/version-V1.0-emerald.svg)](https://github.com/SnowLove0303/Msds-Engine)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Browser%20%7C%20Node.js-green.svg)](#)
+[![Version](https://img.shields.io/badge/version-V3.0-emerald.svg)](https://github.com/SnowLove0303/Msds-Engine)
+[![Architecture](https://img.shields.io/badge/architecture-L0--L4%20Zero--Hardcoding-blue.svg)](#)
+[![Platform](https://img.shields.io/badge/platform-Browser%20%7C%20Node.js%20%7C%20Docker-green.svg)](#)
 
-> **MSDS-Engine** 是专为化学品安全技术说明书（MSDS / SDS）打造的高保真纯本地结构化识别、智能语义匹配规约、模板安全覆写工作台与 AI Agent REST API 驱动中枢。
-
----
-
-## 🌟 核心特性与设计哲学
-
-- 🔒 **纯本地与零破坏原则**：所有文档处理、OOXML 解析与渲染均在浏览器及本地内存中完成，绝不向外部网络上传敏感工艺配方；受保护的基准模板受 SHA-256 哈希硬性约束，严禁原地篡改。
-- 📊 **16 章节高精识别提取**：深入兼容 Microsoft Word `w:numPr` / `numbering.xml` 自动编号与多级嵌套，实现 16 大章节与两级子项标签、数值的角色级精确分离。
-- 🎯 **148KB 深度智能匹配中枢**：内嵌全面的化工安全技术规约与插槽映射体系，支持 Section 3 三列组分、Section 8 PPE 等效归一、Section 9 测试条件解耦、无值智能物理剪枝与序号连贯自适应重编号。
-- 📝 **Excel 风格低噪音排版**：采用统一白底与共享边线渲染管线，告别虚线、断线与三列畸变，支持双垂线父子标签对齐规范。
-- 🤖 **Agent 机器友好 API 与审阅包**：
-  - 提供标准的 HTTP REST API（挂载于 `/api/msds/*`），支持 AI 智能体一键驱动导入、识别、匹配与生成 Markdown 汇报；
-  - 支持逐标签、逐值、逐位置的 6 维语义稳定锚点系统，以及 Agent 专属的 `msds-review-bundle/v1`（NDJSON）结构化审阅包导出。
+> **MSDS-Engine v3.0** 是面向化学品安全技术说明书（MSDS / SDS）的**纯本地、零硬编码、参数化拓扑驱动**智能文档处理引擎。通过 **L0–L4 分层架构** 将通用文档算法与用户业务策略彻底解耦，提供 Web 工作台、REST API、MCP 原子工具网关与标准化 Agent 两段式生产/审计流程包。
 
 ---
 
-## 🏗️ 系统架构
+## 🌟 v3.0 核心架构与特性
 
-```text
-┌─────────────────────────────────────────────────────────────┐
-│                         MSDS-Engine                         │
-├──────────────────────────────┬──────────────────────────────┤
-│      Web 交互工作台 (Vite)    │    Agent REST API (无头服务)  │
-│  - DOCX 结构化识别工作台     │  - POST /api/msds/import     │
-│  - 智能匹配与无值剪枝工作台  │  - GET  /api/msds/recognition│
-│  - 模板安全编辑器工作台      │  - POST /api/msds/match      │
-│  - 逐项审阅抽屉与批注面板    │  - GET  /api/msds/match-result│
-├──────────────────────────────┴──────────────────────────────┤
-│                         核心引擎层                          │
-│  - docx-engine.js        : 底层 OOXML ZIP/XML 解析与写入    │
-│  - smart-matching.js     : 16 章节插槽路由与语义规约引擎    │
-│  - annotation-engine.js  : 6 维稳定锚点、证据链与状态机     │
-│  - msds-handoff.js       : 识别事实到编辑器的字段编排器     │
-│  - render-utils.js       : 双垂线对齐与高保真表格渲染       │
-├─────────────────────────────────────────────────────────────┤
-│                      官方基准模板与资产                     │
-│  - 正式模板_MSDS_CN_冠志.docx (SHA-256 保护)                │
-│  - 正式模板_MSDS_EN_冠志.docx (SHA-256 保护)                │
-└─────────────────────────────────────────────────────────────┘
-```
+- **L0–L4 正交分层与零硬编码内核**：
+  - **L1（用户数据策略层）**：企业主体预设、产出物命名格式、翻译记忆（TM）、标签映射、排版策略（`web/data/user_config.db`）、领域包（`web/src/packs/`）与法定免检白名单（`web/src/audit/legal-invariants-oracle.json`）。所有业务字面量与特异规则均收敛于 L1。
+  - **L2（通用引擎内核）**：纯算法与拓扑原语层（`recognition-engine.js`、`template-topology-recognizer.js`、`template-editor.js`、`universal-editor-primitives.js`、`pdf-converter.js`、`production-orchestrator.js`），零业务字面量、零固定章节/模板魔数，全部排版几何参数从目标母版动态提取（`TemplateProfile` / `EffectiveTopology`）。
+  - **L3（ACL 防腐适配层）**：`context-governor.js`、`msds-source-semantic-adapter.js`、`msds-handoff.js` 负责异构脏输入清洗与结构归一化。
+  - **L4（交互与标准流程包）**：Vite Web 工作台、REST API、MCP 服务与 [标准流程包 (MSDS_Studio_Agent_Test_Kit)](./体系交接文档/MSDS_Studio_Agent_Test_Kit/README_FOR_AGENT.md)。
+- **9 层模板拓扑自发现与按角色投影**：自动从目标母版提取网格列宽（`tblGrid`）、边框、段落样式、角色字阶、按角色行高（`trHeight`）与垂直对齐（`vAlign`），写入前自动清零母版示范值格。
+- **Agent-in-the-Loop 两段式生产与三任务全量审计**：
+  - 通过 `run_standard_production.mjs` 执行 `--prepareOnly` → Agent 逐节校对 Context 2 → `--approveContext2` 两段式门禁；
+  - 产出过程仅允许调整 Context 2 内容与分类，严禁篡改源码；
+  - 通过 `run_three_task_audit_prep.mjs` + `AUDIT_REPORT_TEMPLATES.md` + `--verifyAuditReports` 完成内容审计、拓扑审计、综合终审及 `lint:audit` 反假报错门禁。
+- **高保真受控 PDF 转换**：由 `web/src/pdf-converter.js` 统一调度，优先使用本机 Word/WPS COM，无 COM 环境下自动走内置 `normalizeDocxForLibreOfficePdf` 标准化 LibreOffice 通道（单元格垂直留白与 `vAlign` 兜底），避免文本贴边与跨页撕裂。
 
 ---
 
@@ -51,115 +28,127 @@
 
 ```text
 .
-├─ web/                                  # 核心 Web 与 Node.js 服务工程
+├─ web/                                            # 核心 Web 与 Node.js 引擎工程
 │  ├─ src/
-│  │  ├─ docx-engine.js                  # 底层 DOCX 解析与安全写入引擎
-│  │  ├─ smart-matching.js               # 智能匹配与无值剪枝中枢
-│  │  ├─ annotation-engine.js            # 批注系统、稳定锚点与审阅包导出
-│  │  ├─ msds-api-controller.js          # REST API 核心路由与控制器
-│  │  ├─ api-server.mjs                  # Agent 独立无头 HTTP 服务入口
-│  │  ├─ main.js                         # Web 端状态流转与三面板渲染
-│  │  ├─ render-utils.js                 # 界面渲染与对齐管线
-│  │  └─ styles.css                      # 工作台样式
-│  ├─ public/templates/                  # 官方基准母版库 (只读保护)
-│  └─ tests/                             # 自动化回归测试套件 (覆盖 21 组测试)
-├─ openspec/                             # OpenSpec 规范驱动规约资产
-├─ 识别模块/ & 覆写模块/                 # 历史 Python 算法参考与内嵌模板
-└─ .agents/skills/msds-agent-api/        # Agent API 驱动 SOP Skill
+│  │  ├─ recognition-engine.js                     # L2 无损通用物理识别引擎
+│  │  ├─ template-topology-recognizer.js           # L2 9层模板拓扑自发现引擎
+│  │  ├─ topology-classification-schema.js         # L2 通用角色分类 Schema
+│  │  ├─ topology-matcher.js & topology-plugin-slot.js
+│  │  ├─ template-editor.js & universal-editor-primitives.js # L2 通用编辑器与几何原语
+│  │  ├─ context-universal-governor.js             # L2 通用治理器
+│  │  ├─ pdf-converter.js                          # L2/L3 受控 PDF 转换与标准化
+│  │  ├─ production-orchestrator.js                # L2 标准化生产编排器
+│  │  ├─ universal-mechanical-audit.js & audit-planner.js
+│  │  ├─ user-config-db.js                         # L1 SQLite 用户策略数据访问
+│  │  ├─ audit/legal-invariants-oracle.json        # L1 法定免检与合法改写白名单
+│  │  ├─ packs/                                    # L1 可插拔领域配置包
+│  │  ├─ msds-api-controller.js & api-server.mjs   # L4 REST API 控制器与无头服务
+│  │  ├─ mcp-server.js                             # L4 10 大原子 MCP 工具服务
+│  │  └─ main.js & render-utils.js                 # L4 Web 工作台前端
+│  ├─ public/templates/                            # 官方基准母版库
+│  ├─ scripts/                                     # 静态门禁、MCP 网关与审计脚本
+│  └─ tests/                                       # 自动化回归与架构不变量测试
+├─ 体系交接文档/MSDS_Studio_Agent_Test_Kit/        # 新 Agent 唯一标准流程包 (Zero-Hardcoding)
+│  ├─ README_FOR_AGENT.md                          # L1+L2 协同作业指南与唯一入口手册
+│  ├─ AUDIT_REPORT_TEMPLATES.md                    # 三任务审计报告标准模板
+│  ├─ skill/SKILL.md                               # 与 .agents/skills/msds-studio/SKILL.md 同步
+│  ├─ run_standard_production.mjs                  # 两段式生产与 --verifyAuditReports 门禁
+│  └─ run_three_task_audit_prep.mjs                # Context 3 与通用拓扑审计前置采集器
+├─ openspec/                                       # OpenSpec 规范与变更归档
+├─ docs/                                           # 架构文档、认知审计手册与规范
+└─ .agents/skills/                                 # Agent Skills（msds-studio, context2 等）
 ```
 
 ---
 
 ## 🚀 快速启动
 
-### 1. 启动 Web 工作台 (推荐)
-
+### 1. 安装依赖与启动 Web 工作台
 ```powershell
 cd web
 npm install
 npm run dev -- --host 127.0.0.1
 ```
-
-在浏览器中打开：[`http://127.0.0.1:5173/`](http://127.0.0.1:5173/)。
-该模式下同时具备 Web 可视化交互界面与内置的 `/api/msds/*` REST API 中间件。
+访问 [`http://127.0.0.1:5173/`](http://127.0.0.1:5173/)（内置 `/api/msds/*` REST API）。
 
 ### 2. 启动独立无头 Agent API 服务
-
-适用于后台服务、定时任务或批处理脚本：
-
 ```powershell
 cd web
 npm run api
 ```
+监听地址：[`http://127.0.0.1:5174/api/msds`](http://127.0.0.1:5174/api/msds)。
 
-独立服务监听地址：[`http://127.0.0.1:5174/api/msds`](http://127.0.0.1:5174/api/msds)。
+### 3. Agent 标准流程包入口（推荐）
+```powershell
+cd 体系交接文档/MSDS_Studio_Agent_Test_Kit
+
+# 查询 L1 策略层预设与命名模板
+node run_standard_production.mjs --listPresets
+node run_standard_production.mjs --listNamingPatterns
+
+# 阶段 A：导出 Context 1 & Context 2 校对包
+node run_standard_production.mjs --source="<SOURCE_DOCX>" --documentId="<DOC_ID>" --targetDir="<OUT_DIR>" --confirmRequirements --presets="<PRESET_IDS>" --formats="docx,pdf" --languages="zh,en" --prepareOnly
+
+# 阶段 B：Agent 逐节校对 Context 2 后批准导出
+node run_standard_production.mjs --source="<SOURCE_DOCX>" --documentId="<DOC_ID>" --targetDir="<OUT_DIR>" --confirmRequirements --presets="<PRESET_IDS>" --formats="docx,pdf" --languages="zh,en" --approveContext2 --translations="<OUT_DIR>/<DOC_ID>_context2_translations.json"
+
+# 终审解锁：校验三任务审计报告与反假报错门禁
+node run_standard_production.mjs --verifyAuditReports --model="<DOC_ID>" --targetDir="<OUT_DIR>"
+```
+详细规范请参阅 [README_FOR_AGENT.md](./体系交接文档/MSDS_Studio_Agent_Test_Kit/README_FOR_AGENT.md)。
 
 ---
 
-## 📡 Agent REST API 规格
+## 📡 核心 REST API 端点
 
 | 端点 | 方法 | 说明 |
 | :--- | :---: | :--- |
-| `/api/msds/health` | `GET` | 服务健康检查 |
-| `/api/msds/import` | `POST` | 导入 MSDS 源文档（传入 `filePath` 与 `sessionId`） |
-| `/api/msds/recognition` | `GET` | 获取 16 章节结构化抽取事实与组分列表 |
-| `/api/msds/match` | `POST` | 发起智能匹配与自动剪枝（指定 `templateVariant`） |
-| `/api/msds/match-result` | `GET` | 获取匹配结果（支持 `summary` 结构化对象或 `markdown` 汇报文本） |
+| `/api/msds/health` | `GET` | 服务健康检查与 PDF 运行时状态 |
+| `/api/msds/presets` | `GET` / `POST` | 查询或管理 L1 企业主体预设 |
+| `/api/msds/naming-patterns` | `GET` / `POST` | 查询或管理 L1 可复用命名格式预设 |
+| `/api/msds/user-governance-context` | `GET` | 获取 L1 Context 2 用户策略、标签映射与翻译记忆 |
+| `/api/msds/templates` | `GET` | 动态列出可用母版列表 |
+| `/api/msds/import` | `POST` | 导入源文档并创建会话 |
+| `/api/msds/recognition` | `GET` | 获取结构化抽取事实 |
+| `/api/msds/match` | `POST` | 执行匹配与拓扑对齐 |
+| `/api/msds/pipeline/generate-eight` | `POST` | 触发标准流水线导出 |
 
 ---
 
-## 🧪 自动化测试套件
-
-MSDS-Engine 拥有端到端的全面测试矩阵：
+## 🧪 质量门禁与自动化测试
 
 ```powershell
+# 1. L2 零硬编码静态架构门禁 + 反假报错 Oracle 自测
+npm run lint
+
+# 2. 基础冒烟与核心分层/通用回归测试
 cd web
-# 1. 基础冒烟与模板往返测试
 npm run test:smoke
+node tests/test_l2_purification_parity_and_heterogeneous.mjs
+node tests/test_l3_l1_externalization_parity_and_heterogeneous.mjs
+node tests/test_l4_config_and_typography_fallback.mjs
+node tests/test_pdf_source_normalization.mjs
+node tests/test_kit_runner_ioc_and_batch.mjs
 
-# 2. 真实样例 (PU-1001 ~ PU-1004) Parity 与导出重载测试
-node tests/test_pu_series_standard_parity.mjs
-
-# 3. 全量 42 项问题核查闭环测试
-node tests/test_full_problem_inventory.mjs
-
-# 4. 逐标签/值/位置批注与 Agent 审阅包 (NDJSON) 测试
-node tests/test_annotation_anchor_system.mjs
-
-# 5. DOCX→PDF 高保真导出回归（验证 7 页黄金无漂移基线）
-node tests/test_pdf_export_fidelity.mjs
-
-# 6. PDF 运行时分层解析与优雅降级回归
-node tests/test_pdf_runtime_resolution.mjs
-node tests/test_pdf_preflight_and_degradation.mjs
-
-# 7. 生产打包构建验证
+# 3. 生产构建校验
 npm run build
 ```
 
 ---
 
-## 🐳 Docker 生产部署与高保真 PDF 导出
-
-MSDS-Engine 支持完整的 Docker 生产级开箱即用交付：
+## 🐳 Docker 部署
 
 ```powershell
-# 1. (首次或换机) 从 Windows 本地同步微软核心字体到构建目录
+# 首次同步本地核心字体到构建目录
 powershell -ExecutionPolicy Bypass -File scripts/sync-build-fonts.ps1
 
-# 2. 构建生产容器镜像 (集成 Node 22 + LibreOffice + 核心中文字体)
+# 构建并启动容器 (Node + LibreOffice + 字体映射)
 docker compose build
-
-# 3. 启动后台容器
 docker compose up -d
 ```
-
-- **访问服务**：`http://127.0.0.1:5173/`
-- **原字体映射**：容器构建时装入宋体/黑体/楷体/仿宋/雅黑（`docker/fonts/`），通过 `docker/fontconfig-local.conf` 映射，确保金标 DOCX 转换 PDF 保持与 WPS 严格一致的 **7 页排版与 0 缺字**。
-- **健康状态**：`GET /api/msds/health` 实时报告 PDF 运行时可用性与后端详情。
 
 ---
 
 ## 📄 许可声明
 
-本项目遵循 MIT 开源协议。
+本项目基于企业内部授权与开源协议规范维护，详见仓库根目录配置。
