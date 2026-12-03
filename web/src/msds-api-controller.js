@@ -64,6 +64,9 @@ import {
   saveUserLabelMapping,
   deleteUserLabelMapping,
   resolveUserGovernanceContext,
+  saveUserErrorLog,
+  listUserErrorLogs,
+  getUserErrorLogById,
 } from './user-config-db.js';
 import {
   applyPresetPriorityOverlay,
@@ -952,6 +955,35 @@ export async function handleApiRequest(req, res) {
       const templateId = searchParams.get('templateId') || null;
       const targetLang = searchParams.get('targetLang') || 'en';
       sendJson(res, 200, { success: true, data: resolveUserGovernanceContext({ presetId, templateId, targetLang }) });
+      return true;
+    }
+
+    // 0.5.5e 错误诊断日志持久化与检索 (/api/msds/error-logs -> user-config-db + Docker stderr)
+    if (pathname === '/api/msds/error-logs' && req.method === 'GET') {
+      const docId = searchParams.get('docId') || null;
+      const limit = Number(searchParams.get('limit') || 50);
+      const sinceMs = searchParams.get('sinceMs') ? Number(searchParams.get('sinceMs')) : null;
+      const data = listUserErrorLogs({ docId, limit, sinceMs });
+      sendJson(res, 200, { success: true, count: data.length, data });
+      return true;
+    }
+    const errLogDetailMatch = pathname.match(/^\/api\/msds\/error-logs\/([^/]+)$/);
+    if (errLogDetailMatch && req.method === 'GET') {
+      const item = getUserErrorLogById(decodeURIComponent(errLogDetailMatch[1]));
+      if (!item) {
+        sendJson(res, 404, { success: false, error: { message: '未找到指定错误日志记录' } });
+        return true;
+      }
+      sendJson(res, 200, { success: true, data: item });
+      return true;
+    }
+    if (pathname === '/api/msds/error-logs' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const saved = saveUserErrorLog(body || {});
+      console.error(
+        `[MSDS_ERROR_LOG] id=${saved?.id} doc=${saved?.docId} stage=${saved?.stage} code=${saved?.primaryCode} count=${saved?.errorCount} summary=${String(saved?.summary || '').slice(0, 240)}`
+      );
+      sendJson(res, 200, { success: true, data: saved });
       return true;
     }
 

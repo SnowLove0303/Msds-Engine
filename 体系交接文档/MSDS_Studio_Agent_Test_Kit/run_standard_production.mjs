@@ -25,6 +25,7 @@ import {
 import * as userConfigDb from '../../web/src/user-config-db.js';
 import { recognizeDocumentUniversal, serializeUniversalToMarkdown } from '../../web/src/recognition-engine.js';
 import { createTopologyPluginSlot } from '../../web/src/topology-plugin-slot.js';
+import { normalizeErrorDiagnostics, writeDiagnosticsLog } from '../../web/src/error-diagnostics.js';
 
 registerOrchestratorL1Provider(userConfigDb);
 
@@ -56,7 +57,9 @@ function parseArgs() {
     confirmRequirements: false,
     listPresets: false,
     listNamingPatterns: false,
-    apiBase: null,
+    listErrorLogs: false,
+    apiBase: process.env.MSDS_API_BASE || 'http://127.0.0.1:5173/api/msds',
+    localOnly: false,
     recognizeOnly: false,
     buildTopology: false,
     prepareOnly: false,
@@ -95,8 +98,10 @@ function parseArgs() {
     else if (arg.startsWith('--formats=')) options.formats = arg.slice(10).replace(/^["']|["']$/g, '').split(',').map(s => s.trim()).filter(Boolean);
     else if (arg.startsWith('--languages=')) options.languages = arg.slice(12).replace(/^["']|["']$/g, '').split(',').map(s => s.trim()).filter(Boolean);
     else if (arg.startsWith('--apiBase=')) options.apiBase = arg.slice(10).replace(/^["']|["']$/g, '');
+    else if (arg === '--localOnly') { options.localOnly = true; options.apiBase = null; }
     else if (arg === '--confirmRequirements') options.confirmRequirements = true;
     else if (arg === '--listPresets') options.listPresets = true;
+    else if (arg === '--listErrorLogs') options.listErrorLogs = true;
     else if (arg === '--recognizeOnly') options.recognizeOnly = true;
     else if (arg === '--buildTopology') options.buildTopology = true;
     else if (arg === '--prepareOnly') options.prepareOnly = true;
@@ -131,13 +136,15 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
   --topology=<路径>       可选：指定 MsdsEngineStandardTopology JSON 路径
   --listPresets           通过 API/数据库列出全部可用用户预设
   --listNamingPatterns    通过 API/数据库列出全部可复用产出物命名格式预设
+  --listErrorLogs         查询用户数据库中的历史报错诊断日志（支持 --model=<DOC_ID> 过滤）
   --namingPatternId=<ID>  选用已保存的命名格式预设 ID
   --outputNamePattern=<P> 直接指定命名模板 (如 "{date}_{docId}_{lang}_{preset}")
   --presets=<id1,id2>     已确认的用户预设列表（支持多选，或传 none）
   --formats=<docx,pdf>    已确认的产出格式（含 pdf 时强制先生成 docx 再经 pdf-converter.js 转换）
   --languages=<zh,en>     已确认的目标语言（支持任意语言代码）
   --confirmRequirements   显式声明已完成 Stage 0 需求确认门禁
-  --apiBase=<URL>         可选：Web API 服务基地址
+  --apiBase=<URL>         可选：Web/Docker API 服务基地址（默认 http://127.0.0.1:5173/api/msds）
+  --localOnly             可选：仅本机执行，不连接 Docker API
   --recognizeOnly         仅执行 L2 通用全量识别，输出 JSON 与 1:1 原样 MD
   --buildTopology         仅执行 L2 9 层拓扑识别与标准可复用包构建
   --legacy8FormatAudit    可选：显式启用旧版 8 格式/16 节专项审计
@@ -232,6 +239,26 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
   if (options.listNamingPatterns) {
     const namingPatterns = await fetchAvailableNamingPatterns({ apiBase: options.apiBase });
     process.stdout.write(JSON.stringify({ count: namingPatterns.length, namingPatterns }, null, 2) + '\n');
+    return;
+  }
+  if (options.listErrorLogs) {
+    const filterDocId = options.model || options.documentId || null;
+    let logs = null;
+    if (options.apiBase && typeof fetch === 'function') {
+      try {
+        const base = String(options.apiBase).replace(/\/+$/, '');
+        const qs = filterDocId ? `?docId=${encodeURIComponent(filterDocId)}` : '';
+        const resp = await fetch(`${base}/error-logs${qs}`, { signal: AbortSignal.timeout(3000) });
+        if (resp.ok) {
+          const json = await resp.json();
+          if (Array.isArray(json?.data)) logs = json.data;
+        }
+      } catch {}
+    }
+    if (!logs) {
+      logs = userConfigDb.listUserErrorLogs({ docId: filterDocId, limit: 50 });
+    }
+    process.stdout.write(JSON.stringify({ count: logs.length, logs }, null, 2) + '\n');
     return;
   }
 
@@ -436,7 +463,44 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
   console.log(`============================================================\n`);
 }
 
-main().catch(err => {
+main().catch(async (err) => {
+  const cliOpts = parseArgs();
+  if (!err?._errorLoggedToDb) {
+    try {
+      const docId = (cliOpts.model || cliOpts.documentId || (cliOpts.source ? path.basename(cliOpts.source, path.extname(cliOpts.source)) : 'CLI_RUNNER')).trim();
+      const outDir = cliOpts.targetDir ? path.resolve(cliOpts.targetDir) : path.resolve(__dirname, 'output', docId);
+      const diagnostics = normalizeErrorDiagnostics(err, { stage: 'CLI_RUNNER', target: 'global' });
+      const logPath = writeDiagnosticsLog(outDir, docId, diagnostics, { sourcePath: cliOpts.source || '', stage: 'CLI_RUNNER' });
+      const logText = logPath && fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : String(err?.message || err || '');
+      const payload = {
+        docId,
+        stage: diagnostics[0]?.stage || 'CLI_RUNNER',
+        primaryCode: diagnostics[0]?.code || 'CLI_ERROR',
+        errorCount: diagnostics.length,
+        summary: String(err?.message || err || '').slice(0, 500),
+        diagnostics,
+        logText,
+        logPath: logPath || '',
+        sourcePath: cliOpts.source || '',
+        executionMode: cliOpts.apiBase ? 'docker-api' : 'local'
+      };
+      userConfigDb.saveUserErrorLog(payload);
+      if (cliOpts.apiBase && typeof fetch === 'function') {
+        const base = String(cliOpts.apiBase).replace(/\/+$/, '');
+        await fetch(`${base}/error-logs`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(3000)
+        }).catch(() => {});
+      }
+      if (logPath) console.error(`📄 错误诊断日志已写入并入库: ${logPath}`);
+    } catch (logErr) {
+      console.warn('⚠️ 错误日志持久化失败:', logErr?.message || logErr);
+    }
+  } else if (err?.diagnosticsLogPath) {
+    console.error(`📄 错误诊断日志已写入并入库: ${err.diagnosticsLogPath}`);
+  }
   console.error('\n❌ 流水线执行异常中断:', err.message || err);
   process.exit(1);
 });

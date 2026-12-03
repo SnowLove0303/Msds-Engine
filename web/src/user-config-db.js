@@ -223,6 +223,23 @@ export function initUserConfigSchema(db) {
       updated_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_ulm_scope ON user_label_mappings(scope_type, scope_id, enabled);
+
+    CREATE TABLE IF NOT EXISTS user_error_logs (
+      id TEXT PRIMARY KEY,
+      doc_id TEXT NOT NULL,
+      stage TEXT DEFAULT '',
+      primary_code TEXT DEFAULT '',
+      error_count INTEGER DEFAULT 1,
+      summary TEXT DEFAULT '',
+      diagnostics_json TEXT DEFAULT '[]',
+      log_text TEXT DEFAULT '',
+      log_path TEXT DEFAULT '',
+      source_path TEXT DEFAULT '',
+      execution_mode TEXT DEFAULT 'local',
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_uel_doc ON user_error_logs(doc_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_uel_created ON user_error_logs(created_at DESC);
   `);
 
   const npCount = db.prepare('SELECT COUNT(*) AS cnt FROM user_naming_patterns').get();
@@ -909,4 +926,81 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
   }
 
   return { tmMap, fieldMappings, labelMappings, policy: mergedPolicy };
+}
+
+// =========================================================================
+// 7. User Error Logs (全阶段错误诊断日志持久化与检索)
+// =========================================================================
+
+function mapErrorLogRow(r) {
+  if (!r) return null;
+  let diagnostics = [];
+  try { diagnostics = JSON.parse(r.diagnostics_json || '[]'); } catch { diagnostics = []; }
+  return {
+    id: r.id,
+    docId: r.doc_id,
+    stage: r.stage || '',
+    primaryCode: r.primary_code || '',
+    errorCount: Number(r.error_count || 1),
+    summary: r.summary || '',
+    diagnostics,
+    logText: r.log_text || '',
+    logPath: r.log_path || '',
+    sourcePath: r.source_path || '',
+    executionMode: r.execution_mode || 'local',
+    createdAt: r.created_at,
+    createdAtIso: new Date(Number(r.created_at || 0)).toISOString()
+  };
+}
+
+export function saveUserErrorLog(entry = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const now = Number(entry.createdAt || Date.now());
+  const id = entry.id || `err_${now}_${crypto.randomBytes(3).toString('hex')}`;
+  const diagnostics = Array.isArray(entry.diagnostics) ? entry.diagnostics : [];
+  db.prepare(`
+    INSERT INTO user_error_logs (
+      id, doc_id, stage, primary_code, error_count, summary,
+      diagnostics_json, log_text, log_path, source_path, execution_mode, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    String(entry.docId || 'DOCUMENT'),
+    String(entry.stage || ''),
+    String(entry.primaryCode || 'PIPELINE_ERROR'),
+    Number(entry.errorCount ?? (diagnostics.length || 1)),
+    String(entry.summary || ''),
+    JSON.stringify(diagnostics),
+    String(entry.logText || ''),
+    String(entry.logPath || ''),
+    String(entry.sourcePath || ''),
+    String(entry.executionMode || 'local'),
+    now
+  );
+  return getUserErrorLogById(id, customDbPath);
+}
+
+export function getUserErrorLogById(id, customDbPath = null) {
+  if (!id) return null;
+  const db = getUserConfigDb(customDbPath);
+  const row = db.prepare('SELECT * FROM user_error_logs WHERE id = ?').get(id);
+  return mapErrorLogRow(row);
+}
+
+export function listUserErrorLogs({ docId = null, limit = 50, sinceMs = null } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const clauses = [];
+  const params = [];
+  if (docId) {
+    clauses.push('doc_id = ?');
+    params.push(String(docId));
+  }
+  if (Number.isFinite(Number(sinceMs)) && Number(sinceMs) > 0) {
+    clauses.push('created_at >= ?');
+    params.push(Number(sinceMs));
+  }
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  const safeLimit = Math.max(1, Math.min(200, Number(limit) || 50));
+  const rows = db.prepare(`SELECT * FROM user_error_logs ${whereSql} ORDER BY created_at DESC LIMIT ?`).all(...params, safeLimit);
+  return rows.map(mapErrorLogRow);
 }

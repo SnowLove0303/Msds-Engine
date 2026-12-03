@@ -38,17 +38,21 @@
 
 ### 3.1 第一步：查询 L1 用户数据策略层（有什么规则、预设与命名格式）
 ```powershell
-# 1. 查询当前数据库中可用的企业预设 ID 与元数据
+# 1. 查询当前数据库中可用的企业预设 ID 与元数据（默认经由 Docker API）
 node run_standard_production.mjs --listPresets
 
 # 2. 查询可复用的产出物命名格式预设
 node run_standard_production.mjs --listNamingPatterns
 
-# 3. 查阅法定免检白名单（避免审计时发生假报错）
+# 3. 查询用户数据库中的历史报错诊断日志（排障必查）
+node run_standard_production.mjs --listErrorLogs --model="<DOC_ID>"
+
+# 4. 查阅法定免检白名单（避免审计时发生假报错）
 #    直接读取: ../../web/src/audit/legal-invariants-oracle.json
 
-# 4. 若本地 API 服务已启动，可查询完整 Context 2 用户治理策略（策略/标签映射/翻译记忆）
+# 5. Docker 服务已启动时，也可直接查询完整 Context 2 治理策略或错误日志：
 #    GET http://127.0.0.1:5173/api/msds/user-governance-context
+#    GET http://127.0.0.1:5173/api/msds/error-logs
 ```
 
 ### 3.2 第二步：按需调用 L2 通用层单步探查工具（不产出最终件，纯感知）
