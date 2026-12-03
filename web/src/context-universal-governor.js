@@ -632,7 +632,7 @@ export function auditBilingualSegmentFidelity(cnText = '', enText = '') {
   }
 
   // 3. 错翻检查 (强否定/禁用极性词守恒)
-  if (/(?:禁止|严禁|切勿|不得|不可)/.test(cn) && !/\b(?:no|none|not|never|do\s+not|don't|prohibit|forbid|avoid|must\s+not|shall\s+not|cannot)\b/i.test(en)) {
+  if (/(?:禁止|严禁|切勿|不得|不可)/.test(cn) && !/\b(?:no|none|not|never|do\s+not|don't|prohibit\w*|forbid\w*|avoid\w*|prevent\w*|ban\w*|restrict\w*|without|must\s+not|shall\s+not|cannot)\b/i.test(en)) {
     issues.push({ ruleId: 'MISTRANSLATION_POLARITY_LOSS', message: `源文含禁用/否定词("${cn.slice(0, 40)}")，译文丢失对应否定极性` });
   }
 
@@ -901,11 +901,12 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
         (!lastWasHangingGroup && currentGroupLevel === 0)
         || (lastWasValueLine && !groupHasKvChildren)
       );
-      const kvLevel = shouldResetToTop ? 0 : (currentGroupLevel + 1);
+      const isSiblingAtGroupLevel = hasSequencedParents && currentGroupLevel >= 1 && !lastWasHangingGroup && !groupHasKvChildren;
+      const kvLevel = shouldResetToTop ? 0 : (isSiblingAtGroupLevel ? currentGroupLevel : (currentGroupLevel + 1));
       if (kvLevel === 0) {
         currentGroupLevel = 0;
         groupHasKvChildren = false;
-      } else if (currentGroupLevel > 0) {
+      } else if (currentGroupLevel > 0 && !isSiblingAtGroupLevel) {
         groupHasKvChildren = true;
       }
       lastWasHangingGroup = false;

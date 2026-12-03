@@ -892,7 +892,12 @@ export async function produceStandardDeliverables({
             return attachCollabMeta(node);
           });
         }
-        const rowRole = item.roleParamsKey || item.role;
+        const rawRowRole = item.roleParamsKey || item.role;
+        const isSeqPreGridRow = (rawRowRole === 'DATA_ROW' || rawRowRole === 'MULTI_COL_DATA')
+          && Array.isArray(item.cellsCn)
+          && /^\d+\.\d+/.test(String(item.cellsCn[0] || '').trim())
+          && item.cellsCn.slice(1).every((c) => !String(c || '').trim());
+        const rowRole = isSeqPreGridRow ? 'SEQUENCED_LABEL' : rawRowRole;
         const realRowLabel = item.labelCn && item.labelCn.trim() !== '—' ? item.labelCn.trim() : '';
         const realRowVal = item.valueCn && item.valueCn.trim() !== '—' ? item.valueCn.trim() : '';
         const rowNode = buildUnifiedClassificationNode({

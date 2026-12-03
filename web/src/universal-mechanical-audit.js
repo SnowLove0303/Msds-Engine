@@ -858,18 +858,31 @@ export function auditContentClassificationConformance({
             const pText = String(pStyle?.text || '').trim();
             if (!pText) continue;
             const pNorm = normStr(pText);
+            let matchedAsSplitValue = false;
             const matchedLineNode = lineNodes.find((n) => {
-              const cnNorm = normStr(n.textCn || '');
+              const cnNorm = normStr(n.labelText || n.textCn || '');
               const enNorm = normStr(n.textEn || '');
               return (cnNorm && (pNorm.startsWith(cnNorm.slice(0, 12)) || cnNorm.startsWith(pNorm.slice(0, 12))))
                 || (enNorm && (pNorm.startsWith(enNorm.slice(0, 12)) || enNorm.startsWith(pNorm.slice(0, 12))));
+            }) || lineNodes.find((n) => {
+              if (!n?.hasSplitParts) return false;
+              const valCnNorm = normStr(n.valueText || n.valueCn || '');
+              const valEnNorm = normStr(n.valueEn || '');
+              const hit = (valCnNorm && (pNorm.startsWith(valCnNorm.slice(0, 12)) || valCnNorm.startsWith(pNorm.slice(0, 12))))
+                || (valEnNorm && (pNorm.startsWith(valEnNorm.slice(0, 12)) || valEnNorm.startsWith(pNorm.slice(0, 12))));
+              if (hit) matchedAsSplitValue = true;
+              return hit;
             }) || (lineNodes.length === paras.length ? lineNodes[pIdx] : null);
             const rawRole = (/^\d+\.\d+/.test(pText) ? 'SEQUENCED_LABEL' : null)
+              || (matchedAsSplitValue ? (matchedLineNode?.valueRole || 'VALUE_LINE') : null)
               || matchedLineNode?.roleParam?.roleKey
               || matchedLineNode?.roleParamsKey
               || cell.role;
             if (!rawRole) continue;
             const roleKey = normalizeRoleKey(rawRole);
+            const effectiveNodeLevel = matchedAsSplitValue
+              ? Math.min(4, Number(matchedLineNode?.hierarchyLevel ?? 1) + 1)
+              : matchedLineNode?.hierarchyLevel;
             verifyNodeAgainstRoleParam({
               sectionNumber: sNum,
               rowIndex: `${row.rowIndex}.p${pIdx}`,
@@ -878,7 +891,7 @@ export function auditContentClassificationConformance({
               actualProto: pStyle,
               actualGridType: matchedLineNode?.gridType || rowGridType,
               textSnippet: pText.slice(0, 24),
-              hierarchyLevel: matchedLineNode?.hierarchyLevel,
+              hierarchyLevel: effectiveNodeLevel,
               isOutlineSec: true,
               hasSequencedParent: hasSeqParentInCell
             });

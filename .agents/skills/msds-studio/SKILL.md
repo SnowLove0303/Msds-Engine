@@ -46,7 +46,7 @@ description: "MSDS Studio 工业级受控工作流规范 (Zero-Hardcoding Editio
    - `node run_standard_production.mjs --recognizeOnly --source="<SOURCE_DOCX>"`：仅做 L2 无损识别。
    - `node run_standard_production.mjs --buildTopology --template="<TEMPLATE_DOCX>"`：仅做 L2 9 层拓扑构建。
 2. **阶段 A（`--prepareOnly`）**：提取 `Context 1`，结合 L1 策略生成 `Context 2` 校对视图与待译补丁，挂起等待 Agent 校对。
-3. **Agent 逐节治理 `Context 2`**：对照 `Context 1` 原文、`context2-content-classification/SKILL.md` 与 L1 策略库，逐节校对分类、父子归属、标签拆分与目标语译文；**仅允许调整 Context 2 确认下来的内容与分类**。
+3. **Agent 逐节治理 `Context 2`**：对照 `Context 1` 原文、`context2-content-classification/SKILL.md` 与 L1 策略库，**同步**审校并确认 `<DOC_ID>_context2_translations.json` 与 `<DOC_ID>_context2_classification.json`（逐节核对分类、同级 `hierarchyLevel` 一致性、带编号子项角色、标签拆分与目标语译文）；**仅允许调整 Context 2 确认下来的内容与分类**。
 4. **阶段 B（`--approveContext2 --translations="<TRANSLATIONS_JSON>"`）**：签署校对批准后写入模板、绑定预设、导出所选格式（DOCX/PDF）并运行机械审计（严禁联用 `--skipAudit`）。
 5. **三任务全量审计与解锁**：
    - 运行 `node run_three_task_audit_prep.mjs`（含 `--universalAudit` 模式）生成 `<MODEL>_context3.md` 等前置物。
