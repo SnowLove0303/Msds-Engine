@@ -1,5 +1,6 @@
 // @ANTIGRAVITY_INVARIANT_LOCK_START: Topology Matcher Ops Compiler
 import { resolveDocumentMultiColTabStopDxa } from './topology-classification-schema.js';
+import { collectContext2Diagnostics, formatDiagnosticsSummary } from './error-diagnostics.js';
 /**
  * MSDS-Studio 拓扑匹配编译器 (topology-matcher.js)
  *
@@ -138,9 +139,13 @@ export function resolveSectionGridStrategy({ tplSec = {}, c2Items = [] } = {}) {
 export function compileTopologyOps(context2, templateSchema, options = {}) {
   if (!context2?.validation?.isValid) {
     const v = context2?.validation || {};
-    throw new Error(
-      `[TOPOLOGY_COMPILE_BLOCKED] Context 2 未通过前置校验 (untranslated=${v.untranslatedCount ?? '?'}, numericMismatch=${v.numericMismatchCount ?? '?'}, fidelityIssues=${v.fidelityIssues?.length ?? 0})，严禁进入拓扑编译！`
+    const diagnostics = collectContext2Diagnostics(context2);
+    const detailText = formatDiagnosticsSummary(diagnostics, { maxItems: 20 });
+    const err = new Error(
+      `[TOPOLOGY_COMPILE_BLOCKED] Context 2 未通过前置校验 (共 ${diagnostics.length} 项: untranslated=${v.untranslatedCount ?? '?'}, numericMismatch=${v.numericMismatchCount ?? '?'}, casMismatch=${v.casMismatchCount ?? 0}, fidelityIssues=${v.fidelityIssues?.length ?? 0})，严禁进入拓扑编译！\n${detailText}`
     );
+    err.diagnostics = diagnostics;
+    throw err;
   }
   if (!templateSchema?.sections || typeof templateSchema.sections !== 'object') {
     throw new Error('[TOPOLOGY_MISMATCH] 目标模板 Schema 缺失 sections 拓扑定义！');

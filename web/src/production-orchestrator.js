@@ -13,6 +13,7 @@ import { inspectTemplateSchema, resolveDefaultTemplate, registerL1ConfigProvider
 import { compileTopologyOps } from './topology-matcher.js';
 import { handleToolCall } from './mcp-server.js';
 import { convertBatchDocxToPdf, normalizeWordBufferToDocx } from './pdf-converter.js';
+import { collectContext2Diagnostics, normalizeErrorDiagnostics, formatDiagnosticsSummary, writeDiagnosticsLog } from './error-diagnostics.js';
 
 let _l1ConfigProvider = null;
 let _domainAuditors = {};
@@ -1004,6 +1005,9 @@ export async function produceStandardDeliverables({
     if (hit?.pattern) resolvedNamePattern = hit.pattern;
   }
 
+  const c2Diagnostics = collectContext2Diagnostics(ctx2Structured);
+  const collectedDiagnostics = [...c2Diagnostics];
+
   for (const presetId of confirmedReq.presets) {
     const isNonePreset = String(presetId).toLowerCase() === 'none';
     const matchedPreset = isNonePreset
@@ -1021,39 +1025,80 @@ export async function produceStandardDeliverables({
       if (presetLang && presetLang !== curLang && reqNormLangs.includes(presetLang)) {
         continue;
       }
-      const defaultUserTpl = getDefaultUserTemplate(lang)?.id || null;
-      const tplKey = templatePath || matchedPreset.targetTemplateId || matchedPreset.targetTemplate || defaultUserTpl || resolveDefaultTemplate(lang);
-      const baseName = formatDeliverableBaseName({
-        docId: effectiveModel,
-        lang,
-        presetLabel: matchedPreset.entity || matchedPreset.name || matchedPreset.id,
-        outputNamePattern: resolvedNamePattern
-      });
-      const docxOut = path.join(effectiveTargetDir, `${baseName}.docx`);
+      const targetLabel = `${matchedPreset.id}:${lang}`;
+      try {
+        const defaultUserTpl = getDefaultUserTemplate(lang)?.id || null;
+        const tplKey = templatePath || matchedPreset.targetTemplateId || matchedPreset.targetTemplate || defaultUserTpl || resolveDefaultTemplate(lang);
+        const baseName = formatDeliverableBaseName({
+          docId: effectiveModel,
+          lang,
+          presetLabel: matchedPreset.entity || matchedPreset.name || matchedPreset.id,
+          outputNamePattern: resolvedNamePattern
+        });
+        const docxOut = path.join(effectiveTargetDir, `${baseName}.docx`);
 
-      const schema = await inspectTemplateSchema(tplKey);
-      const effectiveTopology = buildEffectiveTopology(schema?.topology, ctx2Structured?.userGovernance?.policy);
-      const compiled = compileTopologyOps(ctx2Structured, schema, {
-        ...(isNonePreset ? {} : { presetKey: matchedPreset.id }),
-        effectiveTopology,
-        userPolicy: ctx2Structured?.userGovernance?.policy || {}
-      });
-      await handleToolCall('msds_execute_editor_ops', {
-        templateKey: tplKey,
-        outputPath: docxOut,
-        sourceDocxPath: effectiveSourceDocxPath,
-        operations: compiled.operations
-      });
-      generatedDocxPaths.push(docxOut);
-      topologyByDocxPath.set(docxOut, { effectiveTopology, rawTopology: schema?.topology || null });
-      if (!langPair._rawTopology) langPair._rawTopology = schema?.topology || null;
-      if (!langPair._effectiveTopology) langPair._effectiveTopology = effectiveTopology;
-      langPair[lang] = docxOut;
-      if (confirmedReq.formats.includes('docx')) {
-        deliverables.push(docxOut);
+        const schema = await inspectTemplateSchema(tplKey);
+        const effectiveTopology = buildEffectiveTopology(schema?.topology, ctx2Structured?.userGovernance?.policy);
+        // 若 Context 2 自身已收集失败明细，仍继续探查所有目标模板与拓扑，但不重复叠加同一批 Context 2 错误
+        if (c2Diagnostics.length > 0) {
+          if (!schema?.sections || typeof schema.sections !== 'object') {
+            collectedDiagnostics.push({
+              code: 'TOPOLOGY_MISMATCH',
+              stage: 'TOPOLOGY_INSPECT',
+              target: targetLabel,
+              sectionNumber: null,
+              slotId: null,
+              role: null,
+              reason: `目标模板 ${tplKey} Schema 缺失 sections 拓扑定义`,
+              cnSource: '',
+              currentValue: '',
+              remedyHint: '检查目标母版注册与模板结构完整性'
+            });
+          }
+          continue;
+        }
+        const compiled = compileTopologyOps(ctx2Structured, schema, {
+          ...(isNonePreset ? {} : { presetKey: matchedPreset.id }),
+          effectiveTopology,
+          userPolicy: ctx2Structured?.userGovernance?.policy || {}
+        });
+        await handleToolCall('msds_execute_editor_ops', {
+          templateKey: tplKey,
+          outputPath: docxOut,
+          sourceDocxPath: effectiveSourceDocxPath,
+          operations: compiled.operations
+        });
+        generatedDocxPaths.push(docxOut);
+        topologyByDocxPath.set(docxOut, { effectiveTopology, rawTopology: schema?.topology || null });
+        if (!langPair._rawTopology) langPair._rawTopology = schema?.topology || null;
+        if (!langPair._effectiveTopology) langPair._effectiveTopology = effectiveTopology;
+        langPair[lang] = docxOut;
+        if (confirmedReq.formats.includes('docx')) {
+          deliverables.push(docxOut);
+        }
+      } catch (targetErr) {
+        collectedDiagnostics.push(...normalizeErrorDiagnostics(targetErr, {
+          stage: 'TOPOLOGY_OR_EDITOR',
+          target: targetLabel
+        }));
       }
     }
     generatedByPreset.set(matchedPreset.id, langPair);
+  }
+
+  if (collectedDiagnostics.length > 0) {
+    const diagLogPath = writeDiagnosticsLog(effectiveTargetDir, effectiveModel, collectedDiagnostics, {
+      sourcePath: effectiveSourceDocxPath,
+      stage: 'STAGE_B_PRECHECK_AND_COMPILE'
+    });
+    const detailSummary = formatDiagnosticsSummary(collectedDiagnostics, { maxItems: 25, logPath: diagLogPath });
+    const primaryCode = c2Diagnostics.length > 0 ? 'TOPOLOGY_COMPILE_BLOCKED' : (collectedDiagnostics[0]?.code || 'PIPELINE_DIAGNOSTICS_FAILED');
+    const err = new Error(
+      `[${primaryCode}] 流水线全量诊断发现 ${collectedDiagnostics.length} 项阻断错误，已全部汇总输出：\n${detailSummary}`
+    );
+    err.diagnostics = collectedDiagnostics;
+    err.diagnosticsLogPath = diagLogPath;
+    throw err;
   }
 
   let pdfConverterUsed = false;
