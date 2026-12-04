@@ -34,7 +34,7 @@ description: MSDS-Engine 通用级引擎维护者专属技能。用于结合产�
 ## 三、 迈向通用级系统的 5 大架构演进守则
 
 每次维护与重构，均须对照以下 5 条长期演进方向检视代码，避免越改越碎：
-1. **SSOT 单一路径收口**：坚决消灭平行实现（如同时存在 `morphToFullWidth` 与 `writeFullWidthSection`、`context-governor` 与 `context-universal-governor`）。新增能力或修 Bug 时优先抽取共享纯原子函数，确保全格式、全语种、全章节走同一套执行链。
+1. **SSOT 单一路径收口**：坚决消灭平行实现（如同时存在 `morphToFullWidth` 与 `writeFullWidthSection`、`context-governor` 与 `context-universal-governor`）。新增能力或修 Bug 时优先抽取共享纯原子函数，确保全格式、全语种、全章节走同一套执行链。特别地，`buildEffectiveTopology` 合流须将 L1 语种策略（`fontFamily` / `fontSize` / `conflictResolutions`）同步投影至 `headerFontFamily`、`roles` 字典及 `indentStepChars` 基准字号（优先取合流 `fontSize`，禁取原始母版 `labelFontSize`），且 `compileTopologyOps` → `applyTopologyLock` → Stage 06 审计必须按目标文档语种透传同一份 `effectiveTopology` 与 `userPolicy`，严禁编辑器回退读取未合流的 `templateSchema.typographyProfile`。
 2. **Canonical IR 与端到端不变量守恒**：消除 `sections` 与 `unifiedNodes` 双份同步断层；确保 CAS 集合、数据行数、媒体资源（`<w:drawing>` / `word/media/*`）、产品型号与 `hasSplitParts` 等元数据全链路不丢失。
 3. **高置信抽取 + L1 正反例协同治乱**：源文解析只抽取高置信事实，遇到断行、粘连、误吞或错桶时标 `RED_WARNING` 并注入 L1 `user_classification_examples`，交由 Agent 按 `docs/AGENT_CHAOTIC_CONTENT_GOVERNANCE_AND_L1_EXAMPLES.md` 执行“治乱 4 招”。
 4. **L1 产线反馈自动沉淀飞轮**：每次从三任务报告回收 `PASS_WITH_NOTE`（如 EN 润色词条）与新乱源文结构案例，优先沉淀进 L1 数据库，做到“**L1 持续进化、L2 极简稳定**”。
