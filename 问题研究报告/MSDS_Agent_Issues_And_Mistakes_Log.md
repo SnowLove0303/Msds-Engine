@@ -300,3 +300,74 @@
 - **不改源码可解性研判**：**无法在不修改源码或业务裁定/L1配置的情况下解决**。`POLICY_TOPOLOGY_CONFLICT_REQUIRES_RULING`、`TOPO_PARAM_FONT_MISMATCH` 与全篇 `460/820/1180`、`447/732/1017` 缩进基准均由程序侧编辑器/审计器与 L1 策略冲突裁定机制控制，无法通过调整纯 `Context 2`（`classification.json` / `translations.json`）消除。
 - **处理**：严格遵守绝对禁改源码红线，未修改任何源码或绕过审计；已将完整现场与报错 log 追加记录至本文件，立即停止后续型号重跑并向主 Agent 回报。
 - **反思**：在底层策略与模板拓扑存在冲突裁定门禁、或写入与审计缩进口径存在差异时，必须第一时间停机留痕上报，绝不绕过 Stage 06 门禁。
+
+### 17. [运行时 ReferenceError] 修复后重跑 `PU-218A` 阶段 B 报 `conflictAudit is not defined`
+- **问题**：2026-12-04 14:41 按主 Agent 通知重跑 `PU-218A` 阶段 B（`--approveContext2`，连接已更新的 `http://127.0.0.1:5173/api/msds`），流水线在执行阶段直接抛出 `ReferenceError`：`conflictAudit is not defined` 并异常中断（退出码 1）。
+- **报错内容（完整 log 提示）**：
+  ```text
+  ========================================================================
+  MSDS-Engine 错误诊断全量汇总日志
+  时间: 2026-12-04T06:41:49.350Z
+  文档标识: PU-218A
+  错误总数: 1
+  分类统计: {"PIPELINE_ERROR":1}
+  源文件: F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\源文件材料\01-1 单组份水性聚氨酯树脂 PU\PU-218A\PU-218A msds_CN 冠志.docx
+  阶段: PIPELINE_EXECUTION
+  ========================================================================
+    [1/1] [PIPELINE_ERROR] (全局) conflictAudit is not defined
+         建议: 查看具体报错与目标模板/输入数据
+  ```
+- **原因**：程序侧在最近一次 `[ISSUE-01]` 冲突裁定注入修复中引用了未声明/未定义变量 `conflictAudit`。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。`conflictAudit is not defined` 为 JS 运行时 `ReferenceError`，与 `Context 2` 输入无关，必须由程序侧修复变量定义或引用。
+- **处理**：严格遵守绝对禁改源码红线，未修改任何源码；已将完整现场与报错 log 追加记录至本文件，立即停止后续型号重跑并向主 Agent 回报。
+- **反思**：每次底层引擎修复上线后，先单型号试跑验证（如先跑 `PU-218A` 再扩至其余 3 型号）可第一时间暴露运行时异常并避免无效批处理。
+
+### 18. [Stage 06 阻断] `conflictAudit` 修复后重跑 `PU-218A` 阶段 B 仍报 164 项错误（`EN_Guanzhi` 章节头字体冲突、`EN_Guocai` 仍含 `宋体` 及全篇缩进不一致）
+- **问题**：2026-12-04 14:43 按主 Agent 通知重跑 `PU-218A` 阶段 B（`--approveContext2`，连接 `93559e4` 重建后的 `http://127.0.0.1:5173/api/msds`），`conflictAudit is not defined` 与 `POLICY_TOPOLOGY_CONFLICT_REQUIRES_RULING` 已消除，但 Stage 06 机械审计仍报 164 项错误导致 4 份 DOCX 全部 `FAIL`（`BLOCK`）：
+  1. `PU-218A_ZH_冠志.docx` / `PU-218A_ZH_国彩.docx`：仍报 `CLASSIFICATION_INDENT_MISMATCH`（`S1`、`S8`、`S12`、`S13` 的 `SUB_LABEL` 实际 `500 dxa` vs 规定 `599 dxa`）；
+  2. `PU-218A_EN_Guanzhi.docx`：新增 `CLASSIFICATION_FONT_FAMILY_MISMATCH`（`S1..S16 r0` `SECTION_HEADER` 实际写出 `Arial`，审计要求 `宋体`）；
+  3. `PU-218A_EN_Guocai.docx`：仍报 `TOPO_PARAM_FONT_MISMATCH:产出物字体 [宋体] 未包含目标拓扑统一参数 (Arial)`，且 `S1..S14` 全篇仍报 `CLASSIFICATION_INDENT_MISMATCH`（`494/807/1167 dxa` vs `447/732/1017 dxa`）。
+- **报错内容（完整 log 提示）**：
+  ```text
+  ========================================================================
+  MSDS-Engine 错误诊断全量汇总日志
+  时间: 2026-12-04T06:44:22.829Z
+  文档标识: PU-218A
+  错误总数: 1
+  分类统计: {"PIPELINE_ERROR":1}
+  源文件: F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\源文件材料\01-1 单组份水性聚氨酯树脂 PU\PU-218A\PU-218A msds_CN 冠志.docx
+  阶段: PIPELINE_EXECUTION
+  ========================================================================
+    [1/1] [PIPELINE_ERROR] (全局) [STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过: CLASSIFICATION_INDENT_MISMATCH:[S1 r2 ""] 分类角色 SUB_LABEL 的层级缩进 (500 dxa) 不符合统一规定 (599 dxa) | ... | CLASSIFICATION_FONT_FAMILY_MISMATCH:[S1 r0 ""] 分类角色 SECTION_HEADER 的字体 (Arial) 不符合统一规定 (宋体) | ... | CLASSIFICATION_FONT_FAMILY_MISMATCH:[S16 r0 ""] 分类角色 SECTION_HEADER 的字体 (Arial) 不符合统一规定 (宋体) | ... | TOPO_PARAM_FONT_MISMATCH:产出物字体 [宋体] 未包含目标拓扑统一参数 (Arial) | CLASSIFICATION_INDENT_MISMATCH:[S1 r1 ""] 分类角色 SEQUENCED_LABEL 的层级缩进 (494 dxa) 不符合统一规定 (447 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p1 "GHS Hazard Categories:"] 分类角色 SUB_LABEL 的层级缩进 (807 dxa) 不符合统一规定 (732 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p2 "Acute toxicity (Inhalati"] 分类角色 VALUE_LINE 的层级缩进 (1167 dxa) 不符合统一规定 (1017 dxa) | ... | CLASSIFICATION_INDENT_MISMATCH:[S14 r4 ""] 分类角色 SEQUENCED_LABEL 的层级缩进 (494 dxa) 不符合统一规定 (447 dxa)
+  ```
+- **原因**：
+  1. `ZH_冠志` / `ZH_国彩` 与 `EN_Guocai` 的写入侧与审计侧在 `SUB_LABEL`/`SEQUENCED_LABEL`/`VALUE_LINE` 缩进基准计算口径仍未完全对齐（`500 vs 599`、`494/807/1167 vs 447/732/1017`）；
+  2. `EN_Guanzhi` 的 `SECTION_HEADER` 写入 `Arial` 与审计期望 `宋体` 冲突；
+  3. `EN_Guocai` 产出物中仍残留 `宋体`（`TOPO_PARAM_FONT_MISMATCH`）。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。上述三类错误均发生于程序侧字体锁与缩进计算/审计阶段，无法通过纯 `Context 2`（`classification.json` / `translations.json`）消除。
+- **处理**：严格遵守绝对禁改源码红线，未修改任何源码或绕过审计；已追加记录至本文件并保留现场（`PU-218A_error_diagnostics.log`、`PU-218A_universal_audit_report.md`），立即停止后续型号重跑并向主 Agent 回报。
+- **反思**：底层多端（写入端、策略锁、Stage 06 审计端）协同修复后，仍需以实际 Stage 06 全量 4 份 DOCX 实测为唯一准绳，发现任何结构性/字体性阻断即刻停机留痕上报。
+
+### 19. [Stage 06 阻断] `dc138a0` 修复后重跑 `PU-218A` 阶段 B：3 份 DOCX 全绿 PASS，仅 `EN_Guocai.docx` 剩 37 项错误（S2 缩进差值 360 vs 285 dxa + S3 表头 `sz=19 vs 24`）
+- **问题**：2026-12-04 14:48 按主 Agent 通知重跑 `PU-218A` 阶段 B（`--approveContext2`，连接 `dc138a0` 重建后的 `http://127.0.0.1:5173/api/msds`），`PU-218A_ZH_冠志.docx`、`PU-218A_EN_Guanzhi.docx`、`PU-218A_ZH_国彩.docx` 三份已全绿 `PASS`，`EN_Guocai.docx` 的 `宋体` 残留与 `S1..S14` `494 vs 447 dxa` 偏差也已消除；但 `PU-218A_EN_Guocai.docx` 仍报 37 项错误导致 Stage 06 `BLOCK`：
+  1. `S2 r1`（`p1..p39`）共 34 项 `CLASSIFICATION_INDENT_MISMATCH`：`SUB_LABEL` 实际 `807 dxa` vs 规定 `732 dxa`、`VALUE_LINE` 实际 `1167 dxa` vs 规定 `1017 dxa`（即写入步长 `360 dxa` vs 审计期望步长 `285 dxa`）；
+  2. `S3 r3`（3 个单元格）`CLASSIFICATION_FONT_SIZE_MISMATCH`：分类角色 `TABLE_HEADER` 实际写出 `sz=19`（9.5pt），审计仍要求 `sz=24`。
+- **报错内容（完整 log 提示）**：
+  ```text
+  ========================================================================
+  MSDS-Engine 错误诊断全量汇总日志
+  时间: 2026-12-04T06:48:56.919Z
+  文档标识: PU-218A
+  错误总数: 1
+  分类统计: {"PIPELINE_ERROR":1}
+  源文件: F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\源文件材料\01-1 单组份水性聚氨酯树脂 PU\PU-218A\PU-218A msds_CN 冠志.docx
+  阶段: PIPELINE_EXECUTION
+  ========================================================================
+    [1/1] [PIPELINE_ERROR] (全局) [STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过: CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p1 "GHS Hazard Categories:"] 分类角色 SUB_LABEL 的层级缩进 (807 dxa) 不符合统一规定 (732 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p2 "Acute toxicity (Inhalati"] 分类角色 VALUE_LINE 的层级缩进 (1167 dxa) 不符合统一规定 (1017 dxa) | ... | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p39 "No applicable data."] 分类角色 VALUE_LINE 的层级缩进 (1167 dxa) 不符合统一规定 (1017 dxa) | CLASSIFICATION_FONT_SIZE_MISMATCH:[S3 r3 ""] 分类角色 TABLE_HEADER 的文本大小 (sz=19) 不符合统一规定 (sz=24) | CLASSIFICATION_FONT_SIZE_MISMATCH:[S3 r3 ""] 分类角色 TABLE_HEADER 的文本大小 (sz=19) 不符合统一规定 (sz=24) | CLASSIFICATION_FONT_SIZE_MISMATCH:[S3 r3 ""] 分类角色 TABLE_HEADER 的文本大小 (sz=19) 不符合统一规定 (sz=24)
+  ```
+- **原因**：
+  1. `EN_Guocai` 第 2 节 `FULL_WIDTH` 段落渲染使用的阶梯缩进增量（`360 dxa`）与 Stage 06 审计 `buildEffectiveTopology` 期望增量（`285 dxa`）不一致；
+  2. `buildEffectiveTopology` 未将 L1 `sz=19` 同步投影至 `roles.TABLE_HEADER.fontSize`（仍保留旧母版 `sz=24`）。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。`S2` 阶梯缩进增量与 `TABLE_HEADER` 期望字号均由程序侧写入/审计计算，无法通过纯 `Context 2` 调整消除。
+- **处理**：严格遵守绝对禁改源码红线，未修改任何源码或绕过审计；已追加记录至本文件并保留现场，立即停止后续型号重跑并向主 Agent 回报。
+- **反思**：每次收敛范围后，精确定位到单文件（`EN_Guocai.docx`）的最后两类残余项（`360 vs 285 dxa` 与 `TABLE_HEADER sz=19 vs 24`）反馈主 Agent，可大幅缩短终局闭环周期。
