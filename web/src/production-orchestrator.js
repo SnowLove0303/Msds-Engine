@@ -292,10 +292,13 @@ export function formatDeliverableBaseName({
   lang,
   presetLabel,
   outputNamePattern = null,
+  langLabels = null,
   dateStr = null
 }) {
   const safeDoc = String(docId || 'document').replace(/[\\/:*?"<>|]/g, '_');
-  const safeLang = String(lang || 'default').toUpperCase();
+  const rawLangKey = String(lang || 'default').trim().toLowerCase();
+  const mappedLang = langLabels && typeof langLabels === 'object' ? langLabels[rawLangKey] : null;
+  const safeLang = String(mappedLang || lang || 'default').toUpperCase();
   const safePreset = String(presetLabel || '').replace(/[\\/:*?"<>|]/g, '_');
   const effectiveDate = dateStr || new Date().toISOString().slice(0, 10);
   if (outputNamePattern) {
@@ -1167,11 +1170,18 @@ async function _produceStandardDeliverablesCore({
   const topologyByDocxPath = new Map();
 
   let resolvedNamePattern = outputNamePattern;
-  if (!resolvedNamePattern && namingPatternId) {
+  if (!resolvedNamePattern) {
     const allPatterns = await fetchAvailableNamingPatterns({ apiBase });
-    const hit = allPatterns.find((p) => p.id === namingPatternId || p.name === namingPatternId)
-      || getCfgNamingPatternById(namingPatternId);
-    if (hit?.pattern) resolvedNamePattern = hit.pattern;
+    const fallbackList = listCfgNamingPatterns();
+    const combinedPatterns = allPatterns.length > 0 ? allPatterns : fallbackList;
+    if (namingPatternId) {
+      const hit = combinedPatterns.find((p) => p.id === namingPatternId || p.name === namingPatternId)
+        || getCfgNamingPatternById(namingPatternId);
+      if (hit?.pattern) resolvedNamePattern = hit.pattern;
+    } else {
+      const defHit = combinedPatterns.find((p) => p.isDefault || p.is_default === 1);
+      if (defHit?.pattern) resolvedNamePattern = defHit.pattern;
+    }
   }
 
   const c2Diagnostics = collectContext2Diagnostics(ctx2Structured);
@@ -1198,20 +1208,21 @@ async function _produceStandardDeliverablesCore({
       try {
         const defaultUserTpl = getDefaultUserTemplate(lang)?.id || null;
         const tplKey = templatePath || matchedPreset.targetTemplateId || matchedPreset.targetTemplate || defaultUserTpl || resolveDefaultTemplate(lang);
-        const baseName = formatDeliverableBaseName({
-          docId: effectiveModel,
-          lang,
-          presetLabel: matchedPreset.entity || matchedPreset.name || matchedPreset.id,
-          outputNamePattern: resolvedNamePattern
-        });
-        const docxOut = path.join(effectiveTargetDir, `${baseName}.docx`);
-
-        const schema = await inspectTemplateSchema(tplKey);
         const langGov = _l1ConfigProvider?.resolveUserGovernanceContext?.({
           presetId: matchedPreset.id,
           templateId: tplKey,
           targetLang: lang
         }) || ctx2Structured?.userGovernance;
+        const baseName = formatDeliverableBaseName({
+          docId: effectiveModel,
+          lang,
+          presetLabel: matchedPreset.entity || matchedPreset.name || matchedPreset.id,
+          outputNamePattern: resolvedNamePattern,
+          langLabels: langGov?.policy?.namingLangLabels || ctx2Structured?.userGovernance?.policy?.namingLangLabels || null
+        });
+        const docxOut = path.join(effectiveTargetDir, `${baseName}.docx`);
+
+        const schema = await inspectTemplateSchema(tplKey);
         const effectiveTopology = buildEffectiveTopology(schema?.topology, langGov?.policy || ctx2Structured?.userGovernance?.policy);
         // 若 Context 2 自身已收集失败明细，仍继续探查所有目标模板与拓扑，但不重复叠加同一批 Context 2 错误
         if (c2Diagnostics.length > 0) {

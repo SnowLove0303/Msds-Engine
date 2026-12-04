@@ -350,8 +350,29 @@ export function initUserConfigSchema(db) {
     const now = Date.now();
     db.prepare(`
       INSERT INTO user_naming_patterns (id, name, pattern, description, is_default, created_at, updated_at)
-      VALUES (?, ?, ?, ?, 1, ?, ?)
+      VALUES (?, ?, ?, ?, 0, ?, ?)
     `).run('default_standard', '通用标准命名', '{docId}_{lang}_{preset}', '通用占位符: {docId}, {lang}, {preset}, {date}', now, now);
+  }
+  const msdsStdNp = db.prepare("SELECT id FROM user_naming_patterns WHERE id = 'msds_standard'").get();
+  if (!msdsStdNp) {
+    const nowNp = Date.now();
+    db.prepare('UPDATE user_naming_patterns SET is_default = 0').run();
+    db.prepare(`
+      INSERT INTO user_naming_patterns (id, name, pattern, description, is_default, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 1, ?, ?)
+    `).run('msds_standard', 'MSDS 标准交付命名', '{docId} msds_{lang} {preset}', '通用占位符: {docId}, {lang}, {preset}, {date}', nowNp, nowNp);
+  }
+
+  // L1 全局默认策略补齐 namingLangLabels（zh -> CN, en -> EN）
+  const globalPol = db.prepare("SELECT id, policy_json FROM user_governance_policies WHERE id = 'ugp_global_msds_standard'").get();
+  if (globalPol) {
+    let parsedGlb = {};
+    try { parsedGlb = JSON.parse(globalPol.policy_json || '{}'); } catch { parsedGlb = {}; }
+    if (!parsedGlb.namingLangLabels) {
+      parsedGlb.namingLangLabels = { zh: 'CN', cn: 'CN', en: 'EN' };
+      db.prepare('UPDATE user_governance_policies SET policy_json = ?, updated_at = ? WHERE id = ?')
+        .run(JSON.stringify(parsedGlb), Date.now(), globalPol.id);
+    }
   }
 
   // L1 默认英文版全篇排版策略 (scope_type='language', scope_id='en' -> Arial 9.5pt sz=19)
@@ -1094,6 +1115,9 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
         : {}),
       ...(mergedPolicy.conflictResolutions || nextPol.conflictResolutions
         ? { conflictResolutions: { ...(mergedPolicy.conflictResolutions || {}), ...(nextPol.conflictResolutions || {}) } }
+        : {}),
+      ...(mergedPolicy.namingLangLabels || nextPol.namingLangLabels
+        ? { namingLangLabels: { ...(mergedPolicy.namingLangLabels || {}), ...(nextPol.namingLangLabels || {}) } }
         : {})
     };
   }
