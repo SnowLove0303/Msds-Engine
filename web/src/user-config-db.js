@@ -361,16 +361,31 @@ export function initUserConfigSchema(db) {
     db.prepare(`
       INSERT INTO user_governance_policies (id, scope_type, scope_id, policy_json, is_default, created_at, updated_at)
       VALUES (?, 'language', 'en', ?, 0, ?, ?)
-    `).run('policy_lang_en_typography', JSON.stringify({ outlineAlignment: { fontFamily: 'Arial', fontSize: 19 } }), nowPol, nowPol);
+    `).run('policy_lang_en_typography', JSON.stringify({
+      outlineAlignment: { fontFamily: 'Arial', fontSize: 19 },
+      conflictResolutions: { fontFamily: 'user_policy', fontSize: 'user_policy' }
+    }), nowPol, nowPol);
   } else {
     let parsedEnPol = {};
     try { parsedEnPol = JSON.parse(enPol.policy_json || '{}'); } catch { parsedEnPol = {}; }
+    let enPolChanged = false;
     if (!parsedEnPol.outlineAlignment?.fontFamily || !parsedEnPol.outlineAlignment?.fontSize) {
       parsedEnPol.outlineAlignment = {
         ...(parsedEnPol.outlineAlignment || {}),
         fontFamily: parsedEnPol.outlineAlignment?.fontFamily || 'Arial',
         fontSize: parsedEnPol.outlineAlignment?.fontSize || 19
       };
+      enPolChanged = true;
+    }
+    if (!parsedEnPol.conflictResolutions?.fontFamily || !parsedEnPol.conflictResolutions?.fontSize) {
+      parsedEnPol.conflictResolutions = {
+        ...(parsedEnPol.conflictResolutions || {}),
+        fontFamily: parsedEnPol.conflictResolutions?.fontFamily || 'user_policy',
+        fontSize: parsedEnPol.conflictResolutions?.fontSize || 'user_policy'
+      };
+      enPolChanged = true;
+    }
+    if (enPolChanged) {
       db.prepare('UPDATE user_governance_policies SET policy_json = ?, updated_at = ? WHERE id = ?')
         .run(JSON.stringify(parsedEnPol), nowPol, enPol.id);
     }
@@ -1076,6 +1091,9 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
       ...nextPol,
       ...(mergedPolicy.outlineAlignment || nextPol.outlineAlignment
         ? { outlineAlignment: { ...(mergedPolicy.outlineAlignment || {}), ...(nextPol.outlineAlignment || {}) } }
+        : {}),
+      ...(mergedPolicy.conflictResolutions || nextPol.conflictResolutions
+        ? { conflictResolutions: { ...(mergedPolicy.conflictResolutions || {}), ...(nextPol.conflictResolutions || {}) } }
         : {})
     };
   }

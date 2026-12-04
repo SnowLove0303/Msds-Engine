@@ -245,3 +245,58 @@
 - **不改源码可解性研判**：**可以解决**。可在纯 `Context 2` 层（`*_context2_classification.json` 的 `sections['2']` 与 `unifiedNodes['2']`）将 `GHS象形图： [象形图]` 显式拆分为 `SUB_LABEL (h=1)`（`GHS象形图：` / `GHS pictograms:`）与 `VALUE_LINE (h=2)`（`[象形图]` / `[Pictogram]`），并在 `*_context2_translations.json` 补齐拆分后两键译文。拆分后 `rawParagraphsInput.length === lineMetas.length` 且 `"GHS象形图："` 精确命中 `SUB_LABEL (h=1)`。
 - **处理**：正在所有 4 个型号（`PU-202A`、`PU-202B`、`PU-202C`、`PU-218A`）的纯 `Context 2` 中拆分该节点并补译后重跑阶段 B。
 - **反思**：凡在写出链路会被拆成“标签行 + 独立媒体/值行”的合并节点（包括 `GHS象形图： [象形图]`、`安全储存：P405...`、`废弃处置：P501...`），在 `Context 2` 治理阶段都必须主动 `1:N` 拆分为独立节点并补齐拆分键译文。
+
+---
+
+## 任务 5：`PU-303C` / `PU-303A` / `PU-608`（源文件：`01-1 单组份水性聚氨酯树脂 PU\`）
+
+### 15. [Stage 06 阻断] `PU-303C` 阶段 B 报 125 项 `CLASSIFICATION_INDENT_MISMATCH` / `CLASSIFICATION_HANGING_MISMATCH`（`500 dxa vs 599 dxa`、`494 dxa vs 564 dxa`）
+- **问题**：2026-12-04 14:18 更新底层引擎文件后执行 `PU-303C` 阶段 B（`--approveContext2`），4 份 DOCX 写出成功（`PU-303C_EN_Guanzhi.docx` 通过），但 `PU-303C_ZH_冠志.docx`、`PU-303C_ZH_国彩.docx` 及 `PU-303C_EN_Guocai.docx` 在 Stage 06 机械审计共报 125 项缩进不一致错误导致流水线中断（后续 `PU-303A`、`PU-608` 同步受阻停止）。
+- **报错内容（完整 log 提示）**：
+  ```text
+  ========================================================================
+  MSDS-Engine 错误诊断全量汇总日志
+  时间: 2026-12-04T06:19:09.292Z
+  文档标识: PU-303C
+  错误总数: 1
+  分类统计: {"PIPELINE_ERROR":1}
+  源文件: F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\源文件材料\01-1 单组份水性聚氨酯树脂 PU\PU-303C\PU-303C msds_CN 冠志.docx
+  阶段: PIPELINE_EXECUTION
+  ========================================================================
+    [1/1] [PIPELINE_ERROR] (全局) [STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过: CLASSIFICATION_INDENT_MISMATCH:[S1 r2 ""] 分类角色 SUB_LABEL 的层级缩进 (500 dxa) 不符合统一规定 (599 dxa) | ... | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p0 "2.1物质或混合物的分类"] 分类角色 SEQUENCED_LABEL 的层级缩进 (500 dxa) 不符合统一规定 (599 dxa) | CLASSIFICATION_HANGING_MISMATCH:[S2 r1.p0 "2.1物质或混合物的分类"] 分类角色 SEQUENCED_LABEL 的悬挂缩进 (500 dxa) 不符合统一规定 (599 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p1 "GHS危险性类别：生殖毒性物质，类别1B（H36"] 分类角色 SUB_LABEL 的层级缩进 (860 dxa) 不符合统一规定 (959 dxa) | ... | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p7 "H360可能对胎儿造成伤害。"] 分类角色 VALUE_LINE 的层级缩进 (1220 dxa) 不符合统一规定 (1319 dxa) | ... | CLASSIFICATION_INDENT_MISMATCH:[S13 r2 ""] 分类角色 SUB_LABEL 的层级缩进 (500 dxa) 不符合统一规定 (599 dxa) | CLASSIFICATION_INDENT_MISMATCH:[S1 r2 ""] 分类角色 SUB_LABEL 的层级缩进 (494 dxa) 不符合统一规定 (564 dxa) | ... | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p1 "GHS Hazard Categories: R"] 分类角色 SUB_LABEL 的层级缩进 (854 dxa) 不符合统一规定 (924 dxa) | ... | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p7 "H360 May damage the unbo"] 分类角色 VALUE_LINE 的层级缩进 (1214 dxa) 不符合统一规定 (1284 dxa) | ... | CLASSIFICATION_INDENT_MISMATCH:[S13 r2 ""] 分类角色 SUB_LABEL 的层级缩进 (494 dxa) 不符合统一规定 (564 dxa)
+  ```
+- **原因**：写入链路与 Stage 06 审计链路对全篇统一制表位计算所用 `seqFontSize` 口径不一致：
+  1. 模板识别基线中，中文两套模板 `seqFontSize=21, labelFontSize=24, tabStops.tier4=599`，英德国彩模板 `seqFontSize=21, labelFontSize=24, tabStops.tier4=422`，英冠志模板 `seqFontSize=19, labelFontSize=19`；
+  2. 编辑器写入时沿用 `seqFontSize=21` 计算最长序号 `11.10` 的安全制表位，分别实际写入 `500 dxa`（中文字版）与 `494 dxa`（英文国彩版，实测与此前已通过的 `PU-202B` 完全一致）；
+  3. 审计端 `buildEffectiveTopology` 将 `seqFontSize` 覆盖改写为 `labelFontSize/valueFontSize`（`24`），致使审计阶段重算 `11.10` 包络后要求中文版 `599 dxa`（衍生 `959 / 1319 dxa`）、英文国彩版 `564 dxa`（衍生 `924 / 1284 dxa`），而仅 `seqFontSize === labelFontSize === 19` 的英文冠志版 (`460 dxa`) 幸免通过。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。`S1`/`S2`/`S8`/`S12`/`S13` 写入缩进基准由编辑器与审计器在程序内部动态计算，无法通过修改 `Context 2` 分类或译文让写入端改写为 `599 / 564 dxa` 或改变审计端计算口径。
+- **处理**：严格遵守不改源码红线，未修改任何程序代码或绕过审计；已记录完整 log、现场目录与根因，立即停止产出并向用户反馈。
+- **反思**：同一轮批处理过程中若底层引擎发生同步更新，需关注 `buildEffectiveTopology` 对模板 `seqFontSize` 与写入端 `profile.seqFontSize` 的口径一致性核对。
+
+---
+
+## 任务 6：`PU-218A` / `PU-202C` / `PU-202B` / `PU-202A` 重做（源文件：`01-1 单组份水性聚氨酯树脂 PU\`）
+
+### 16. [Stage 06 阻断] `PU-218A` 阶段 B 报 `POLICY_TOPOLOGY_CONFLICT_REQUIRES_RULING`（`宋体/24` vs `Arial/19`）、`TOPO_PARAM_FONT_MISMATCH` 及全篇 `CLASSIFICATION_INDENT_MISMATCH`
+- **问题**：2026-12-04 14:26 按交接报告重跑 `PU-218A` 阶段 B（`--approveContext2`，连接 `http://127.0.0.1:5173/api/msds`），在 Stage 06 机械审计阶段被全量拦截中断（`PU-202C`、`PU-202B`、`PU-202A` 尚未继续推进）：
+  1. `EN_Guocai` 触发 `POLICY_TOPOLOGY_CONFLICT_REQUIRES_RULING`：模板拓扑规定 `fontFamily=宋体, fontSize=24`，而用户执行策略规定 `fontFamily=Arial, fontSize=19`，程序要求业务裁定且实际产出仍含 `宋体`（`TOPO_PARAM_FONT_MISMATCH:产出物字体 [宋体] 未包含目标拓扑统一参数 (Arial)`）；
+  2. 中文版（`500 / 860 / 1220 dxa` vs `460 / 820 / 1180 dxa`）与 `EN_Guocai`（`494 / 854 / 1214 dxa` vs `447 / 732 / 1017 dxa`）全篇 `S1..S14` 触发大量 `CLASSIFICATION_INDENT_MISMATCH` 与 `CLASSIFICATION_HANGING_MISMATCH`。
+- **报错内容（完整 log 提示）**：
+  ```text
+  ========================================================================
+  MSDS-Engine 错误诊断全量汇总日志
+  时间: 2026-12-04T06:27:43.779Z
+  文档标识: PU-218A
+  错误总数: 1
+  分类统计: {"PIPELINE_ERROR":1}
+  源文件: F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\源文件材料\01-1 单组份水性聚氨酯树脂 PU\PU-218A\PU-218A msds_CN 冠志.docx
+  阶段: PIPELINE_EXECUTION
+  ========================================================================
+    [1/1] [PIPELINE_ERROR] (全局) [STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过: POLICY_TOPOLOGY_CONFLICT_REQUIRES_RULING:模板拓扑规定 fontFamily=宋体，但用户执行策略规定 fontFamily=Arial，二者冲突且尚未经用户业务裁定。 请从业务角度确认采用模板拓扑还是用户执行策略。 | POLICY_TOPOLOGY_CONFLICT_REQUIRES_RULING:模板拓扑规定 fontSize=24，但用户执行策略规定 fontSize=19，二者冲突且尚未经用户业务裁定。 请从业务角度确认采用模板拓扑还是用户执行策略。 | CLASSIFICATION_INDENT_MISMATCH:[S1 r2 ""] 分类角色 SUB_LABEL 的层级缩进 (500 dxa) 不符合统一规定 (460 dxa) | ... | CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p0 "2.1物质或混合物的分类"] 分类角色 SEQUENCED_LABEL 的层级缩进 (500 dxa) 不符合统一规定 (460 dxa) | ... | TOPO_PARAM_FONT_MISMATCH:产出物字体 [宋体] 未包含目标拓扑统一参数 (Arial) | CLASSIFICATION_INDENT_MISMATCH:[S1 r1 ""] 分类角色 SEQUENCED_LABEL 的层级缩进 (494 dxa) 不符合统一规定 (447 dxa) | ... | CLASSIFICATION_HANGING_MISMATCH:[S2 r1.p0 "2.1Classification of the"] 分类角色 SEQUENCED_LABEL 的悬挂缩进 (494 dxa) 不符合统一规定 (447 dxa) | ... | CLASSIFICATION_INDENT_MISMATCH:[S14 r4 ""] 分类角色 SEQUENCED_LABEL 的层级缩进 (494 dxa) 不符合统一规定 (447 dxa)
+  ```
+- **原因**：
+  1. `EN_Guocai` 的 L1 用户执行策略（`scope_type='language', scope_id='en' -> Arial, sz=19`）与 `tpl_guocai_en_formal` 模板拓扑（`宋体, sz=24`）在 Stage 06 触发了 `POLICY_TOPOLOGY_CONFLICT_REQUIRES_RULING` 未裁定阻断，且写入侧仍写出 `宋体` 触发 `TOPO_PARAM_FONT_MISMATCH`；
+  2. 写入端与 Stage 06 审计端对各级缩进/悬挂缩进基准计算口径不一致（中文实际写入 `500/860/1220 dxa`，审计要求 `460/820/1180 dxa`；`EN_Guocai` 实际写入 `494/854/1214 dxa`，审计要求 `447/732/1017 dxa`）。
+- **不改源码可解性研判**：**无法在不修改源码或业务裁定/L1配置的情况下解决**。`POLICY_TOPOLOGY_CONFLICT_REQUIRES_RULING`、`TOPO_PARAM_FONT_MISMATCH` 与全篇 `460/820/1180`、`447/732/1017` 缩进基准均由程序侧编辑器/审计器与 L1 策略冲突裁定机制控制，无法通过调整纯 `Context 2`（`classification.json` / `translations.json`）消除。
+- **处理**：严格遵守绝对禁改源码红线，未修改任何源码或绕过审计；已将完整现场与报错 log 追加记录至本文件，立即停止后续型号重跑并向主 Agent 回报。
+- **反思**：在底层策略与模板拓扑存在冲突裁定门禁、或写入与审计缩进口径存在差异时，必须第一时间停机留痕上报，绝不绕过 Stage 06 门禁。

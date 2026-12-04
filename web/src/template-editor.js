@@ -1066,7 +1066,7 @@ export function writeFullWidthSection(session, { sectionNumber, content, options
   if (Array.isArray(options.lineMetas) && options.lineMetas.length > 0 && !hasDrawings) {
     renderUniversalFullWidthRow(record, 1, effectiveContent, {
       isEnglish: session.isEnglish,
-      effectiveTopology: buildEffectiveTopology(session.topology || session.templateProfile, options.l1Policy),
+      effectiveTopology: options.effectiveTopology || (options.l1Policy ? buildEffectiveTopology(session.topology || session.templateProfile, options.l1Policy) : (session.topology || buildEffectiveTopology(session.templateProfile, null))),
       outlinePolicy: {
         ...(options.l1Policy?.section2OutlinePolicy || {}),
         ...(options.outlinePolicy || {})
@@ -1667,9 +1667,10 @@ export function applyAdaptiveRuler(session, secNum) {
     }
   }
 
-  const ruler = session.templateProfile?.typographyProfile?.tabStops || null;
-  const alignPolicy = session.templateProfile?.typographyProfile?.outlineAlignmentPolicy || session.topology?.typographyProfile?.outlineAlignmentPolicy || null;
-  const seqSz = session.templateProfile?.typographyProfile?.seqFontSize || session.templateProfile?.typographyProfile?.labelFontSize || null;
+  const activeTypoRuler = session.topology?.typographyProfile || session.templateProfile?.typographyProfile || null;
+  const ruler = activeTypoRuler?.tabStops || null;
+  const alignPolicy = activeTypoRuler?.outlineAlignmentPolicy || null;
+  const seqSz = activeTypoRuler?.seqFontSize || activeTypoRuler?.labelFontSize || null;
   const computedIndent = computeSafeSeqTabStopDxa({
     seqText: maxSeqText,
     tabStops: ruler,
@@ -2166,6 +2167,15 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
     }
   }
 
+  // 同步刷新内存中单元格实时文本，确保全篇最长序号扫描与真实 DOM 一致
+  for (const rec of session.engine.records || []) {
+    for (const r of rec.rows || []) {
+      for (const c of r.cells || []) {
+        if (c?.node) c.text = (c.node.textContent || '').trim();
+      }
+    }
+  }
+
   // 全局分栏表格统一制表位：扫描全篇多列表格中的最长序号（含 4 位数），保证全篇分栏表格标签正文首字落在同一条垂直线上
   const globalMultiColTabDxa = resolveDocumentMultiColTabStopDxa({
     sections: session.engine.records || [],
@@ -2475,6 +2485,15 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           hTcPr.appendChild(hVAlign);
         }
         hVAlign.setAttributeNS(W_NS, 'w:val', 'center');
+        if (profile.fontFamily || profile.asciiFontFamily) {
+          const hRuns = Array.from(hCell.node.getElementsByTagNameNS(W_NS, 'r'));
+          for (const hr of hRuns) {
+            setRunStyleNodes(doc, hr, {
+              fontFamily: profile.fontFamily,
+              asciiFontFamily: profile.asciiFontFamily
+            });
+          }
+        }
       }
     }
 
@@ -2817,6 +2836,23 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
             for (const psNode of pSzs) psNode.setAttributeNS(W_NS, 'w:val', String(targetSz));
             const pSzCss = Array.from(pRPr.getElementsByTagNameNS(W_NS, 'szCs'));
             for (const pscNode of pSzCss) pscNode.setAttributeNS(W_NS, 'w:val', String(targetSz));
+            if (profile.fontFamily || profile.asciiFontFamily) {
+              const eaF = profile.fontFamily || profile.asciiFontFamily;
+              const ascF = profile.asciiFontFamily || profile.fontFamily;
+              let pRf = pRPr.getElementsByTagNameNS(W_NS, 'rFonts')?.[0];
+              if (!pRf) {
+                pRf = doc.createElementNS(W_NS, 'w:rFonts');
+                pRPr.appendChild(pRf);
+              }
+              ['ascii', 'hAnsi', 'eastAsia', 'cs'].forEach(a => {
+                if (pRf.hasAttribute(`w:${a}`)) pRf.removeAttribute(`w:${a}`);
+                if (pRf.hasAttributeNS(W_NS, a)) pRf.removeAttributeNS(W_NS, a);
+              });
+              pRf.setAttributeNS(W_NS, 'w:ascii', ascF);
+              pRf.setAttributeNS(W_NS, 'w:hAnsi', ascF);
+              pRf.setAttributeNS(W_NS, 'w:eastAsia', eaF);
+              pRf.setAttributeNS(W_NS, 'w:cs', ascF);
+            }
           }
           if (p === formattedFirstP) continue;
           const runs = Array.from(p.getElementsByTagNameNS(W_NS, 'r'));
@@ -2918,6 +2954,20 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
     session.modifiedSections.add(secNum);
   }
 
+  // 同步更新 word/styles.xml 默认字体与字号，防止模板历史 docDefaults 字体（如宋体）泄漏至目标语种产出物
+  if (activeTypo?.fontFamily && session.engine?.supportingXml?.['word/styles.xml']) {
+    const stylesXml = session.engine.supportingXml['word/styles.xml'];
+    const targetEa = profile.fontFamily || activeTypo.fontFamily;
+    const targetAsc = profile.asciiFontFamily || targetEa;
+    session.engine.supportingXml['word/styles.xml'] = stylesXml.replace(
+      /<w:rFonts\b([^>]*?)\/>/g,
+      (full, attrs) => {
+        if (!/ascii|hAnsi|eastAsia|cs/.test(attrs)) return full;
+        return `<w:rFonts w:ascii="${targetAsc}" w:hAnsi="${targetAsc}" w:eastAsia="${targetEa}" w:cs="${targetAsc}"/>`;
+      }
+    );
+  }
+
   // 英文版页脚防超宽折行：将 4984/4984 均分网格调整为 7100/2868 dxa，左格字号统一为 sz=18 (9pt)，确保公司全称+型号单行不折行
   if (isEn && session.engine?.supportingXml) {
     for (const [partName, xmlText] of Object.entries(session.engine.supportingXml)) {
@@ -2951,6 +3001,15 @@ export async function executeFiveStepEditorPipeline(session, {
   autoProject = true
 } = {}) {
   if (context2) session.context2 = context2;
+  if (typographyProfile) {
+    session.topology = {
+      ...(session.topology || {}),
+      typographyProfile: {
+        ...(session.topology?.typographyProfile || {}),
+        ...typographyProfile
+      }
+    };
+  }
   const ops = Array.isArray(operations) ? operations : [];
   const effectiveSourcePath = sourceDocxPath
     || context2?.sourceFile

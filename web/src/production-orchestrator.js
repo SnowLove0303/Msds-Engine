@@ -335,11 +335,15 @@ export async function runUniversalDeliverableAudit({
   const failures = [];
 
   const connectedPolicy = userPolicy || ctx2Structured?.userGovernance?.policy || resolveConnectedUserPolicy({ userPolicy: resolveUserGovernanceContext()?.policy || {} });
-  const conflictAudit = (rawTopology && connectedPolicy)
-    ? detectTopologyPolicyConflicts(rawTopology, connectedPolicy, { conflictResolutions })
-    : { ok: true, conflicts: [], findings: [] };
-  if (!conflictAudit.ok) {
-    for (const f of conflictAudit.findings) failures.push(`${f.ruleId}:${f.message}`);
+  const hasPerDocTopology = topologyByDocxPath && ((topologyByDocxPath instanceof Map && topologyByDocxPath.size > 0) || (typeof topologyByDocxPath === 'object' && Object.keys(topologyByDocxPath).length > 0));
+  if (!hasPerDocTopology) {
+    const fallbackResolutions = { ...(conflictResolutions || {}), ...(connectedPolicy?.conflictResolutions || {}) };
+    const conflictAudit = (rawTopology && connectedPolicy)
+      ? detectTopologyPolicyConflicts(rawTopology, connectedPolicy, { conflictResolutions: fallbackResolutions })
+      : { ok: true, conflicts: [], findings: [] };
+    if (!conflictAudit.ok) {
+      for (const f of conflictAudit.findings) failures.push(`${f.ruleId}:${f.message}`);
+    }
   }
 
   const stageAudit = stages
@@ -363,16 +367,28 @@ export async function runUniversalDeliverableAudit({
       ? topologyByDocxPath.get(docxPath)
       : (topologyByDocxPath && typeof topologyByDocxPath === 'object' ? topologyByDocxPath[docxPath] : null)) || null;
     const docTargetTopology = entryTopo?.effectiveTopology || targetTopology;
+    const docRawTopology = entryTopo?.rawTopology || rawTopology;
+    const docUserPolicy = entryTopo?.userPolicy || connectedPolicy;
+    const docConflictResolutions = {
+      ...(conflictResolutions || {}),
+      ...(entryTopo?.conflictResolutions || docUserPolicy?.conflictResolutions || {})
+    };
+    if (hasPerDocTopology && docRawTopology && docUserPolicy) {
+      const docConflictAudit = detectTopologyPolicyConflicts(docRawTopology, docUserPolicy, { conflictResolutions: docConflictResolutions });
+      if (!docConflictAudit.ok) {
+        for (const f of docConflictAudit.findings) failures.push(`${f.ruleId}:${f.message}`);
+      }
+    }
     const paramAudit = docTargetTopology ? auditTopologyParameterConformance(topo, docTargetTopology) : { ok: true, findings: [] };
     const classAudit = docTargetTopology
       ? auditContentClassificationConformance({
           outputTopology: topo,
           effectiveTopology: docTargetTopology,
-          userPolicy: connectedPolicy,
+          userPolicy: docUserPolicy,
           ctx2Structured: ctx2Structured || context2
         })
       : { ok: true, checkedNodes: 0, findings: [] };
-    const structLayoutAudit = auditStructureAndLayoutHealth(topo, docTargetTopology, ctx2Structured || context2, connectedPolicy);
+    const structLayoutAudit = auditStructureAndLayoutHealth(topo, docTargetTopology, ctx2Structured || context2, docUserPolicy);
     const plainText = uni.tables
       .flatMap((t) => (t.rows || []).flatMap((r) => (r.cells || []).map((c) => c.text || '')))
       .join('\n');
@@ -1213,10 +1229,11 @@ async function _produceStandardDeliverablesCore({
           }
           continue;
         }
+        const effectiveDocPolicy = langGov?.policy || ctx2Structured?.userGovernance?.policy || {};
         const compiled = compileTopologyOps(ctx2Structured, schema, {
           ...(isNonePreset ? {} : { presetKey: matchedPreset.id }),
           effectiveTopology,
-          userPolicy: ctx2Structured?.userGovernance?.policy || {}
+          userPolicy: effectiveDocPolicy
         });
         await handleToolCall('msds_execute_editor_ops', {
           templateKey: tplKey,
@@ -1227,7 +1244,12 @@ async function _produceStandardDeliverablesCore({
           operations: compiled.operations
         });
         generatedDocxPaths.push(docxOut);
-        topologyByDocxPath.set(docxOut, { effectiveTopology, rawTopology: schema?.topology || null });
+        topologyByDocxPath.set(docxOut, {
+          effectiveTopology,
+          rawTopology: schema?.topology || null,
+          userPolicy: effectiveDocPolicy,
+          conflictResolutions: effectiveDocPolicy?.conflictResolutions || {}
+        });
         if (!langPair._rawTopology) langPair._rawTopology = schema?.topology || null;
         if (!langPair._effectiveTopology) langPair._effectiveTopology = effectiveTopology;
         langPair[lang] = docxOut;

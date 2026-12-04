@@ -160,9 +160,9 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
   }
 
   const lang = options.language || (templateSchema.language === 'en' ? 'en' : 'zh');
-  const effTypoProfile = templateSchema?.topology?.typographyProfile || options.effectiveTopology?.typographyProfile || {};
+  const effTypoProfile = options.effectiveTopology?.typographyProfile || templateSchema?.topology?.typographyProfile || {};
   const docSeqTabStopDxa = resolveDocumentMultiColTabStopDxa({
-    sections: Object.values(workingCtx2?.sections || {}),
+    sections: [...Object.values(workingCtx2?.sections || {}), ...tplSections],
     tabStops: effTypoProfile.tabStops,
     seqFontSize: effTypoProfile.seqFontSize || effTypoProfile.labelFontSize,
     fallbackIndentDxa: effTypoProfile.tabStops?.tierA || 0
