@@ -312,7 +312,7 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
 
   const rawColWidth = policyOutline.colWidthDxa ?? base.geometryProfile?.standardTableWidthDxa ?? null;
   const colWidthDxa = rawColWidth !== null && Number.isFinite(Number(rawColWidth)) ? Number(rawColWidth) : null;
-  const labelCharSz = Number(typo.labelFontSize ?? typo.valueFontSize ?? fontSize);
+  const labelCharSz = Number(fontSize ?? typo.labelFontSize ?? typo.valueFontSize);
   const computedCharsStepDxa = (policyOutline.indentStepChars !== undefined && Number.isFinite(Number(policyOutline.indentStepChars)) && Number(policyOutline.indentStepChars) > 0 && Number.isFinite(labelCharSz) && labelCharSz > 0)
     ? Math.round(labelCharSz * 10 * Number(policyOutline.indentStepChars))
     : null;
@@ -365,7 +365,7 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
     ? Object.fromEntries(
         Object.entries(typo.roles).map(([rk, rv]) => {
           if (!rv || typeof rv !== 'object') return [rk, rv];
-          const isHdrRole = rk === 'SECTION_HEADER' || rk === 'TABLE_HEADER';
+          const isHdrRole = rk === 'SECTION_HEADER';
           return [
             rk,
             {
