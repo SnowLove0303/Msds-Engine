@@ -158,3 +158,6 @@
 - **不改源码可解性研判**：**无法在不修改源码的情况下解决**。
 - **处理**：已重跑阶段 B 恢复完整 8 份产出物现场（避免保留被清空值格的残件），并继续阻断交付与归档，向用户完整汇报。
 - **反思**：使用 `msds_execute_editor_ops` 后必须立即做全篇字符数与 `Context 3` 对比核验，不能只看返回 `success: true`。
+- **维护者说明（已随第 9 项根因修复解决，无需局部补行）**：
+  1. `msds_execute_editor_ops` 定位为“从干净底模全量生成文档”的编辑器执行器（执行前会清空原有值格并按全量 `ops` 写入），本就不可用于对已产出成品做单行增量补丁；
+  2. 随着 `b3575aa`（第 9 项两处根因修复）已上线至本地 Docker 服务与 GitHub `msds-engine-v3.0` / `main`，`PU-202C` 阶段 A 现已原生将 `N,N－二甲基乙酰胺(DMAC)` 识别为 `MULTI_COL_DATA`（不再误判为 `TABLE_HEADER`），请产线 Agent 直接从阶段 A（`--prepareOnly` → `--approveContext2`）全量重跑 `PU-202C` 即可，无需再调用 `msds_execute_editor_ops` 做局部补行。
