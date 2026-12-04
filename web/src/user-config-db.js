@@ -355,13 +355,25 @@ export function initUserConfigSchema(db) {
   }
 
   // L1 默认英文版全篇排版策略 (scope_type='language', scope_id='en' -> Arial 9.5pt sz=19)
-  const enPol = db.prepare("SELECT id FROM user_governance_policies WHERE scope_type = 'language' AND scope_id = 'en'").get();
+  const enPol = db.prepare("SELECT id, policy_json FROM user_governance_policies WHERE scope_type = 'language' AND scope_id = 'en'").get();
+  const nowPol = Date.now();
   if (!enPol) {
-    const nowPol = Date.now();
     db.prepare(`
       INSERT INTO user_governance_policies (id, scope_type, scope_id, policy_json, is_default, created_at, updated_at)
       VALUES (?, 'language', 'en', ?, 0, ?, ?)
     `).run('policy_lang_en_typography', JSON.stringify({ outlineAlignment: { fontFamily: 'Arial', fontSize: 19 } }), nowPol, nowPol);
+  } else {
+    let parsedEnPol = {};
+    try { parsedEnPol = JSON.parse(enPol.policy_json || '{}'); } catch { parsedEnPol = {}; }
+    if (!parsedEnPol.outlineAlignment?.fontFamily || !parsedEnPol.outlineAlignment?.fontSize) {
+      parsedEnPol.outlineAlignment = {
+        ...(parsedEnPol.outlineAlignment || {}),
+        fontFamily: parsedEnPol.outlineAlignment?.fontFamily || 'Arial',
+        fontSize: parsedEnPol.outlineAlignment?.fontSize || 19
+      };
+      db.prepare('UPDATE user_governance_policies SET policy_json = ?, updated_at = ? WHERE id = ?')
+        .run(JSON.stringify(parsedEnPol), nowPol, enPol.id);
+    }
   }
 
   // L1 通用 GHS 章节标准英译记忆 (来自三任务内容审计高频优化词条)
@@ -1058,7 +1070,14 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
     ]
   };
   for (const row of policyRows.filter((r) => scopeRank(r) > 0).sort((a, b) => scopeRank(a) - scopeRank(b))) {
-    mergedPolicy = { ...mergedPolicy, ...(row.policy || {}) };
+    const nextPol = row.policy || {};
+    mergedPolicy = {
+      ...mergedPolicy,
+      ...nextPol,
+      ...(mergedPolicy.outlineAlignment || nextPol.outlineAlignment
+        ? { outlineAlignment: { ...(mergedPolicy.outlineAlignment || {}), ...(nextPol.outlineAlignment || {}) } }
+        : {})
+    };
   }
 
   return { tmMap, fieldMappings, labelMappings, policy: mergedPolicy, classificationExamples };
