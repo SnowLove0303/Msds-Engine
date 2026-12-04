@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { recognizeDocumentUniversal, serializeUniversalToMarkdown } from '../../web/src/recognition-engine.js';
 import { recognizeTemplateTopology } from '../../web/src/template-topology-recognizer.js';
+import { buildFourLayerAuditMatrix } from '../../web/src/audit/four-layer-content-audit.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,8 +23,9 @@ const GENERATOR = path.resolve(__dirname, '../../web/scripts/generate_context3_r
 const args = process.argv.slice(2);
 if (args.length === 0 || args.includes('--help')) {
   console.log('用法:');
+  console.log('  node run_three_task_audit_prep.mjs --model=<MODEL> --source=<SOURCE_DOCX> --targetDir=<OUT_DIR> [--out=<OUT_MD>]');
   console.log('  node run_three_task_audit_prep.mjs --model=<MODEL> --source=<SOURCE_DOCX> --cn=<CN_DOCX> --en=<EN_DOCX> --out=<OUT_MD>');
-  console.log('  node run_three_task_audit_prep.mjs --universalAudit --source=<SOURCE_DOCX> --target=<OUTPUT_DOCX> [--template=<TPL_DOCX>] [--outDir=<DIR>]');
+  console.log('  node run_three_task_audit_prep.mjs --universalAudit --source=<SOURCE_DOCX> --target=<OUTPUT_DOCX> [--targetDir=<OUT_DIR>] [--template=<TPL_DOCX>] [--outDir=<DIR>]');
   process.exit(0);
 }
 
@@ -34,11 +36,19 @@ if (args.includes('--universalAudit')) {
   };
   const sourcePath = getArg('--source=');
   const targetPath = getArg('--target=');
+  const targetDir = getArg('--targetDir=');
+  const modelCode = getArg('--model=') || (targetDir ? path.basename(path.resolve(targetDir)) : '');
   const templatePath = getArg('--template=');
   const outDir = path.resolve(getArg('--outDir=') || path.resolve(__dirname, 'output/universal_audit'));
   fs.mkdirSync(outDir, { recursive: true });
 
-  const summary = { generatedAt: new Date().toISOString(), source: null, target: null, template: null };
+  const summary = { generatedAt: new Date().toISOString(), source: null, target: null, template: null, fourLayerCount: 0 };
+  if (targetDir && fs.existsSync(targetDir)) {
+    const fourLayer = await buildFourLayerAuditMatrix({ sourcePath: sourcePath || '', targetDir, docId: modelCode, modelCode });
+    fs.writeFileSync(path.join(outDir, 'four_layer_audit_matrix.md'), fourLayer.matrixMarkdown);
+    fs.writeFileSync(path.join(outDir, 'four_layer_audit_matrix.json'), JSON.stringify(fourLayer, null, 2));
+    summary.fourLayerCount = fourLayer.deliverables.length;
+  }
   if (sourcePath && fs.existsSync(sourcePath)) {
     const srcUni = await recognizeDocumentUniversal(sourcePath, { sourceName: path.basename(sourcePath) });
     fs.writeFileSync(path.join(outDir, 'source_universal.json'), JSON.stringify(srcUni, null, 2));

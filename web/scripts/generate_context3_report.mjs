@@ -14,6 +14,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { callMcpTool } from './msds_mcp_gateway.mjs';
 import { serializeFactsToMarkdown } from '../src/msds-source-semantic-adapter.js';
+import { buildFourLayerAuditMatrix, discoverDeliverablesInDir } from '../src/audit/four-layer-content-audit.js';
 
 function parseCliArgs(argv) {
   const opts = {};
@@ -31,6 +32,10 @@ function parseCliArgs(argv) {
       opts.sourceFilePath = a.slice(9);
     } else if (a === '--source' && argv[i + 1]) {
       opts.sourceFilePath = argv[++i];
+    } else if (a.startsWith('--targetDir=')) {
+      opts.targetDir = a.slice(12).replace(/^["']|["']$/g, '');
+    } else if (a === '--targetDir' && argv[i + 1]) {
+      opts.targetDir = argv[++i].replace(/^["']|["']$/g, '');
     } else if (a.startsWith('--cn=')) {
       opts.cnDocxPath = a.slice(5);
     } else if (a === '--cn' && argv[i + 1]) {
@@ -124,28 +129,51 @@ async function main() {
     opts = { ...fileOpts, ...opts };
   }
 
+  if (opts.targetDir && (!opts.cnDocxPath || !opts.enDocxPath)) {
+    const discovered = discoverDeliverablesInDir(opts.targetDir, opts.modelCode || '').filter((fp) => /\.docx$/i.test(fp));
+    if (!opts.cnDocxPath) {
+      opts.cnDocxPath = discovered.find((fp) => /(?:_ZH_|_CN_|中文)/i.test(path.basename(fp))) || discovered[0] || '';
+    }
+    if (!opts.enDocxPath) {
+      opts.enDocxPath = discovered.find((fp) => /(?:_EN_|English)/i.test(path.basename(fp))) || discovered.find((fp) => fp !== opts.cnDocxPath) || '';
+    }
+  }
+  if (!opts.outPath && opts.targetDir) {
+    const m = opts.modelCode || path.basename(path.resolve(opts.targetDir));
+    opts.outPath = path.join(opts.targetDir, `${m}_context3.md`);
+  }
+
   if (!opts.cnDocxPath || !opts.enDocxPath || !opts.outPath) {
-    console.error('用法: node generate_context3_report.mjs --model=<MODEL> [--source=<SOURCE_DOCX>] --cn=<CN_DOCX> --en=<EN_DOCX> --out=<OUT_MD>');
+    console.error('用法: node generate_context3_report.mjs --model=<MODEL> [--source=<SOURCE_DOCX>] [--targetDir=<OUT_DIR>] [--cn=<CN_DOCX> --en=<EN_DOCX>] --out=<OUT_MD>');
     process.exit(1);
   }
 
-  const [c1Data, cnData, enData] = await Promise.all([
+  const effectiveTargetDir = opts.targetDir ? path.resolve(opts.targetDir) : path.dirname(path.resolve(opts.cnDocxPath));
+  const [c1Data, cnData, enData, fourLayer] = await Promise.all([
     opts.sourceFilePath ? recognizeViaMcp(opts.sourceFilePath) : Promise.resolve(null),
     recognizeViaMcp(opts.cnDocxPath),
-    recognizeViaMcp(opts.enDocxPath)
+    recognizeViaMcp(opts.enDocxPath),
+    buildFourLayerAuditMatrix({
+      sourcePath: opts.sourceFilePath || '',
+      targetDir: effectiveTargetDir,
+      docId: opts.modelCode || '',
+      modelCode: opts.modelCode || ''
+    })
   ]);
 
   const model = opts.modelCode || cnData.modelCode || enData.modelCode || 'MSDS';
   const now = new Date().toISOString();
 
   const lines = [];
-  lines.push(`# ${model} Context 3 中英文合并识别与内容审计报告（Agent 审计任务 1）\n`);
+  lines.push(`# ${model} 四层对照与 Context 3 全量内容审计前置报告（Agent 审计任务 1）\n`);
   lines.push(`> **生成时间**：${now}`);
-  lines.push(`> **适用阶段**：最终工作流 · Agent 审计任务 1（内容审计）`);
-  lines.push(`> **审计原则**：内容来源于源文件、源文件内容继承（兼顾底层硬性规定白名单）`);
-  if (opts.sourceFilePath) lines.push(`> **源文件 (Context 1)**：\`${opts.sourceFilePath}\``);
-  lines.push(`> **中文产出物 (Context 3 CN)**：\`${opts.cnDocxPath}\``);
-  lines.push(`> **英文产出物 (Context 3 EN)**：\`${opts.enDocxPath}\`\n`);
+  lines.push(`> **适用阶段**：最终工作流 · Agent 审计任务 1（四层对照内容审计）`);
+  lines.push(`> **核心要求**：遵从源文件内容准则、继承源文件内容，允许在策略层（L1）和通用层（L2）允许的范围内对内容进行编排处理`);
+  if (opts.sourceFilePath) lines.push(`> **第一层/第二层源文件**：\`${opts.sourceFilePath}\``);
+  lines.push(`> **代表中文产出物 (Context 3 CN)**：\`${opts.cnDocxPath}\``);
+  lines.push(`> **代表英文产出物 (Context 3 EN)**：\`${opts.enDocxPath}\`\n`);
+
+  lines.push(fourLayer.matrixMarkdown);
 
   lines.push(`## 一、识别无损指纹汇总\n`);
   lines.push(`| 资产维度 | 源文件文件名 | 非空段落数 | 章节覆盖 | 未匹配段落 | 无损判定 |`);

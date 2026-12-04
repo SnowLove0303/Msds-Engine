@@ -1,0 +1,319 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { recognizeDocumentUniversal } from '../recognition-engine.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DEFAULT_ORACLE_PATH = path.resolve(__dirname, 'legal-invariants-oracle.json');
+
+/**
+ * 从任意文本中提取通用结构化事实实体（零业务/品名/CAS硬编码）
+ */
+export function extractContentEntities(text = '') {
+  const str = String(text || '');
+  const uniq = (matches) => Array.from(new Set((matches || []).map((s) => s.trim()).filter(Boolean))).sort();
+  const casNumbers = uniq(str.match(/\b\d{2,7}-\d{2}-\d\b/g));
+  const hCodes = uniq(str.match(/\bH\d{3}[A-Za-z]?\b/g));
+  const pCodes = uniq(str.match(/\bP\d{3}(?:\s*\+\s*P\d{3})*\b/g));
+  const cjkMatches = str.match(/[\u4e00-\u9fff]/g);
+  const cjkCharCount = cjkMatches ? cjkMatches.length : 0;
+  const totalCharCount = str.replace(/\s+/g, '').length;
+  return { casNumbers, hCodes, pCodes, cjkCharCount, totalCharCount };
+}
+
+/**
+ * 从无损识别结果提取纯文本（第一层/第四层 DOCX 通用视图）
+ */
+export function extractUniversalDocxPlainText(uni) {
+  if (!uni || typeof uni !== 'object') return '';
+  const chunks = [];
+  for (const h of (uni.headers || [])) {
+    if (h?.text) chunks.push(h.text);
+  }
+  for (const p of (uni.paragraphs || [])) {
+    if (p?.text) chunks.push(p.text);
+  }
+  for (const t of (uni.tables || [])) {
+    for (const r of (t.rows || [])) {
+      const rowTexts = (r.cells || []).map((c) => String(c?.text || '').trim()).filter(Boolean);
+      if (rowTexts.length > 0) chunks.push(rowTexts.join(' | '));
+    }
+  }
+  for (const f of (uni.footers || [])) {
+    if (f?.text) chunks.push(f.text);
+  }
+  return chunks.join('\n');
+}
+
+/**
+ * 提取 PDF 文本与页数（依赖 poppler-utils 时可用，不可用时安全降级）
+ */
+export function extractPdfTextAndPages(pdfPath) {
+  if (!pdfPath || !fs.existsSync(pdfPath)) {
+    return { available: false, pageCount: null, text: '', entities: extractContentEntities('') };
+  }
+  const infoRes = spawnSync('pdfinfo', [pdfPath], { encoding: 'utf8' });
+  let pageCount = null;
+  if ((infoRes.status ?? 1) === 0 && infoRes.stdout) {
+    const m = infoRes.stdout.match(/Pages:\s*(\d+)/i);
+    if (m) pageCount = Number(m[1]);
+  }
+  const txtRes = spawnSync('pdftotext', ['-layout', pdfPath, '-'], {
+    encoding: 'utf8',
+    maxBuffer: 20 * 1024 * 1024
+  });
+  if ((txtRes.status ?? 1) !== 0) {
+    return { available: false, pageCount, text: '', entities: extractContentEntities('') };
+  }
+  const text = String(txtRes.stdout || '');
+  return { available: true, pageCount, text, entities: extractContentEntities(text) };
+}
+
+/**
+ * 读取 L1 法定白名单 Oracle
+ */
+export function loadLegalInvariantsOracle(oraclePath = DEFAULT_ORACLE_PATH) {
+  try {
+    if (oraclePath && fs.existsSync(oraclePath)) {
+      const parsed = JSON.parse(fs.readFileSync(oraclePath, 'utf8'));
+      return Array.isArray(parsed?.invariants) ? parsed.invariants : [];
+    }
+  } catch {
+    // fallback empty
+  }
+  return [];
+}
+
+/**
+ * 检查第三层 Context 2 治理产物概况
+ */
+export function inspectContext2Artifacts(targetDir, docId = '') {
+  if (!targetDir || !fs.existsSync(targetDir)) {
+    return { present: false, translationsCount: 0, classificationNodesCount: 0, confirmedCount: 0, redWarningsCount: 0 };
+  }
+  const files = fs.readdirSync(targetDir);
+  const findArtifact = (suffix) => {
+    if (docId && files.includes(`${docId}${suffix}`)) return path.join(targetDir, `${docId}${suffix}`);
+    const hit = files.find((f) => f.endsWith(suffix));
+    return hit ? path.join(targetDir, hit) : null;
+  };
+  const transPath = findArtifact('_context2_translations.json');
+  const classPath = findArtifact('_context2_classification.json');
+  const reviewPath = findArtifact('_context2_review.md');
+
+  let translationsCount = 0;
+  if (transPath) {
+    try {
+      const tObj = JSON.parse(fs.readFileSync(transPath, 'utf8'));
+      translationsCount = Object.keys(tObj).filter((k) => !k.startsWith('__')).length;
+    } catch {
+      translationsCount = 0;
+    }
+  }
+  let classificationNodesCount = 0;
+  let confirmedCount = 0;
+  let redWarningsCount = 0;
+  if (classPath) {
+    try {
+      const cObj = JSON.parse(fs.readFileSync(classPath, 'utf8'));
+      const nodeMap = cObj.unifiedNodes || cObj.sections || {};
+      const nodes = Object.values(nodeMap).flat().filter(Boolean);
+      classificationNodesCount = nodes.length;
+      confirmedCount = nodes.filter((n) => n?.agentReview?.confirmedByAgent === true).length;
+      redWarningsCount = Array.isArray(cObj.contentPolicyReviews)
+        ? cObj.contentPolicyReviews.filter((r) => r?.severity === 'RED_WARNING').length
+        : 0;
+    } catch {
+      classificationNodesCount = 0;
+    }
+  }
+  return {
+    present: Boolean(transPath || classPath || reviewPath),
+    translationsPath: transPath,
+    classificationPath: classPath,
+    reviewPath,
+    translationsCount,
+    classificationNodesCount,
+    confirmedCount,
+    redWarningsCount
+  };
+}
+
+/**
+ * 扫描目标目录下的全部正式交付物（DOCX 与 PDF）
+ */
+export function discoverDeliverablesInDir(targetDir, modelCode = '') {
+  if (!targetDir || !fs.existsSync(targetDir)) return [];
+  const entries = fs.readdirSync(targetDir, { withFileTypes: true });
+  const allFiles = entries
+    .filter((e) => e.isFile() && /\.(?:docx|pdf)$/i.test(e.name) && !e.name.startsWith('~$'))
+    .map((e) => path.join(targetDir, e.name))
+    .sort();
+  if (modelCode) {
+    const prefixLower = modelCode.toLowerCase();
+    const matched = allFiles.filter((fp) => path.basename(fp).toLowerCase().includes(prefixLower));
+    if (matched.length > 0) return matched;
+  }
+  return allFiles;
+}
+
+/**
+ * 构建四层对照（原生源文件 <-> Context 1 <-> Context 2 <-> 全量最终产出物）量化矩阵
+ */
+export async function buildFourLayerAuditMatrix({
+  sourcePath = '',
+  targetDir = '',
+  docId = '',
+  modelCode = '',
+  deliverables = null,
+  oraclePath = DEFAULT_ORACLE_PATH
+} = {}) {
+  const effectiveDocId = docId || modelCode || (targetDir ? path.basename(targetDir) : '');
+  const resolvedDeliverables = Array.isArray(deliverables) && deliverables.length > 0
+    ? deliverables
+    : discoverDeliverablesInDir(targetDir, modelCode || effectiveDocId);
+
+  // Layer 1: 不走系统语义识别器的原生源文件直读
+  let layer1 = { available: false, text: '', entities: extractContentEntities(''), format: 'unknown' };
+  if (sourcePath && fs.existsSync(sourcePath)) {
+    if (/\.docx$/i.test(sourcePath)) {
+      const uni = await recognizeDocumentUniversal(sourcePath, { sourceName: path.basename(sourcePath) });
+      const text = extractUniversalDocxPlainText(uni);
+      layer1 = { available: true, text, entities: extractContentEntities(text), format: 'docx', tables: uni.tables.length };
+    } else if (/\.pdf$/i.test(sourcePath)) {
+      const pdfRes = extractPdfTextAndPages(sourcePath);
+      layer1 = { available: pdfRes.available, text: pdfRes.text, entities: pdfRes.entities, format: 'pdf', pageCount: pdfRes.pageCount };
+    }
+  }
+
+  // Layer 2: Context 1 识别产物概况
+  const ctx1MdPath = targetDir && effectiveDocId
+    ? path.join(targetDir, `${effectiveDocId}_context1_recognition.md`)
+    : null;
+  const layer2 = {
+    present: Boolean(ctx1MdPath && fs.existsSync(ctx1MdPath)),
+    path: ctx1MdPath
+  };
+
+  // Layer 3: Context 2 治理产物概况
+  const layer3 = inspectContext2Artifacts(targetDir, effectiveDocId);
+
+  // Layer 4: 全量最终交付物（DOCX + PDF）
+  const modelNeedle = (modelCode || '').trim();
+  const deliverableRows = [];
+  for (const fp of resolvedDeliverables) {
+    if (!fp || !fs.existsSync(fp)) continue;
+    const base = path.basename(fp);
+    const sizeBytes = fs.statSync(fp).size;
+    const isPdf = /\.pdf$/i.test(base);
+    const isNonZh = /_EN_|_JP_|_KR_|_DE_|_FR_|(?:^|[\s_])EN(?:[\s_.]|$)/i.test(base);
+    let text = '';
+    let entities = extractContentEntities('');
+    let extractorStatus = 'OK';
+    let pageCount = null;
+    if (isPdf) {
+      const pdfRes = extractPdfTextAndPages(fp);
+      text = pdfRes.text;
+      entities = pdfRes.entities;
+      pageCount = pdfRes.pageCount;
+      if (!pdfRes.available) extractorStatus = 'PDF_EXTRACTOR_UNAVAILABLE';
+    } else {
+      const uni = await recognizeDocumentUniversal(fp, { sourceName: base });
+      text = extractUniversalDocxPlainText(uni);
+      entities = extractContentEntities(text);
+    }
+
+    const casMissing = layer1.entities.casNumbers.filter((cas) => !entities.casNumbers.includes(cas));
+    const modelHit = modelNeedle ? text.includes(modelNeedle) : null;
+    const charRatioVsSource = (layer1.entities.totalCharCount > 0 && entities.totalCharCount > 0)
+      ? Math.round((entities.totalCharCount / layer1.entities.totalCharCount) * 100)
+      : null;
+
+    deliverableRows.push({
+      file: base,
+      path: fp,
+      format: isPdf ? 'PDF' : 'DOCX',
+      sizeBytes,
+      pageCount,
+      extractorStatus,
+      charCount: entities.totalCharCount,
+      charRatioVsSource,
+      casFound: entities.casNumbers,
+      casMissing,
+      hCodesCount: entities.hCodes.length,
+      pCodesCount: entities.pCodes.length,
+      modelHit,
+      cjkCharCount: entities.cjkCharCount,
+      cjkLeakageRisk: isNonZh && entities.cjkCharCount > 0
+    });
+  }
+
+  const invariants = loadLegalInvariantsOracle(oraclePath);
+  const md = [];
+  md.push(`## 四层对照全景基线与全量交付矩阵 1:1 实体守恒（Task 1 前置量化账本）\n`);
+  md.push(`- **第一层（原生源文件直读，绕过 Context 1）**：${layer1.available ? `\`${path.basename(sourcePath)}\` (${layer1.format.toUpperCase()} | 字符=${layer1.entities.totalCharCount} | CAS=${layer1.entities.casNumbers.join(', ') || '无'} | H码=${layer1.entities.hCodes.length} | P码=${layer1.entities.pCodes.length})` : '*(未提供或暂不可读)*'}`);
+  md.push(`- **第二层（Context 1 识别抽取）**：${layer2.present ? `\`${path.basename(layer2.path)}\` (已生成)` : '*(见下表 Context 1 列或运行时识别结果)*'}`);
+  md.push(`- **第三层（Context 2 治理包）**：${layer3.present ? `译文条目=${layer3.translationsCount} | 分类节点=${layer3.classificationNodesCount} (已确认=${layer3.confirmedCount}) | 标红告警=${layer3.redWarningsCount}` : '*(未在目录中发现 Context 2 独立文件)*'}`);
+  md.push(`- **第四层（全量最终交付物覆盖）**：共扫描 ${deliverableRows.length} 份交付物（DOCX=${deliverableRows.filter((r) => r.format === 'DOCX').length}，PDF=${deliverableRows.filter((r) => r.format === 'PDF').length}）\n`);
+
+  if (deliverableRows.length > 0) {
+    md.push(`| 交付物文件名 | 格式 | 字节数 | 页数 | 提取字符(比源文) | CAS 守恒差集 | 型号命中 | 非中文 CJK 残留 | 状态 |`);
+    md.push(`| :--- | :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: |`);
+    for (const r of deliverableRows) {
+      const ratioStr = r.charRatioVsSource !== null ? `${r.charCount} (${r.charRatioVsSource}%)` : `${r.charCount}`;
+      const casStr = r.extractorStatus !== 'OK'
+        ? `*(${r.extractorStatus})*`
+        : (r.casMissing.length === 0 ? '✅ 0 缺失' : `❌ 缺: ${r.casMissing.join(', ')}`);
+      const modelStr = r.modelHit === null ? '—' : (r.extractorStatus !== 'OK' ? '—' : (r.modelHit ? '✅' : '❌ 未命中'));
+      const cjkStr = r.extractorStatus !== 'OK' ? '—' : (r.cjkLeakageRisk ? `⚠️ ${r.cjkCharCount}` : `${r.cjkCharCount}`);
+      const okFlag = r.extractorStatus !== 'OK'
+        ? 'INFO (宿主机缺 pdftotext)'
+        : (r.casMissing.length === 0 && r.modelHit !== false && !r.cjkLeakageRisk ? 'PASS' : '❌ REVIEW');
+      md.push(`| \`${r.file}\` | ${r.format} | ${r.sizeBytes} | ${r.pageCount ?? '—'} | ${ratioStr} | ${casStr} | ${modelStr} | ${cjkStr} | ${okFlag} |`);
+    }
+    md.push('');
+  }
+
+  if (invariants.length > 0) {
+    md.push(`> **L1 策略层与 L2 通用层允许编排白名单（\`legal-invariants-oracle.json\` 动态加载，共 ${invariants.length} 条）**：`);
+    for (const inv of invariants.slice(0, 8)) {
+      md.push(`> - \`${inv.id}\` (${inv.section}): ${inv.title}`);
+    }
+    md.push('');
+  }
+
+  return {
+    layer1,
+    layer2,
+    layer3,
+    deliverables: deliverableRows,
+    invariantsCount: invariants.length,
+    matrixMarkdown: md.join('\n')
+  };
+}
+
+/**
+ * 校验任务 1 与任务 3 审计报告是否真实覆盖 targetDir 下全部 DOCX 与 PDF 交付物
+ */
+export function verifyAuditReportCoverage({ dir, model, deliverables = null } = {}) {
+  const actualDeliverables = Array.isArray(deliverables) && deliverables.length > 0
+    ? deliverables.map((d) => path.basename(d))
+    : discoverDeliverablesInDir(dir, model).map((d) => path.basename(d));
+
+  const contentPath = path.join(dir, `${model}_content_audit_report.md`);
+  const finalPath = path.join(dir, `${model}_final_audit_report.md`);
+  const contentText = fs.existsSync(contentPath) ? fs.readFileSync(contentPath, 'utf8') : '';
+  const finalText = fs.existsSync(finalPath) ? fs.readFileSync(finalPath, 'utf8') : '';
+
+  const missingInContentReport = actualDeliverables.filter((name) => !contentText.includes(name));
+  const missingInFinalReport = actualDeliverables.filter((name) => !finalText.includes(name));
+
+  return {
+    ok: missingInContentReport.length === 0 && missingInFinalReport.length === 0,
+    expectedDeliverables: actualDeliverables,
+    missingInContentReport,
+    missingInFinalReport
+  };
+}

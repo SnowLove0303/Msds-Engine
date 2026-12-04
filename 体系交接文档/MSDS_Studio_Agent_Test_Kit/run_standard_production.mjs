@@ -209,6 +209,16 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     if (/未匹配原始段落数\*\*:\s*[1-9]\d*/.test(ctx3Text)) {
       c3Failures.push('Context 3 存在未匹配原始段落 (>0)');
     }
+    const { verifyAuditReportCoverage } = await import('../../web/src/audit/four-layer-content-audit.js');
+    const covRes = verifyAuditReportCoverage({ dir, model });
+    if (covRes.expectedDeliverables.length > 0 && !covRes.ok) {
+      if (covRes.missingInContentReport.length > 0) {
+        c3Failures.push(`任务 1 内容审计报告未覆盖全部交付物: ${covRes.missingInContentReport.join(', ')}`);
+      }
+      if (covRes.missingInFinalReport.length > 0) {
+        c3Failures.push(`任务 3 终审报告未覆盖全部交付物: ${covRes.missingInFinalReport.join(', ')}`);
+      }
+    }
     if (c3Failures.length > 0) {
       console.error(`❌ [DELIVERABLE_AUDIT_GATE_FAILED] ${c3Failures.join('; ')}`);
       process.exit(1);
