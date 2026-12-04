@@ -99,8 +99,8 @@ export function normalizeContext(context1, overrides = {}) {
   if (Array.isArray(context2.physicalProperties)) {
     for (const prop of context2.physicalProperties) {
       if (prop.value && typeof prop.value === 'string') {
-        // 将缺失度数符号的 100 C 纠正为标准西文 100 °C
-        prop.value = prop.value.replace(/(\d+)\s*C\b/g, '$1 °C');
+        // 将缺失度数符号的 100 C 纠正为标准西文 100 °C（排除 PU-202C 等字母/连字符型号编码）
+        prop.value = prop.value.replace(/(?<![A-Za-z0-9_/])(?<![A-Za-z0-9]-)(\d+(?:\.\d+)?)\s*C\b/g, '$1 °C');
       }
     }
   }
@@ -791,6 +791,41 @@ async function _produceStandardDeliverablesCore({
         });
         fw.textCn = fw.lines.map(l => l.textCn).join('\n');
       }
+
+      // 同步非 FULL_WIDTH_STRUCTURED 节点（如多列表格行 DATA_ROW / COMPONENT_ROW / TABLE_HEADER 等）的人工分类修正
+      const unifiedSecNodes = Array.isArray(activeSubmission?.unifiedNodes?.[s]) ? activeSubmission.unifiedNodes[s] : [];
+      const nonFwCandidates = [
+        ...unifiedSecNodes.filter(n => n && n.gridType !== 'full_width' && n.lineIndex === undefined),
+        ...subNodes.filter(n => n && n.gridType !== 'full_width' && n.lineIndex === undefined)
+      ];
+      if (nonFwCandidates.length > 0) {
+        const normTxt = (v) => String(v || '').replace(/\s+/g, '');
+        for (const item of items) {
+          if (item.role === 'FULL_WIDTH_STRUCTURED') continue;
+          const itemJoined = normTxt((item.cellsCn || []).join('|'));
+          const itemCn = normTxt(item.textCn || item.labelCn || '');
+          const matchedSub = nonFwCandidates.find(n =>
+            n.rowIndex !== undefined && n.rowIndex !== null && item.rowIndex !== undefined && String(n.rowIndex) === String(item.rowIndex)
+          ) || nonFwCandidates.find(n => {
+            const nCn = normTxt(n.textCn || (n.cellsCn || []).join('|'));
+            return nCn && (nCn === itemCn || nCn === itemJoined);
+          });
+          if (!matchedSub) continue;
+          const subRole = matchedSub.roleParamsKey || matchedSub.role;
+          if (!subRole) continue;
+          if (subRole === 'DATA_ROW' || subRole === 'COMPONENT_ROW' || subRole === 'MULTI_COL_DATA') {
+            const rowJoined = (item.cellsCn || []).join(' ');
+            item.role = ((item.cellsCn || []).length >= 3 && /\b\d{2,7}-\d{2}-\d\b/.test(rowJoined))
+              ? 'COMPONENT_ROW'
+              : ((item.cellsCn || []).length >= 3 ? 'MULTI_COL_DATA' : subRole);
+          } else {
+            item.role = subRole;
+          }
+          item.roleParamsKey = subRole;
+          if (matchedSub.hierarchyLevel !== undefined) item.hierarchyLevel = matchedSub.hierarchyLevel;
+          if (matchedSub.boldLabel !== undefined) item.bold = Boolean(matchedSub.boldLabel);
+        }
+      }
     }
   }
   const hasActiveSubmission = Boolean(activeSubmission?.sections && Object.keys(activeSubmission.sections).length > 0);
@@ -807,6 +842,12 @@ async function _produceStandardDeliverablesCore({
               gridType: 'full_width',
               textCn: l.textCn,
               ...(l.textEn ? { textEn: l.textEn } : {}),
+              ...(l.hasSplitParts ? { hasSplitParts: true } : {}),
+              ...(l.labelText ? { labelText: l.labelText } : {}),
+              ...(l.valueText ? { valueText: l.valueText } : {}),
+              ...(l.valueCn ? { valueCn: l.valueCn } : {}),
+              ...(l.valueEn ? { valueEn: l.valueEn } : {}),
+              ...(l.valueRole ? { valueRole: l.valueRole } : {}),
               roleParamsKey: l.roleParamsKey || l.role,
               hierarchyLevel: l.hierarchyLevel ?? 0,
               boldLabel: Boolean(l.boldLabel),
@@ -819,6 +860,12 @@ async function _produceStandardDeliverablesCore({
             textCn: item.textCn || `${item.labelCn || ''}${item.valueCn ? ` ${item.valueCn}` : ''}`.trim() || (item.cellsCn || []).join(' | '),
             ...(item.textEn ? { textEn: item.textEn } : {}),
             ...(item.labelEn ? { labelEn: item.labelEn } : {}),
+            ...(item.hasSplitParts ? { hasSplitParts: true } : {}),
+            ...(item.labelText ? { labelText: item.labelText } : {}),
+            ...(item.valueText ? { valueText: item.valueText } : {}),
+            ...(item.valueCn ? { valueCn: item.valueCn } : {}),
+            ...(item.valueEn ? { valueEn: item.valueEn } : {}),
+            ...(item.valueRole ? { valueRole: item.valueRole } : {}),
             roleParamsKey: item.roleParamsKey || item.role,
             hierarchyLevel: item.hierarchyLevel ?? 0,
             boldLabel: item.boldLabel,

@@ -90,7 +90,7 @@ node ../../web/scripts/msds_mcp_gateway.mjs --list-tools
 3. **Agent 逐节校对 Context 2（严禁脚本批量代签，译文与分类须同步确认）**：
    - 先读取 `context2-content-classification/SKILL.md`；
    - **同时**审校 `<DOC_ID>_context2_translations.json`（译文补丁）与 `<DOC_ID>_context2_classification.json`（分类与层级）：对照 `<DOC_ID>_context1_recognition.md` 与 `<DOC_ID>_context2_review.md`，消解全部告警并逐项确认；
-   - 重点确认：标签与值彻底拆开、带编号子项（如 `^\d+\.\d+`）未被误归为普通说明行或 `DATA_ROW`、同父级下的平级子项 `hierarchyLevel` 一致、空值父级题头未吞并下行、目标语无漏译与数字/单位/标准号漂移；
+   - 重点确认：标签与值彻底拆开、带编号子项（如 `^\d+\.\d+`）未被误归为普通说明行或 `DATA_ROW`、同父级下的平级子项 `hierarchyLevel` 一致、空值父级题头未吞并下行、目标语无漏译与数字/单位/标准号漂移；凡在 `classification.json` 对合并节点执行 `1:N` 拆分时，**必须同步在 `translations.json` 补齐拆分后的全部独立子键译文**；
    - **再次提醒**：此步骤只能调整 Context 2 确认的内容与分类，若遇源码级缺陷立即停机向用户汇报。
 4. **阶段 B（批准写入、导出与机械审计）**：
    ```powershell

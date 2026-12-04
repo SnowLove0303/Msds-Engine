@@ -550,7 +550,18 @@ export function inferCellSemanticRole(cellNode, rowIndex, cellIndex, totalRows, 
   if (totalCols >= 3) {
     const cText = (cellNode.textContent || '').trim();
     if (cellIndex === 0 && /^\d+(?:\.\d+)+/.test(cText)) return 'SEQUENCED_LABEL';
-    if (styleProto?.bold || styleProto?.tblHeader || (styleProto?.shadingFill && styleProto.shadingFill !== 'auto')) {
+    if (styleProto?.tblHeader) return 'TABLE_HEADER';
+    const rowCells = cellNode.parentNode
+      ? Array.from(cellNode.parentNode.childNodes || []).filter((n) => n.localName === 'tc')
+      : [];
+    const rowTexts = rowCells.length > 0
+      ? rowCells.map((tc) => (tc.textContent || '').trim())
+      : [cText];
+    const rowJoined = rowTexts.join(' ');
+    const looksLikeDataRow = /\b\d{2,7}-\d{2}-\d\b/.test(rowJoined)
+      || rowTexts.slice(1).some((t) => /^\s*(?:[<>≤≥~～]|\d+(?:\.\d+)?)\s*(?:[%~～\-–]|ppm|mg|g|kg|ml|L|$)/i.test(t));
+    if (looksLikeDataRow) return 'DATA_ROW';
+    if (styleProto?.bold || (styleProto?.shadingFill && styleProto.shadingFill !== 'auto')) {
       return 'TABLE_HEADER';
     }
     return 'DATA_ROW';

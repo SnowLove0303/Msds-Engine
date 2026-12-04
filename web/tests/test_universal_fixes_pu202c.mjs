@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { sanitizeDegreeAndPunctuation } from '../src/context-governor.js';
+import { inferCellSemanticRole } from '../src/template-topology-recognizer.js';
+import { auditStructureAndLayoutHealth } from '../src/universal-mechanical-audit.js';
+
+// 1. [ISSUE-04] Model codes ending in digits+C must not be converted to °C, while real temps normalize
+assert.equal(sanitizeDegreeAndPunctuation('水性聚氨酯分散体PU-202C'), '水性聚氨酯分散体PU-202C');
+assert.equal(sanitizeDegreeAndPunctuation('Model A100C / PU202C'), 'Model A100C / PU202C');
+assert.equal(sanitizeDegreeAndPunctuation('闪点100C，最低-20C'), '闪点100 °C，最低-20 °C');
+console.log('[PASS] [ISSUE-04] Model-code-safe Celsius normalization');
+
+// 2. [ISSUE-03a] Bold/shaded 3-col data rows with CAS/concentration must be DATA_ROW, not TABLE_HEADER
+const makeRow = (texts) => {
+  const cells = texts.map((t) => ({ localName: 'tc', textContent: t }));
+  const row = { localName: 'tr', childNodes: cells };
+  cells.forEach((c) => { c.parentNode = row; });
+  return cells;
+};
+const dmacCells = makeRow(['N,N-Dimethylacetamide (DMAC)', '127-19-5', '15.0~16.0']);
+assert.equal(inferCellSemanticRole(dmacCells[0], 6, 0, 8, 3, 3, { bold: true, shadingFill: 'F2F2F2' }, false, false), 'DATA_ROW');
+const hdrCells = makeRow(['Chemical Name', 'CAS No.', 'Concentration %']);
+assert.equal(inferCellSemanticRole(hdrCells[0], 1, 0, 8, 3, 3, { bold: true, tblHeader: true }, false, false), 'TABLE_HEADER');
+console.log('[PASS] [ISSUE-03a] Bold/shaded CAS component row stays DATA_ROW');
+
+// 3. [ISSUE-03c] Stage 06 catches dropped multi-col data rows (MULTI_COL_DATA_ROW_LOSS)
+const fakeOutputTopology = {
+  sections: [
+    {
+      sectionNumber: 3,
+      rows: [
+        { rowIndex: 0, cantSplit: true, cells: [{ text: '3 成分/组成信息', role: 'SECTION_HEADER' }] },
+        { rowIndex: 1, cells: [{ text: '化学品名称', role: 'TABLE_HEADER' }, { text: 'CAS No.', role: 'TABLE_HEADER' }, { text: '含量', role: 'TABLE_HEADER' }] },
+        { rowIndex: 2, cells: [{ text: '聚氨酯分散体', role: 'DATA_ROW' }, { text: '9009-54-5', role: 'DATA_ROW' }, { text: '40~50', role: 'DATA_ROW' }] },
+        { rowIndex: 3, cells: [{ text: '去离子水', role: 'DATA_ROW' }, { text: '7732-18-5', role: 'DATA_ROW' }, { text: '35~45', role: 'DATA_ROW' }] }
+      ]
+    }
+  ]
+};
+const fakeCtx2Structured = {
+  sections: {
+    '3': {
+      items: [
+        { role: 'COMPONENT_ROW', cellsCn: ['聚氨酯分散体', '9009-54-5', '40~50'] },
+        { role: 'COMPONENT_ROW', cellsCn: ['去离子水', '7732-18-5', '35~45'] },
+        { role: 'COMPONENT_ROW', cellsCn: ['N,N-二甲基乙酰胺(DMAC)', '127-19-5', '15.0~16.0'] }
+      ]
+    }
+  }
+};
+const auditRes = auditStructureAndLayoutHealth(fakeOutputTopology, { sections: [] }, fakeCtx2Structured, {});
+assert.equal(auditRes.ok, false);
+assert.ok(auditRes.findings.some((f) => f.ruleId === 'MULTI_COL_DATA_ROW_LOSS'), 'Expected MULTI_COL_DATA_ROW_LOSS finding');
+console.log('[PASS] [ISSUE-03c] Stage 06 catches MULTI_COL_DATA_ROW_LOSS');

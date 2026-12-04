@@ -986,6 +986,29 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
         message: `[S${sNum}] 交付物该章节正文完全为空，严禁放行！`
       });
     }
+    const expectedGridDataItems = (ctx2Structured?.sections?.[sNum]?.items || []).filter((it) =>
+      ['COMPONENT_ROW', 'OEL_ROW', 'MULTI_COL_DATA'].includes(it?.role)
+      && (Boolean(it?.cellsCn?.[1] || it?.cellsCn?.[2] || it?.cellsEn?.[1] || it?.cellsEn?.[2]))
+    );
+    if (expectedGridDataItems.length > 0) {
+      const actualGridDataRows = secBodyRows.filter((r) => {
+        const rCells = r.cells || [];
+        if (rCells.length < 3) return false;
+        const hasHeaderRole = rCells.every((c) => c?.role === 'TABLE_HEADER');
+        if (hasHeaderRole) return false;
+        return rCells.slice(1).some((c) => getCellText(c).length > 0);
+      });
+      const gridDataConserved = actualGridDataRows.length >= expectedGridDataItems.length;
+      checks.push({ param: `layout[S${sNum}].multiColDataConservation`, ok: gridDataConserved });
+      if (!gridDataConserved) {
+        findings.push({
+          ruleId: 'MULTI_COL_DATA_ROW_LOSS',
+          severity: 'ERROR',
+          sectionNumber: sNum,
+          message: `[S${sNum}] 多列表格数据行发生丢失：期望写入 ${expectedGridDataItems.length} 行，实际交付物仅保留 ${actualGridDataRows.length} 行，严禁放行！`
+        });
+      }
+    }
     const isPureFullWidthUnsequenced = secBodyRows.length > 0
       && secBodyRows.every((r) => (r.cells || []).length === 1)
       && !secBodyRows.some((r) => /^\d+\.\d+/.test(String(r.cells?.[0]?.text || '').trim()));

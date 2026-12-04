@@ -64,6 +64,7 @@
 - **不改源码可解性研判**：**可以解决**。可在纯 `Context 2` 层（[PU-202A_context2_classification.json](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PU-202A/PU-202A_context2_classification.json) 的 `unifiedNodes['2']` 与 `sections['2']`）中，将 `L34` 与 `L35` 显式拆分为独立的 `SUB_LABEL (h=1)` + `VALUE_LINE (h=2)` 节点（与 `预防措施：`+`P201..`、`事故响应：`+`P304..` 结构完全一致），使 `p34/p36` 精确匹配到 `VALUE_LINE (h=2)`。
 - **处理**：已记录报错源码并完成可解性研判，等待用户确认后执行纯 `Context 2` 节点拆分。
 - **反思**：遇到合并标签+值行（`hasSplitParts: true`）在写出时会被拆段的情况，在 `Context 2` 分类阶段就应主动拆分为独立的 `SUB_LABEL` 与 `VALUE_LINE` 节点，避免审计阶段按前缀回退误判。
+- **维护者改进说明（已修复）**：已在 `web/src/production-orchestrator.js` 修复 `ctx2Structured.unifiedNodes` 重建逻辑，完整透传 `hasSplitParts`、`labelText`、`valueText`、`valueCn`、`valueEn`、`valueRole` 等通用元数据，确保在启用人工审校提交时 Stage 06 仍可精确按拆分值段落匹配为 `VALUE_LINE`。
 
 ### 6. [Context 2 拆分联动遗漏] 拆分 `S2 L34/L35` 后未同步补充拆分后键的译文，触发 `TOPOLOGY_COMPILE_BLOCKED`
 - **问题**：将 `S2 L34/L35` 拆分为 4 个独立节点后重跑阶段 B，因 `PU-202A_context2_translations.json` 中仅保留了合并键（`安全储存:P405 储存处须加锁。`、`废弃处置:P501 处置内装物/容器按照当地规章。`），缺少拆分后的独立键，触发 `UNTRANSLATED` 与 `OMISSION_CHINESE_RESIDUE` 共 8 项阻断。
@@ -80,6 +81,7 @@
 - **不改源码可解性研判**：**可以解决**（在 `PU-202A_context2_translations.json` 补充拆分后的 4 个独立译文键即可）。
 - **处理**：立即在 `PU-202A_context2_translations.json` 补全对应英文译文并重跑阶段 B。
 - **反思**：凡在 `classification.json` 中对合并节点执行 `1:N` 拆分时，必须同步在 `translations.json` 中补齐拆分后的全部子键译文。
+- **维护者改进说明（已修复）**：已在 `Kit/README_FOR_AGENT.md`、`Kit/skill/SKILL.md` 及 `.agents/skills/msds-studio/SKILL.md` 补充显式规范：凡在 `classification.json` 执行 `1:N` 节点拆分时，必须同步在 `translations.json` 补齐全部拆分后子键译文。
 
 ### 7. [三任务内容审计拦截] 第 3 节第 3 组分 `N,N－二甲基乙酰胺(DMAC) (127-19-5)` 在全部 8 份交付物中丢失
 - **问题**：阶段 B 机械审计（Stage 06）全绿通过后，在执行 Agent 三任务全量内容审计时，核查 `PU-202A_context3.md` 与 4 份 DOCX / 4 份 PDF 发现：源文档第 3 节共 3 个组分（`聚氨酯分散体 9009-54-5`、`去离子水 7732-18-5`、`N,N－二甲基乙酰胺(DMAC) 127-19-5 | 15.0~16.0`），但全部 8 份产出物中**仅写入前 2 个组分，`DMAC (127-19-5)` 整行丢失**。
@@ -96,3 +98,32 @@
 - **不改源码可解性研判**：**无法在不修改源码的情况下解决**。`PU-202A_context2_classification.json` 中已将其改回 `DATA_ROW`，但消费端 `context2.sections['3'].items` 不受 `unifiedNodes` 修正影响，必须由程序侧修复 `DMAC` 误判为 `TABLE_HEADER` 或将 `unifiedNodes` 角色修正同步至 `sections[].items`。
 - **处理**：立即阻断交付（不生成 `APPROVED_FOR_DELIVERY`，不归档至 `TDS MSDS 重写版`），保留现场并向用户汇报。
 - **反思**：绝对不能轻信 Stage 06 机械审计的“全绿 PASS”，必须坚持 Agent 逐节 1:1 源文对账（尤其是第 3 节 CAS 组分数量与关键危险组分）。
+- **维护者改进说明（已修复，含任务 2 第 8 项同源根治）**：
+  1. 已在 `web/src/template-topology-recognizer.js` 修复 3+ 列网格 `TABLE_HEADER` 误判：对含 CAS 号（`\b\d{2,7}-\d{2}-\d\b`）或后置列含浓度/数值特征的数据行，即使存在加粗或底纹也不再误判为 `TABLE_HEADER`；
+  2. 已在 `web/src/production-orchestrator.js` 补全非 `FULL_WIDTH_STRUCTURED` 节点（含多列表格行）从 `activeSubmission.sections` / `unifiedNodes` 到 `ctx2Structured.sections[].items` 的角色/层级回写；
+  3. 已在 `web/src/universal-mechanical-audit.js` 新增 Stage 06 通用多列表格数据行守恒校验（`MULTI_COL_DATA_ROW_LOSS`），凡实际交付物多列数据行少于期望写入行数时立即拦截报错，不再漏报 `PASS`。
+
+---
+
+## 任务 2：`PU-202C`（源文件：`01-1 单组份水性聚氨酯树脂 PU\PU-202C\PU-202C msds_CN 冠志.docx`）
+
+### 8. [三任务内容审计拦截] `PU-202C` 第 3 节 `DMAC` 仍整行丢失，且中文版品名被温度单位误转为 `PU-202 °C`
+- **问题**：`PU-202C` 阶段 B（`--approveContext2`）机械审计全绿通过并生成 8 份文件，但 Agent 执行三任务全量内容审计时拦截到两项致命内容缺陷（Stage 06 机械审计均漏报 `PASS`）：
+  1. **第 3 节第 3 组分 `N,N－二甲基乙酰胺(DMAC) (127-19-5 | 15.0~16.0)` 整行丢失**：全部 8 份交付物仅含前 2 个组分；
+  2. **中文版第 1 节品名损坏**：两份中文 DOCX（`PU-202C_ZH_冠志.docx`、`PU-202C_ZH_国彩.docx`）正文第 1 节将 `水性聚氨酯分散体PU-202C` 写成了 `水性聚氨酯分散体PU-202 °C`（`PU-202C` 型号后缀 `C` 被温度单位归一化误转）。
+- **报错内容（审计实测证据）**：
+  ```text
+  DOCX PU-202C_ZH_冠志.docx: PU202C=False, DMAC=False
+  DOCX PU-202C_EN_Guanzhi.docx: PU202C=True, DMAC=False
+  DOCX PU-202C_ZH_国彩.docx: PU202C=False, DMAC=False
+  DOCX PU-202C_EN_Guocai.docx: PU202C=True, DMAC=False
+  4 份 PDF 实测: DMAC("127-19-5") = False
+  PU-202C_context2_review.md 第 106 行: 中文名称：| 水性聚氨酯分散体PU-202 °C
+  ```
+- **原因**：
+  1. `DMAC` 丢失与任务 1 第 7 项同源：`Context 2` 预处理将 `DMAC` 误判为 `TABLE_HEADER`，`unifiedNodes['3'][6]` 已修正为 `DATA_ROW` 但未同步回写至 `context2.sections['3'].items`，导致 `topology-matcher.js` 仍丢弃该行；
+  2. `PU-202 °C` 损坏：阶段 A 单位归一化将型号 `PU-202C` 末尾的 `202C` 误识别为摄氏温度 `202 °C` 并写入 `valueCn`。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。`DMAC` 需程序侧修复 `TABLE_HEADER` 误判或 `unifiedNodes -> sections.items` 回写；`PU-202C -> PU-202 °C` 需程序侧在单位归一化时排除产品型号前缀（如 `PU-202C`）。
+- **处理**：立即阻断交付（不签发 `APPROVED_FOR_DELIVERY`，不归档至 `TDS MSDS 重写版`），保留现场并向用户汇报。
+- **反思**：对于型号以 `C` 结尾的产品（如 `PU-202C`），审计时必须专项核查正文品名是否被单位归一化误转为 `°C`。
+- **维护者改进说明（已修复）**：已在 `web/src/context-governor.js` 与 `web/src/production-orchestrator.js` 收紧无度数符号的裸 `C -> °C` 归一化正则，通过通用前驱边界（`(?<![A-Za-z0-9_/])(?<![A-Za-z0-9]-)`）排除 `PU-202C`、`A100C` 等字母/连字符型号编码，同时保留真实温度（如 `100C`、`-20C`）的 `°C` 标准化。

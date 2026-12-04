@@ -193,8 +193,8 @@ export function translateSection3Notes(notesText, customPack = null) {
 export function sanitizeDegreeAndPunctuation(text) {
   if (!text || typeof text !== 'string') return text
   return text
-    // 治理缺失度数符号的 100 C / 100C 为 100 °C
-    .replace(/(\d+)\s*C\b/g, '$1 °C')
+    // 治理缺失度数符号的 100 C / 100C 为 100 °C（排除 PU-202C 等字母/连字符型号编码）
+    .replace(/(?<![A-Za-z0-9_/])(?<![A-Za-z0-9]-)(\d+(?:\.\d+)?)\s*C\b/g, '$1 °C')
     // 治理全角冒号与连续多冒号
     .replace(/：+/g, ': ')
     // 治理段末悬挂冒号 (如 "11.1 毒理学信息: ")
