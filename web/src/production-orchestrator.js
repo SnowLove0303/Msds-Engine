@@ -336,9 +336,10 @@ export async function runUniversalDeliverableAudit({
 
   const connectedPolicy = userPolicy || ctx2Structured?.userGovernance?.policy || resolveConnectedUserPolicy({ userPolicy: resolveUserGovernanceContext()?.policy || {} });
   const hasPerDocTopology = topologyByDocxPath && ((topologyByDocxPath instanceof Map && topologyByDocxPath.size > 0) || (typeof topologyByDocxPath === 'object' && Object.keys(topologyByDocxPath).length > 0));
+  let conflictAudit = { ok: true, conflicts: [], findings: [] };
   if (!hasPerDocTopology) {
     const fallbackResolutions = { ...(conflictResolutions || {}), ...(connectedPolicy?.conflictResolutions || {}) };
-    const conflictAudit = (rawTopology && connectedPolicy)
+    conflictAudit = (rawTopology && connectedPolicy)
       ? detectTopologyPolicyConflicts(rawTopology, connectedPolicy, { conflictResolutions: fallbackResolutions })
       : { ok: true, conflicts: [], findings: [] };
     if (!conflictAudit.ok) {
@@ -373,8 +374,9 @@ export async function runUniversalDeliverableAudit({
       ...(conflictResolutions || {}),
       ...(entryTopo?.conflictResolutions || docUserPolicy?.conflictResolutions || {})
     };
+    let docConflictAudit = conflictAudit;
     if (hasPerDocTopology && docRawTopology && docUserPolicy) {
-      const docConflictAudit = detectTopologyPolicyConflicts(docRawTopology, docUserPolicy, { conflictResolutions: docConflictResolutions });
+      docConflictAudit = detectTopologyPolicyConflicts(docRawTopology, docUserPolicy, { conflictResolutions: docConflictResolutions });
       if (!docConflictAudit.ok) {
         for (const f of docConflictAudit.findings) failures.push(`${f.ruleId}:${f.message}`);
       }
@@ -409,13 +411,13 @@ export async function runUniversalDeliverableAudit({
       cells: uni.coverage.normalizedCellCount,
       topologySections: topo.sectionsCount,
       completeness: `${topo.completenessCheck?.passedCount}/${topo.completenessCheck?.totalChecks}`,
-      topologyParamOk: paramAudit.ok && conflictAudit.ok,
+      topologyParamOk: paramAudit.ok && docConflictAudit.ok,
       classificationOk: classAudit.ok && structLayoutAudit.ok,
       checkedClassificationNodes: classAudit.checkedNodes,
       fingerprintOk: fpAudit.ok,
       outputTopology: topo,
-      findings: [...(conflictAudit.findings || []), ...(paramAudit.findings || []), ...(classAudit.findings || []), ...(structLayoutAudit.findings || []), ...(fpAudit.findings || [])],
-      ok: uniOk && topoOk && conflictAudit.ok && paramAudit.ok && classAudit.ok && structLayoutAudit.ok && fpAudit.ok
+      findings: [...(docConflictAudit.findings || []), ...(paramAudit.findings || []), ...(classAudit.findings || []), ...(structLayoutAudit.findings || []), ...(fpAudit.findings || [])],
+      ok: uniOk && topoOk && docConflictAudit.ok && paramAudit.ok && classAudit.ok && structLayoutAudit.ok && fpAudit.ok
     });
   }
 
