@@ -28,7 +28,8 @@ export function extractContentEntities(text = '') {
   const casNumbers = uniq(str.match(/\b\d{2,7}-\d{2}-\d\b/g));
   const hCodes = uniq(str.match(/\bH\d{3}[A-Za-z]?\b/g));
   const pCodes = uniq(str.match(/\bP\d{3}(?:\s*\+\s*P\d{3})*\b/g));
-  const cjkMatches = str.match(/[\u4e00-\u9fff]/g);
+  const cjkStr = str.replace(/\[(?:象形图|图片)\]/g, '');
+  const cjkMatches = cjkStr.match(/[\u4e00-\u9fff]/g);
   const cjkCharCount = cjkMatches ? cjkMatches.length : 0;
   const totalCharCount = str.replace(/\s+/g, '').length;
   return { casNumbers, hCodes, pCodes, cjkCharCount, totalCharCount };

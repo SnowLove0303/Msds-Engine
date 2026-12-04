@@ -229,3 +229,19 @@
   2. **编辑器源图预加载与提取复用**（[template-editor.js](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/template-editor.js#L1003-L1045)）：`executeEditorOps` 自动根据 `sourceDocxPath` 预加载 `session.sourceEngine`，并抽取出共享函数 `resolveFullWidthContentWithDrawings` 供 `writeFullWidthSection` 与 `morphToFullWidth` 共用（保留占位符前的标签前缀并插入 `{ isDrawing: true }`）；
   3. **通用全宽行渲染 `<w:drawing>`**（[universal-editor-primitives.js#L1228-L1242](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/universal-editor-primitives.js#L1228-L1242)）：接入 `transferDrawingNodesToParagraph` 导入源图二进制并生成 `<w:drawing>`；
   4. **审计矩阵图像守恒**（[four-layer-content-audit.js](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/audit/four-layer-content-audit.js)）：新增 DOCX `word/media/*` 媒体文件数量对比，源文含图而产出物缺图时自动标红。
+
+### 14. [象形图修复后复跑] 象形图 PNG 已成功嵌入 DOCX，但 `GHS象形图：` 因合并节点拆行后未命中 `lineMeta` 触发 `CLASSIFICATION_INDENT_MISMATCH` 与 `CLASSIFICATION_BOLD_MISMATCH`
+- **问题**：象形图修复上线后重跑 `PU-202A`、`PU-202B`、`PU-202C`、`PU-218A` 阶段 B（`task-546`），实测 `PU-202A_ZH_冠志.docx` 已成功嵌入 `word/media/image_ghs_*.png`（`drawings: 2`），但 4 个型号均在 Stage 06 报 `GHS象形图：` / `GHS pictograms:` 缩进与加粗不匹配。
+- **报错内容（log）**：
+  ```text
+  ❌ 流水线执行异常中断: [STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过:
+  CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p9 "GHS象形图："] 分类角色 SUB_LABEL 的层级缩进 (1220 dxa) 不符合统一规定 (860 dxa) |
+  CLASSIFICATION_BOLD_MISMATCH:[S2 r1.p9 "GHS象形图："] 分类角色 SUB_LABEL 的加粗状态 (false) 不符合统一规定 (true) |
+  CLASSIFICATION_INDENT_MISMATCH:[S2 r1.p9 "GHS pictograms:"] 分类角色 SUB_LABEL 的层级缩进 (1030 dxa) 不符合统一规定 (745 dxa) |
+  CLASSIFICATION_BOLD_MISMATCH:[S2 r1.p9 "GHS pictograms:"] 分类角色 SUB_LABEL 的加粗状态 (false) 不符合统一规定 (true)
+  （PU-202A / PU-202B / PU-202C / PU-218A 全部 16 份 DOCX 均报同类错）
+  ```
+- **原因**：`Context 2` 中 `GHS象形图： [象形图]` 仍是单行合并节点（`textCn="GHS象形图： [象形图]"`）；写出时 `resolveFullWidthContentWithDrawings` 将其拆成标签 `"GHS象形图："` 与 `{ isDrawing: true }` 两段，导致 `rawParagraphsInput` 比 `lineMetas` 多 1 行且 `"GHS象形图："` 匹配不到 `"GHS象形图： [象形图]"`（`lineMeta=null`），按默认 `VALUE_LINE` 写成了 `1220 dxa` + 非加粗；而 Stage 06 审计按前缀匹配到 `SUB_LABEL (h=1)` 要求 `860 dxa` + 加粗。
+- **不改源码可解性研判**：**可以解决**。可在纯 `Context 2` 层（`*_context2_classification.json` 的 `sections['2']` 与 `unifiedNodes['2']`）将 `GHS象形图： [象形图]` 显式拆分为 `SUB_LABEL (h=1)`（`GHS象形图：` / `GHS pictograms:`）与 `VALUE_LINE (h=2)`（`[象形图]` / `[Pictogram]`），并在 `*_context2_translations.json` 补齐拆分后两键译文。拆分后 `rawParagraphsInput.length === lineMetas.length` 且 `"GHS象形图："` 精确命中 `SUB_LABEL (h=1)`。
+- **处理**：正在所有 4 个型号（`PU-202A`、`PU-202B`、`PU-202C`、`PU-218A`）的纯 `Context 2` 中拆分该节点并补译后重跑阶段 B。
+- **反思**：凡在写出链路会被拆成“标签行 + 独立媒体/值行”的合并节点（包括 `GHS象形图： [象形图]`、`安全储存：P405...`、`废弃处置：P501...`），在 `Context 2` 治理阶段都必须主动 `1:N` 拆分为独立节点并补齐拆分键译文。

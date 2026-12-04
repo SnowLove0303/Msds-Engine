@@ -50,6 +50,7 @@ description: MSDS-Engine 通用级引擎维护者专属技能。用于结合产�
 3. **Kit 重打包**：排除运行期 `output/` 与 `temp_sessions/`，重新生成纯净的 `output/MSDS_Studio_Agent_Standard_Kit_v3.0.zip`。
 4. **GitHub 双分支同步**：提交并推送至 `msds-engine-v3.0` 与 `main`。
 5. **Docker 服务上线**：执行 `docker compose up -d --build` 重建并实测 `http://127.0.0.1:5173/` 返回 `HTTP:200`（及新接口健康检查）。
+6. **输出《转标准流程产出重做报告》**：改动与上线完成后，必须在项目 `docs/`（或用户指定目录）输出一份结构化的《转标准流程产出重做报告》（列明已修复根因、L1/L2 改动范围、受影响型号及重跑验证要点），方便用户直接转交产出 Agent 重新产出。
 
 ---
 

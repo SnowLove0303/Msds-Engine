@@ -2346,6 +2346,25 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           hTrPr.appendChild(doc.createElementNS(W_NS, 'w:cantSplit'));
         }
       }
+      for (let bIdx = 1; bIdx < (record.rows || []).length; bIdx++) {
+        const bTr = record.rows[bIdx]?.node;
+        if (!bTr) continue;
+        const rowPCount = bTr.getElementsByTagNameNS(W_NS, 'p').length;
+        let bTrPr = bTr.getElementsByTagNameNS(W_NS, 'trPr')?.[0];
+        if (rowPCount >= 10) {
+          if (bTrPr) {
+            Array.from(bTrPr.getElementsByTagNameNS(W_NS, 'cantSplit')).forEach((cs) => bTrPr.removeChild(cs));
+          }
+        } else {
+          if (!bTrPr) {
+            bTrPr = doc.createElementNS(W_NS, 'w:trPr');
+            bTr.insertBefore(bTrPr, bTr.firstChild);
+          }
+          if (!bTrPr.getElementsByTagNameNS(W_NS, 'cantSplit')?.[0]) {
+            bTrPr.appendChild(doc.createElementNS(W_NS, 'w:cantSplit'));
+          }
+        }
+      }
       // 统一表级 tblCellMar 投影（源于模板拓扑识别参数）
       const tblPrNode = tblNode?.getElementsByTagNameNS(W_NS, 'tblPr')?.[0];
       if (stdCellMargins && tblPrNode) {

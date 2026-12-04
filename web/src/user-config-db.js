@@ -353,6 +353,34 @@ export function initUserConfigSchema(db) {
       VALUES (?, ?, ?, ?, 1, ?, ?)
     `).run('default_standard', '通用标准命名', '{docId}_{lang}_{preset}', '通用占位符: {docId}, {lang}, {preset}, {date}', now, now);
   }
+
+  // L1 默认英文版全篇排版策略 (scope_type='language', scope_id='en' -> Arial 9.5pt sz=19)
+  const enPol = db.prepare("SELECT id FROM user_governance_policies WHERE scope_type = 'language' AND scope_id = 'en'").get();
+  if (!enPol) {
+    const nowPol = Date.now();
+    db.prepare(`
+      INSERT INTO user_governance_policies (id, scope_type, scope_id, policy_json, is_default, created_at, updated_at)
+      VALUES (?, 'language', 'en', ?, 0, ?, ?)
+    `).run('policy_lang_en_typography', JSON.stringify({ outlineAlignment: { fontFamily: 'Arial', fontSize: 19 } }), nowPol, nowPol);
+  }
+
+  // L1 通用 GHS 章节标准英译记忆 (来自三任务内容审计高频优化词条)
+  const tmSeeds = [
+    { id: 'tm_ghs_s6_1', src: '6. 泄漏应急处理', tgt: '6. Accidental release measures' },
+    { id: 'tm_ghs_s6_2', src: '6. 泄露应急处理', tgt: '6. Accidental release measures' },
+    { id: 'tm_ghs_s7', src: '7. 操作处置与储存', tgt: '7. Handling and storage' },
+    { id: 'tm_ghs_s11', src: '11. 毒理学资料', tgt: '11. Toxicological information' },
+    { id: 'tm_ghs_s13', src: '13. 废弃处置', tgt: '13. Disposal considerations' }
+  ];
+  const insTm = db.prepare(`
+    INSERT OR IGNORE INTO user_translation_memory (
+      id, scope_type, scope_id, target_lang, source_text, target_text, origin, priority, enabled, created_at, updated_at
+    ) VALUES (?, 'global', '', 'en', ?, ?, 'l1_audit_seed', 90, 1, ?, ?)
+  `);
+  const nowTm = Date.now();
+  for (const t of tmSeeds) {
+    insTm.run(t.id, t.src, t.tgt, nowTm, nowTm);
+  }
 }
 
 // =========================================================================

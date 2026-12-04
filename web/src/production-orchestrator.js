@@ -1189,7 +1189,12 @@ async function _produceStandardDeliverablesCore({
         const docxOut = path.join(effectiveTargetDir, `${baseName}.docx`);
 
         const schema = await inspectTemplateSchema(tplKey);
-        const effectiveTopology = buildEffectiveTopology(schema?.topology, ctx2Structured?.userGovernance?.policy);
+        const langGov = _l1ConfigProvider?.resolveUserGovernanceContext?.({
+          presetId: matchedPreset.id,
+          templateId: tplKey,
+          targetLang: lang
+        }) || ctx2Structured?.userGovernance;
+        const effectiveTopology = buildEffectiveTopology(schema?.topology, langGov?.policy || ctx2Structured?.userGovernance?.policy);
         // 若 Context 2 自身已收集失败明细，仍继续探查所有目标模板与拓扑，但不重复叠加同一批 Context 2 错误
         if (c2Diagnostics.length > 0) {
           if (!schema?.sections || typeof schema.sections !== 'object') {
@@ -1217,6 +1222,8 @@ async function _produceStandardDeliverablesCore({
           templateKey: tplKey,
           outputPath: docxOut,
           sourceDocxPath: effectiveSourceDocxPath,
+          context2: ctx2Structured,
+          typographyProfile: effectiveTopology.typographyProfile,
           operations: compiled.operations
         });
         generatedDocxPaths.push(docxOut);

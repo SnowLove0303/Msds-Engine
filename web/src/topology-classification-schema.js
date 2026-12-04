@@ -363,8 +363,17 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
 
   const mergedTypo = {
     ...typo,
-    ...(policyOutline.fontFamily ? { fontFamily: policyOutline.fontFamily } : {}),
-    ...(fontSize !== null ? { valueFontSize: String(fontSize) } : {}),
+    ...(policyOutline.fontFamily ? {
+      fontFamily: policyOutline.fontFamily,
+      asciiFontFamily: policyOutline.fontFamily,
+      seqFontFamily: policyOutline.fontFamily,
+      seqAsciiFontFamily: policyOutline.fontFamily
+    } : {}),
+    ...(fontSize !== null ? {
+      labelFontSize: String(fontSize),
+      valueFontSize: String(fontSize),
+      seqFontSize: String(fontSize)
+    } : {}),
     ...(safeTierA !== null || safeTierB !== null ? { tabStops: { ...(typo.tabStops || {}), ...(safeTierA !== null ? { tierA: safeTierA } : {}), ...(safeTierB !== null ? { tierB: safeTierB } : {}) } } : {}),
     outlineAlignmentPolicy: effectiveOutline
   };

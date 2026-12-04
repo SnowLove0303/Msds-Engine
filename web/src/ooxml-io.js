@@ -1982,18 +1982,29 @@ export function suppressTrailingDocumentParagraph(engine) {
 
 
 export function enableCrossPageBreaksForAllSections(engine) {
-  // 法定跨页断行放开机制 (REQ-02): 默认允许所有数据行跨页断行，消除章节与表格间的大空白断层
-  // 仅保留 Row 0 (章节标题行) 的 cantSplit 避免孤行表头，数据行全量清除 cantSplit
+  // 普通数据行与KV行 (<10段) 注入 <w:cantSplit/> 防止跨页腰斩；仅超长通栏多段格 (>=10段) 放开跨页断行
   if (!engine?.documentXml) return;
-  const tables = Array.from(engine.documentXml.getElementsByTagNameNS(W_NS, 'tbl'));
+  const doc = engine.documentXml;
+  const tables = Array.from(doc.getElementsByTagNameNS(W_NS, 'tbl'));
   for (const tbl of tables) {
     const trs = Array.from(tbl.getElementsByTagNameNS(W_NS, 'tr'));
     for (let rIdx = 1; rIdx < trs.length; rIdx++) {
       const tr = trs[rIdx];
-      const trPr = tr.getElementsByTagNameNS(W_NS, 'trPr')[0];
-      if (trPr) {
-        const cantSplits = Array.from(trPr.getElementsByTagNameNS(W_NS, 'cantSplit'));
-        cantSplits.forEach(cs => trPr.removeChild(cs));
+      const pCount = tr.getElementsByTagNameNS(W_NS, 'p').length;
+      let trPr = tr.getElementsByTagNameNS(W_NS, 'trPr')[0];
+      if (pCount >= 10) {
+        if (trPr) {
+          const cantSplits = Array.from(trPr.getElementsByTagNameNS(W_NS, 'cantSplit'));
+          cantSplits.forEach(cs => trPr.removeChild(cs));
+        }
+      } else {
+        if (!trPr) {
+          trPr = doc.createElementNS(W_NS, 'w:trPr');
+          tr.insertBefore(trPr, tr.firstChild);
+        }
+        if (!trPr.getElementsByTagNameNS(W_NS, 'cantSplit')?.[0]) {
+          trPr.appendChild(doc.createElementNS(W_NS, 'w:cantSplit'));
+        }
       }
     }
   }

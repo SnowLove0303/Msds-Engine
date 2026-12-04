@@ -122,48 +122,61 @@ export async function buildNineLayerTopologyAudit({
     docxTopologies.push({ file: path.basename(fp), path: fp, sizeBytes: fs.statSync(fp).size, topo });
   }
 
-  const refBaseTopo = tplTopo || docxTopologies[0]?.topo || null;
-  const effectiveTopology = buildEffectiveTopology(refBaseTopo, l1Policy || {});
+  const tplIsEn = Boolean(templatePath && /_EN_|English/i.test(path.basename(templatePath)));
+  const refBaseTopoEn = (tplTopo && tplIsEn)
+    ? tplTopo
+    : (docxTopologies.find((d) => /_EN_|English/i.test(d.file))?.topo || tplTopo || docxTopologies[0]?.topo || null);
+  const refBaseTopoZh = (tplTopo && !tplIsEn)
+    ? tplTopo
+    : (docxTopologies.find((d) => !/_EN_|English/i.test(d.file))?.topo || tplTopo || docxTopologies[0]?.topo || null);
+  const effectiveTopologyEn = buildEffectiveTopology(refBaseTopoEn, l1Policy || {});
+  const effectiveTopologyZh = buildEffectiveTopology(refBaseTopoZh, l1Policy || {});
+  const effectiveTopology = effectiveTopologyZh || effectiveTopologyEn;
   const provenance = effectiveTopology?.effectiveOutlinePolicy?.provenance || {};
 
   const docxAudits = [];
   for (const entry of docxTopologies) {
     const t = entry.topo;
     const isEn = /_EN_|English/i.test(entry.file);
-    const bodyRows = (t.sections || []).flatMap((sec) => (sec.rows || []).filter((r) => Number(r.rowIndex || 0) > 0));
+    const entryEffectiveTopology = isEn ? effectiveTopologyEn : effectiveTopologyZh;
+    const entryProvenance = entryEffectiveTopology?.effectiveOutlinePolicy?.provenance || provenance;
+    const bodyRows = (t.sections || []).flatMap((sec) =>
+      (sec.rows || []).filter((r) =>
+        Number(r.rowIndex || 0) > 0
+        && (r.cells || []).every((c) => Number(c?.styleProto?.paragraphsCount || 1) < 10)
+      )
+    );
     const missingCantSplitCount = bodyRows.filter((r) => r.cantSplit === false).length;
     const tblWidthAdj = adjudicateTopologyParam({
       actual: t.geometryProfile?.standardTableWidthDxa,
-      expected: effectiveTopology.geometryProfile?.standardTableWidthDxa,
+      expected: entryEffectiveTopology.geometryProfile?.standardTableWidthDxa,
       tolerance: 40,
       isHardInvariant: true,
       noteLabel: '标准表宽'
     });
     const rowHeightAdj = adjudicateTopologyParam({
       actual: t.geometryProfile?.standardRowHeightDxa,
-      expected: effectiveTopology.geometryProfile?.standardRowHeightDxa,
+      expected: entryEffectiveTopology.geometryProfile?.standardRowHeightDxa,
       tolerance: 20,
       isHardInvariant: false,
       noteLabel: '标准行高'
     });
     const completenessOk = Boolean(t.completenessCheck?.ok);
 
-    // 角色统一参数对照（注：仅对同语种模板基准做字阶核验，允许 PARENT_LABEL 与 SUB_LABEL 共享字号字体）
+    // 角色统一参数对照（按同语种模板基准做字阶核验，允许 PARENT_LABEL 与 SUB_LABEL 共享字号字体）
     const roleComparisons = [];
     for (const roleKey of AUDITED_ROLES) {
       const actualProto = t.stylePrototypes?.[roleKey] || null;
       if (!actualProto) continue;
-      const expectedRole = resolveUnifiedRoleParam(effectiveTopology, roleKey, { isOutline: false });
-      const szAdj = isEn
-        ? { status: 'PASS', note: '英文版独立字阶' }
-        : adjudicateTopologyParam({
-            actual: actualProto.sz ? Number(actualProto.sz) : null,
-            expected: expectedRole.fontSize ? Number(expectedRole.fontSize) : null,
-            tolerance: 0,
-            provenance: provenance.fontSize || 'from_template',
-            isHardInvariant: true,
-            noteLabel: `${roleKey}.fontSize`
-          });
+      const expectedRole = resolveUnifiedRoleParam(entryEffectiveTopology, roleKey, { isOutline: false });
+      const szAdj = adjudicateTopologyParam({
+        actual: actualProto.sz ? Number(actualProto.sz) : null,
+        expected: expectedRole.fontSize ? Number(expectedRole.fontSize) : null,
+        tolerance: 0,
+        provenance: entryProvenance.fontSize || 'from_template',
+        isHardInvariant: true,
+        noteLabel: `${roleKey}.fontSize`
+      });
       const boldAdj = (expectedRole.expectedBold !== null && expectedRole.expectedBold !== undefined)
         ? adjudicateTopologyParam({
             actual: actualProto.bold !== undefined ? String(Boolean(actualProto.bold)) : null,
