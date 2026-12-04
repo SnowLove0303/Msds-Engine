@@ -86,11 +86,9 @@ export function computeSafeSeqTabStopDxa({ seqText = '', tabStops = null, seqFon
   }
   const sz = Number(seqFontSize);
   if (!Number.isFinite(sz) || sz <= 0 || len === 0) return baseStop;
-  const minEnvelopeDxa = Math.round((len * 0.42 + 0.25) * (sz / 2) * 20);
+  const dotCount = cleanSeq.replace(/\d/g, '').length;
+  const minEnvelopeDxa = Math.ceil(((digitCount * 0.56 + dotCount * 0.28 + 0.5) * (sz / 2) * 20) / 20) * 20;
   if (baseStop === null) return minEnvelopeDxa;
-  if (digitCount >= 4 && baseStop > minEnvelopeDxa + 40) {
-    return Math.ceil(minEnvelopeDxa / 20) * 20;
-  }
   return Math.max(baseStop, minEnvelopeDxa);
 }
 
