@@ -321,3 +321,40 @@ export function verifyAuditReportCoverage({ dir, model, deliverables = null } = 
     missingInFinalReport
   };
 }
+
+/**
+ * 校验任务 1/2 单项结论与任务 3 终审裁决的一致性（防 FAIL 与 APPROVED_FOR_DELIVERY 矛盾）
+ */
+export function verifyThreeTaskVerdictConsistency({ dir, model } = {}) {
+  const contentPath = path.join(dir, `${model}_content_audit_report.md`);
+  const topologyPath = path.join(dir, `${model}_topology_audit_report.md`);
+  const finalPath = path.join(dir, `${model}_final_audit_report.md`);
+  const contentText = fs.existsSync(contentPath) ? fs.readFileSync(contentPath, 'utf8') : '';
+  const topologyText = fs.existsSync(topologyPath) ? fs.readFileSync(topologyPath, 'utf8') : '';
+  const finalText = fs.existsSync(finalPath) ? fs.readFileSync(finalPath, 'utf8') : '';
+
+  const hasConclusionFail = (txt) => /(?:单项)?结论[\s`*：:]*FAIL\b/i.test(String(txt || ''));
+  const task1Fail = hasConclusionFail(contentText);
+  const task2Fail = hasConclusionFail(topologyText);
+  const hasApproved = /\bAPPROVED_FOR_DELIVERY\b/.test(finalText);
+  const hasBlocked = /\bBLOCKED\b/.test(finalText);
+  const finalVerdict = hasApproved ? 'APPROVED_FOR_DELIVERY' : (hasBlocked ? 'BLOCKED' : 'UNKNOWN');
+
+  const errors = [];
+  if ((task1Fail || task2Fail) && finalVerdict === 'APPROVED_FOR_DELIVERY') {
+    errors.push(
+      `终审裁决自相矛盾：${task1Fail ? '任务1(FAIL) ' : ''}${task2Fail ? '任务2(FAIL) ' : ''}未通过，但任务 3 终审报告签发了 APPROVED_FOR_DELIVERY`
+    );
+  }
+  if (finalVerdict === 'UNKNOWN') {
+    errors.push('任务 3 终审报告未明确标明最终状态（APPROVED_FOR_DELIVERY 或 BLOCKED）');
+  }
+
+  return {
+    ok: errors.length === 0,
+    task1Fail,
+    task2Fail,
+    finalVerdict,
+    errors
+  };
+}
