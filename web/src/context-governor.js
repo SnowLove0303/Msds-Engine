@@ -1045,7 +1045,16 @@ export function buildStructuredContext2(context1, options = {}) {
         lines: cnAnnotated
       });
       editorOps.push({ op: 'renderFullWidthRow', sectionNumber: 2, isSection2: true });
-    } else if (rows.slice(1).some((r) => (r.cells || []).length >= 3) && !(activePackRoot.toxicologyParadigmRules?.endpointPattern && allRawLinesForSection.some((l) => new RegExp(activePackRoot.toxicologyParadigmRules.endpointPattern, 'i').test(l))) && !discoverMatchingPolicies('row_transform', { cellCount: 1, text: allRawLinesForSection.join('\n') }, activeL1Policies).length && !rows.slice(1).some((r) => (r.cells || []).length >= 3 && activePackRoot.sourceExtractionRules?.oelHeaderPattern && new RegExp(activePackRoot.sourceExtractionRules.oelHeaderPattern, 'i').test((r.cells || []).map((c) => c.text || '').join(' ')))) {
+    } else if (rows.slice(1).some((r) => (r.cells || []).length >= 3) && !(activePackRoot.toxicologyParadigmRules?.endpointPattern && allRawLinesForSection.some((l) => new RegExp(activePackRoot.toxicologyParadigmRules.endpointPattern, 'i').test(l))) && !discoverMatchingPolicies('row_transform', { cellCount: 1, text: allRawLinesForSection.join('\n') }, activeL1Policies).length && !rows.slice(1).some((r) => {
+      const rCells = (r.cells || []).map((c) => (c.text || '').trim());
+      if (rCells.length < 3) return false;
+      const rJoined = rCells.join(' ');
+      const looksLikeData = /\b\d{2,7}-\d{2}-\d\b/.test(rJoined)
+        || rCells.slice(1).some((t) => /^\s*(?:[<>≤≥~～]|\d+(?:\.\d+)?)\s*(?:[%~～\-–]|ppm|mg|g|kg|ml|L|$)/i.test(t));
+      if (looksLikeData) return false;
+      return activePackRoot.sourceExtractionRules?.oelHeaderPattern
+        && new RegExp(activePackRoot.sourceExtractionRules.oelHeaderPattern, 'i').test(rJoined);
+    })) {
       // 多列组分记录表：通过 L1 row_filter 策略剥离迁移备注，其余按多列结构拆分
       const compHeaderExclRe = activePackRoot.sourceExtractionRules?.componentHeaderExcludePattern
         ? new RegExp(activePackRoot.sourceExtractionRules.componentHeaderExcludePattern, 'i')
@@ -1438,10 +1447,12 @@ export function buildStructuredContext2(context1, options = {}) {
         if (cellCount >= 3) {
           const cellsCn = (r.cells || []).map(c => (c.text || '').trim());
           const fullRow = cellsCn.join(' | ');
+          const looksLikeData = /\b\d{2,7}-\d{2}-\d\b/.test(fullRow)
+            || cellsCn.slice(1).some((t) => /^\s*(?:[<>≤≥~～]|\d+(?:\.\d+)?)\s*(?:[%~～\-–]|ppm|mg|g|kg|ml|L|$)/i.test(t));
           const oelHdrRe = activePackRoot.sourceExtractionRules?.oelHeaderPattern
             ? new RegExp(activePackRoot.sourceExtractionRules.oelHeaderPattern, 'i')
             : null;
-          const isHdr = oelHdrRe ? oelHdrRe.test(fullRow) : false;
+          const isHdr = !looksLikeData && (oelHdrRe ? oelHdrRe.test(fullRow) : false);
           items.push({
             rowIndex: r.rowIndex,
             role: isHdr ? 'TABLE_HEADER' : 'MULTI_COL_DATA',

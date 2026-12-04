@@ -756,9 +756,15 @@ async function _produceStandardDeliverablesCore({
     ? (effectiveFacts.classification.sections ? effectiveFacts.classification : { sections: effectiveFacts.classification })
     : null;
   const activeSubmission = classificationSubmission || effectiveFacts?.classificationSubmission || rawClassificationFallback;
-  if (activeSubmission?.sections && ctx2Structured.sections) {
-    for (const [s, subNodes] of Object.entries(activeSubmission.sections)) {
-      if (!Array.isArray(subNodes) || subNodes.length === 0) continue;
+  const submissionSecKeys = new Set([
+    ...Object.keys(activeSubmission?.sections || {}),
+    ...Object.keys(activeSubmission?.unifiedNodes || {})
+  ]);
+  if (submissionSecKeys.size > 0 && ctx2Structured.sections) {
+    for (const s of submissionSecKeys) {
+      const subNodes = Array.isArray(activeSubmission?.sections?.[s]) ? activeSubmission.sections[s] : [];
+      const unifiedSecNodes = Array.isArray(activeSubmission?.unifiedNodes?.[s]) ? activeSubmission.unifiedNodes[s] : [];
+      if (subNodes.length === 0 && unifiedSecNodes.length === 0) continue;
       const items = ctx2Structured.sections?.[s]?.items;
       if (!Array.isArray(items)) continue;
       const fw = items.find(i => i.role === 'FULL_WIDTH_STRUCTURED');
@@ -793,7 +799,6 @@ async function _produceStandardDeliverablesCore({
       }
 
       // 同步非 FULL_WIDTH_STRUCTURED 节点（如多列表格行 DATA_ROW / COMPONENT_ROW / TABLE_HEADER 等）的人工分类修正
-      const unifiedSecNodes = Array.isArray(activeSubmission?.unifiedNodes?.[s]) ? activeSubmission.unifiedNodes[s] : [];
       const nonFwCandidates = [
         ...unifiedSecNodes.filter(n => n && n.gridType !== 'full_width' && n.lineIndex === undefined),
         ...subNodes.filter(n => n && n.gridType !== 'full_width' && n.lineIndex === undefined)
@@ -828,7 +833,10 @@ async function _produceStandardDeliverablesCore({
       }
     }
   }
-  const hasActiveSubmission = Boolean(activeSubmission?.sections && Object.keys(activeSubmission.sections).length > 0);
+  const hasActiveSubmission = Boolean(
+    (activeSubmission?.sections && Object.keys(activeSubmission.sections).length > 0)
+    || (activeSubmission?.unifiedNodes && Object.keys(activeSubmission.unifiedNodes).length > 0)
+  );
   if ((!ctx2Structured.unifiedNodes || hasActiveSubmission) && ctx2Structured.sections) {
     ctx2Structured.unifiedNodes = Object.fromEntries(
       Object.entries(ctx2Structured.sections).map(([s, sec]) => [

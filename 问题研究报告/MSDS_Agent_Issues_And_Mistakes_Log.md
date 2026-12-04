@@ -127,3 +127,34 @@
 - **处理**：立即阻断交付（不签发 `APPROVED_FOR_DELIVERY`，不归档至 `TDS MSDS 重写版`），保留现场并向用户汇报。
 - **反思**：对于型号以 `C` 结尾的产品（如 `PU-202C`），审计时必须专项核查正文品名是否被单位归一化误转为 `°C`。
 - **维护者改进说明（已修复）**：已在 `web/src/context-governor.js` 与 `web/src/production-orchestrator.js` 收紧无度数符号的裸 `C -> °C` 归一化正则，通过通用前驱边界（`(?<![A-Za-z0-9_/])(?<![A-Za-z0-9]-)`）排除 `PU-202C`、`A100C` 等字母/连字符型号编码，同时保留真实温度（如 `100C`、`-20C`）的 `°C` 标准化。
+
+### 9. [更新后复跑验证] `PU-202C` 中文品名已恢复，但第 3 节 `DMAC` 组分仍然全部丢失
+- **问题**：应用维护者修复后从阶段 A 重跑 `PU-202C`（`task-338`），中文版第 1 节品名已恢复为 `水性聚氨酯分散体PU-202C`（`PU202C=True`），但第 3 节第 3 组分 `N,N－二甲基乙酰胺(DMAC) (127-19-5 | 15.0~16.0)` 在全部 8 份交付物中**仍然整行丢失**，且 Stage 06 `MULTI_COL_DATA_ROW_LOSS` 未拦截（仍报 `PASS`）。
+- **报错内容（审计实测证据）**：
+  ```text
+  DOCX PU-202C_ZH_冠志.docx: PU202C=True, DMAC=False
+  DOCX PU-202C_EN_Guanzhi.docx: PU202C=True, DMAC=False
+  DOCX PU-202C_ZH_国彩.docx: PU202C=True, DMAC=False
+  DOCX PU-202C_EN_Guocai.docx: PU202C=True, DMAC=False
+  4 份 PDF 实测: PU202C=True, DMAC("127-19-5")=False
+  PU-202C_context2_review.md 第 178 行仍为: | 6 | 多列表格表头 | N,N－二甲基乙酰胺(DMAC) | 127-19-5 | 15.0~16.0 |
+  ```
+- **原因**：阶段 A 预处理仍将 `DMAC` 行标为 `TABLE_HEADER`，且 Agent 在 `PU-202C_context2_classification.json` 将 `unifiedNodes['3'][6]` 改为 `DATA_ROW` 后，实际写出仍未将该行写入第 3 节表格，Stage 06 也未按期望行数拦截。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**（`Context 2` 已正确标注 `DATA_ROW` 且译文完整，属于程序侧预处理/回写与 Stage 06 守恒校验未生效）。
+- **处理**：立即阻断交付与归档，保留现场并向用户汇报。
+- **反思**：系统更新后重跑仍须坚持三任务全量实测核验，绝不因 Stage 06 绿灯而免检关键组分。
+- **维护者改进说明（已修复，根因彻底定位并实测消除）**：
+  1. **根因 1（`oelHeaderPattern` 子串误命中 `DMAC`）**：`domain-pack.json` 中 `oelHeaderPattern`（含 `MAC`）无词边界，[context-governor.js#L1048](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/context-governor.js#L1048) 与 `#L1444` 直接用其匹配整行文本，导致含 `MAC` 子串的 `N,N－二甲基乙酰胺(DMAC)` 整行被误判为 `TABLE_HEADER`。现已在两处增加通用数据行结构守卫：凡包含 CAS 号（`\b\d{2,7}-\d{2}-\d\b`）或后置列含浓度/数值特征的多列行，一律禁止判为 `oelHeader` 表头。实测对 `PU-202C msds_CN 冠志.docx` 预处理，`rowIndex 6`（`DMAC | 127-19-5 | 15.0~16.0`）已直接正确识别为 `MULTI_COL_DATA`；
+  2. **根因 2（`sections` 与 `unifiedNodes` 键集合不一致导致回写跳过第 3 节）**：无 `FULL_WIDTH_STRUCTURED` 的章节（如第 3 节）仅存在于 `classification.json` 的 `unifiedNodes` 中而不在 `sections` 键中，此前回写循环仅遍历 `activeSubmission.sections` 导致第 3 节的人工修正被完全跳过。现已改为遍历 `sections ∪ unifiedNodes` 并集，并同步将 `hasActiveSubmission` 覆盖 `unifiedNodes`。
+
+### 10. [编辑器补行实测] `msds_execute_editor_ops` 局部补行会清空全篇已有值格，无法用于单行增量修补
+- **问题**：尝试通过官方编辑器原语 `msds_register_template` + `msds_execute_editor_ops`（`insertRowAfter` + `writeCell`）为已产出的 4 份 DOCX 补回第 3 节 `DMAC` 行，实测补行后 `DMAC=True`，但全篇其余 15 节的值格被清空（`PU-202C_ZH_冠志.docx` 字符数从 `3676` 降至 `1597`，`PU202C=False`、`Guanzhi=False`）。
+- **报错内容（实测证据）**：
+  ```text
+  DOCX PU-202C_ZH_冠志.docx: chars=1597 (原 3676), PU202C=False, DMAC=True, Guanzhi=False
+  PU-202C_context3.md: rawParagraphCount=143 (原 242), rawCharCount=1574 (原 3597)
+  ```
+- **原因**：`msds_execute_editor_ops` 面向“从底模全量新建产出”设计，执行前会清空工作区已有值格；而 `msds_compile_topology_ops` 与阶段 B 共享同一套会丢弃 `DMAC` 的逻辑。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。
+- **处理**：已重跑阶段 B 恢复完整 8 份产出物现场（避免保留被清空值格的残件），并继续阻断交付与归档，向用户完整汇报。
+- **反思**：使用 `msds_execute_editor_ops` 后必须立即做全篇字符数与 `Context 3` 对比核验，不能只看返回 `success: true`。

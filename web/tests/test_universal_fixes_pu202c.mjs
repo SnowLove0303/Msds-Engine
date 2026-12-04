@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sanitizeDegreeAndPunctuation } from '../src/context-governor.js';
+import { sanitizeDegreeAndPunctuation, buildStructuredContext2 } from '../src/context-governor.js';
 import { inferCellSemanticRole } from '../src/template-topology-recognizer.js';
 import { auditStructureAndLayoutHealth } from '../src/universal-mechanical-audit.js';
 
@@ -51,3 +51,25 @@ const auditRes = auditStructureAndLayoutHealth(fakeOutputTopology, { sections: [
 assert.equal(auditRes.ok, false);
 assert.ok(auditRes.findings.some((f) => f.ruleId === 'MULTI_COL_DATA_ROW_LOSS'), 'Expected MULTI_COL_DATA_ROW_LOSS finding');
 console.log('[PASS] [ISSUE-03c] Stage 06 catches MULTI_COL_DATA_ROW_LOSS');
+
+// 4. [ISSUE-03d] buildStructuredContext2 must NOT misclassify DMAC (containing 'MAC' substring) + CAS as TABLE_HEADER
+const fakeContext1WithDmac = {
+  modelCode: 'PU-202C',
+  productName: '水性聚氨酯分散体PU-202C',
+  sections: {
+    '3': {
+      sectionNumber: 3,
+      rows: [
+        { rowIndex: 0, cells: [{ text: '3. 成分/组成资料' }] },
+        { rowIndex: 3, cells: [{ text: '化学品名称' }, { text: 'CAS编号' }, { text: '含量%（w/w）' }] },
+        { rowIndex: 6, cells: [{ text: 'N,N－二甲基乙酰胺(DMAC)' }, { text: '127-19-5' }, { text: '15.0~16.0' }] }
+      ]
+    }
+  }
+};
+const ctx2Dmac = buildStructuredContext2(fakeContext1WithDmac, {});
+const dmacItem = (ctx2Dmac.sections?.['3']?.items || []).find((it) => (it.cellsCn || []).some((c) => c.includes('127-19-5')));
+assert.ok(dmacItem, 'DMAC row should exist in Section 3 items');
+assert.notEqual(dmacItem.role, 'TABLE_HEADER', 'DMAC row must not be classified as TABLE_HEADER');
+assert.ok(['COMPONENT_ROW', 'MULTI_COL_DATA'].includes(dmacItem.role), `Expected data role, got ${dmacItem.role}`);
+console.log('[PASS] [ISSUE-03d] buildStructuredContext2 keeps DMAC+CAS row as data row');
