@@ -297,7 +297,8 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
     ? (l1Policy.outlineAlignment || l1Policy)
     : {};
 
-  const rawFontSize = policyOutline.fontSize ?? typo.valueFontSize ?? typo.labelFontSize ?? null;
+  const hasPolicyFontSize = policyOutline.fontSize !== undefined && policyOutline.fontSize !== null && Number.isFinite(Number(policyOutline.fontSize));
+  const rawFontSize = hasPolicyFontSize ? Number(policyOutline.fontSize) : (typo.valueFontSize ?? typo.labelFontSize ?? null);
   const fontSize = rawFontSize !== null && Number.isFinite(Number(rawFontSize)) ? Number(rawFontSize) : null;
   const rawTiers = Array.isArray(rawOutline.indentTiersDxa) ? rawOutline.indentTiersDxa.map(Number).filter(Number.isFinite) : [];
   const rawTabA = Number(typo.tabStops?.tierA);
@@ -372,7 +373,7 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
             {
               ...rv,
               ...(policyOutline.fontFamily ? { font: policyOutline.fontFamily, asciiFont: policyOutline.fontFamily } : {}),
-              ...(!isHdrRole && fontSize !== null ? { sz: String(fontSize) } : {})
+              ...(!isHdrRole && hasPolicyFontSize ? { sz: String(fontSize) } : {})
             }
           ];
         })
@@ -389,7 +390,7 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
       seqFontFamily: policyOutline.fontFamily,
       seqAsciiFontFamily: policyOutline.fontFamily
     } : {}),
-    ...(fontSize !== null ? {
+    ...(hasPolicyFontSize ? {
       labelFontSize: String(fontSize),
       valueFontSize: String(fontSize),
       seqFontSize: String(fontSize)
