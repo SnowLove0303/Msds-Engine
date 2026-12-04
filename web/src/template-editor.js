@@ -61,7 +61,7 @@ import {
   writeRichTextToCell,
   parseChemicalFormulaRuns
 } from './universal-editor-primitives.js';
-import { buildEffectiveTopology } from './topology-classification-schema.js';
+import { buildEffectiveTopology, resolveUnifiedRoleParam } from './topology-classification-schema.js';
 import { recognizeTemplateTopology, buildTemplateProfile, TOPOLOGY_SCHEMA_VERSION } from './template-topology-recognizer.js';
 import { defaultTopologySlot } from './topology-plugin-slot.js';
 
@@ -891,7 +891,7 @@ export async function restoreSectionInSession(session, { sectionNumber }) {
 /**
  * 原子写入单元格值 (Write Cell Value)
  */
-export function writeCellValueToSession(session, { sectionNumber, rowIndex, cellIndex, text, bold = false }) {
+export function writeCellValueToSession(session, { sectionNumber, rowIndex, cellIndex, text, bold, roleParamsKey = null, gridType = '2_col_kv', isOutline = false }) {
   const record = (session.engine.records || []).find(r => r.sectionNumber === sectionNumber);
   if (!record) throw new Error(`Section ${sectionNumber} not found in session document`);
 
@@ -957,11 +957,44 @@ export function writeCellValueToSession(session, { sectionNumber, rowIndex, cell
   }
 
   const typo = session.templateProfile?.typographyProfile || {};
+  const roleSource = session.templateProfile?.topology || session.templateProfile || null;
+  const unifiedRole = (roleParamsKey && roleSource)
+    ? resolveUnifiedRoleParam(roleSource, roleParamsKey, {
+        gridType: gridType || '2_col_kv',
+        isOutline: Boolean(isOutline)
+      })
+    : null;
+  const effectiveBold = bold !== undefined ? Boolean(bold) : Boolean(unifiedRole?.expectedBold);
   writeCellValue(cell, text, {
-    bold: Boolean(bold),
-    fontSize: typo.valueFontSize || null,
-    fontFamily: typo.fontFamily || null
+    bold: effectiveBold,
+    fontSize: unifiedRole?.fontSize || typo.valueFontSize || null,
+    fontFamily: unifiedRole?.fontFamily || typo.fontFamily || null
   });
+
+  // 分列 2_col_kv 角色对齐：显式清除残留缩进（值格顶格 0 dxa，区别于通栏大纲缩进）
+  if (unifiedRole && !isOutline && cell.node) {
+    const pNodes = Array.from(cell.node.getElementsByTagNameNS(W_NS, 'p'));
+    for (const pNode of pNodes) {
+      let pPr = pNode.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
+      if (!pPr) continue;
+      if (cellIndex === 1) {
+        const ind = pPr.getElementsByTagNameNS(W_NS, 'ind')?.[0];
+        if (ind) {
+          ind.setAttributeNS(W_NS, 'w:left', '0');
+          ind.setAttributeNS(W_NS, 'w:hanging', '0');
+          ind.setAttributeNS(W_NS, 'w:firstLine', '0');
+        }
+      }
+      if (unifiedRole.align && unifiedRole.align !== 'inherit') {
+        let jc = pPr.getElementsByTagNameNS(W_NS, 'jc')?.[0];
+        if (!jc) {
+          jc = cell.node.ownerDocument.createElementNS(W_NS, 'w:jc');
+          pPr.appendChild(jc);
+        }
+        jc.setAttributeNS(W_NS, 'w:val', unifiedRole.align);
+      }
+    }
+  }
 
   session.modifiedSections.add(sectionNumber);
   return { success: true, sectionNumber, rowIndex, cellIndex };
@@ -2906,7 +2939,11 @@ export async function executeFiveStepEditorPipeline(session, {
         sectionNumber: op.sectionNumber,
         rowIndex: op.rowIndex,
         cellIndex: op.cellIndex,
-        text: op.text || ''
+        text: op.text || '',
+        bold: op.bold,
+        roleParamsKey: op.roleParamsKey || null,
+        gridType: op.gridType || '2_col_kv',
+        isOutline: Boolean(op.isOutline)
       });
     } else if (op.op === 'writeRichText') {
       writeRichTextToSession(session, {

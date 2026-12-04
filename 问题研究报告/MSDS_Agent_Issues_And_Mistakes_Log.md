@@ -161,3 +161,41 @@
 - **维护者说明（已随第 9 项根因修复解决，无需局部补行）**：
   1. `msds_execute_editor_ops` 定位为“从干净底模全量生成文档”的编辑器执行器（执行前会清空原有值格并按全量 `ops` 写入），本就不可用于对已产出成品做单行增量补丁；
   2. 随着 `b3575aa`（第 9 项两处根因修复）已上线至本地 Docker 服务与 GitHub `msds-engine-v3.0` / `main`，`PU-202C` 阶段 A 现已原生将 `N,N－二甲基乙酰胺(DMAC)` 识别为 `MULTI_COL_DATA`（不再误判为 `TABLE_HEADER`），请产线 Agent 直接从阶段 A（`--prepareOnly` → `--approveContext2`）全量重跑 `PU-202C` 即可，无需再调用 `msds_execute_editor_ops` 做局部补行。
+
+---
+
+## 任务 3：`PU-202B`（源文件：`01-1 单组份水性聚氨酯树脂 PU\PU-202B\PU-202B msds_CN 冠志.docx`）
+
+### 11. [保真校验拦截] `N－甲基吡咯烷酮` 译为 `N-Methyl-2-pyrrolidone (NMP)` 触发 `OVER_TRANSLATION_EXOGENOUS`
+- **问题**：`PU-202B` 阶段 B 报 5 项 `OVER_TRANSLATION_EXOGENOUS`（`多翻外生数值: 2`）。
+- **报错内容（log）**：
+  ```text
+  ❌ 流水线执行异常中断: [TOPOLOGY_COMPILE_BLOCKED] 流水线全量诊断发现 5 项阻断错误，已全部汇总输出：
+    [1/5] [OVER_TRANSLATION_EXOGENOUS] (目标=en | Section 2 | 槽位=L20) 多翻外生数值: 2 | 源文: 可能存在透皮吸收N－甲基吡咯烷酮的危险。 | 当前: Risk of percutaneous absorption of N-Methyl-2-pyrrolidone (NMP).
+    [2/5] [OVER_TRANSLATION_EXOGENOUS] (目标=en | Section 3 | 槽位=R6C0) 源文: N－甲基吡咯烷酮(NMP) | 当前: N-Methyl-2-pyrrolidone (NMP)
+    [3/5] [OVER_TRANSLATION_EXOGENOUS] (目标=en | Section 11 | 槽位=R2.val) 源文: 以下是N－甲基吡咯烷酮毒理学数据 | 当前: N-Methyl-2-pyrrolidone (NMP)
+    [4/5] [OVER_TRANSLATION_EXOGENOUS] (目标=en | Section 11 | 槽位=R12.val) 源文: N－甲基吡咯烷酮有经皮吸收危险。 | 当前: N-Methyl-2-pyrrolidone (NMP) poses a risk of percutaneous absorption.
+    [5/5] [OVER_TRANSLATION_EXOGENOUS] (目标=en | Section 12 | 槽位=R2.val) 源文: 以下是N－甲基吡咯烷酮生态毒理学数据 | 当前: N-Methyl-2-pyrrolidone (NMP)
+  ```
+- **原因**：中文源文未写位次数字 `2`，而 TM/译文使用了带 `2` 的 `N-Methyl-2-pyrrolidone`，触发数字守恒外生数值拦截。
+- **不改源码可解性研判**：**可以解决**（改用不带外生数字的标准通用名 `N-methylpyrrolidone (NMP)` 即可）。
+- **处理**：在 `PU-202B_context2_translations.json` 中统一替换为 `N-methylpyrrolidone (NMP)` 后重跑阶段 B。
+- **反思**：翻译化学品名称时若中文原文不含位次数字，应优先使用与源文数字指纹一致的规范英文名（如 `N-methylpyrrolidone`）。
+
+---
+
+## 任务 4：`PU-218A`（源文件：`01-1 单组份水性聚氨酯树脂 PU\PU-218A\PU-218A msds_CN 冠志.docx`）
+
+### 12. [保真校验拦截] `N-乙基吡咯烷酮（NEP）` 译为 `1-Ethylpyrrolidin-2-one (NEP)` 触发 `OVER_TRANSLATION_EXOGENOUS`
+- **问题**：`PU-218A` 阶段 B 报 1 项 `OVER_TRANSLATION_EXOGENOUS`（`多翻外生数值: 2`）。
+- **报错内容（log）**：
+  ```text
+  ❌ 流水线执行异常中断: [TOPOLOGY_COMPILE_BLOCKED] 流水线全量诊断发现 1 项阻断错误，已全部汇总输出：
+    [1/1] [OVER_TRANSLATION_EXOGENOUS] (目标=en | Section 3 | 槽位=R6C0 | 角色=MULTI_COL_DATA) 多翻外生数值: 2
+         源文: N-乙基吡咯烷酮（NEP）
+         当前: 1-Ethylpyrrolidin-2-one (NEP)
+  ```
+- **原因**：中文源文 `N-乙基吡咯烷酮（NEP）` 不含数字 `1` 与 `2`，TM 草稿自带的 IUPAC 名 `1-Ethylpyrrolidin-2-one` 引入了外生数字 `2`。
+- **不改源码可解性研判**：**可以解决**（改用与源文一致的规范英文名 `N-ethylpyrrolidone (NEP)` 即可）。
+- **处理**：在 `PU-218A_context2_translations.json` 中改为 `N-ethylpyrrolidone (NEP)` 后重跑阶段 B。
+- **反思**：同第 11 项，需警惕 TM 草稿中带位次数字的化学名与中文源文数字指纹冲突。

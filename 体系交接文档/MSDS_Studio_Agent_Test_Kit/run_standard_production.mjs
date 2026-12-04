@@ -215,6 +215,9 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
       if (covRes.missingInContentReport.length > 0) {
         c3Failures.push(`任务 1 内容审计报告未覆盖全部交付物: ${covRes.missingInContentReport.join(', ')}`);
       }
+      if (covRes.missingInTopologyReport?.length > 0) {
+        c3Failures.push(`任务 2 拓扑审计报告未覆盖全部交付物: ${covRes.missingInTopologyReport.join(', ')}`);
+      }
       if (covRes.missingInFinalReport.length > 0) {
         c3Failures.push(`任务 3 终审报告未覆盖全部交付物: ${covRes.missingInFinalReport.join(', ')}`);
       }

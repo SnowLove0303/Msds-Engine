@@ -1072,7 +1072,25 @@ async function _produceStandardDeliverablesCore({
     }
     ctx2Structured.contentPolicyReviews = allPolicyReviews;
 
-    fs.writeFileSync(reviewMdPath, serializeContext2ToMarkdown(ctx2Structured), 'utf8');
+    const l1Examples = Array.isArray(userGovernance?.classificationExamples)
+      ? userGovernance.classificationExamples
+      : (_l1ConfigProvider?.listUserClassificationExamples?.({ enabledOnly: true }) || []);
+    let reviewMdContent = serializeContext2ToMarkdown(ctx2Structured);
+    if (l1Examples.length > 0) {
+      const exLines = [
+        '\n\n---',
+        '## L1 治乱正反例策略参考（来自用户策略库 `user_classification_examples`）',
+        '> 遇到 PDF 断行、粘连、误吞或错桶时，请直接对照 `Context 1` 原文并参考以下 L1 正反例执行结构手术；凡 `1:N` 拆分须同步补齐 `translations.json` 子键。\n'
+      ];
+      for (const ex of l1Examples) {
+        exLines.push(`### ${ex.title} (\`${ex.category}\`)`);
+        exLines.push(`- **说明**：${ex.ruleExplanation}`);
+        exLines.push(`- **反例（待修正）**：\`${JSON.stringify(ex.badInput)}\``);
+        exLines.push(`- **正例（标准结构）**：\`${JSON.stringify(ex.goodOutput)}\`\n`);
+      }
+      reviewMdContent += exLines.join('\n');
+    }
+    fs.writeFileSync(reviewMdPath, reviewMdContent, 'utf8');
     fs.writeFileSync(translationsJsonPath, JSON.stringify(outJson, null, 2), 'utf8');
     const mechanicalDigest = computeClassificationStructureDigest(classificationSections, unifiedNodes);
     const sectionDigests = {};

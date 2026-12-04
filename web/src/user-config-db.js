@@ -240,7 +240,110 @@ export function initUserConfigSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_uel_doc ON user_error_logs(doc_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_uel_created ON user_error_logs(created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS user_classification_examples (
+      id TEXT PRIMARY KEY,
+      category TEXT NOT NULL,
+      section_hint TEXT DEFAULT '',
+      title TEXT NOT NULL,
+      bad_input_json TEXT NOT NULL,
+      good_output_json TEXT NOT NULL,
+      rule_explanation TEXT DEFAULT '',
+      enabled INTEGER DEFAULT 1,
+      priority INTEGER DEFAULT 100,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_uce_cat ON user_classification_examples(category, enabled, priority);
   `);
+
+  const exCount = db.prepare('SELECT COUNT(*) AS cnt FROM user_classification_examples').get();
+  if (!exCount || exCount.cnt === 0) {
+    const nowEx = Date.now();
+    const seedExamples = [
+      {
+        id: 'ex_merge_broken_line',
+        category: 'merge_broken_line',
+        sectionHint: 'any',
+        title: '① 断行缝合（Merge）：跨行括号或未完结标签合并',
+        badInput: [
+          { roleParamsKey: 'SEQUENCED_LABEL', textCn: '11.8 端点主标题：' },
+          { roleParamsKey: 'EXPLANATION', textCn: '（补充限定条件）：' }
+        ],
+        goodOutput: [
+          { roleParamsKey: 'SEQUENCED_LABEL', hierarchyLevel: 0, textCn: '11.8 端点主标题（补充限定条件）：' }
+        ],
+        ruleExplanation: 'PDF 或表格跨行导致序号标签与括号限定后缀拆成两行时，直接缝合为一个完整 SEQUENCED_LABEL 节点。',
+        priority: 10
+      },
+      {
+        id: 'ex_split_sticky_kv',
+        category: 'split_sticky_kv',
+        sectionHint: 'outline',
+        title: '② 粘连拆分（Split 1:N）：父级分组标签吞并首条值',
+        badInput: [
+          { roleParamsKey: 'SUB_LABEL', hierarchyLevel: 1, textCn: '分组标签：首条规定值' },
+          { roleParamsKey: 'EXPLANATION', hierarchyLevel: 0, textCn: '第二条同级规定值' }
+        ],
+        goodOutput: [
+          { roleParamsKey: 'SUB_LABEL', hierarchyLevel: 1, boldLabel: true, textCn: '分组标签：' },
+          { roleParamsKey: 'VALUE_LINE', hierarchyLevel: 2, boldValue: false, textCn: '首条规定值' },
+          { roleParamsKey: 'VALUE_LINE', hierarchyLevel: 2, boldValue: false, textCn: '第二条同级规定值' }
+        ],
+        ruleExplanation: '父级标签右列吞并首条值且后续还有同级值行时，拆为 1 个空值 SUB_LABEL + N 个同级 VALUE_LINE，并同步补齐 translations.json 拆分子键。',
+        priority: 20
+      },
+      {
+        id: 'ex_unswallow_label',
+        category: 'unswallow_label',
+        sectionHint: 'outline',
+        title: '③ 误吞剥离（Un-swallow）：空值标签右列误吞下一行子标签',
+        badInput: [
+          { roleParamsKey: 'SUB_LABEL', labelText: '标签A：', valueText: '子标签B：' }
+        ],
+        goodOutput: [
+          { roleParamsKey: 'SUB_LABEL', hierarchyLevel: 1, textCn: '标签A：' },
+          { roleParamsKey: 'SUB_LABEL', hierarchyLevel: 1, textCn: '子标签B：' }
+        ],
+        ruleExplanation: '空值标签的 value 位置出现带冒号的独立子标签时，将其剥离还原为同级独立 SUB_LABEL。',
+        priority: 30
+      },
+      {
+        id: 'ex_rebucket_group',
+        category: 'rebucket_group',
+        sectionHint: 'outline',
+        title: '④ 错桶归位与幽灵清理（Re-bucket & Dedupe）',
+        badInput: [
+          { roleParamsKey: 'EXPLANATION', parentGroup: '2.3', textCn: '引用标准条款（本应归属 2.1）' },
+          { roleParamsKey: 'EXPLANATION', textCn: '无数据资料。（跨页重复孤立行）' }
+        ],
+        goodOutput: [
+          { roleParamsKey: 'VALUE_LINE', parentGroup: '2.1', textCn: '引用标准条款' }
+        ],
+        ruleExplanation: '对照源文逻辑归属将错入相邻分组的条目移回正确父级，并清理无意义孤立重复行。',
+        priority: 40
+      }
+    ];
+    const insEx = db.prepare(`
+      INSERT INTO user_classification_examples (
+        id, category, section_hint, title, bad_input_json, good_output_json, rule_explanation, enabled, priority, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+    `);
+    for (const ex of seedExamples) {
+      insEx.run(
+        ex.id,
+        ex.category,
+        ex.sectionHint,
+        ex.title,
+        JSON.stringify(ex.badInput),
+        JSON.stringify(ex.goodOutput),
+        ex.ruleExplanation,
+        ex.priority,
+        nowEx,
+        nowEx
+      );
+    }
+  }
 
   const npCount = db.prepare('SELECT COUNT(*) AS cnt FROM user_naming_patterns').get();
   if (!npCount || npCount.cnt === 0) {
@@ -912,6 +1015,8 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
     .filter((r) => scopeRank(r) > 0)
     .sort((a, b) => scopeRank(b) - scopeRank(a));
 
+  const classificationExamples = listUserClassificationExamples({ enabledOnly: true }, customDbPath);
+
   let mergedPolicy = {
     entitySlotMatchers: [
       { slot: 'COMPANY_NAME', field: 'companyName', patterns: ['供应商名称', 'Company\\s*name', 'Manufacturer', 'Name\\s*of\\s*supplier', '制造商'] },
@@ -925,7 +1030,7 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
     mergedPolicy = { ...mergedPolicy, ...(row.policy || {}) };
   }
 
-  return { tmMap, fieldMappings, labelMappings, policy: mergedPolicy };
+  return { tmMap, fieldMappings, labelMappings, policy: mergedPolicy, classificationExamples };
 }
 
 // =========================================================================
@@ -1003,4 +1108,96 @@ export function listUserErrorLogs({ docId = null, limit = 50, sinceMs = null } =
   const safeLimit = Math.max(1, Math.min(200, Number(limit) || 50));
   const rows = db.prepare(`SELECT * FROM user_error_logs ${whereSql} ORDER BY created_at DESC LIMIT ?`).all(...params, safeLimit);
   return rows.map(mapErrorLogRow);
+}
+
+// =========================================================================
+// 8. User Classification Examples (L1 治乱正反例策略库)
+// =========================================================================
+
+function mapClassificationExampleRow(r) {
+  if (!r) return null;
+  let badInput = [];
+  let goodOutput = [];
+  try { badInput = JSON.parse(r.bad_input_json || '[]'); } catch { badInput = []; }
+  try { goodOutput = JSON.parse(r.good_output_json || '[]'); } catch { goodOutput = []; }
+  return {
+    id: r.id,
+    category: r.category,
+    sectionHint: r.section_hint || '',
+    title: r.title,
+    badInput,
+    goodOutput,
+    ruleExplanation: r.rule_explanation || '',
+    enabled: Boolean(r.enabled),
+    priority: Number(r.priority || 100),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  };
+}
+
+export function listUserClassificationExamples({ category = null, sectionHint = null, enabledOnly = true } = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const clauses = [];
+  const params = [];
+  if (enabledOnly) {
+    clauses.push('enabled = 1');
+  }
+  if (category) {
+    clauses.push('category = ?');
+    params.push(String(category));
+  }
+  if (sectionHint) {
+    clauses.push('(section_hint = ? OR section_hint = ? OR section_hint = ?)');
+    params.push(String(sectionHint), 'any', '');
+  }
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  const rows = db.prepare(`SELECT * FROM user_classification_examples ${whereSql} ORDER BY priority ASC, created_at ASC`).all(...params);
+  return rows.map(mapClassificationExampleRow);
+}
+
+export function upsertUserClassificationExample(entry = {}, customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const now = Date.now();
+  const id = entry.id || `ex_${now}_${crypto.randomBytes(3).toString('hex')}`;
+  const existing = db.prepare('SELECT id FROM user_classification_examples WHERE id = ?').get(id);
+  const badJson = JSON.stringify(entry.badInput || []);
+  const goodJson = JSON.stringify(entry.goodOutput || []);
+  if (existing) {
+    db.prepare(`
+      UPDATE user_classification_examples
+      SET category = ?, section_hint = ?, title = ?, bad_input_json = ?, good_output_json = ?,
+          rule_explanation = ?, enabled = ?, priority = ?, updated_at = ?
+      WHERE id = ?
+    `).run(
+      String(entry.category || 'general'),
+      String(entry.sectionHint || 'any'),
+      String(entry.title || id),
+      badJson,
+      goodJson,
+      String(entry.ruleExplanation || ''),
+      entry.enabled === false ? 0 : 1,
+      Number(entry.priority ?? 100),
+      now,
+      id
+    );
+  } else {
+    db.prepare(`
+      INSERT INTO user_classification_examples (
+        id, category, section_hint, title, bad_input_json, good_output_json, rule_explanation, enabled, priority, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      String(entry.category || 'general'),
+      String(entry.sectionHint || 'any'),
+      String(entry.title || id),
+      badJson,
+      goodJson,
+      String(entry.ruleExplanation || ''),
+      entry.enabled === false ? 0 : 1,
+      Number(entry.priority ?? 100),
+      now,
+      now
+    );
+  }
+  return mapClassificationExampleRow(db.prepare('SELECT * FROM user_classification_examples WHERE id = ?').get(id));
 }

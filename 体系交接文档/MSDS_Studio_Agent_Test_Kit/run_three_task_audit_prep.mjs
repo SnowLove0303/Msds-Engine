@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { recognizeDocumentUniversal, serializeUniversalToMarkdown } from '../../web/src/recognition-engine.js';
 import { recognizeTemplateTopology } from '../../web/src/template-topology-recognizer.js';
 import { buildFourLayerAuditMatrix } from '../../web/src/audit/four-layer-content-audit.js';
+import { buildNineLayerTopologyAudit } from '../../web/src/audit/nine-layer-topology-audit.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -42,12 +43,17 @@ if (args.includes('--universalAudit')) {
   const outDir = path.resolve(getArg('--outDir=') || path.resolve(__dirname, 'output/universal_audit'));
   fs.mkdirSync(outDir, { recursive: true });
 
-  const summary = { generatedAt: new Date().toISOString(), source: null, target: null, template: null, fourLayerCount: 0 };
+  const summary = { generatedAt: new Date().toISOString(), source: null, target: null, template: null, fourLayerCount: 0, nineLayerDocxCount: 0 };
   if (targetDir && fs.existsSync(targetDir)) {
     const fourLayer = await buildFourLayerAuditMatrix({ sourcePath: sourcePath || '', targetDir, docId: modelCode, modelCode });
     fs.writeFileSync(path.join(outDir, 'four_layer_audit_matrix.md'), fourLayer.matrixMarkdown);
     fs.writeFileSync(path.join(outDir, 'four_layer_audit_matrix.json'), JSON.stringify(fourLayer, null, 2));
     summary.fourLayerCount = fourLayer.deliverables.length;
+
+    const nineLayer = await buildNineLayerTopologyAudit({ targetDir, templatePath: templatePath || '', modelCode });
+    fs.writeFileSync(path.join(outDir, `${modelCode}_topology_matrix.md`), nineLayer.matrixMarkdown);
+    fs.writeFileSync(path.join(outDir, `${modelCode}_topology_matrix.json`), JSON.stringify(nineLayer, null, 2));
+    summary.nineLayerDocxCount = nineLayer.docxAudits.length;
   }
   if (sourcePath && fs.existsSync(sourcePath)) {
     const srcUni = await recognizeDocumentUniversal(sourcePath, { sourceName: path.basename(sourcePath) });
@@ -76,6 +82,23 @@ if (args.includes('--universalAudit')) {
   fs.writeFileSync(path.join(outDir, 'universal_audit_prep_summary.json'), JSON.stringify(summary, null, 2));
   console.log('✅ [UNIVERSAL_AUDIT_PREP]', JSON.stringify(summary));
   process.exit(0);
+}
+
+const getDefaultArg = (prefix) => {
+  const hit = args.find((a) => a.startsWith(prefix));
+  return hit ? hit.slice(prefix.length).replace(/^["']|["']$/g, '') : null;
+};
+const defaultTargetDir = getDefaultArg('--targetDir=');
+const defaultModel = getDefaultArg('--model=') || (defaultTargetDir ? path.basename(path.resolve(defaultTargetDir)) : 'MSDS');
+const defaultTpl = getDefaultArg('--template=');
+if (defaultTargetDir && fs.existsSync(defaultTargetDir)) {
+  const nineLayer = await buildNineLayerTopologyAudit({
+    targetDir: defaultTargetDir,
+    templatePath: defaultTpl || '',
+    modelCode: defaultModel
+  });
+  fs.writeFileSync(path.join(defaultTargetDir, `${defaultModel}_topology_matrix.md`), nineLayer.matrixMarkdown);
+  fs.writeFileSync(path.join(defaultTargetDir, `${defaultModel}_topology_matrix.json`), JSON.stringify(nineLayer, null, 2));
 }
 
 const res = spawnSync('node', [GENERATOR, ...args], { stdio: 'inherit' });

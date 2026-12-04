@@ -303,17 +303,21 @@ export function verifyAuditReportCoverage({ dir, model, deliverables = null } = 
     : discoverDeliverablesInDir(dir, model).map((d) => path.basename(d));
 
   const contentPath = path.join(dir, `${model}_content_audit_report.md`);
+  const topologyPath = path.join(dir, `${model}_topology_audit_report.md`);
   const finalPath = path.join(dir, `${model}_final_audit_report.md`);
   const contentText = fs.existsSync(contentPath) ? fs.readFileSync(contentPath, 'utf8') : '';
+  const topologyText = fs.existsSync(topologyPath) ? fs.readFileSync(topologyPath, 'utf8') : '';
   const finalText = fs.existsSync(finalPath) ? fs.readFileSync(finalPath, 'utf8') : '';
 
   const missingInContentReport = actualDeliverables.filter((name) => !contentText.includes(name));
+  const missingInTopologyReport = actualDeliverables.filter((name) => !topologyText.includes(name));
   const missingInFinalReport = actualDeliverables.filter((name) => !finalText.includes(name));
 
   return {
-    ok: missingInContentReport.length === 0 && missingInFinalReport.length === 0,
+    ok: missingInContentReport.length === 0 && missingInTopologyReport.length === 0 && missingInFinalReport.length === 0,
     expectedDeliverables: actualDeliverables,
     missingInContentReport,
+    missingInTopologyReport,
     missingInFinalReport
   };
 }

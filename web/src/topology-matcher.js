@@ -574,14 +574,35 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
             secWrites++;
           } else {
             if (matched.cellsCount >= 2) {
+              const kvRole = item.roleParamsKey || item.role || 'SUB_LABEL';
               const needsCell0Sync = !c0.isTplPreserved
                 ? Boolean(c0.text && c0.text !== c0.rawTplLabel)
                 : Boolean(item.seq && c0.text && c0.text !== c0.rawTplLabel);
               if (needsCell0Sync) {
-                pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: matched.rowIndex, cellIndex: 0, text: c0.text, bold: true });
+                pushOp({
+                  op: 'writeCell',
+                  sectionNumber: s,
+                  rowIndex: matched.rowIndex,
+                  cellIndex: 0,
+                  text: c0.text,
+                  bold: item.boldLabel !== undefined ? Boolean(item.boldLabel) : true,
+                  roleParamsKey: kvRole,
+                  gridType: '2_col_kv',
+                  isOutline: false
+                });
                 secWrites++;
               }
-              pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: matched.rowIndex, cellIndex: 1, text: value });
+              pushOp({
+                op: 'writeCell',
+                sectionNumber: s,
+                rowIndex: matched.rowIndex,
+                cellIndex: 1,
+                text: value,
+                bold: item.boldValue !== undefined ? Boolean(item.boldValue) : false,
+                roleParamsKey: 'VALUE_LINE',
+                gridType: '2_col_kv',
+                isOutline: false
+              });
               secWrites++;
             }
           }

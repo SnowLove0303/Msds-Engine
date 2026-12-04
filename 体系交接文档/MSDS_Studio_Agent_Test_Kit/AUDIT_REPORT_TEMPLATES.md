@@ -50,27 +50,30 @@
 
 ---
 
-## 模板二：`<DOC_ID>_topology_audit_report.md`（任务 2：动态拓扑结构审计）
+## 模板二：`<DOC_ID>_topology_audit_report.md`（任务 2：9 层动态拓扑与策略对照审计）
 
 ```markdown
-# <DOC_ID> 动态拓扑结构审计报告（Agent 审计任务 2）
+# <DOC_ID> 9 层动态拓扑与策略对照审计报告（Agent 审计任务 2）
 
-## 1. 审计对象（100% 全量交付物清单）
+## 1. 审计对象与对照基准（100% 全量交付物清单）
 - 列出当前交付矩阵下**全部** DOCX 与 PDF 文件路径、文件大小与修改时间戳（确保晚于阶段 B 启动时间且无杂件）。
+- **唯一对照基准**：`EffectiveTopology = 合并(RawTemplateTopology, L1 UserPolicy)`，记录 `<DOC_ID>_topology_matrix.md` 中的 L1 策略溯源（`provenance`: `from_template` vs `overridden_by_policy`）。
 
-## 2. 七大动态拓扑维度实测核销（对照 TemplateProfile / EffectiveTopology）
-| 维度 | 核查内容 | 实测方式与观测结果 | 结论 |
-| :--- | :--- | :--- | :--- |
-| **维度 1：模板与示范清零** | 母版骨架匹配、历史示范值 100% 清零、页眉页脚样式与动态字段原生继承 | （实测 XML / Context 3） | PASS / FAIL |
-| **维度 2：企业预设与主体隔离** | 各预设主体名称、地址、联系方式绑定准确，多主体间 100% 零串号 | （逐份对比） | PASS / FAIL |
-| **维度 3：表格网格与形态适配** | `tblGrid` 总宽与列数守恒，“格式服从原文”（通栏/多列/拆行/合并结构匹配） | （对照 `target_topology_9layer.json`） | PASS / FAIL |
-| **维度 4：边框与对齐几何** | 外框/内框连续性、值格顶格与居中网格零多余缩进、未编号标签与序号标签基线齐平 | （实测 XML `tblBorders`/`tcBorders`/`ind`/`jc`） | PASS / FAIL |
-| **维度 5：行高、垂直居中与 Tokens** | `trHeight` 与 `vAlign` 按角色继承 `TemplateProfile`、字阶统一、化学式上下标富文本、标点纯度 | （实测 XML `trHeight`/`vAlign`/`sz`/`vertAlign`） | PASS / FAIL |
-| **维度 6：目标语纯度与对称** | 外文版零源语字符残留，各语种章节/行结构对称 | （实测字符扫描） | PASS / FAIL |
-| **维度 7：受控 PDF 通道与渲染质量** | 由 `pdf-converter.js` 受控产出；PDF 文本完整、无末页纯空、无文字压线/截断/豆腐块 | （实际抽页渲染/文本提取观察） | PASS / FAIL |
+## 2. 9 层动态拓扑参数对照与四档合规裁决
+> **合规判定法则**：① **硬阻断不变量**（`docGrid/snapToGrid`、`cantSplit`、`tblGrid` 表宽/列数、通栏 vs 分列缩进策略、全篇字阶字体均一）不符即 `FAIL`；② **L1 策略覆写**（`overridden_by_policy`）以 L1 策略为准判 `PASS`；③ **合法容差**（`≤ 20 dxa`）与**共享参数**（允许 `PARENT_LABEL` 与 `SUB_LABEL` 共享字体字号）判 `PASS`；④ **非阻断原型差异**（如 `vAlign`/`lineRule`/边框继承微差）判 `PASS_WITH_NOTE`。
+
+| 层级与维度 | 核查字段（对照 `<DOC_ID>_topology_matrix.md`） | 实测观测结果与策略溯源 | 裁决 (`PASS` / `PASS_WITH_NOTE` / `FAIL`) |
+| :--- | :--- | :--- | :---: |
+| **Layer 1：文档默认基准** | `docDefaults`、`docGrid.linePitch`、`snapToGrid` | （确认无吸附翻倍风险） | PASS / FAIL |
+| **Layer 2–4：页面/页眉页脚/正文流** | `sectionsPageFormat`、`titlePg`、`headers/footers`、`bodyFlow` | （母版骨架与示范清零核销） | PASS / FAIL |
+| **Layer 5：表格网格与边框** | `standardTableWidthDxa`、`standardTwoColGridDxa`、`standardCellMargins`、`standardInsideBorders` | （`tblGrid` 守恒与全预设零串号） | PASS / FAIL |
+| **Layer 6：行与单元格几何** | `standardRowHeightDxa`、`rowHeightRule`、`cantSplit`（防跨页腰斩）、`vAlign` | （核销 `missingCantSplitCount` 与非阻断原型差异） | PASS / PASS_WITH_NOTE / FAIL |
+| **Layer 7：大纲缩进与制表位** | `indentTiersDxa`、`tabStops` (`tierA`/`tierB`)、`fullWidthAlignMode` vs `multiColKvAlignMode`、`provenance` | （通栏大纲 vs 分列顶格分别核销） | PASS / FAIL |
+| **Layer 8：分角色统一参数** | `resolveUnifiedRoleParam`（`SECTION_HEADER`～`EXPLANATION` 的字体、字号、`expectedBold`） | （明确允许 `PARENT_LABEL` 与 `SUB_LABEL` 共享字体字号） | PASS / PASS_WITH_NOTE / FAIL |
+| **Layer 9：完备性与 PDF 物理渲染** | `completenessCheck`、`pageCount`、末页纯空检测、跨页截断/压线/豆腐块视觉复核 | （逐份列出全部 PDF 页数与抽页渲染结论） | PASS / FAIL |
 
 ## 3. 任务 2 单项结论
-- **结论**：`PASS` / `FAIL`（附具体几何偏差项与实测证据）
+- **结论**：`PASS` / `PASS_WITH_NOTE` / `FAIL`（附具体几何偏差项、L1 策略说明与实测证据）
 ```
 
 ---

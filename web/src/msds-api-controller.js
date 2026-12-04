@@ -67,6 +67,8 @@ import {
   saveUserErrorLog,
   listUserErrorLogs,
   getUserErrorLogById,
+  listUserClassificationExamples,
+  upsertUserClassificationExample,
 } from './user-config-db.js';
 import {
   applyPresetPriorityOverlay,
@@ -955,6 +957,20 @@ export async function handleApiRequest(req, res) {
       const templateId = searchParams.get('templateId') || null;
       const targetLang = searchParams.get('targetLang') || 'en';
       sendJson(res, 200, { success: true, data: resolveUserGovernanceContext({ presetId, templateId, targetLang }) });
+      return true;
+    }
+
+    if (pathname === '/api/msds/classification-examples' && req.method === 'GET') {
+      const category = searchParams.get('category') || null;
+      const sectionHint = searchParams.get('sectionHint') || null;
+      const data = listUserClassificationExamples({ category, sectionHint, enabledOnly: true });
+      sendJson(res, 200, { success: true, count: data.length, data });
+      return true;
+    }
+    if (pathname === '/api/msds/classification-examples' && req.method === 'POST') {
+      const body = await parseJsonBody(req);
+      const saved = upsertUserClassificationExample(body || {});
+      sendJson(res, 200, { success: true, data: saved });
       return true;
     }
 
