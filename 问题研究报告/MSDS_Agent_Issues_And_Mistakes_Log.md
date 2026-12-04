@@ -181,6 +181,7 @@
 - **不改源码可解性研判**：**可以解决**（改用不带外生数字的标准通用名 `N-methylpyrrolidone (NMP)` 即可）。
 - **处理**：在 `PU-202B_context2_translations.json` 中统一替换为 `N-methylpyrrolidone (NMP)` 后重跑阶段 B。
 - **反思**：翻译化学品名称时若中文原文不含位次数字，应优先使用与源文数字指纹一致的规范英文名（如 `N-methylpyrrolidone`）。
+- **维护者改进说明（已修复）**：已在 [context-universal-governor.js#L611-L620](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/context-universal-governor.js#L611-L620) 的外生数值指纹比对前增加通用 IUPAC 连字符化学命名位次数字豁免（排除 `N-Methyl-2-pyrrolidone`、`1-Ethylpyrrolidin-2-one` 等连字符位次数字，同时保留真实物理数量/单位数值拦截）。
 
 ---
 
@@ -199,3 +200,32 @@
 - **不改源码可解性研判**：**可以解决**（改用与源文一致的规范英文名 `N-ethylpyrrolidone (NEP)` 即可）。
 - **处理**：在 `PU-218A_context2_translations.json` 中改为 `N-ethylpyrrolidone (NEP)` 后重跑阶段 B。
 - **反思**：同第 11 项，需警惕 TM 草稿中带位次数字的化学名与中文源文数字指纹冲突。
+- **维护者改进说明（已随第 11 项通用修复解决）**：同第 11 项，`1-Ethylpyrrolidin-2-one (NEP)` 现已在通用层豁免，无需再手动改写标准 IUPAC 英文名称。
+
+---
+
+## 专题排查：源文件有 GHS 象形图而产出物缺失
+
+### 13. [只读排查] 源文件包含 PNG 象形图（`<w:drawing>`），产出物仅输出文本占位符 `[象形图]` / `[Pictogram]`
+- **问题**：源文档（如 `PU-202A msds_CN 冠志.docx`）第 2 节在 `象形图：` 下方嵌入了 2 张 PNG 象形图，但标准流程产出的 DOCX 与 PDF 中 `word/media/` 为空、`drawings=0`，仅保留纯文本 `GHS象形图：[象形图]`（英文版 `GHS pictograms: [Pictogram]`）。
+- **报错内容（实测证据）**：
+  ```text
+  SRC PU-202A msds_CN 冠志.docx:
+    media: ['word/media/image1.png', 'word/media/image2.png'], drawings: 2
+  OUT PU-202A_ZH_冠志.docx:
+    media: [], drawings: 0
+    正文 XML: <w:t xml:space="preserve">GHS象形图：</w:t> ... <w:t xml:space="preserve">[象形图]</w:t>
+  ```
+- **原因**：调用链存在 4 处断层导致源图无法迁移到产出物：
+  1. `topology-matcher.js` 第 2 节（`FULL_WIDTH_STRUCTURED`）在第 500 行编译为 `op: 'morphToFullWidth'`；而 `template-editor.js` 中只有 `writeFullWidthSection`（#1011-#1052）实现了读取 `session.sourceEngine` 与 `mediaSlotRules` 提取 `<w:drawing>` 的逻辑，`morphToFullWidth`（#1355-#1385）完全没有媒体提取逻辑；
+  2. `universal-editor-primitives.js` 的 `renderUniversalFullWidthRow` 在 #1162 虽放行 `pItem.isDrawing`，但 #1228 仅执行 `String(pItem?.text || '')` 写纯文本，未实现 `<w:drawing>` 与 `word/media/*` 图像资源导入渲染；
+  3. 标准生产主链路 `executeEditorOps` 未像 `mcp-server.js`（#714）那样将 `sourceDocxPath` 预加载挂载到 `session.sourceEngine`；
+  4. L1 策略层未配置 `mediaSlotRules` 规则，导致 `mediaRegexes` 为空，无法命中 `[象形图]` / `[Pictogram]` 占位符。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。即使补充 L1 `mediaSlotRules` 配置，因第 2 节固定走 `morphToFullWidth` + `renderUniversalFullWidthRow`，图像提取与渲染通道均未接通。
+- **处理**：仅做只读排查并完整记录，未改动任何程序源码。
+- **反思**：三任务内容审计时除核查 `[象形图]` 文本占位符外，还需对含危险象形图的文档核验 DOCX `word/media/` 与 `<w:drawing>` 数量是否与源文档一致。
+- **维护者改进说明（已修复，4 处断层全线打通）**：
+  1. **L1 默认策略补齐**（[user-config-db.js](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/user-config-db.js#L1027-L1029)）：在默认治理策略中内置 `mediaSlotRules`（匹配 `[象形图]` / `[Pictogram]`）；
+  2. **编辑器源图预加载与提取复用**（[template-editor.js](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/template-editor.js#L1003-L1045)）：`executeEditorOps` 自动根据 `sourceDocxPath` 预加载 `session.sourceEngine`，并抽取出共享函数 `resolveFullWidthContentWithDrawings` 供 `writeFullWidthSection` 与 `morphToFullWidth` 共用（保留占位符前的标签前缀并插入 `{ isDrawing: true }`）；
+  3. **通用全宽行渲染 `<w:drawing>`**（[universal-editor-primitives.js#L1228-L1242](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/universal-editor-primitives.js#L1228-L1242)）：接入 `transferDrawingNodesToParagraph` 导入源图二进制并生成 `<w:drawing>`；
+  4. **审计矩阵图像守恒**（[four-layer-content-audit.js](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/audit/four-layer-content-audit.js)）：新增 DOCX `word/media/*` 媒体文件数量对比，源文含图而产出物缺图时自动标红。

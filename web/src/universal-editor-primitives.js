@@ -1,4 +1,4 @@
-import { W_NS, DocxEngineError, writeCellValue, updateHeaderFooterData, refreshCellText, parseParagraph } from './ooxml-io.js';
+import { W_NS, DocxEngineError, writeCellValue, updateHeaderFooterData, refreshCellText, parseParagraph, transferDrawingNodesToParagraph } from './ooxml-io.js';
 import { buildEffectiveTopology, resolveUnifiedRoleParam, computeSafeSeqTabStopDxa } from './topology-classification-schema.js';
 
 /**
@@ -1225,6 +1225,22 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
 
   for (let pIdx = 0; pIdx < rawParagraphs.length; pIdx++) {
     const pItem = rawParagraphs[pIdx];
+    if (pItem && typeof pItem === 'object' && pItem.isDrawing) {
+      const pNode = doc.createElementNS(W_NS, 'w:p');
+      const pPr = doc.createElementNS(W_NS, 'w:pPr');
+      const jc = doc.createElementNS(W_NS, 'w:jc');
+      jc.setAttributeNS(W_NS, 'w:val', fullWidthAlign === 'inherit' ? 'left' : fullWidthAlign);
+      pPr.appendChild(jc);
+      if (options.drawingIndentDxa || outlinePolicy?.indentStepDxa) {
+        const ind = doc.createElementNS(W_NS, 'w:ind');
+        ind.setAttributeNS(W_NS, 'w:left', String(options.drawingIndentDxa || Number(outlinePolicy?.indentStepDxa || 0)));
+        pPr.appendChild(ind);
+      }
+      pNode.appendChild(pPr);
+      transferDrawingNodesToParagraph(pItem.srcEngine, record.engine, pItem.drawingNodes, pNode, pItem.overrideImageBytes, pItem.overrideExt);
+      tcNode.appendChild(pNode);
+      continue;
+    }
     const pText = typeof pItem === 'string' ? pItem : String(pItem?.text || '');
     const trimmed = pText.trim();
     const pNode = doc.createElementNS(W_NS, 'w:p');

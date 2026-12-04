@@ -1024,6 +1024,9 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
       { slot: 'EMERGENCY_TEL', field: 'emergencyPhone', patterns: ['应急电话', '应急咨询电话', 'Emergency\\s*telephone', 'Emergency\\s*phone'] },
       { slot: 'COMPANY_TEL', field: 'tel', patterns: ['电话', 'Telephone', 'Phone', '\\bTel\\b'] },
       { slot: 'COMPANY_FAX', field: 'fax', patterns: ['传真', 'Fax'] }
+    ],
+    mediaSlotRules: [
+      { slot: 'GHS_PICTOGRAM', pattern: '\\[(?:象形图|Pictogram|GHS\\s*Pictogram)\\]' }
     ]
   };
   for (const row of policyRows.filter((r) => scopeRank(r) > 0).sort((a, b) => scopeRank(a) - scopeRank(b))) {

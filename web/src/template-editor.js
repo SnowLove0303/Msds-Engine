@@ -1000,13 +1000,7 @@ export function writeCellValueToSession(session, { sectionNumber, rowIndex, cell
   return { success: true, sectionNumber, rowIndex, cellIndex };
 }
 
-/**
- * 通栏单单元格全量组装 (Write Full Width Section)
- */
-export function writeFullWidthSection(session, { sectionNumber, content, options = {} }) {
-  const record = (session.engine.records || []).find(r => r.sectionNumber === sectionNumber);
-  if (!record) throw new Error(`Section ${sectionNumber} not found in session document`);
-
+function resolveFullWidthContentWithDrawings(session, sectionNumber, content, options = {}) {
   let effectiveContent = content;
   const rawMediaRules = Array.isArray(options.mediaSlotRules)
     ? options.mediaSlotRules
@@ -1040,16 +1034,33 @@ export function writeFullWidthSection(session, { sectionNumber, content, options
     }
     if (drawingNodes.length > 0) {
       let replaced = false;
-      effectiveContent = content.split(/\r?\n/).map((line) => {
+      const expanded = [];
+      for (const line of content.split(/\r?\n/)) {
         const trimmed = line.trim();
-        if (!replaced && mediaRegexes.some((re) => re.test(trimmed))) {
+        const hitRe = !replaced ? mediaRegexes.find((re) => re.test(trimmed)) : null;
+        if (hitRe) {
           replaced = true;
-          return { isDrawing: true, srcEngine: session.sourceEngine, drawingNodes };
+          const prefix = trimmed.replace(hitRe, '').trim();
+          if (prefix) expanded.push(prefix);
+          expanded.push({ isDrawing: true, srcEngine: session.sourceEngine, drawingNodes });
+        } else {
+          expanded.push(line);
         }
-        return line;
-      });
+      }
+      effectiveContent = expanded;
     }
   }
+  return effectiveContent;
+}
+
+/**
+ * 通栏单单元格全量组装 (Write Full Width Section)
+ */
+export function writeFullWidthSection(session, { sectionNumber, content, options = {} }) {
+  const record = (session.engine.records || []).find(r => r.sectionNumber === sectionNumber);
+  if (!record) throw new Error(`Section ${sectionNumber} not found in session document`);
+
+  const effectiveContent = resolveFullWidthContentWithDrawings(session, sectionNumber, content, options);
 
   const hasDrawings = Array.isArray(effectiveContent) && effectiveContent.some((item) => item && typeof item === 'object' && item.isDrawing);
   if (Array.isArray(options.lineMetas) && options.lineMetas.length > 0 && !hasDrawings) {
@@ -1362,8 +1373,10 @@ export function morphToFullWidth(session, secNum, rowIdx, content = '', options 
     Array.from(record.rows[rowIdx].node.getElementsByTagNameNS(W_NS, 'gridAfter')).forEach((ga) => ga.parentNode?.removeChild(ga));
   }
 
+  const effectiveContent = resolveFullWidthContentWithDrawings(session, secNum, content, options);
+
   if (Array.isArray(options.lineMetas) && options.lineMetas.length > 0) {
-    renderUniversalFullWidthRow(record, rowIdx, content, {
+    renderUniversalFullWidthRow(record, rowIdx, effectiveContent, {
       isEnglish: session.isEnglish,
       effectiveTopology: buildEffectiveTopology(session.topology || session.templateProfile, options.l1Policy),
       outlinePolicy: {
@@ -1373,7 +1386,7 @@ export function morphToFullWidth(session, secNum, rowIdx, content = '', options 
       ...options
     });
   } else {
-    renderFullWidthRow(record, rowIdx, content, {
+    renderFullWidthRow(record, rowIdx, effectiveContent, {
       isEnglish: session.isEnglish,
       borderMode: record.rows?.slice(1).every(r => (r.cells || []).length === 1) ? 'outer_only' : 'all',
       ...options
@@ -2914,11 +2927,23 @@ export async function executeFiveStepEditorPipeline(session, {
   context2 = null,
   outputPath = null,
   typographyProfile = null,
+  sourceDocxPath = null,
   autoClear = true,
   autoProject = true
 } = {}) {
   if (context2) session.context2 = context2;
   const ops = Array.isArray(operations) ? operations : [];
+  const effectiveSourcePath = sourceDocxPath
+    || context2?.sourceFile
+    || ops.find((o) => o?.options?.sourceDocxPath)?.options?.sourceDocxPath
+    || null;
+  if (!session.sourceEngine && effectiveSourcePath && /\.docx$/i.test(effectiveSourcePath) && fs.existsSync(effectiveSourcePath)) {
+    try {
+      session.sourceEngine = await loadDocx(fs.readFileSync(effectiveSourcePath));
+    } catch (srcErr) {
+      console.warn(`[EXECUTE_EDITOR_OPS WARN] 源文档预加载失败 (${effectiveSourcePath}): ${srcErr.message}`);
+    }
+  }
   const hasExplicitClear = ops.some((o) => o?.op === 'clearTemplate' || o?.op === 'clearSectionValues');
   if (autoClear && !hasExplicitClear) {
     clearTemplateValues(session);

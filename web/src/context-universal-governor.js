@@ -608,9 +608,13 @@ export function auditBilingualSegmentFidelity(cnText = '', enText = '') {
     }
   }
 
-  // 2. 多翻检查 (EN -> CN 逆向数值/CAS/GHS 编码外生注入)
+  // 2. 多翻检查 (EN -> CN 逆向数值/CAS/GHS 编码外生注入，豁免 IUPAC 连字符化学命名位次数字)
   const strippedEnHead = normEn.replace(/^\s*\d+(?:\.\d+)*\s*/, '');
-  const enBodyFp = extractNumericAndCasFingerprints(strippedEnHead);
+  const unitStemRe = /^(?:mm|cm|dm|m|km|mg|ug|g|kg|ml|l|min|h|hr|hrs|s|sec|day|days|week|weeks|month|months|year|years|ppm|ppb|pa|kpa|hpa|bar|v|kv|hz|w|kw|fold|times)\b/i;
+  const enWithoutIupacLocants = strippedEnHead
+    .replace(/(?<=[A-Za-z])-\d+(?:[,']\d+)*'?(?=-[A-Za-z])/g, '-')
+    .replace(/(?:^|(?<=[\s(\[]))\d+(?:[,']\d+)*'?-([A-Za-z]{2,})/g, (m, stem) => (unitStemRe.test(stem) ? m : stem));
+  const enBodyFp = extractNumericAndCasFingerprints(enWithoutIupacLocants);
   for (const cas of enBodyFp.cas) {
     if (!cnFp.cas.includes(cas)) {
       issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `多译外生强编码标识符: ${cas}` });

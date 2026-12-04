@@ -2,7 +2,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import JSZip from 'jszip';
 import { recognizeDocumentUniversal } from '../recognition-engine.js';
+
+async function countDocxMediaFiles(docxPath) {
+  if (!docxPath || !fs.existsSync(docxPath) || !/\.docx$/i.test(docxPath)) return 0;
+  try {
+    const zip = await JSZip.loadAsync(fs.readFileSync(docxPath));
+    return Object.keys(zip.files).filter((k) => /^word\/media\//i.test(k) && !zip.files[k].dir).length;
+  } catch {
+    return 0;
+  }
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -176,15 +187,16 @@ export async function buildFourLayerAuditMatrix({
     : discoverDeliverablesInDir(targetDir, modelCode || effectiveDocId);
 
   // Layer 1: 不走系统语义识别器的原生源文件直读
-  let layer1 = { available: false, text: '', entities: extractContentEntities(''), format: 'unknown' };
+  let layer1 = { available: false, text: '', entities: extractContentEntities(''), format: 'unknown', mediaCount: 0 };
   if (sourcePath && fs.existsSync(sourcePath)) {
     if (/\.docx$/i.test(sourcePath)) {
       const uni = await recognizeDocumentUniversal(sourcePath, { sourceName: path.basename(sourcePath) });
       const text = extractUniversalDocxPlainText(uni);
-      layer1 = { available: true, text, entities: extractContentEntities(text), format: 'docx', tables: uni.tables.length };
+      const mediaCount = await countDocxMediaFiles(sourcePath);
+      layer1 = { available: true, text, entities: extractContentEntities(text), format: 'docx', tables: uni.tables.length, mediaCount };
     } else if (/\.pdf$/i.test(sourcePath)) {
       const pdfRes = extractPdfTextAndPages(sourcePath);
-      layer1 = { available: pdfRes.available, text: pdfRes.text, entities: pdfRes.entities, format: 'pdf', pageCount: pdfRes.pageCount };
+      layer1 = { available: pdfRes.available, text: pdfRes.text, entities: pdfRes.entities, format: 'pdf', pageCount: pdfRes.pageCount, mediaCount: 0 };
     }
   }
 
@@ -213,6 +225,7 @@ export async function buildFourLayerAuditMatrix({
     let entities = extractContentEntities('');
     let extractorStatus = 'OK';
     let pageCount = null;
+    let mediaCount = null;
     if (isPdf) {
       const pdfRes = extractPdfTextAndPages(fp);
       text = pdfRes.text;
@@ -223,6 +236,7 @@ export async function buildFourLayerAuditMatrix({
       const uni = await recognizeDocumentUniversal(fp, { sourceName: base });
       text = extractUniversalDocxPlainText(uni);
       entities = extractContentEntities(text);
+      mediaCount = await countDocxMediaFiles(fp);
     }
 
     const casMissing = layer1.entities.casNumbers.filter((cas) => !entities.casNumbers.includes(cas));
@@ -230,6 +244,7 @@ export async function buildFourLayerAuditMatrix({
     const charRatioVsSource = (layer1.entities.totalCharCount > 0 && entities.totalCharCount > 0)
       ? Math.round((entities.totalCharCount / layer1.entities.totalCharCount) * 100)
       : null;
+    const mediaMissingRisk = !isPdf && layer1.mediaCount > 0 && mediaCount === 0;
 
     deliverableRows.push({
       file: base,
@@ -237,6 +252,8 @@ export async function buildFourLayerAuditMatrix({
       format: isPdf ? 'PDF' : 'DOCX',
       sizeBytes,
       pageCount,
+      mediaCount,
+      mediaMissingRisk,
       extractorStatus,
       charCount: entities.totalCharCount,
       charRatioVsSource,
@@ -259,10 +276,11 @@ export async function buildFourLayerAuditMatrix({
   md.push(`- **第四层（全量最终交付物覆盖）**：共扫描 ${deliverableRows.length} 份交付物（DOCX=${deliverableRows.filter((r) => r.format === 'DOCX').length}，PDF=${deliverableRows.filter((r) => r.format === 'PDF').length}）\n`);
 
   if (deliverableRows.length > 0) {
-    md.push(`| 交付物文件名 | 格式 | 字节数 | 页数 | 提取字符(比源文) | CAS 守恒差集 | 型号命中 | 非中文 CJK 残留 | 状态 |`);
-    md.push(`| :--- | :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: |`);
+    md.push(`| 交付物文件名 | 格式 | 字节数 | 页数 | 媒体数 | 提取字符(比源文) | CAS 守恒差集 | 型号命中 | 非中文 CJK 残留 | 状态 |`);
+    md.push(`| :--- | :---: | :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: |`);
     for (const r of deliverableRows) {
       const ratioStr = r.charRatioVsSource !== null ? `${r.charCount} (${r.charRatioVsSource}%)` : `${r.charCount}`;
+      const mediaStr = r.mediaCount === null ? '—' : (r.mediaMissingRisk ? `❌ 0 (源=${layer1.mediaCount})` : `${r.mediaCount}`);
       const casStr = r.extractorStatus !== 'OK'
         ? `*(${r.extractorStatus})*`
         : (r.casMissing.length === 0 ? '✅ 0 缺失' : `❌ 缺: ${r.casMissing.join(', ')}`);
@@ -270,8 +288,8 @@ export async function buildFourLayerAuditMatrix({
       const cjkStr = r.extractorStatus !== 'OK' ? '—' : (r.cjkLeakageRisk ? `⚠️ ${r.cjkCharCount}` : `${r.cjkCharCount}`);
       const okFlag = r.extractorStatus !== 'OK'
         ? 'INFO (宿主机缺 pdftotext)'
-        : (r.casMissing.length === 0 && r.modelHit !== false && !r.cjkLeakageRisk ? 'PASS' : '❌ REVIEW');
-      md.push(`| \`${r.file}\` | ${r.format} | ${r.sizeBytes} | ${r.pageCount ?? '—'} | ${ratioStr} | ${casStr} | ${modelStr} | ${cjkStr} | ${okFlag} |`);
+        : (r.casMissing.length === 0 && r.modelHit !== false && !r.cjkLeakageRisk && !r.mediaMissingRisk ? 'PASS' : '❌ REVIEW');
+      md.push(`| \`${r.file}\` | ${r.format} | ${r.sizeBytes} | ${r.pageCount ?? '—'} | ${mediaStr} | ${ratioStr} | ${casStr} | ${modelStr} | ${cjkStr} | ${okFlag} |`);
     }
     md.push('');
   }
