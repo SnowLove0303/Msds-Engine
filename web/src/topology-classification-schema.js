@@ -67,7 +67,7 @@ export function normalizeRoleKey(rawRole, fallback = 'VALUE_LINE') {
  * 依据模板动态 tabStops 与序号物理宽度包络计算安全制表位（防制表符溢出跳步）
  * 零硬编码：完全基于模板提取的 tabStops.tierA/tierB 与 seqFontSize 计算。
  */
-export function computeSafeSeqTabStopDxa({ seqText = '', tabStops = null, seqFontSize = null, fallbackIndentDxa = null } = {}) {
+export function computeSafeSeqTabStopDxa({ seqText = '', tabStops = null, seqFontSize = null, seqFontFamily = null, fallbackIndentDxa = null } = {}) {
   const cleanSeq = String(seqText || '').trim();
   const len = cleanSeq.length;
   const digitCount = cleanSeq.replace(/\D/g, '').length;
@@ -87,7 +87,10 @@ export function computeSafeSeqTabStopDxa({ seqText = '', tabStops = null, seqFon
   const sz = Number(seqFontSize);
   if (!Number.isFinite(sz) || sz <= 0 || len === 0) return baseStop;
   const dotCount = cleanSeq.replace(/\d/g, '').length;
-  const minEnvelopeDxa = Math.ceil(((digitCount * 0.50 + dotCount * 0.25) * (sz / 2) * 20 + 60) / 20) * 20;
+  const isSans = seqFontFamily ? /arial|helvetica|calibri|sans/i.test(String(seqFontFamily)) : (sz <= 20);
+  const digitRatio = isSans ? 0.556 : 0.50;
+  const dotRatio = isSans ? 0.278 : 0.25;
+  const minEnvelopeDxa = Math.ceil(((digitCount * digitRatio + dotCount * dotRatio) * (sz / 2) * 20 + 20) / 20) * 20;
   if (baseStop === null) return minEnvelopeDxa;
   if (digitCount >= 4 && baseStop > minEnvelopeDxa + 20) {
     return minEnvelopeDxa;
