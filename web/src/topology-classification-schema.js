@@ -361,11 +361,30 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
     }
   };
 
+  const mergedRoles = typo.roles && typeof typo.roles === 'object'
+    ? Object.fromEntries(
+        Object.entries(typo.roles).map(([rk, rv]) => {
+          if (!rv || typeof rv !== 'object') return [rk, rv];
+          const isHdrRole = rk === 'SECTION_HEADER' || rk === 'TABLE_HEADER';
+          return [
+            rk,
+            {
+              ...rv,
+              ...(policyOutline.fontFamily ? { font: policyOutline.fontFamily, asciiFont: policyOutline.fontFamily } : {}),
+              ...(!isHdrRole && fontSize !== null ? { sz: String(fontSize) } : {})
+            }
+          ];
+        })
+      )
+    : typo.roles;
+
   const mergedTypo = {
     ...typo,
     ...(policyOutline.fontFamily ? {
       fontFamily: policyOutline.fontFamily,
       asciiFontFamily: policyOutline.fontFamily,
+      headerFontFamily: policyOutline.fontFamily,
+      headerAsciiFontFamily: policyOutline.fontFamily,
       seqFontFamily: policyOutline.fontFamily,
       seqAsciiFontFamily: policyOutline.fontFamily
     } : {}),
@@ -374,6 +393,7 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
       valueFontSize: String(fontSize),
       seqFontSize: String(fontSize)
     } : {}),
+    ...(mergedRoles ? { roles: mergedRoles } : {}),
     ...(safeTierA !== null || safeTierB !== null ? { tabStops: { ...(typo.tabStops || {}), ...(safeTierA !== null ? { tierA: safeTierA } : {}), ...(safeTierB !== null ? { tierB: safeTierB } : {}) } } : {}),
     outlineAlignmentPolicy: effectiveOutline
   };

@@ -719,7 +719,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
   }
   operations.push({
     op: 'applyTopologyLock',
-    typographyProfile: templateSchema.typographyProfile || null
+    typographyProfile: options.effectiveTopology?.typographyProfile || templateSchema.typographyProfile || null
   });
 
   stats.totalOps = operations.length;
