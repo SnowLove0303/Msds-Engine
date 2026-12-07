@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
@@ -375,5 +376,147 @@ export function verifyThreeTaskVerdictConsistency({ dir, model } = {}) {
     task2Fail,
     finalVerdict,
     errors
+  };
+}
+
+/**
+ * 计算单个交付物的 SHA-256 十六进制哈希（纯通用内容完整性基线）
+ */
+export function computeFileSha256(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) return null;
+  const buf = fs.readFileSync(filePath);
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+/**
+ * 为一组交付物路径构建含 SHA-256 与时间戳的审计锁清单
+ */
+export function computeDeliverableSha256Manifest(filePaths = []) {
+  const uniquePaths = Array.from(new Set((filePaths || []).filter((p) => typeof p === 'string' && fs.existsSync(p))));
+  return uniquePaths.map((p) => {
+    const stat = fs.statSync(p);
+    return {
+      path: p,
+      file: path.basename(p),
+      sha256: computeFileSha256(p),
+      sizeBytes: stat.size,
+      mtimeMs: stat.mtimeMs
+    };
+  });
+}
+
+/**
+ * 审计真物证据链强校验（零业务硬编码）：
+ * 1. 交付物 SHA-256 完整性核验（防静默替换或陈旧产物）；
+ * 2. 与 universal_audit_report.json 实测指标交叉防伪（禁 errorCount>0 签发通过、禁 warningCount>0 谎报 0 告警）；
+ * 3. 含 PDF 交付物时，核验任务 2 报告包含实测页数/填充率/渲染目检证据（封死仅贴文件名的空壳报告）。
+ */
+export function verifyAuditEvidenceChain({ dir, model, lock = null } = {}) {
+  const errors = [];
+  const lockDelivs = Array.isArray(lock?.deliverables) ? lock.deliverables : [];
+
+  for (const entry of lockDelivs) {
+    const fp = entry?.path || (entry?.file ? path.join(dir, entry.file) : null);
+    if (!fp || !fs.existsSync(fp)) {
+      errors.push(`[AUDIT_DELIVERABLE_MISSING] 审计锁记录的交付物已缺失: ${entry?.file || fp}`);
+      continue;
+    }
+    if (entry?.sha256) {
+      const actualHash = computeFileSha256(fp);
+      if (actualHash !== entry.sha256) {
+        errors.push(`[AUDIT_DELIVERABLE_HASH_MISMATCH] 交付物在审计锁签发后发生变更 (${path.basename(fp)})，必须重做全量三任务审计`);
+      }
+    }
+  }
+
+  const contentPath = path.join(dir, `${model}_content_audit_report.md`);
+  const topologyPath = path.join(dir, `${model}_topology_audit_report.md`);
+  const finalPath = path.join(dir, `${model}_final_audit_report.md`);
+  const contentText = fs.existsSync(contentPath) ? fs.readFileSync(contentPath, 'utf8') : '';
+  const topologyText = fs.existsSync(topologyPath) ? fs.readFileSync(topologyPath, 'utf8') : '';
+  const finalText = fs.existsSync(finalPath) ? fs.readFileSync(finalPath, 'utf8') : '';
+  const allReportText = [contentText, topologyText, finalText].join('\n');
+
+  const uniJsonPath = path.join(dir, `${model}_universal_audit_report.json`);
+  let machineSummary = null;
+  if (fs.existsSync(uniJsonPath)) {
+    try {
+      const uniData = JSON.parse(fs.readFileSync(uniJsonPath, 'utf8'));
+      machineSummary = uniData?.summary || null;
+      const errCnt = Number(machineSummary?.errorCount ?? 0);
+      const warnCnt = Number(machineSummary?.warningCount ?? 0);
+      if (errCnt > 0 && /\bAPPROVED_FOR_DELIVERY\b/.test(finalText)) {
+        errors.push(`[AUDIT_APPROVAL_CONTRADICTS_MACHINE_ERRORS] universal_audit_report.json 存在 ${errCnt} 项 ERROR，严禁签发 APPROVED_FOR_DELIVERY`);
+      }
+      if (warnCnt > 0 && /(?:^|[^\d.])0\s*(?:条|项|个)?\s*(?:告警|警告|warnings?\b)|\bwarningCount\s*[=:]\s*0\b/i.test(allReportText)) {
+        errors.push(`[AUDIT_REPORT_HALLUCINATED_ZERO_WARNINGS] 机器报告实测 warningCount=${warnCnt} (>0)，但审计报告谎称 0 告警，必须如实引用机器实测指标`);
+      }
+    } catch (e) {
+      errors.push(`[AUDIT_UNIVERSAL_JSON_CORRUPT] 无法解析 ${path.basename(uniJsonPath)}: ${e?.message || e}`);
+    }
+  }
+
+  const hasPdfDelivs = lockDelivs.some((d) => /\.pdf$/i.test(String(d?.file || d?.path || '')));
+  if (hasPdfDelivs) {
+    const hasPdfPhysicalEvidence = /(?:页数|总页数|第\s*\d+\s*页|\d+\s*页|填充率|fill|DPI|PNG|渲染|目检|pymupdf)/i.test(topologyText);
+    if (!hasPdfPhysicalEvidence) {
+      errors.push('[AUDIT_PDF_PHYSICAL_EVIDENCE_MISSING] 交付物包含 PDF，但任务 2 拓扑/视觉审计报告缺失任何实测 PDF 页数、填充率或渲染目检证据，禁止空壳报告过关');
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    machineSummary,
+    errors
+  };
+}
+
+/**
+ * 审计缺陷闭环状态机判定（纯通用状态机，零业务硬编码）：
+ * 凡任务 1/2 为 FAIL、任务 3 为 BLOCKED、或存在未关闭结构化缺陷（<model>_audit_defects.json），
+ * 必须判定为 AUDIT_DEFECTS_OPEN 并给出明确归因分流（CONTEXT2_FIXABLE vs ENGINE_OR_TEMPLATE_BLOCKER）。
+ */
+export function verifyAuditDefectClosure({ dir, model, verdictRes = null } = {}) {
+  const verdict = verdictRes || verifyThreeTaskVerdictConsistency({ dir, model });
+  const openDefects = [];
+  const defectsPath = path.join(dir, `${model}_audit_defects.json`);
+  if (fs.existsSync(defectsPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(defectsPath, 'utf8'));
+      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.defects) ? parsed.defects : []);
+      for (const item of list) {
+        const st = String(item?.status || 'OPEN').toUpperCase();
+        if (st !== 'RESOLVED' && st !== 'CLOSED' && st !== 'CLEARED') {
+          openDefects.push({
+            id: item?.id || `DEFECT-${openDefects.length + 1}`,
+            route: String(item?.remediationRoute || 'CONTEXT2_FIXABLE').toUpperCase(),
+            summary: String(item?.summary || item?.message || '未关闭审计缺陷').slice(0, 160)
+          });
+        }
+      }
+    } catch (e) {
+      openDefects.push({
+        id: 'DEFECT-LEDGER-CORRUPT',
+        route: 'CONTEXT2_FIXABLE',
+        summary: `无法解析 ${path.basename(defectsPath)}: ${e?.message || e}`
+      });
+    }
+  }
+
+  const hasOpenDefects = Boolean(
+    verdict.task1Fail
+    || verdict.task2Fail
+    || verdict.finalVerdict === 'BLOCKED'
+    || openDefects.length > 0
+  );
+  const hasEngineBlocker = openDefects.some((d) => d.route === 'ENGINE_OR_TEMPLATE_BLOCKER');
+  const remediationRoute = hasEngineBlocker ? 'ENGINE_OR_TEMPLATE_BLOCKER' : 'CONTEXT2_FIXABLE';
+
+  return {
+    ok: !hasOpenDefects,
+    hasOpenDefects,
+    openDefects,
+    remediationRoute,
+    auditStatus: hasOpenDefects ? 'AUDIT_DEFECTS_OPEN' : 'VERIFIED'
   };
 }

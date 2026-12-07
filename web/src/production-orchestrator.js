@@ -20,6 +20,10 @@ import {
   materializeRestructuredRowItems,
   refreshValidationAfterRestructure
 } from './context2-row-restructure.js';
+import {
+  computeL1GuidanceManifest,
+  buildStageAHandoffContract
+} from './agent-handshake-protocol.js';
 import { inspectTemplateSchema, resolveDefaultTemplate, registerL1ConfigProvider } from './template-editor.js';
 import { compileTopologyOps } from './topology-matcher.js';
 import { handleToolCall } from './mcp-server.js';
@@ -1188,9 +1192,15 @@ async function _produceStandardDeliverablesCore({
     }
     const hasMechanicalConflicts = allPolicyReviews.length > 0
       || Object.values(unifiedNodes).flat().some((n) => (n?.mechanicalProposal?.conflictFlags || []).length > 0);
+    const l1GuidanceManifest = computeL1GuidanceManifest({
+      classificationExamples: l1Examples,
+      labelMappings: userGovernance?.labelMappings || [],
+      governancePolicy: userGovernance?.policy || userGovernance?.governancePolicy || null
+    });
+    const redWarningCount = allPolicyReviews.filter((r) => r && r.severity === 'RED_WARNING').length;
     fs.writeFileSync(classificationJsonPath, JSON.stringify({
       __review_meta__: {
-        note: '机械预处理结果禁止直接流入编辑器！Agent 必须逐项确认/修改（agentReview.confirmedByAgent=true），消解全部标红 contentPolicyReviews，或回传 Context2.md + 确认参数',
+        note: '机械预处理结果禁止直接流入编辑器！Agent 必须先对照 L1 正反例库（l1GuidanceManifest）逐项确认/修改（agentReview.confirmedByAgent=true），写回 l1GuidanceReceipt 并消解全部标红 contentPolicyReviews，或回传 Context2.md + 确认参数',
         isMechanicalPreprocessingOnly: true,
         forbiddenForDirectEditorInput: true,
         reviewedByAgent: false,
@@ -1198,12 +1208,35 @@ async function _produceStandardDeliverablesCore({
         sectionDigests,
         sectionSkeletonDigests,
         hasMechanicalConflicts,
-        contentPolicyReviewCount: allPolicyReviews.length
+        contentPolicyReviewCount: allPolicyReviews.length,
+        redWarningCount,
+        l1GuidanceManifest,
+        l1GuidanceReceipt: {
+          acknowledgedDigest: null,
+          reviewedExampleIds: []
+        }
       },
       sections: classificationSections,
       unifiedNodes,
       contentPolicyReviews: allPolicyReviews
     }, null, 2), 'utf8');
+    const stageAHandoffContract = buildStageAHandoffContract({
+      modelCode: effectiveModel,
+      paths: {
+        context1JsonPath,
+        context1MdPath: context1.context1MdPath,
+        reviewMdPath,
+        classificationJsonPath,
+        translationsJsonPath
+      },
+      counts: {
+        untranslatedCount: ctx2Structured.validation?.untranslatedCount || 0,
+        redWarningCount,
+        totalPolicyReviewCount: allPolicyReviews.length,
+        factFingerprintOk: Boolean(ctx2Structured.validation?.factFingerprintOk)
+      },
+      l1Manifest: l1GuidanceManifest
+    });
     return {
       success: true,
       status: 'AWAITING_AGENT_PROOFREAD',
@@ -1220,6 +1253,9 @@ async function _produceStandardDeliverablesCore({
       classificationJsonPath,
       requiresAgentTranslation: confirmedReq.languages.includes('en'),
       untranslatedCount: ctx2Structured.validation?.untranslatedCount || 0,
+      redWarningCount,
+      l1GuidanceManifest,
+      stageAHandoffContract,
       factFingerprintOk: Boolean(ctx2Structured.validation?.factFingerprintOk),
       totalDurationSec: Number(((Date.now() - globalStartTime) / 1000).toFixed(2)),
       stages

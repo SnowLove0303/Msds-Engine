@@ -14,10 +14,10 @@ description: "MSDS 标准化产出作业规范与自主排障闭环 Skill：严�
 1. **唯一标准流程包**：
    - 严格按照 `F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\output\MSDS_Studio_Agent_Standard_Kit_v3.0.zip`（工作区受控执行目录：`F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\体系交接文档\MSDS_Studio_Agent_Test_Kit\`）规定的标准流程与事项执行产出：
      1. 查询 L1 预设与命名格式（`--listPresets`、`--listNamingPatterns`）；
-     2. 阶段 A（`--prepareOnly`）：导出 `Context 1` 与 `Context 2` 校对包；
-     3. Agent 逐节治理 `Context 2`（同时直查与校对 `*_context1_universal.json`、`*_context2_translations.json` 与 `*_context2_classification.json`，消解全部 `contentPolicyReviews` 并逐项确认 `agentReview`）；
+     2. 阶段 A（`--prepareOnly`）：导出 `Context 1`、`Context 2` 校对包与 L1 动态指导摘要（`l1GuidanceManifest`）；
+     3. Agent 逐节治理 `Context 2`（先通读 `context2-content-classification/SKILL.md` 与本次 Stage A 绑定的 `user_classification_examples` 正反例索引，同时直查与校对 `*_context1_universal.json`、`*_context2_translations.json` 与 `*_context2_classification.json`，在 `__review_meta__.l1GuidanceReceipt` 签收动态摘要并为每条 `RED_WARNING` 注明引用的 L1 例证 ID 或不适用说明，逐项确认 `agentReview`）；
      4. 阶段 B（`--approveContext2`）：写入模板、绑定预设、受控导出 DOCX/PDF 并通过 Stage 06 机械审计（严禁联用 `--skipAudit`）；
-     5. 三任务全量审计：运行 `run_three_task_audit_prep.mjs`（含 `--universalAudit`），完成**终局实物真审**（见第四节）后产出 4 份 `.md` 报告，最后执行 `--verifyAuditReports` 解锁。
+     5. 三任务全量审计：运行 `run_three_task_audit_prep.mjs`（含 `--universalAudit`），完成**终局实物真审**（见第四节）后产出 4 份 `.md` 报告，最后执行 `--verifyAuditReports` 解锁。凡报告判 `FAIL`/`BLOCKED` 或存在未关闭缺陷，`--verifyAuditReports` 将以 `AUDIT_DEFECTS_OPEN` 非零阻断：属 `CONTEXT2_FIXABLE` 必须回流 Context 2 修正→重跑阶段 B→重做三任务审计直至清零；属 `ENGINE_OR_TEMPLATE_BLOCKER` 立即停机上报用户。
 2. **绝对禁改源码红线**：
    - **禁止私自定位和修改任何程序源码**（`web/src/*`、`web/scripts/*`）以及审计脚本、校验规则或白名单；
    - 严禁编写 `python-docx`/XML 直改脚本或裸调 LibreOffice 绕过流水线；
@@ -48,10 +48,11 @@ description: "MSDS 标准化产出作业规范与自主排障闭环 Skill：严�
 
 1. **出现遗漏/错乱必查原始 JSON**：
    - 遇到疑似写漏、错位或映射异常，必须直接核对 `*_context1_universal.json`、`*_context2_classification.json` 与 `*_context2_translations.json`，不可只凭 `.md` 预览文本或口头猜测下结论。
-2. **高危结构风险前置亮灯（严禁为跑通流程吞掉结构异常）**：
-   - 在阶段 A 识别与 `Context 2` 治理阶段，即使流水线未抛 `EXIT 1` 报错，凡发现以下高危形态，**必须主动向用户预警风险与影响边界**，严禁仅靠批量确认 `agentReview` 强推过关：
-     - **多列共格压缩**：第 3 节或第 8 节多列表格中，多个组分/CAS/浓度被压进同一行同一格（含 `\r\n` 换行合并态）；
-     - **超长混排混合表**：第 11 节等单格塞入大段无层级文本、相邻组分名与端点标题黏连、或模板含 `11.2/11.3` 等多余编号而源文仅到 `11.1`；
+2. **高危结构风险前置亮灯与 Agent 认知治乱铁律（严禁仅改标点敷衍放行）**：
+   - 在阶段 A 识别与 `Context 2` 治理阶段，凡遇到 `RED_WARNING`（特别是 `COMPOUND_MULTI_KV_LINE` 多键值挤行、`COMPOUND_SIBLING_LABELS_UNSPLIT` 双同级标签粘连、`SEQUENCE_GAP_DETECTED` 序号断层），**绝对严禁仅做“半角 `:` 换全角 `：`”的表面脚本修改后批量盖章**！必须对照 `Context 1` 原文与 L1 `user_classification_examples` 正反例完成真正的结构重组：
+     - **Section 2 `2.2 标签要素` 同级标签剥离与空象形图补无**：当源文已显式写出 `GHS-象形图`（但无具体图形）且与 `必须列在标签上的有害成份` 粘连在同一行时，必须拆分为两个同级 L1 加粗子标签：`GHS-象形图：无`（EN: `GHS pictograms: None`）与 `必须列在标签上的有害成份：`（EN: `Hazardous ingredients which must be listed on the label:`），并将涉及的多个成分拆为独立 L2 `VALUE_LINE` 逐行呈现（边界：仅当源文已显式写出象形图标签时补 `无`/`None`；若源文根本未提及象形图则保持零外生虚增）。
+     - **Section 11 多物质毒理结构化重组（连续编号 + 逐项换行 + 物质间空行）**：当第 11 节涉及多种成分且源文将终点标题、物质名与多个 `K:V` 混排粘连时，必须通过 `unifiedNodes['11']`（标记 `restructuredByAgent: true`）将其重组为与目标模板同构的 **连续序号双列统一终点（`SEQ_LABEL` + `2_COL_KV`：`11.1`..`11.N`，移除冗余空壳总题头）**；右列严禁用分号把 `物种`/`结果`/`分类`/`方法` 挤在同一行，必须按黄金标准（`PU-2346A`/`HPU-7651`/锁定模板）每项子属性独立 `\n` 换行（写出真 `<w:p>` 段落），且同格不同物质之间空一行（`\n\n`），确保 100% 数值/方法守恒、零混排粘连与零大半页空白。
+     - **多列共格压缩**：第 3 节或第 8 节多列表格中，多个组分/CAS/浓度被压进同一行同一格（含 `\r\n` 换行合并态）须核查拆分对齐；
      - **源文错译/缺漏与 L1 策略冲突**：如源文本身存在 `"可再生的毒性"` / `"人的感受"` / 组分名缺前缀等笔误，或 `Context 2` 与 `web/src/audit/legal-invariants-oracle.json`、`user_config.db`（如 `INV-S1-01` 中文 `1.1` 留空、`parentTitlesEn` 编号）存在业务口径冲突需裁定。
 3. **`Context 2` 译文校对最低红线**：
    - 英文译文必须完整保留原条目序列号前缀（如 `2.1`–`2.5` 不可丢失 `2.4`），句号后合并多句必须保留空格（严禁 `.May` / `.Keep` 粘连），不得残留未翻译中文或低级机翻错词。

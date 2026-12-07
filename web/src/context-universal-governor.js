@@ -9,6 +9,7 @@
 
 import { verifySentenceCountFidelity } from './sentence-translator.js';
 import { normalizeRoleKey } from './topology-classification-schema.js';
+import { verifyL1GuidanceReceipt } from './agent-handshake-protocol.js';
 
 export function cloneFactImmutable(fact) {
   if (!fact || typeof fact !== 'object') {
@@ -1693,6 +1694,11 @@ export function verifyAgentContext2Submission({
     }
   }
 
+  const l1ReceiptCheck = verifyL1GuidanceReceipt({ submission });
+  if (l1ReceiptCheck.enforced && !l1ReceiptCheck.ok) {
+    errors.push(...l1ReceiptCheck.errors);
+  }
+
   return {
     passed: errors.length === 0,
     submissionMode,
@@ -1701,6 +1707,7 @@ export function verifyAgentContext2Submission({
     unconfirmedItems,
     unresolvedPolicyReviews,
     hierarchyErrors,
+    l1ReceiptEnforced: l1ReceiptCheck.enforced,
     errors,
     resolvedClassification: submission.sections || submission,
     resolvedUnifiedNodes: submission.unifiedNodes || null,

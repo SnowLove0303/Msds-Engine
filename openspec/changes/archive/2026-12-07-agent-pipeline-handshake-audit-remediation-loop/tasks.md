@@ -1,0 +1,7 @@
+# Tasks: 2026-12-07-agent-pipeline-handshake-audit-remediation-loop
+
+- [x] **T-01**: Create cohesive L2 module `web/src/agent-handshake-protocol.js` (`computeL1GuidanceManifest`, `buildStageAHandoffContract`, `verifyL1GuidanceReceipt`) and wire into `web/src/production-orchestrator.js`, `web/src/context-universal-governor.js`, and `run_standard_production.mjs`.
+- [x] **T-02**: Upgrade `web/src/audit/four-layer-content-audit.js` and `run_standard_production.mjs` with deliverable SHA-256 lock manifests, `verifyAuditEvidenceChain` (anti-hallucination parity & PDF physical check evidence), and non-zero `AUDIT_DEFECTS_OPEN` remediation state machine when `BLOCKED`/`FAIL`/open defects exist.
+- [x] **T-03**: Add permanent zero-hardcoding regression tests (`web/tests/test_topology_pagination_and_s11.mjs`, `web/tests/test_agent_handshake_and_audit_loop.mjs`) and wire unified `test:regression` script in `web/package.json` and root `package.json`.
+- [x] **T-04**: Converge global Skills (`context2-content-classification` synced to global `~/.agents/skills/`, legacy conflicting MSDS skills moved to backup archive) and update `msds-production-sop/SKILL.md` (+ repo mirror).
+- [x] **T-05**: Run `npm run test:regression`, pass independent `/ortho-audit` (`APPROVED`), rebuild Docker (`HTTP:200`), verify E2E `--verifyAuditReports` (both `PASS` and simulated `BLOCKED` non-zero exit), archive OpenSpec, and commit/push.

@@ -30,7 +30,7 @@ test('extractNumericAndCasFingerprints ignores metadata/hashes and does not trea
 });
 
 test('translation-memory.json unnumbered keys do not hardcode section sequence prefixes in English values', () => {
-  const tmPath = path.resolve('web/src/translation-memory.json');
+  const tmPath = new URL('../src/translation-memory.json', import.meta.url);
   const tm = JSON.parse(fs.readFileSync(tmPath, 'utf8'));
   const bad = Object.entries(tm).filter(([k, v]) => !/^\d+\.\d+/.test(k) && typeof v === 'string' && /^\d+\.\d+\s+/.test(v));
   assert.equal(bad.length, 0, `Found hardcoded seq prefixes: ${bad.map(([k, v]) => `${k}=>${v}`).join(', ')}`);

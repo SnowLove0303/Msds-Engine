@@ -14,10 +14,10 @@ description: "MSDS 标准化产出作业规范与自主排障闭环 Skill：严�
 1. **唯一标准流程包**：
    - 严格按照 `F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\output\MSDS_Studio_Agent_Standard_Kit_v3.0.zip`（工作区受控执行目录：`F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\体系交接文档\MSDS_Studio_Agent_Test_Kit\`）规定的标准流程与事项执行产出：
      1. 查询 L1 预设与命名格式（`--listPresets`、`--listNamingPatterns`）；
-     2. 阶段 A（`--prepareOnly`）：导出 `Context 1` 与 `Context 2` 校对包；
-     3. Agent 逐节治理 `Context 2`（同时直查与校对 `*_context1_universal.json`、`*_context2_translations.json` 与 `*_context2_classification.json`，消解全部 `contentPolicyReviews` 并逐项确认 `agentReview`）；
+     2. 阶段 A（`--prepareOnly`）：导出 `Context 1`、`Context 2` 校对包与 L1 动态指导摘要（`l1GuidanceManifest`）；
+     3. Agent 逐节治理 `Context 2`（先通读 `context2-content-classification/SKILL.md` 与本次 Stage A 绑定的 `user_classification_examples` 正反例索引，同时直查与校对 `*_context1_universal.json`、`*_context2_translations.json` 与 `*_context2_classification.json`，在 `__review_meta__.l1GuidanceReceipt` 签收动态摘要并为每条 `RED_WARNING` 注明引用的 L1 例证 ID 或不适用说明，逐项确认 `agentReview`）；
      4. 阶段 B（`--approveContext2`）：写入模板、绑定预设、受控导出 DOCX/PDF 并通过 Stage 06 机械审计（严禁联用 `--skipAudit`）；
-     5. 三任务全量审计：运行 `run_three_task_audit_prep.mjs`（含 `--universalAudit`），完成**终局实物真审**（见第四节）后产出 4 份 `.md` 报告，最后执行 `--verifyAuditReports` 解锁。
+     5. 三任务全量审计：运行 `run_three_task_audit_prep.mjs`（含 `--universalAudit`），完成**终局实物真审**（见第四节）后产出 4 份 `.md` 报告，最后执行 `--verifyAuditReports` 解锁。凡报告判 `FAIL`/`BLOCKED` 或存在未关闭缺陷，`--verifyAuditReports` 将以 `AUDIT_DEFECTS_OPEN` 非零阻断：属 `CONTEXT2_FIXABLE` 必须回流 Context 2 修正→重跑阶段 B→重做三任务审计直至清零；属 `ENGINE_OR_TEMPLATE_BLOCKER` 立即停机上报用户。
 2. **绝对禁改源码红线**：
    - **禁止私自定位和修改任何程序源码**（`web/src/*`、`web/scripts/*`）以及审计脚本、校验规则或白名单；
    - 严禁编写 `python-docx`/XML 直改脚本或裸调 LibreOffice 绕过流水线；

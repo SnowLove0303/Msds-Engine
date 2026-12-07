@@ -26,6 +26,14 @@ import * as userConfigDb from '../../web/src/user-config-db.js';
 import { recognizeDocumentUniversal, serializeUniversalToMarkdown } from '../../web/src/recognition-engine.js';
 import { createTopologyPluginSlot } from '../../web/src/topology-plugin-slot.js';
 import { normalizeErrorDiagnostics, writeDiagnosticsLog } from '../../web/src/error-diagnostics.js';
+import { formatStageAHandoffBanner } from '../../web/src/agent-handshake-protocol.js';
+import {
+  computeDeliverableSha256Manifest,
+  verifyAuditReportCoverage,
+  verifyThreeTaskVerdictConsistency,
+  verifyAuditEvidenceChain,
+  verifyAuditDefectClosure
+} from '../../web/src/audit/four-layer-content-audit.js';
 
 registerOrchestratorL1Provider(userConfigDb);
 
@@ -209,7 +217,6 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     if (/未匹配原始段落数\*\*:\s*[1-9]\d*/.test(ctx3Text)) {
       c3Failures.push('Context 3 存在未匹配原始段落 (>0)');
     }
-    const { verifyAuditReportCoverage, verifyThreeTaskVerdictConsistency } = await import('../../web/src/audit/four-layer-content-audit.js');
     const covRes = verifyAuditReportCoverage({ dir, model });
     if (covRes.expectedDeliverables.length > 0 && !covRes.ok) {
       if (covRes.missingInContentReport.length > 0) {
@@ -226,15 +233,11 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     if (!verdictRes.ok) {
       c3Failures.push(...verdictRes.errors);
     }
-    if (c3Failures.length > 0) {
-      console.error(`❌ [DELIVERABLE_AUDIT_GATE_FAILED] ${c3Failures.join('; ')}`);
-      process.exit(1);
-    }
 
     const lockPath = path.join(dir, `${model}_three_task_audit_lock.json`);
-    if (fs.existsSync(lockPath)) {
-      const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
-      const lockDelivs = Array.isArray(lock.deliverables) ? lock.deliverables : [];
+    const lockObj = fs.existsSync(lockPath) ? JSON.parse(fs.readFileSync(lockPath, 'utf8')) : null;
+    if (lockObj) {
+      const lockDelivs = Array.isArray(lockObj.deliverables) ? lockObj.deliverables : [];
       if (lockDelivs.length === 0) {
         console.error(`❌ [EMPTY_DELIVERABLES_LOCK] 审计锁 deliverables 为空，禁止放行！请重跑阶段 B。`);
         process.exit(1);
@@ -245,12 +248,48 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
         console.error(`❌ [STALE_AUDIT_REAUDIT_REQUIRED] 交付物在审计报告之后被重新生成，旧审计已失效！请对最新交付物重做三任务审计。`);
         process.exit(1);
       }
-      lock.auditStatus = verdictRes.finalVerdict === 'BLOCKED' ? 'BLOCKED' : 'VERIFIED';
-      lock.finalVerdict = verdictRes.finalVerdict;
-      lock.verifiedAt = new Date().toISOString();
-      fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2), 'utf8');
     }
-    console.log(`✅ [AUDIT_REPORTS_VERIFIED] ${model} 全套 4 份终审报告齐备、晚于交付物且通过反假报错门禁！`);
+
+    const evidenceRes = verifyAuditEvidenceChain({ dir, model, lock: lockObj });
+    if (!evidenceRes.ok) {
+      c3Failures.push(...evidenceRes.errors);
+    }
+    if (c3Failures.length > 0) {
+      console.error(`❌ [DELIVERABLE_AUDIT_GATE_FAILED] ${c3Failures.join('; ')}`);
+      process.exit(1);
+    }
+
+    const closureRes = verifyAuditDefectClosure({ dir, model, verdictRes });
+    if (closureRes.hasOpenDefects) {
+      if (lockObj) {
+        lockObj.auditStatus = 'AUDIT_DEFECTS_OPEN';
+        lockObj.finalVerdict = 'BLOCKED';
+        lockObj.openDefects = closureRes.openDefects;
+        lockObj.remediationRoute = closureRes.remediationRoute;
+        lockObj.verifiedAt = new Date().toISOString();
+        fs.writeFileSync(lockPath, JSON.stringify(lockObj, null, 2), 'utf8');
+      }
+      console.error(`\n============================================================`);
+      console.error(`❌ [AUDIT_DEFECTS_OPEN] (AWAITING_CALLER_COGNITIVE_ACTION) ${model} 终审未通过，严禁放行归档！`);
+      console.error(`   • 终审裁决: ${verdictRes.finalVerdict} | task1Fail=${verdictRes.task1Fail} | task2Fail=${verdictRes.task2Fail} | 未关闭缺陷数=${closureRes.openDefects.length}`);
+      console.error(`   • 处置分流 (remediationRoute): ${closureRes.remediationRoute}`);
+      if (closureRes.remediationRoute === 'ENGINE_OR_TEMPLATE_BLOCKER') {
+        console.error(`   • 强制动作: 存在不改源码无法解决的引擎/模板级缺陷，立即停机并向用户呈报完整错误日志与实测截图，严禁私自改码或带病交付！`);
+      } else {
+        console.error(`   • 强制动作: 回流至 Context 2 修正全部缺陷 → 重跑阶段 B (--approveContext2) → 对最新产物重做三任务审计直至缺陷清零后重新执行 --verifyAuditReports！`);
+      }
+      console.error(`============================================================\n`);
+      process.exit(1);
+    }
+
+    if (lockObj) {
+      lockObj.auditStatus = 'VERIFIED';
+      lockObj.finalVerdict = verdictRes.finalVerdict;
+      lockObj.openDefects = [];
+      lockObj.verifiedAt = new Date().toISOString();
+      fs.writeFileSync(lockPath, JSON.stringify(lockObj, null, 2), 'utf8');
+    }
+    console.log(`✅ [AUDIT_REPORTS_VERIFIED] ${model} 全套 4 份终审报告齐备、SHA-256 证据链一致、晚于交付物且 0 未关闭缺陷！`);
     return;
   }
 
@@ -454,15 +493,18 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
   });
 
   if (result.status === 'AWAITING_AGENT_PROOFREAD') {
-    console.log(`\n============================================================`);
-    console.log(`⏸️  [GATE: AWAITING_AGENT_PROOFREAD] ${result.modelCode} Context 1 & Context 2 已就绪！`);
-    console.log(`   • Context 1 (JSON): ${result.context1JsonPath}`);
-    console.log(`   • Context 1 (1:1 MD): ${result.context1MdPath}`);
-    console.log(`   • Context 2 校对视图 (MD): ${result.reviewMdPath}`);
-    console.log(`   • Context 2 译文补丁 (JSON): ${result.translationsJsonPath}`);
-    console.log(`   • 未译项: ${result.untranslatedCount} | 事实指纹守恒: ${result.factFingerprintOk}`);
-    console.log(`   • 下一步（强制）: Agent 基于 Context 1 MD 与映射库逐行校对翻译后，使用 --approveContext2 --translations="${result.translationsJsonPath}" 放行产出！`);
-    console.log(`============================================================\n`);
+    if (result.stageAHandoffContract) {
+      console.log(`\n${formatStageAHandoffBanner(result.stageAHandoffContract)}\n`);
+    } else {
+      console.log(`\n============================================================`);
+      console.log(`⏸️  [GATE: AWAITING_AGENT_PROOFREAD] ${result.modelCode} Context 1 & Context 2 已就绪！`);
+      console.log(`   • Context 1 (JSON): ${result.context1JsonPath}`);
+      console.log(`   • Context 1 (1:1 MD): ${result.context1MdPath}`);
+      console.log(`   • Context 2 校对视图 (MD): ${result.reviewMdPath}`);
+      console.log(`   • Context 2 分类结构 (JSON): ${result.classificationJsonPath}`);
+      console.log(`   • Context 2 译文补丁 (JSON): ${result.translationsJsonPath}`);
+      console.log(`============================================================\n`);
+    }
     return;
   }
 
@@ -477,9 +519,7 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
           .filter((f) => /\.(docx|pdf)$/i.test(f) && f.startsWith(result.modelCode))
           .map((f) => path.join(resolvedOutDir, f))
       : []);
-  const delivEntries = Array.from(new Set(scannedDelivPaths))
-    .filter((p) => typeof p === 'string' && fs.existsSync(p))
-    .map((p) => ({ path: p, mtimeMs: fs.statSync(p).mtimeMs }));
+  const delivEntries = computeDeliverableSha256Manifest(scannedDelivPaths);
   fs.writeFileSync(lockPath, JSON.stringify({
     modelCode: result.modelCode,
     auditStatus: 'PENDING_AGENT_THREE_TASK_AUDIT',
