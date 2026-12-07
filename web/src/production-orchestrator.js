@@ -864,24 +864,41 @@ async function _produceStandardDeliverablesCore({
         s,
         (sec?.items || []).flatMap((item) => {
           if (item.role === 'FULL_WIDTH_STRUCTURED' && Array.isArray(item.lines)) {
-            return item.lines.map((l) => ({
-              sectionNumber: Number(s),
-              rowIndex: item.rowIndex,
-              lineIndex: l.lineIndex,
-              gridType: 'full_width',
-              textCn: l.textCn,
-              ...(l.textEn ? { textEn: l.textEn } : {}),
-              ...(l.hasSplitParts ? { hasSplitParts: true } : {}),
-              ...(l.labelText ? { labelText: l.labelText } : {}),
-              ...(l.valueText ? { valueText: l.valueText } : {}),
-              ...(l.valueCn ? { valueCn: l.valueCn } : {}),
-              ...(l.valueEn ? { valueEn: l.valueEn } : {}),
-              ...(l.valueRole ? { valueRole: l.valueRole } : {}),
-              roleParamsKey: l.roleParamsKey || l.role,
-              hierarchyLevel: l.hierarchyLevel ?? 0,
-              boldLabel: Boolean(l.boldLabel),
-              boldValue: Boolean(l.boldValue)
-            }));
+            const breakCoded = Boolean(ctx2Structured?.userGovernance?.policy?.section2OutlinePolicy?.breakBeforeCodedStatements);
+            const codedRe = /^([^：:\n]{1,30}?)([：:])\s*((?:[PH]|EUH)\d{3}[^\n]*)$/i;
+            return item.lines.map((l) => {
+              const cnCoded = (!l.hasSplitParts && breakCoded) ? String(l.textCn || '').trim().match(codedRe) : null;
+              const enCoded = (!l.hasSplitParts && breakCoded) ? String(l.textEn || '').trim().match(codedRe) : null;
+              const autoSplit = Boolean(cnCoded || enCoded);
+              return {
+                sectionNumber: Number(s),
+                rowIndex: item.rowIndex,
+                lineIndex: l.lineIndex,
+                gridType: 'full_width',
+                textCn: l.textCn,
+                ...(l.textEn ? { textEn: l.textEn } : {}),
+                ...((l.hasSplitParts || autoSplit) ? { hasSplitParts: true } : {}),
+                ...((l.labelText || (cnCoded ? `${cnCoded[1].trim()}${cnCoded[2]}` : ''))
+                  ? { labelText: l.labelText || `${cnCoded[1].trim()}${cnCoded[2]}` }
+                  : {}),
+                ...((l.valueText || (cnCoded ? cnCoded[3].trim() : ''))
+                  ? { valueText: l.valueText || cnCoded[3].trim() }
+                  : {}),
+                ...((l.valueCn || (cnCoded ? cnCoded[3].trim() : ''))
+                  ? { valueCn: l.valueCn || cnCoded[3].trim() }
+                  : {}),
+                ...((l.valueEn || (enCoded ? enCoded[3].trim() : ''))
+                  ? { valueEn: l.valueEn || enCoded[3].trim() }
+                  : {}),
+                ...((l.valueRole || (autoSplit ? 'VALUE_LINE' : ''))
+                  ? { valueRole: l.valueRole || 'VALUE_LINE' }
+                  : {}),
+                roleParamsKey: l.roleParamsKey || l.role,
+                hierarchyLevel: l.hierarchyLevel ?? 0,
+                boldLabel: Boolean(l.boldLabel),
+                boldValue: Boolean(l.boldValue)
+              };
+            });
           }
           return [{
             sectionNumber: Number(s),

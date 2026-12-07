@@ -162,7 +162,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
   const lang = options.language || (templateSchema.language === 'en' ? 'en' : 'zh');
   const effTypoProfile = options.effectiveTopology?.typographyProfile || templateSchema?.topology?.typographyProfile || {};
   const docSeqTabStopDxa = resolveDocumentMultiColTabStopDxa({
-    sections: [...Object.values(workingCtx2?.sections || {}), ...tplSections],
+    sections: Object.values(workingCtx2?.sections || {}),
     tabStops: effTypoProfile.tabStops,
     seqFontSize: effTypoProfile.seqFontSize || effTypoProfile.labelFontSize,
     fallbackIndentDxa: effTypoProfile.tabStops?.tierA || 0

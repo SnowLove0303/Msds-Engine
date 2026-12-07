@@ -125,7 +125,11 @@ export function resolveDocumentMultiColTabStopDxa({
       }
     }
     for (const it of items) {
-      const sm = String(it?.seq || '').trim().match(/^(\d+(?:\.\d+)+)$/);
+      const roleStr = String(it?.role || it?.roleParamsKey || '').toUpperCase();
+      if (roleStr === 'EXPLANATION' || roleStr === 'VALUE' || roleStr === 'VALUE_LINE') continue;
+      const rawItemSeq = String(it?.seq || '').trim()
+        || String(it?.cellsCn?.[0] || it?.cellsEn?.[0] || it?.labelText || it?.textCn || it?.textEn || '').trim();
+      const sm = rawItemSeq.match(/^(\d+(?:\.\d+)+)(?:\s|$)/);
       if (sm && sm[1].length > maxSeqStr.length) {
         maxSeqStr = sm[1];
       }

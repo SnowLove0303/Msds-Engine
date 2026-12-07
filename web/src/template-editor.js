@@ -2497,10 +2497,31 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
       }
     }
 
+    const resolveCtx2CellRole = (cellTextVal) => {
+      const txt = String(cellTextVal || '').trim();
+      if (!txt) return '';
+      const rawCtxSec = session.context2?.unifiedNodes?.[secNum]
+        || session.context2?.classificationSections?.[secNum]
+        || session.context2?.sections?.[secNum]?.items
+        || session.context2?.sections?.[secNum]
+        || [];
+      const ctxNodes = Array.isArray(rawCtxSec) ? rawCtxSec : [];
+      const ctxHit = ctxNodes.find((n) => {
+        const ntCn = String(n.textCn || n.labelCn || n.cellsCn?.[0] || '').trim();
+        const ntEn = String(n.textEn || n.labelEn || n.cellsEn?.[0] || '').trim();
+        return (ntCn && (ntCn === txt || txt.startsWith(ntCn) || ntCn.startsWith(txt)))
+          || (ntEn && (ntEn === txt || txt.startsWith(ntEn) || ntEn.startsWith(txt)));
+      });
+      if (!ctxHit) return '';
+      return String(ctxHit.roleParam?.roleKey || ctxHit.roleParamsKey || ctxHit.roleKey || ctxHit.role || '').toUpperCase();
+    };
+
     for (let rIdx = 1; rIdx < record.rows.length; rIdx++) {
       const row = record.rows[rIdx];
       const cells = row.cells || [];
       const rowC0Trim = (cells[0]?.text || '').trim();
+      const rowCtxRole = (cells.length <= 2) ? resolveCtx2CellRole(rowC0Trim) : '';
+      const rowIsExplicitExplanation = rowCtxRole === 'EXPLANATION';
       const isRowMultiColHeader = (firstMultiColRowIdx > 0 && rIdx === firstMultiColRowIdx && cells.length >= 3);
       const isRowMultiColData = (cells.length >= 3 && !isRowMultiColHeader && !/^\d+\.\d+/.test(rowC0Trim));
       const rowRoleKey = isRowMultiColHeader
@@ -2637,23 +2658,9 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           if (cells.length !== 1 || isPreGridExplanationRow) return false;
           const pCnt = cell.node.getElementsByTagNameNS(W_NS, 'p').length;
           if (pCnt > 1 || !rawCellText) return false;
-          const rawCtxSec = session.context2?.unifiedNodes?.[secNum]
-            || session.context2?.classificationSections?.[secNum]
-            || session.context2?.sections?.[secNum]?.items
-            || session.context2?.sections?.[secNum]
-            || [];
-          const ctxNodes = Array.isArray(rawCtxSec) ? rawCtxSec : [];
-          const ctxHit = ctxNodes.find((n) => {
-            const ntCn = String(n.textCn || n.labelCn || '').trim();
-            const ntEn = String(n.textEn || n.labelEn || '').trim();
-            return (ntCn && (ntCn === rawCellText || rawCellText.startsWith(ntCn) || ntCn.startsWith(rawCellText)))
-              || (ntEn && (ntEn === rawCellText || rawCellText.startsWith(ntEn) || ntEn.startsWith(rawCellText)));
-          });
-          if (ctxHit) {
-            const rk = ctxHit.roleParam?.roleKey || ctxHit.roleParamsKey || ctxHit.roleKey || ctxHit.role || '';
-            if (rk === 'SUB_LABEL' || rk === 'PARENT_LABEL') return true;
-            if (rk === 'EXPLANATION' || rk === 'VALUE') return false;
-          }
+          const rk = resolveCtx2CellRole(rawCellText);
+          if (rk === 'SUB_LABEL' || rk === 'PARENT_LABEL') return true;
+          if (rk === 'EXPLANATION' || rk === 'VALUE') return false;
           const tplSec = (session.topology?.sections || []).find((s) => Number(s.sectionNumber) === Number(secNum));
           const tplRow = (tplSec?.rows || []).find((r) => Number(r.rowIndex) === Number(rIdx) || String(r.cells?.[0]?.text || '').trim() === rawCellText);
           if (tplRow && (tplRow.cells || []).length === 1 && tplRow.cells?.[0]?.styleProto?.bold === true) {
@@ -2759,6 +2766,9 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
                 if (cInd.hasAttribute(`w:${attr}`)) cInd.removeAttribute(`w:${attr}`);
               });
             }
+          } else if (firstP && rowIsExplicitExplanation && cIdx === 0 && !isMultiColDataRow && !isMultiColHeaderRow) {
+            let pPr = firstP.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
+            if (pPr) clearParagraphIndent(pPr);
           } else if (firstP && (
             (isLabelCol && !isMultiColDataRow && !isMultiColHeaderRow)
             || (cells.length === 1 && mustBoldSingleCol && !/^\d+\.\d+/.test(rawCellText))
@@ -2864,9 +2874,11 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           }
           const roleBold = isMultiParaOutlineCell
             ? undefined
-            : ((isLabelCol && !isMultiColDataRow && !isMultiColHeaderRow) || mustBoldCell || mustBoldSingleCol
-              ? true
-              : ((isValueCol || isSingleColExplanation) ? false : undefined));
+            : (rowIsExplicitExplanation
+              ? false
+              : ((isLabelCol && !isMultiColDataRow && !isMultiColHeaderRow) || mustBoldCell || mustBoldSingleCol
+                ? true
+                : ((isValueCol || isSingleColExplanation) ? false : undefined)));
           for (const r of runs) {
             const rTxt = (r.textContent || '').trim();
             const isOutlineSeqRun = isMultiParaOutlineCell
