@@ -430,6 +430,38 @@
 - **处理**：在 `PA-4821A_context2_translations.json` 为 `"生殖毒性/生育力:"` 与 `"生殖毒性/生育力："` 补齐末尾冒号 `:` 后重跑阶段 B 验证。
 - **反思**：校对 `Context 2` 译文时，KV 标签键的末尾冒号必须与源文保持对称。
 
+### 23. [事务回滚阻断] `2026-12-07-s11-collapse-and-ssot-audit-hardening` 上线后重跑 `PA-4821A` 报 `Section 3 not found in session document`
+- **问题**：2026-12-07 10:02 按主 Agent 通知重跑 `PA-4821A` 与回归 `PU-218A` 阶段 B（`--approveContext2`，连接最新重建后的 `http://127.0.0.1:5173/api/msds`），两者均在写入 `preset_guocai_en:en` 时触发 `[MCP Transaction Auto-Rollback]` 并异常中断（退出码 1）：`PA-4821A` 报 `Section 3 not found in session document`，`PU-218A` 报 `Section 2 not found in session document`。
+- **报错内容（完整 log 提示）**：
+  ```text
+  ========================================================================
+  MSDS-Engine 错误诊断全量汇总日志
+  时间: 2026-12-07T02:04:15.729Z
+  文档标识: PA-4821A
+  错误总数: 1
+  分类统计: {"PIPELINE_ERROR":1}
+  源文件: F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\源文件材料\02-3 水性羟基丙烯酸二级分散体 PA\PA-4821A\PA-4821A msds_CN 冠志.docx
+  阶段: PIPELINE_EXECUTION
+  ========================================================================
+    [1/1] [PIPELINE_ERROR] (目标=preset_guocai_en:en) [MCP Transaction Auto-Rollback] 操作执行异常已自动回滚并销毁半成品: Section 3 not found in session document
+         建议: 查看具体报错与目标模板/输入数据
+  ```
+- **原因**：`preset_guocai_en:en` 在编辑器事务执行阶段未在会话文档中定位到 `Section 3`（疑为本次 L2 改动在 `template-editor.js` / `topology-matcher.js` 中对模板节映射或删除/重建操作影响了 Section 3）。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。`Section 3 not found in session document` 为 `MCP Transaction Auto-Rollback` 运行时报错，与 `Context 2` 输入无关。
+- **处理**：严格遵守绝对禁改源码红线，未修改任何源码；已追加记录至本文件并保留现场，立即停机向主 Agent 回报。
+- **反思**：每次 L2 编辑器/拓扑大改上线后，先运行端到端 Stage B 验证，遇事务回滚立即记录完整目标与报错并停机上报。
+
+### 24. [Stage 06 阻断] `ooxml-io.js` `refresh()` 修复后重跑 `PA-4821A`：事务回滚与 `S11` 报错全部消除，仅剩 `S1..S16` `SECTION_HEADER` 字号 `sz=19 vs 24`（16 项）
+- **问题**：2026-12-07 10:15 重跑 `PA-4821A` 阶段 B（`--approveContext2`），事务回滚与 `S11` 全部错误均已消除，但在 Stage 06 报 16 项 `CLASSIFICATION_FONT_SIZE_MISMATCH`（`S1..S16 r0` `SECTION_HEADER` 实测 `sz=19` vs 规定 `sz=24`）。
+- **报错内容（完整 log 提示）**：
+  ```text
+    [1/1] [PIPELINE_ERROR] (全局) [STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过: CLASSIFICATION_FONT_SIZE_MISMATCH:[S1 r0 ""] 分类角色 SECTION_HEADER 的文本大小 (sz=19) 不符合统一规定 (sz=24) | ... | CLASSIFICATION_FONT_SIZE_MISMATCH:[S16 r0 ""] 分类角色 SECTION_HEADER 的文本大小 (sz=19) 不符合统一规定 (sz=24)
+  ```
+- **原因**：`EN` 版写出端对 `S1..S16 r0`（`SECTION_HEADER`）应用了 `sz=19`（9.5pt），而 Stage 06 审计期望 `SECTION_HEADER` 保持 `sz=24`（12pt）。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。`SECTION_HEADER` 字号由程序侧 `template-editor.js` / `applyTopologyTypographyLock` 控制，无法通过纯 `Context 2` 调整。
+- **处理**：严格遵守绝对禁改源码红线，未修改任何源码或绕过审计；已追加记录至本文件并保留现场，待 `PU-218A` 回归跑完后一并向主 Agent 回报。
+- **反思**：当 `SECTION_HEADER` 走覆写链路时，需确保其保持 `sz=24`（12pt）而非被正文字号 `sz=19` 覆盖。
+
 ---
 
 ### 维护者改进说明（2026-12-07 闭环更新，覆盖第 15 ~ 19 条）
@@ -500,3 +532,14 @@
   1. **动态活动内容制表位统一（`topology-classification-schema.js` + `topology-matcher.js`）**：`resolveDocumentMultiColTabStopDxa` 跳过 `EXPLANATION`/`VALUE`/`VALUE_LINE` 非编号角色，且 `topology-matcher.js` 移除未剪枝 `...tplSections`，仅扫描 `workingCtx2.sections` 实际留存内容计算 `docSeqTabStopDxa`，彻底消除 `11.1..11.9`（`420/422 dxa`）与 `11.10`（`500 dxa`）双轨冲突；
   2. **L1 策略驱动编排侧拆段元数据（`production-orchestrator.js`）**：在 `ctx2Structured?.userGovernance?.policy?.section2OutlinePolicy?.breakBeforeCodedStatements` 下显式派生标准编码语句 `(?:[PH]|EUH)\d{3}` 的 `hasSplitParts` / `valueRole: 'VALUE_LINE'` 元数据，保持 `universal-mechanical-audit.js` 零启发式纯审计独立性；
   3. **拓扑网格兼容性与精确优先角色锁（`template-editor.js`）**：`resolveCtx2CellRole` 按期望 `gridType`（`full_width` vs `kv`）过滤 `Context 2` 节点并强制先精确匹配、再仅允许 2 列 KV 按 `ctxNode.startsWith(cellLabel)` 前缀匹配，杜绝跨坐标错配及短 `EXPLANATION` 与长 `SUB_LABEL` 互串。
+
+---
+
+### 维护者改进说明（2026-12-07 三阶段敌手审计根治闭环，OpenSpec `2026-12-07-s11-collapse-and-ssot-audit-hardening`）
+- **修复状态**：三阶段审计检出的 `[ISSUE-01]` ~ `[ISSUE-09]` 与后续回归（`[23]` `ooxml-io` `refresh()` 章节号覆写、`[24]` `EN Guanzhi` `SECTION_HEADER` 字号 `sz=19` 回退）已全部闭环根治（提交 `745cf82` → `c0d05ca` → `5e05957`，均经独立 `/ortho-audit` `APPROVED` 终审）。`PA-4821A`（4 DOCX + 4 PDF，含 S11 110 行完整拆分、`LD50 > 5,000` 恢复、CN `INV-S1-01`、EN `2.4`、S6 `tblHeader`、`13. Disposal Considerations`、三任务锁 8 份实录）与 `PU-218A`（`500 dxa`）均 0 报错通过 Stage 06、`--verifyAuditReports` 解锁 `APPROVED_FOR_DELIVERY` 并完成归档。
+- **核心通用级改动**：
+  1. `web/src/topology-matcher.js`：取消混合 KV 章节 `tplSingleColCount === 1` 全局重排抽离、移除 Pass A 非语义 1-col 抓取、禁止 `!item.seq` 继承模板残留编号、同步写入 `Context 2` `SECTION_HEADER` 译文；
+  2. `web/src/template-editor.js` & `web/src/universal-editor-primitives.js`：L1 `cnProductNamePolicy` 驱动 `INV-S1-01`、补齐 `w:tblHeader`、统一行距防 `240` 回退、页眉 `w:rFonts` 字体同步、`rowIndex === 0` 锁定 `SECTION_HEADER` 字号 `sz=24`；
+  3. `web/src/ooxml-io.js`：`parsePartRecords` 在 `refresh()` 时优先恢复 `prevTableSections.get(tableIndex)`；
+  4. `web/src/universal-mechanical-audit.js` & `run_standard_production.mjs`：基于 `ctx2Structured` SSOT 的 `MIXED_KV_EXPLANATION_CONSERVATION_FAILED` 守恒核验与 `three_task_audit_lock.json` `deliverables` 非空实录；
+  5. `web/data/user_config.db`：沉淀第 6/7/11/13 节标题变体翻译记忆与 `cnProductNamePolicy`。
