@@ -374,6 +374,64 @@
 
 ---
 
+## 任务 7：`PA-4821A`（源文件：`02-3 水性羟基丙烯酸二级分散体 PA\PA-4821A\PA-4821A msds_CN 冠志.docx`）
+
+### 20. [Stage 06 阻断] `PA-4821A` 阶段 B S2 报错已消除，但 S11 仍报 62 项 `CLASSIFICATION_INDENT_MISMATCH` / `CLASSIFICATION_BOLD_MISMATCH`
+- **问题**：2026-12-07 09:17 按主 Agent 通知重跑 `PA-4821A` 阶段 B（`--approveContext2`，连接最新重建后的 `http://127.0.0.1:5173/api/msds`），此前 S2 缩进 `420/422 dxa` 与 `S2 r1.p7` `H412` 归属报错已全部消除，但 4 份 DOCX 在第 11 节（`S11`）仍共报 62 项错误导致 Stage 06 `BLOCK`：
+  1. `EXPLANATION`（`r12/r19/r30/r45/r59/r85`，EN 版 `r11/r18/r29/r44/r58/r83`）：实际写出 `420/422 dxa` + `bold=true`，Stage 06 审计要求 `0 dxa` + `bold=false`（实测均为 `轻质芳香烃石脑油 （苯含量低于 0.1%）` 1 列合并行）；
+  2. `SUB_LABEL`（`r50/r63/r79/r106/r109/r110`，EN 版 `r77/r104/r109`）：实际写出 `0 dxa` + `bold=false`，Stage 06 审计要求 `420/422 dxa` + `bold=true`（实测为 `物种:`、`分类:`、`致癌性:`、`生殖毒性/生育力:` 等分列 KV 行）。
+- **报错内容（完整 log 提示）**：
+  ```text
+  ========================================================================
+  MSDS-Engine 错误诊断全量汇总日志
+  时间: 2026-12-07T01:19:24.092Z
+  文档标识: PA-4821A
+  错误总数: 1
+  分类统计: {"PIPELINE_ERROR":1}
+  源文件: F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\源文件材料\02-3 水性羟基丙烯酸二级分散体 PA\PA-4821A\PA-4821A msds_CN 冠志.docx
+  阶段: PIPELINE_EXECUTION
+  ========================================================================
+    [1/1] [PIPELINE_ERROR] (全局) [STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过: CLASSIFICATION_INDENT_MISMATCH:[S11 r12 ""] 分类角色 EXPLANATION 的层级缩进 (420 dxa) 不符合统一规定 (0 dxa) | CLASSIFICATION_BOLD_MISMATCH:[S11 r12 ""] 分类角色 EXPLANATION 的加粗状态 (true) 不符合统一规定 (false) | CLASSIFICATION_INDENT_MISMATCH:[S11 r19 ""] 分类角色 EXPLANATION 的层级缩进 (420 dxa) 不符合统一规定 (0 dxa) | CLASSIFICATION_BOLD_MISMATCH:[S11 r19 ""] 分类角色 EXPLANATION 的加粗状态 (true) 不符合统一规定 (false) | ... | CLASSIFICATION_INDENT_MISMATCH:[S11 r50 ""] 分类角色 SUB_LABEL 的层级缩进 (0 dxa) 不符合统一规定 (420 dxa) | CLASSIFICATION_BOLD_MISMATCH:[S11 r50 ""] 分类角色 SUB_LABEL 的加粗状态 (false) 不符合统一规定 (true) | CLASSIFICATION_INDENT_MISMATCH:[S11 r63 ""] 分类角色 SUB_LABEL 的层级缩进 (0 dxa) 不符合统一规定 (420 dxa) | CLASSIFICATION_BOLD_MISMATCH:[S11 r63 ""] 分类角色 SUB_LABEL 的加粗状态 (false) 不符合统一规定 (true) | ... | CLASSIFICATION_INDENT_MISMATCH:[S11 r109 ""] 分类角色 SUB_LABEL 的层级缩进 (0 dxa) 不符合统一规定 (422 dxa) | CLASSIFICATION_BOLD_MISMATCH:[S11 r109 ""] 分类角色 SUB_LABEL 的加粗状态 (false) 不符合统一规定 (true)
+  ```
+- **原因**：`S11` 混合表格中，单列合并说明行（`EXPLANATION`）在写入端被套用了 `420/422 dxa + bold=true`，而分列 KV 行（`SUB_LABEL`）在写入端保持 `0 dxa + bold=false` 但 Stage 06 审计仍按 `420/422 dxa + bold=true` 校验（且 `r79`/`r106` 在输出端与 `Context 2` `rowIndex` 存在 2 行偏移）。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。写入样式与 Stage 06 审计期望口径及行映射偏移属于程序侧 `topology-matcher.js` / `universal-mechanical-audit.js` 逻辑，无法通过纯 `Context 2` 调整消除。
+- **处理**：严格遵守绝对禁改源码红线，未修改任何源码或绕过审计，未执行归档；已追加记录至本文件并保留现场，立即停机向主 Agent 回报完整日志与现场路径。
+- **反思**：针对含超长毒理混排表（>100 行且单列合并行与分列 KV 行交替）的 `PA` 型号，Stage 06 需分别核对单列 `EXPLANATION` 与分列 `SUB_LABEL` 的写入与审计口径一致性。
+
+### 21. [Stage 06 阻断] `resolveCtx2CellRole` 修复后重跑 `PA-4821A`：3 份 DOCX 全绿 PASS，仅 `EN_Guocai.docx` 剩 `S11 r109` 2 项错误
+- **问题**：2026-12-07 09:24 按主 Agent 通知重跑 `PA-4821A` 阶段 B（`--approveContext2`），错误数从 62 降至 **2**，`PA-4821A msds_CN 冠志.docx`、`PA-4821A msds_EN Guanzhi.docx`、`PA-4821A msds_CN 国彩.docx` 三份已全绿 `PASS`；仅 `PA-4821A msds_EN Guocai.docx` 在 `S11 r109`（`Reproductive toxicity / fertility` | `Based on available data...`）报 2 项错误导致 Stage 06 `BLOCK`。
+- **报错内容（完整 log 提示）**：
+  ```text
+  ========================================================================
+  MSDS-Engine 错误诊断全量汇总日志
+  时间: 2026-12-07T01:27:10.854Z
+  文档标识: PA-4821A
+  错误总数: 1
+  分类统计: {"PIPELINE_ERROR":1}
+  源文件: F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\源文件材料\02-3 水性羟基丙烯酸二级分散体 PA\PA-4821A\PA-4821A msds_CN 冠志.docx
+  阶段: PIPELINE_EXECUTION
+  ========================================================================
+    [1/1] [PIPELINE_ERROR] (全局) [STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过: CLASSIFICATION_INDENT_MISMATCH:[S11 r109 ""] 分类角色 SUB_LABEL 的层级缩进 (0 dxa) 不符合统一规定 (422 dxa) | CLASSIFICATION_BOLD_MISMATCH:[S11 r109 ""] 分类角色 SUB_LABEL 的加粗状态 (false) 不符合统一规定 (true)
+         建议: 查看具体报错与目标模板/输入数据
+  ```
+- **原因**：`PA-4821A msds_EN Guocai.docx` `S11 r109` 左侧格写出为 `Reproductive toxicity / fertility`（`0 dxa + bold=false`），而 Stage 06 审计将其匹配为 `SUB_LABEL` 并要求 `422 dxa + bold=true`（其余 3 份 DOCX 均已通过）。
+- **不改源码可解性研判**：先核查 `PA-4821A_context2_translations.json` 对应词条；若属母版/写入端未将该行识别为 `SUB_LABEL` 而 Stage 06 判为 `SUB_LABEL`，则需程序侧对齐。已按 SOP 先停机留痕并向主 Agent 回报。
+- **处理**：严格遵守绝对禁改源码红线，未修改任何源码或绕过审计，未执行 `--verifyAuditReports` 与归档；已追加记录至本文件并向主 Agent 回报。
+- **反思**：单点残余（62 -> 2）精准定位到单文件单行（`EN_Guocai S11 r109`）即可快速收口。
+
+### 22. [`gridType` 修复后复跑 & Context 2 冒号缺失排查] `PA-4821A` `EN_Guocai` `S11 r109` 仍报 2 项错误
+- **问题**：2026-12-07 09:29 重跑 `PA-4821A` 阶段 B（`--approveContext2`），`PA-4821A msds_EN Guocai.docx` `S11 r109` 仍报 `CLASSIFICATION_INDENT_MISMATCH`（`0 vs 422 dxa`）与 `CLASSIFICATION_BOLD_MISMATCH`（`false vs true`）。
+- **报错内容（完整 log 提示）**：
+  ```text
+    [1/1] [PIPELINE_ERROR] (全局) [STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过: CLASSIFICATION_INDENT_MISMATCH:[S11 r109 ""] 分类角色 SUB_LABEL 的层级缩进 (0 dxa) 不符合统一规定 (422 dxa) | CLASSIFICATION_BOLD_MISMATCH:[S11 r109 ""] 分类角色 SUB_LABEL 的加粗状态 (false) 不符合统一规定 (true)
+  ```
+- **原因**：检查 `PA-4821A_context2_translations.json` 发现 `"生殖毒性/生育力:"` 与 `"生殖毒性/生育力："` 的英文译文为 `"Reproductive toxicity / fertility"`，缺失了与中文源文及同组标签（`Mutagenicity:`、`Teratogenicity:`、`Carcinogenicity:`）一致的末尾冒号 `:`。
+- **不改源码可解性研判**：**可先在纯 `Context 2` 层尝试补齐末尾冒号 `:`**（若补齐后仍报同样错误，则属程序侧写入/审计问题再停机汇报）。
+- **处理**：在 `PA-4821A_context2_translations.json` 为 `"生殖毒性/生育力:"` 与 `"生殖毒性/生育力："` 补齐末尾冒号 `:` 后重跑阶段 B 验证。
+- **反思**：校对 `Context 2` 译文时，KV 标签键的末尾冒号必须与源文保持对称。
+
+---
+
 ### 维护者改进说明（2026-12-07 闭环更新，覆盖第 15 ~ 19 条）
 - **修复状态**：第 `15 ~ 19` 条已全部闭环解决（提交 `60b038f` → `93559e4` → `dc138a0` → `ab1621c` → `8f8f4ca` → `8ff9473` → `e5d9254`），`PU-218A`、`PU-202C`、`PU-202B`、`PU-202A`、`PU-303C`、`PU-303A`、`PU-608` 合计 **7 个型号 56 份** 标准化产出物已全绿通过 Stage 06 与三任务复审，解锁 `APPROVED_FOR_DELIVERY` 并完成 `Word` / `PDF` 分类归档。
 - **根因总结**：
@@ -433,3 +491,12 @@
 - **不改源码可解性研判**：**无法在不修改源码的情况下解决**。第 2 节 `500 dxa` 系拓扑编译器读取锁定模板中将被剪枝的 `11.10` 占位行并强制向 `S2` 传入 `docSeqTabStopDxa = 500` 所致，而 `PA-4821A` 源文档真实内容不存在四位序号，严禁在 `Context 2` 捏造不存在的 `11.10` 条目，且无法通过调整 `Context 2`（`classification.json` / `translations.json`）改变编译器与 Stage 06 审计器的扫描范围。
 - **处理**：严格遵守不改源码红线，未修改任何源码或绕过 Stage 06 审计，也未将未通过审计的产物归档至正式交付目录；已完整记录异常日志与排查结论并保留 `output\PA-4821A\` 现场，立即停止任务并向用户汇报阻塞详情。
 - **反思**：对于第 11 节仅含 3 位序号（`11.1..11.9`）的源文档，编译端传入未剪枝模板行与审计端仅读产出行会产生固定 `500 vs 420/422 dxa` 冲突；遇到此类仅靠 `Context 2` 无法消除的编译器/审计器口径偏差时，必须在首轮定位后立即停机留痕上报。
+
+---
+
+### 维护者改进说明（2026-12-07 闭环更新，覆盖第 20 ~ 22 条）
+- **修复状态**：第 `20 ~ 22` 条已全部闭环解决（提交 `ef44090` → `86f973e` → `9136610`，OpenSpec `2026-12-07-ssot-final-tab-and-role-sync` 已验证归档并通过独立 `/ortho-audit` `APPROVED` 终审）。`PA-4821A` 4 份 DOCX + 4 份 PDF 已全绿通过 Stage 06（0 报错）与三任务复审（`APPROVED_FOR_DELIVERY`）并完成 `Word` / `PDF` 分类归档；同时 `PU-218A`（含 `11.10` 四位序号）回归验证全绿通过（`500 dxa`，0 报错）。
+- **根因总结与通用化沉淀**：
+  1. **动态活动内容制表位统一（`topology-classification-schema.js` + `topology-matcher.js`）**：`resolveDocumentMultiColTabStopDxa` 跳过 `EXPLANATION`/`VALUE`/`VALUE_LINE` 非编号角色，且 `topology-matcher.js` 移除未剪枝 `...tplSections`，仅扫描 `workingCtx2.sections` 实际留存内容计算 `docSeqTabStopDxa`，彻底消除 `11.1..11.9`（`420/422 dxa`）与 `11.10`（`500 dxa`）双轨冲突；
+  2. **L1 策略驱动编排侧拆段元数据（`production-orchestrator.js`）**：在 `ctx2Structured?.userGovernance?.policy?.section2OutlinePolicy?.breakBeforeCodedStatements` 下显式派生标准编码语句 `(?:[PH]|EUH)\d{3}` 的 `hasSplitParts` / `valueRole: 'VALUE_LINE'` 元数据，保持 `universal-mechanical-audit.js` 零启发式纯审计独立性；
+  3. **拓扑网格兼容性与精确优先角色锁（`template-editor.js`）**：`resolveCtx2CellRole` 按期望 `gridType`（`full_width` vs `kv`）过滤 `Context 2` 节点并强制先精确匹配、再仅允许 2 列 KV 按 `ctxNode.startsWith(cellLabel)` 前缀匹配，杜绝跨坐标错配及短 `EXPLANATION` 与长 `SUB_LABEL` 互串。
