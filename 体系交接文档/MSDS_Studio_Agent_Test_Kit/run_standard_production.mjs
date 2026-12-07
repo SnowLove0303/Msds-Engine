@@ -234,7 +234,12 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     const lockPath = path.join(dir, `${model}_three_task_audit_lock.json`);
     if (fs.existsSync(lockPath)) {
       const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
-      const latestDelivMtime = Math.max(0, ...(lock.deliverables || []).map((d) => Number(d.mtimeMs || 0)));
+      const lockDelivs = Array.isArray(lock.deliverables) ? lock.deliverables : [];
+      if (lockDelivs.length === 0) {
+        console.error(`❌ [EMPTY_DELIVERABLES_LOCK] 审计锁 deliverables 为空，禁止放行！请重跑阶段 B。`);
+        process.exit(1);
+      }
+      const latestDelivMtime = Math.max(0, ...lockDelivs.map((d) => Number(d.mtimeMs || 0)));
       const oldestReportMtime = Math.min(...requiredReports.map((f) => fs.statSync(path.join(dir, f)).mtimeMs));
       if (latestDelivMtime > 0 && oldestReportMtime < latestDelivMtime) {
         console.error(`❌ [STALE_AUDIT_REAUDIT_REQUIRED] 交付物在审计报告之后被重新生成，旧审计已失效！请对最新交付物重做三任务审计。`);
@@ -461,8 +466,18 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     return;
   }
 
-  const lockPath = path.join(result.targetDir || targetDir, `${result.modelCode}_three_task_audit_lock.json`);
-  const delivEntries = (result.deliverables || [])
+  const resolvedOutDir = result.targetDir || targetDir;
+  const lockPath = path.join(resolvedOutDir, `${result.modelCode}_three_task_audit_lock.json`);
+  const rawDelivPaths = (result.deliverables || [])
+    .flatMap((d) => (typeof d === 'string' ? [d] : [d?.path, d?.filePath, d?.docxPath, d?.pdfPath].filter(Boolean)));
+  const scannedDelivPaths = rawDelivPaths.length > 0
+    ? rawDelivPaths
+    : (fs.existsSync(resolvedOutDir)
+      ? fs.readdirSync(resolvedOutDir)
+          .filter((f) => /\.(docx|pdf)$/i.test(f) && f.startsWith(result.modelCode))
+          .map((f) => path.join(resolvedOutDir, f))
+      : []);
+  const delivEntries = Array.from(new Set(scannedDelivPaths))
     .filter((p) => typeof p === 'string' && fs.existsSync(p))
     .map((p) => ({ path: p, mtimeMs: fs.statSync(p).mtimeMs }));
   fs.writeFileSync(lockPath, JSON.stringify({

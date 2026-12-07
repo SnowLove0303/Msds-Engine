@@ -194,7 +194,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     }
     let normalized = item?.seq
       ? (/^\d+\.\d+/.test(rawTplLabel) ? rawTplLabel.replace(/^(\d+\.\d+)[\s\t]*/, '$1\t') : `${item.seq}\t${rawTplLabel}`)
-      : rawTplLabel;
+      : rawTplLabel.replace(/^\d+\.\d+[\s\t]*/, '');
     if (options?.userPolicy?.punctuationPolicy?.normalizeColon === 'en' && normalized && !/[：:]$/.test(normalized) && (item?.seq || item?.valueEn || item?.valueCn)) {
       normalized = `${normalized}:`;
     }
@@ -220,6 +220,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     const s = tplSec.sectionNumber;
     const c2Sec = workingCtx2.sections?.[s] || workingCtx2.sections?.[String(s)] || { items: [] };
     const tplRows = tplSec.rows || [];
+    const secHeaderItem = (c2Sec.items || []).find(i => i.role === 'SECTION_HEADER');
     const c2Items = (c2Sec.items || []).filter(i => i.role !== 'SECTION_HEADER' && i.role !== 'MIGRATED_TO_S2');
 
     let secInserts = 0;
@@ -228,6 +229,18 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     let secWrites = 0;
 
     pushOp({ op: 'clearSectionValues', sectionNumber: s });
+    if (secHeaderItem && tplRows[0]?.rowIndex === 0 && (!preserveTplLabels || lang === 'en')) {
+      const hdrText = (lang === 'en'
+        ? (secHeaderItem.textEn || secHeaderItem.labelEn || '')
+        : (secHeaderItem.textCn || secHeaderItem.labelCn || '')
+      ).replace(/\s+/g, ' ').trim();
+      const tplHdrText = String(tplRows[0].cells?.[0]?.text || '').replace(/\s+/g, ' ').trim();
+      const hasForeignCjk = lang !== 'zh' && /[\u4e00-\u9fff]/.test(hdrText);
+      if (hdrText && !hasForeignCjk && hdrText !== tplHdrText) {
+        pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: 0, cellIndex: 0, text: hdrText, bold: true });
+        secWrites++;
+      }
+    }
 
     // 1. 通用分列 vs 通栏仲裁：仅当仲裁为纯通栏大纲 (FULL_WIDTH_OUTLINE) 时走单格全写；HYBRID / KV_TWO_COL / MULTI_COL_GRID 走下方逐行拓扑编译
     const sectionStrategy = resolveSectionGridStrategy({ tplSec, c2Items });
@@ -386,10 +399,11 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       });
     }
 
-    // 纯结构聚合：当源文存在多条 EXPLANATION 行而模板仅提供 1 个单列合并说明槽位时，聚合为同格多段
+    // 纯结构聚合：仅当整节不含交错 KV 行且模板仅提供 1 个单列合并说明槽位时，聚合为同格多段；混合 KV 章节严禁抽离重排
     let effectiveRegularItems = regularItems;
     const tplSingleColCount = tplRegularRows.filter(r => r.cellsCount === 1).length;
-    if (tplSingleColCount === 1) {
+    const hasInterleavedKvItems = regularItems.some(i => i.role !== 'EXPLANATION');
+    if (tplSingleColCount === 1 && !hasInterleavedKvItems) {
       const explanations = regularItems.filter(i => i.role === 'EXPLANATION');
       const methods = regularItems.filter(i => i.role !== 'EXPLANATION');
       if (explanations.length > 1) {
@@ -470,9 +484,6 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       }
       if (!matched && itemAnchorEn) {
         matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && (!wantsTwoCol || r.cellsCount === 2) && normAnchor(r.cells?.[0]?.text) === itemAnchorEn);
-      }
-      if (!matched && (item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM')) {
-        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && (r.cellsCount === 1 || !r.cells?.[0]?.text));
       }
       if (matched) {
         passAMatch.set(item, matched);

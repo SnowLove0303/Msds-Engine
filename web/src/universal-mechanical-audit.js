@@ -1440,6 +1440,37 @@ export async function auditDocxFilesWithTopology({
       ok: Boolean(topo.completenessCheck?.ok) && conflictCheck.ok && paramAudit.ok && classificationAudit.ok && structLayoutAudit.ok && fpAudit.ok
     });
   }
+
+  // 基于 Context 2 SSOT 的混合 KV 章节 EXPLANATION 行守恒核验（零魔数启发式）
+  const ssotCtx = ctx2Structured || context2;
+  if (ssotCtx) {
+    for (const res of results) {
+      for (const sec of res.outputTopology?.sections || []) {
+        if (sec.layoutType === 'FULL_WIDTH_OUTLINE') continue;
+        const sNum = Number(sec.sectionNumber);
+        const rows = sec.rows || [];
+        const kvRows = rows.filter((r, idx) => idx > 0 && (r.cells || []).length === 2).length;
+        if (kvRows === 0) continue;
+        const rawCtxNodes = ssotCtx?.unifiedNodes?.[sNum] || ssotCtx?.sections?.[sNum]?.items || [];
+        const expectedExplanations = Array.isArray(rawCtxNodes)
+          ? rawCtxNodes.filter((n) => String(n?.roleParam?.roleKey || n?.roleParamsKey || n?.role || '').toUpperCase() === 'EXPLANATION')
+          : [];
+        if (expectedExplanations.length === 0) continue;
+        const actualUnseqOneCol = rows.filter(
+          (r, idx) => idx > 0 && (r.cells || []).length === 1 && !/^\d+\.\d+/.test(String(r.cells?.[0]?.text || '').trim())
+        ).length;
+        if (actualUnseqOneCol < expectedExplanations.length) {
+          res.findings.push({
+            ruleId: 'MIXED_KV_EXPLANATION_CONSERVATION_FAILED',
+            severity: 'ERROR',
+            sectionNumber: sNum,
+            message: `[S${sNum}] 混合 KV 章节实际无序号单列说明行 (${actualUnseqOneCol}) 少于 Context 2 SSOT 期望 EXPLANATION 项数 (${expectedExplanations.length})，疑似行塌缩或漏行`
+          });
+          res.ok = false;
+        }
+      }
+    }
+  }
   return results;
 }
 

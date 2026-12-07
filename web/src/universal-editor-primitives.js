@@ -1004,13 +1004,39 @@ export function bindEntityPresetToDocument(engineOrSession, preset, options = {}
     : (Array.isArray(preset?.slotMatchers) ? preset.slotMatchers : []);
   const fieldValues = { companyName, address, emergencyPhone, tel, fax };
   const s1 = options.entityRecord || bodyTables.find(r => r.rows?.some(row => row.cells?.length >= 2));
-  if (s1 && Array.isArray(s1.rows) && slotMatchers.length > 0) {
+  const cnProductNamePolicy = !isEn && options.modelCode && options.cnProductNamePolicy ? options.cnProductNamePolicy : null;
+  if (s1 && Array.isArray(s1.rows) && (slotMatchers.length > 0 || cnProductNamePolicy)) {
+    const matchesAny = (text, patterns) => Array.isArray(patterns) && patterns.some((pat) => {
+      try {
+        return new RegExp(pat, 'i').test(text);
+      } catch {
+        return false;
+      }
+    });
     for (const row of s1.rows) {
       const labelCell = row.cells?.[0];
       const valCell = row.cells?.[1];
       if (!valCell) continue;
 
       const lbl = (labelCell?.text || labelCell?.labelText || '').trim();
+      if (cnProductNamePolicy) {
+        if (cnProductNamePolicy.clearProductNameRow && matchesAny(lbl, cnProductNamePolicy.clearProductNamePatterns)) {
+          valCell.text = '';
+          if (valCell.node) {
+            if (!valCell.editable) valCell.editable = true;
+            writeCellValue(valCell, '');
+          }
+          lockedAnchors.add(lbl.replace(/[\s\t:：.．、()（）]/g, '').toLowerCase());
+          continue;
+        }
+        if (cnProductNamePolicy.appendModelToChineseName && matchesAny(lbl, cnProductNamePolicy.chineseNamePatterns)) {
+          const curVal = String(valCell.text || '').trim();
+          if (curVal && !curVal.includes(options.modelCode)) {
+            setVal(valCell, `${curVal} ${options.modelCode}`, 'CHINESE_NAME_WITH_MODEL', lbl);
+          }
+          continue;
+        }
+      }
       for (const matcher of slotMatchers) {
         const pats = Array.isArray(matcher?.patterns) ? matcher.patterns : [];
         const hit = pats.some((pat) => {

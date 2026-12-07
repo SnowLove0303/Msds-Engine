@@ -1153,7 +1153,8 @@ export function applyCompanyPreset(session, presetKey, options = {}) {
     isEnglish: isEn,
     modelCode: session.modelCode,
     revisionDate: todayStr,
-    slotMatchers: govPolicy.entitySlotMatchers || preset?.slotMatchers || []
+    slotMatchers: govPolicy.entitySlotMatchers || preset?.slotMatchers || [],
+    cnProductNamePolicy: govPolicy.cnProductNamePolicy || null
   });
 
   stampDocumentIdentity(session.engine, { companyName: result.companyName, shortName: result.shortName });
@@ -2464,6 +2465,12 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
         hdrTrPr = doc.createElementNS(W_NS, 'w:trPr');
         hdrRow.node.insertBefore(hdrTrPr, hdrRow.node.firstChild);
       }
+      if (!hdrTrPr.getElementsByTagNameNS(W_NS, 'tblHeader')?.[0]) {
+        hdrTrPr.appendChild(doc.createElementNS(W_NS, 'w:tblHeader'));
+      }
+      if (!hdrTrPr.getElementsByTagNameNS(W_NS, 'cantSplit')?.[0]) {
+        hdrTrPr.appendChild(doc.createElementNS(W_NS, 'w:cantSplit'));
+      }
       const hdrHeightDxa = Number(session.topology?.stylePrototypes?.SECTION_HEADER?.rowHeightDxa || 0) || Math.max(320, stdRowHeightDxa || 244);
       let hdrTrHeight = hdrTrPr.getElementsByTagNameNS(W_NS, 'trHeight')?.[0];
       if (!hdrTrHeight) {
@@ -2600,7 +2607,8 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
         }
 
         // 兜底补齐段落行距至目标拓扑基准 (300 = 1.25x)，防止部分模板单元格退化为 240 单倍行距或无 spacing
-        const baseLineSpacing = String(session.topology?.stylePrototypes?.[rowRoleKey]?.lineSpacing || profile?.lineSpacing || 300);
+        const roleLineSp = Number(session.topology?.stylePrototypes?.[rowRoleKey]?.lineSpacing || 0);
+        const baseLineSpacing = String(profile?.lineSpacing || (roleLineSp >= 260 ? roleLineSp : 300));
         for (const pEl of Array.from(cell.node.getElementsByTagNameNS(W_NS, 'p'))) {
           let pPrEl = pEl.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
           if (!pPrEl) {
@@ -2979,18 +2987,22 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
     session.modifiedSections.add(secNum);
   }
 
-  // 同步更新 word/styles.xml 默认字体与字号，防止模板历史 docDefaults 字体（如宋体）泄漏至目标语种产出物
-  if (activeTypo?.fontFamily && session.engine?.supportingXml?.['word/styles.xml']) {
-    const stylesXml = session.engine.supportingXml['word/styles.xml'];
-    const targetEa = profile.fontFamily || activeTypo.fontFamily;
-    const targetAsc = profile.asciiFontFamily || targetEa;
-    session.engine.supportingXml['word/styles.xml'] = stylesXml.replace(
-      /<w:rFonts\b([^>]*?)\/>/g,
-      (full, attrs) => {
-        if (!/ascii|hAnsi|eastAsia|cs/.test(attrs)) return full;
-        return `<w:rFonts w:ascii="${targetAsc}" w:hAnsi="${targetAsc}" w:eastAsia="${targetEa}" w:cs="${targetAsc}"/>`;
-      }
-    );
+  // 同步更新 word/styles.xml 与页眉部件默认字体，防止模板历史 docDefaults 字体或缺失 ascii 属性泄漏
+  if ((activeTypo?.fontFamily || profile?.fontFamily) && session.engine?.supportingXml) {
+    const targetEa = profile.fontFamily || activeTypo?.fontFamily;
+    const targetAsc = profile.asciiFontFamily || activeTypo?.asciiFontFamily || targetEa;
+    for (const partName of Object.keys(session.engine.supportingXml)) {
+      if (partName !== 'word/styles.xml' && !/^word\/header\d*\.xml$/i.test(partName)) continue;
+      const xmlStr = session.engine.supportingXml[partName];
+      if (!xmlStr) continue;
+      session.engine.supportingXml[partName] = xmlStr.replace(
+        /<w:rFonts\b([^>]*?)\/>/g,
+        (full, attrs) => {
+          if (!/ascii|hAnsi|eastAsia|cs/.test(attrs)) return full;
+          return `<w:rFonts w:ascii="${targetAsc}" w:hAnsi="${targetAsc}" w:eastAsia="${targetEa}" w:cs="${targetAsc}"/>`;
+        }
+      );
+    }
   }
 
   // 英文版页脚防超宽折行：将 4984/4984 均分网格调整为 7100/2868 dxa，左格字号统一为 sz=18 (9pt)，确保公司全称+型号单行不折行
