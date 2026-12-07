@@ -8,7 +8,18 @@ import { recognizeDocumentUniversal, serializeUniversalToMarkdown, verifyContext
 import { recognizeTemplateTopology } from './template-topology-recognizer.js';
 import { buildUnifiedClassificationNode, buildEffectiveTopology } from './topology-classification-schema.js';
 import { governContext, buildStructuredContext2, serializeContext2ToMarkdown } from './context-governor.js';
-import { buildMechanicalClassificationProposal, verifyAgentContext2Submission, computeClassificationStructureDigest } from './context-universal-governor.js';
+import {
+  buildMechanicalClassificationProposal,
+  verifyAgentContext2Submission,
+  computeClassificationStructureDigest,
+  computeStructuralSkeletonDigest,
+  resolveTranslationWithPriority
+} from './context-universal-governor.js';
+import {
+  isRowSectionRestructuredByAgent,
+  materializeRestructuredRowItems,
+  refreshValidationAfterRestructure
+} from './context2-row-restructure.js';
 import { inspectTemplateSchema, resolveDefaultTemplate, registerL1ConfigProvider } from './template-editor.js';
 import { compileTopologyOps } from './topology-matcher.js';
 import { handleToolCall } from './mcp-server.js';
@@ -733,6 +744,9 @@ async function _produceStandardDeliverablesCore({
       if (context2Verification.resolvedClassification) {
         effectiveFacts.classification = context2Verification.resolvedClassification;
       }
+      if (rawSub && !effectiveFacts.classificationSubmission) {
+        effectiveFacts.classificationSubmission = rawSub;
+      }
     }
   }
   const activePresetId = confirmedReq.presets[0] && confirmedReq.presets[0] !== 'none'
@@ -781,6 +795,7 @@ async function _produceStandardDeliverablesCore({
     ...Object.keys(activeSubmission?.sections || {}),
     ...Object.keys(activeSubmission?.unifiedNodes || {})
   ]);
+  const restructuredSectionKeys = [];
   if (submissionSecKeys.size > 0 && ctx2Structured.sections) {
     for (const s of submissionSecKeys) {
       const subNodes = Array.isArray(activeSubmission?.sections?.[s]) ? activeSubmission.sections[s] : [];
@@ -804,7 +819,13 @@ async function _produceStandardDeliverablesCore({
           const matched = existingByCn.get(String(n.textCn || '').trim())
             || existingByCn.get(normKey(n.textCn))
             || (existingLines.length === fwSubNodes.length ? existingLines[idx] : null);
-          const resolvedEn = n.textEn || matched?.textEn || '';
+          const trResolved = resolveTranslationWithPriority({
+            sourceText: n.textCn,
+            targetLang: activeTargetLang,
+            runtimeTranslations: cleanTranslations,
+            userTmMap: userGovernance?.tmMap
+          });
+          const resolvedEn = n.textEn || (trResolved.status === 'RESOLVED' ? trResolved.text : '') || matched?.textEn || '';
           return {
             lineIndex: n.lineIndex ?? (idx + 1),
             role: n.roleParamsKey || n.role,
@@ -817,14 +838,32 @@ async function _produceStandardDeliverablesCore({
           };
         });
         fw.textCn = fw.lines.map(l => l.textCn).join('\n');
+        restructuredSectionKeys.push(s);
       }
 
-      // 同步非 FULL_WIDTH_STRUCTURED 节点（如多列表格行 DATA_ROW / COMPONENT_ROW / TABLE_HEADER 等）的人工分类修正
+      // 通用行表格/混排章节 Agent 结构重组回写通道（支持合并/拆分/双列统一标签重构与多行 \n 值格）
       const nonFwCandidates = [
         ...unifiedSecNodes.filter(n => n && n.gridType !== 'full_width' && n.lineIndex === undefined),
         ...subNodes.filter(n => n && n.gridType !== 'full_width' && n.lineIndex === undefined)
       ];
-      if (nonFwCandidates.length > 0) {
+      if (!fw && isRowSectionRestructuredByAgent({
+        sectionKey: s,
+        existingItems: items,
+        unifiedNodes: unifiedSecNodes,
+        activeSubmission
+      })) {
+        const rebuiltItems = materializeRestructuredRowItems({
+          existingItems: items,
+          submittedNodes: unifiedSecNodes.filter((n) => n && n.gridType !== 'full_width' && n.lineIndex === undefined),
+          runtimeTranslations: cleanTranslations,
+          userTmMap: userGovernance?.tmMap,
+          targetLang: activeTargetLang
+        });
+        if (rebuiltItems.length > 0) {
+          ctx2Structured.sections[s].items = rebuiltItems;
+          restructuredSectionKeys.push(s);
+        }
+      } else if (nonFwCandidates.length > 0) {
         const normTxt = (v) => String(v || '').replace(/\s+/g, '');
         for (const item of items) {
           if (item.role === 'FULL_WIDTH_STRUCTURED') continue;
@@ -852,6 +891,9 @@ async function _produceStandardDeliverablesCore({
           if (matchedSub.boldLabel !== undefined) item.bold = Boolean(matchedSub.boldLabel);
         }
       }
+    }
+    if (restructuredSectionKeys.length > 0) {
+      refreshValidationAfterRestructure(ctx2Structured, context1, restructuredSectionKeys);
     }
   }
   const hasActiveSubmission = Boolean(
@@ -991,9 +1033,10 @@ async function _produceStandardDeliverablesCore({
     const classificationSections = {};
     const unifiedNodes = {};
     const activeTopologyProfile = templatePath ? (await inspectTemplateSchema(templatePath))?.topology || null : null;
+    const l1LabelMappings = Array.isArray(userGovernance?.labelMappings) ? userGovernance.labelMappings : [];
     const attachCollabMeta = (node) => ({
       ...node,
-      mechanicalProposal: buildMechanicalClassificationProposal(node),
+      mechanicalProposal: buildMechanicalClassificationProposal(node, { labelMappings: l1LabelMappings }),
       agentReview: {
         status: 'PENDING_AGENT_CONFIRM',
         confirmedByAgent: false,
@@ -1094,12 +1137,13 @@ async function _produceStandardDeliverablesCore({
         const flags = n?.mechanicalProposal?.conflictFlags || [];
         const lowConf = Number(n?.mechanicalProposal?.confidence ?? 1) < 0.8;
         if (flags.length > 0 || lowConf) {
+          const primaryFlag = flags.find((f) => f?.structural === true) || flags[0];
           const already = allPolicyReviews.some((r) => String(r.sectionNumber) === String(secKey) && String(r.text || '') === String(n.textCn || ''));
           if (!already) {
             allPolicyReviews.push({
               sectionNumber: Number(secKey),
               severity: 'RED_WARNING',
-              issue: flags[0]?.code || 'LOW_CONFIDENCE_CLASSIFICATION',
+              issue: primaryFlag?.code || 'LOW_CONFIDENCE_CLASSIFICATION',
               text: n.textCn,
               reason: flags.map((f) => f.message).join('; ') || '机械分类置信度低于 0.8，需 Agent 核实',
               resolvedByAgent: false
@@ -1132,11 +1176,12 @@ async function _produceStandardDeliverablesCore({
     fs.writeFileSync(translationsJsonPath, JSON.stringify(outJson, null, 2), 'utf8');
     const mechanicalDigest = computeClassificationStructureDigest(classificationSections, unifiedNodes);
     const sectionDigests = {};
+    const sectionSkeletonDigests = {};
     for (const secKey of new Set([...Object.keys(classificationSections), ...Object.keys(unifiedNodes)])) {
-      sectionDigests[secKey] = computeClassificationStructureDigest(
-        classificationSections[secKey] ? { [secKey]: classificationSections[secKey] } : {},
-        unifiedNodes[secKey] ? { [secKey]: unifiedNodes[secKey] } : {}
-      );
+      const secPart = classificationSections[secKey] ? { [secKey]: classificationSections[secKey] } : {};
+      const uniPart = unifiedNodes[secKey] ? { [secKey]: unifiedNodes[secKey] } : {};
+      sectionDigests[secKey] = computeClassificationStructureDigest(secPart, uniPart);
+      sectionSkeletonDigests[secKey] = computeStructuralSkeletonDigest(secPart, uniPart);
     }
     const hasMechanicalConflicts = allPolicyReviews.length > 0
       || Object.values(unifiedNodes).flat().some((n) => (n?.mechanicalProposal?.conflictFlags || []).length > 0);
@@ -1148,6 +1193,7 @@ async function _produceStandardDeliverablesCore({
         reviewedByAgent: false,
         mechanicalDigest,
         sectionDigests,
+        sectionSkeletonDigests,
         hasMechanicalConflicts,
         contentPolicyReviewCount: allPolicyReviews.length
       },

@@ -563,7 +563,9 @@ export function extractNumericAndCasFingerprints(input) {
 
 export function verifyFactFingerprints(srcInput, dstInput) {
   const srcFp = extractNumericAndCasFingerprints(srcInput);
-  const dstText = typeof dstInput === 'string' ? dstInput : JSON.stringify(dstInput || '');
+  const dstText = typeof dstInput === 'string'
+    ? dstInput
+    : collectSemanticTextForFingerprints(dstInput).join('\n');
   const dstFp = extractNumericAndCasFingerprints(dstText);
 
   const missingCas = srcFp.cas.filter((c) => !dstFp.cas.includes(c));
@@ -1113,28 +1115,113 @@ export function applyGovernancePolicyToText(text, policy = {}) {
   return out;
 }
 
+function countStructuredKvColonBoundaries(line) {
+  const sanitized = String(line || '')
+    .replace(/\b(?:https?|ftp):\/\//gi, ' ')
+    .replace(/\b\d{1,4}:\d{1,4}(?::\d{1,4})?\b/g, ' ');
+  const matches = sanitized.match(/(?:^|[\s。；;！？!?])[^：:\r\n。；;！？!?]{1,45}[：:]/g) || [];
+  return matches.length;
+}
+
 /**
- * 纯结构检测单句/标签内的半角与全角冒号混用，供 Action Ledger 交由 Agent + L1 Policy 裁决
+ * 纯结构检测单行内的标点混用与多键值挤行（COMPOUND_MULTI_KV_LINE vs PUNCTUATION_MIXED_COLON），
+ * 供 Action Ledger 与机械分类提案区分“仅需改标点”与“必须结构拆分”两类问题。
  */
 export function detectPunctuationMixedIssues(text) {
   const s = String(text || '').trim();
   if (!s) return [];
-  const kv = s.match(/^([^：:]{1,45}?)([：:])\s*(.*)$/);
-  if (kv && !/[。；！？!?]/.test(kv[1]) && !/^(?:https?|ftp|\d{1,2})$/i.test(kv[1].trim())) {
-    const hasCjk = /[\u4e00-\u9fff]/.test(s);
+  const issues = [];
+  const lines = s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  for (const line of lines) {
+    if (countStructuredKvColonBoundaries(line) >= 2) {
+      issues.push({
+        type: 'COMPOUND_MULTI_KV_LINE',
+        structural: true,
+        text: line
+      });
+    }
+  }
+  const firstLine = lines[0] || s;
+  const kv = firstLine.match(/^([^：:]{1,45}?)([：:])\s*(.*)$/);
+  if (kv && !/[。；！？!?]/.test(kv[1]) && !/^(?:https?|ftp)$/i.test(kv[1].trim()) && !/^\d{1,2}$/.test(kv[1].trim())) {
+    const hasCjk = /[\u4e00-\u9fff]/.test(firstLine);
     if (hasCjk && kv[2] === ':') {
-      return [{ type: 'PUNCTUATION_MIXED_COLON', expected: '：', actual: ':', text: s }];
+      issues.push({ type: 'PUNCTUATION_MIXED_COLON', structural: false, expected: '：', actual: ':', text: firstLine });
+    } else if (!hasCjk && kv[2] === '：') {
+      issues.push({ type: 'PUNCTUATION_MIXED_COLON', structural: false, expected: ':', actual: '：', text: firstLine });
     }
-    if (!hasCjk && kv[2] === '：') {
-      return [{ type: 'PUNCTUATION_MIXED_COLON', expected: ':', actual: '：', text: s }];
-    }
-    return [];
+    return issues;
   }
-  const semiKv = s.match(/^([^：:；;。！？!?\n]{1,16})([；;])\s*(.+)$/);
+  const semiKv = firstLine.match(/^([^：:；;。！？!?\n]{1,16})([；;])\s*(.+)$/);
   if (semiKv && semiKv[3].length >= 4) {
-    return [{ type: 'CANDIDATE_KV_WITH_SEMICOLON', expected: '：', actual: semiKv[2], candidateLabel: semiKv[1].trim(), text: s }];
+    issues.push({ type: 'CANDIDATE_KV_WITH_SEMICOLON', structural: false, expected: '：', actual: semiKv[2], candidateLabel: semiKv[1].trim(), text: firstLine });
   }
-  return [];
+  return issues;
+}
+
+/**
+ * 纯 L1 注入驱动的多同级标签粘连检测器（L2 零业务字面量）：
+ * 若单行文本同时命中 >= 2 个不同已启用的 L1 user_label_mappings 标签（含别名），
+ * 则触发 COMPOUND_SIBLING_LABELS_UNSPLIT 结构标红，要求 Agent 拆分为独立同级节点。
+ */
+export function detectCompoundRegisteredLabels(text, labelMappings = [], sectionHint = '') {
+  const raw = String(text || '').trim();
+  const mappings = Array.isArray(labelMappings) ? labelMappings.filter((m) => m && m.enabled !== false) : [];
+  if (!raw || mappings.length < 2) return [];
+  const activeMappings = mappings.filter((m) => !m.sectionHint || !sectionHint || String(m.sectionHint) === String(sectionHint));
+  if (activeMappings.length < 2) return [];
+
+  const aliasEntries = [];
+  for (const m of activeMappings) {
+    const id = String(m.id || m.sourceLabel || m.targetLabel || '');
+    if (!id) continue;
+    const rawAliases = [m.sourceLabel, ...(Array.isArray(m.aliases) ? m.aliases : [])]
+      .map((a) => String(a || '').replace(/[：:]$/, '').trim())
+      .filter((a) => a.length >= 2);
+    for (const alias of rawAliases) {
+      aliasEntries.push({ id, alias, lower: alias.toLowerCase(), isAscii: /^[\x00-\x7f]+$/.test(alias) });
+    }
+  }
+  aliasEntries.sort((a, b) => b.alias.length - a.alias.length);
+
+  const issues = [];
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  for (const line of lines) {
+    const lowerLine = line.toLowerCase();
+    const occupied = [];
+    const matchedIds = new Set();
+    const matchedLabels = [];
+    for (const entry of aliasEntries) {
+      if (matchedIds.has(entry.id)) continue;
+      let searchFrom = 0;
+      while (searchFrom < lowerLine.length) {
+        const idx = lowerLine.indexOf(entry.lower, searchFrom);
+        if (idx < 0) break;
+        const end = idx + entry.lower.length;
+        searchFrom = idx + 1;
+        if (entry.isAscii) {
+          const prevCh = idx > 0 ? lowerLine[idx - 1] : '';
+          const nextCh = end < lowerLine.length ? lowerLine[end] : '';
+          if (/[a-z0-9]/.test(prevCh) || /[a-z0-9]/.test(nextCh)) continue;
+        }
+        const overlaps = occupied.some(([s, e]) => idx < e && end > s);
+        if (overlaps) continue;
+        occupied.push([idx, end]);
+        matchedIds.add(entry.id);
+        matchedLabels.push(entry.alias);
+        break;
+      }
+    }
+    if (matchedIds.size >= 2) {
+      issues.push({
+        type: 'COMPOUND_SIBLING_LABELS_UNSPLIT',
+        structural: true,
+        matchedLabels,
+        text: line
+      });
+    }
+  }
+  return issues;
 }
 
 /**
@@ -1245,15 +1332,38 @@ export function buildMechanicalClassificationProposal(node = {}, l1Context = {})
   const text = String(node?.textCn || node?.text || '').trim();
   const conflictFlags = [];
   const punctIssues = text ? detectPunctuationMixedIssues(text) : [];
-  if (punctIssues.length > 0) {
+  const multiKvIssues = punctIssues.filter((i) => i.type === 'COMPOUND_MULTI_KV_LINE');
+  const formatPunctIssues = punctIssues.filter((i) => i.type !== 'COMPOUND_MULTI_KV_LINE');
+  if (multiKvIssues.length > 0) {
+    conflictFlags.push({
+      code: 'COMPOUND_MULTI_KV_LINE',
+      structural: true,
+      count: multiKvIssues.length,
+      message: '检测到单行粘连多组键值（>=2 有效冒号边界），必须由 Agent 执行结构拆分或重构，禁止仅改冒号敷衍通过'
+    });
+  } else if (formatPunctIssues.length > 0) {
     conflictFlags.push({
       code: 'PUNCTUATION_MIXED_CANDIDATE',
-      count: punctIssues.length,
+      structural: false,
+      count: formatPunctIssues.length,
       message: '检测到疑似标点/分号拼接多条候选标签或值，需 Agent 确认是否拆分'
     });
   }
+  const labelMappings = Array.isArray(l1Context?.labelMappings) ? l1Context.labelMappings : [];
+  const secHint = node?.sectionNumber !== undefined && node?.sectionNumber !== null ? String(node.sectionNumber) : '';
+  const compoundLabelIssues = (text && labelMappings.length >= 2)
+    ? detectCompoundRegisteredLabels(text, labelMappings, secHint)
+    : [];
+  if (compoundLabelIssues.length > 0) {
+    conflictFlags.push({
+      code: 'COMPOUND_SIBLING_LABELS_UNSPLIT',
+      structural: true,
+      matchedLabels: compoundLabelIssues[0].matchedLabels,
+      message: `检测到单行粘连多个同级已注册标签（${compoundLabelIssues[0].matchedLabels.join(' + ')}），必须拆分为独立同级节点`
+    });
+  }
   if (!text) {
-    conflictFlags.push({ code: 'EMPTY_TEXT', message: '节点文本为空' });
+    conflictFlags.push({ code: 'EMPTY_TEXT', structural: false, message: '节点文本为空' });
   }
   const hasExplicitRole = Boolean(node?.roleParamsKey || node?.role);
   const confidence = conflictFlags.length > 0 ? 0.65 : (hasExplicitRole ? 0.92 : 0.75);
@@ -1300,6 +1410,19 @@ export function parseAgentContext2Markdown(markdownText = '', confirmedParams = 
   return parsed;
 }
 
+function hashPayloadDualFnv1a(payload) {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < payload.length; i++) {
+    const c = payload.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= (c + i) & 0xff;
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
 /**
  * 计算分类结构体的纯 JS 确定性指纹（浏览器/Node 通用，零 node:* 依赖），
  * 用于检测是否对机械预处理结果“原样照抄盖章”。
@@ -1324,17 +1447,47 @@ export function computeClassificationStructureDigest(sections = {}, unifiedNodes
     sections: serializeMap(sections),
     unifiedNodes: serializeMap(unifiedNodes)
   });
-  let h1 = 0x811c9dc5;
-  let h2 = 0x811c9dc5;
-  for (let i = 0; i < payload.length; i++) {
-    const c = payload.charCodeAt(i);
-    h1 ^= c;
-    h1 = Math.imul(h1, 0x01000193);
-    h2 ^= (c + i) & 0xff;
-    h2 = Math.imul(h2, 0x01000193);
-  }
-  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+  return hashPayloadDualFnv1a(payload);
 }
+
+/**
+ * 标点无关的结构骨架指纹（Punctuation-Invariant Structural Skeleton Digest）：
+ * 归一化全半角冒号/分号/括号与空白后再哈希节点数、角色、层级、标签/值拆分边界与网格形态，
+ * 专门用于拦截对结构性 RED_WARNING 章节“仅替换冒号而不做任何结构重组”的敷衍绕过。
+ */
+export function computeStructuralSkeletonDigest(sections = {}, unifiedNodes = {}) {
+  const normSkeleton = (s) => String(s || '').replace(/[：:；;（）()\[\]\s\u3000]+/g, '').toLowerCase();
+  const serializeMap = (obj) => {
+    if (!obj || typeof obj !== 'object') return [];
+    return Object.keys(obj).sort().map((k) => [
+      k,
+      Array.isArray(obj[k])
+        ? obj[k].map((item) => [
+            normSkeleton(item?.textCn || item?.text || ''),
+            normSkeleton(item?.labelText || item?.labelCn || ''),
+            normSkeleton(item?.valueText || item?.valueCn || ''),
+            String(item?.roleParamsKey || item?.role || ''),
+            Number(item?.hierarchyLevel ?? 0),
+            String(item?.placement?.gridType || item?.gridType || ''),
+            Boolean(item?.boldLabel),
+            Boolean(item?.boldValue)
+          ])
+        : []
+    ]);
+  };
+  const payload = JSON.stringify({
+    sections: serializeMap(sections),
+    unifiedNodes: serializeMap(unifiedNodes)
+  });
+  return hashPayloadDualFnv1a(payload);
+}
+
+export const STRUCTURAL_RED_WARNING_ISSUES = Object.freeze(new Set([
+  'COMPOUND_MULTI_KV_LINE',
+  'COMPOUND_SIBLING_LABELS_UNSPLIT',
+  'SEQUENCE_GAP_DETECTED',
+  'MIGRATED_NOTE_UNPLACED'
+]));
 
 /**
  * Context 2 双形态正式回传机械门禁：
@@ -1510,15 +1663,31 @@ export function verifyAgentContext2Submission({
     for (const secKey of redSections) {
       const origSecDigest = meta.sectionDigests[secKey];
       if (!origSecDigest) continue;
-      const curSecDigest = computeClassificationStructureDigest(
-        submission.sections?.[secKey] ? { [secKey]: submission.sections[secKey] } : {},
-        submission.unifiedNodes?.[secKey] ? { [secKey]: submission.unifiedNodes[secKey] } : {}
-      );
+      const secOnly = submission.sections?.[secKey] ? { [secKey]: submission.sections[secKey] } : {};
+      const uniOnly = submission.unifiedNodes?.[secKey] ? { [secKey]: submission.unifiedNodes[secKey] } : {};
+      const curSecDigest = computeClassificationStructureDigest(secOnly, uniOnly);
       if (curSecDigest === origSecDigest) {
         errors.push({
           code: 'CONTEXT2_RED_WARNING_NO_STRUCTURAL_ACTION',
           message: `第 ${secKey} 节存在 RED_WARNING 标红告警，但 Agent 仅修改了状态标记而未对该节做任何实质性结构/内容修正，禁止放行！`
         });
+        continue;
+      }
+      const origSkeletonDigest = meta.sectionSkeletonDigests?.[secKey];
+      const secStructuralReds = policyReviews.filter(
+        (r) => r && String(r.sectionNumber) === secKey && r.severity === 'RED_WARNING' && STRUCTURAL_RED_WARNING_ISSUES.has(String(r.issue || ''))
+      );
+      if (origSkeletonDigest && secStructuralReds.length > 0) {
+        const curSkeletonDigest = computeStructuralSkeletonDigest(secOnly, uniOnly);
+        const allExplicitlyJustified = secStructuralReds.every(
+          (r) => typeof r.structuralAuditResolution === 'string' && r.structuralAuditResolution.trim().length >= 6
+        );
+        if (curSkeletonDigest === origSkeletonDigest && !allExplicitlyJustified) {
+          errors.push({
+            code: 'CONTEXT2_RED_WARNING_PUNCTUATION_ONLY_BYPASS',
+            message: `AWAITING_CALLER_COGNITIVE_ACTION: 第 ${secKey} 节存在 ${secStructuralReds.length} 条结构性 RED_WARNING（如多键值挤行/双同级标签粘连），但仅检测到标点/空格替换而无任何结构拆分或重组，禁止敷衍绕过！`
+          });
+        }
       }
     }
   }

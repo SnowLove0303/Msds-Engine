@@ -543,3 +543,23 @@
   3. `web/src/ooxml-io.js`：`parsePartRecords` 在 `refresh()` 时优先恢复 `prevTableSections.get(tableIndex)`；
   4. `web/src/universal-mechanical-audit.js` & `run_standard_production.mjs`：基于 `ctx2Structured` SSOT 的 `MIXED_KV_EXPLANATION_CONSERVATION_FAILED` 守恒核验与 `three_task_audit_lock.json` `deliverables` 非空实录；
   5. `web/data/user_config.db`：沉淀第 6/7/11/13 节标题变体翻译记忆与 `cnProductNamePolicy`。
+
+---
+
+### 22. [认知治理失职与架构通道缺口] `PA-4821A` 第 2 节 `2.2` 双同级标签粘连未拆 + 第 11 节多物质 111 行未重组（仅改冒号绕过标红门禁）
+- **问题**：2026-12-07 10:55 用户终审 `PA-4821A` 交付物指出两大严重认知治理失职：
+  1. 第 2 节 `2.2 标签要素` 未将 `GHS-象形图`（应补值 `无` / `None`）与同级标签 `必须列在标签上的有害成份：` 剥离拆分，反而合并为一个子标签并把 2 个成分之一扔作孤立续行；
+  2. 第 11 节涉及 3 类物质、原稿 111 行混排，阶段 A 标出 46 条 `RED_WARNING`，但生产 Agent 仅做了半角 `:` 换全角 `：` 的表面替换就放行，未重组为干净的多物质双列统一标签（或通栏）结构，导致分类/归类全乱。
+- **报错内容（完整 log 提示）**：
+  ```text
+  Stage A 标红未有效阻断：PA-4821A_context2_review.md S11 含 46 条 RED_WARNING (PUNCTUATION_MIXED_CANDIDATE) 与 12 条 REVIEW；
+  生产 Agent 仅替换半角冒号 ":" -> "：" 改变了 sectionDigests['11']，绕过 CONTEXT2_RED_WARNING_NO_STRUCTURAL_ACTION；
+  S2 2.2 行 "GHS-象形图 必须列在标签上的有害成份 轻质芳香烃石脑油 （苯含量低于 0.1%）" 因无冒号未触发标红。
+  ```
+- **原因**：
+  1. 底座通道缺口：`web/src/production-orchestrator.js` 此前仅对 `FULL_WIDTH_STRUCTURED` 章节开放了 Agent 行结构全量回写，对非通栏行表格/混排章节（如 S11）只覆写 `role/hierarchyLevel/bold`，即使 Agent 重组 `unifiedNodes['11']` 也无法生效；
+  2. 门禁绕过漏洞：`verifyAgentContext2Submission` 直接对原文本哈希，纯改标点即可绕过标红拦截；且阶段 A 未将单行多键值挤行（`COMPOUND_MULTI_KV_LINE`）与单冒号格式提醒分离，也未基于 L1 `user_label_mappings` 检测无冒号双同级标签粘连；
+  3. L1 策略库与 SOP 缺口：`user_label_mappings` 缺失 `GHS-象形图` 与 `必须列在标签上的有害成份`，`user_classification_examples` 缺失 S2 双同级标签与 S11 多物质统一标签双列重组正反例。
+- **不改源码可解性研判**：**S2 可通过纯 Context 2 解决，但 S11 行级重组回写通道与防标点绕过门禁必须修改 L2 源码与 L1 策略库才能根治**。
+- **处理**：经用户门禁 1/门禁 2 审批（OpenSpec `2026-12-07-agent-cognitive-governance-s2-s11`）：在 L2 `context-universal-governor.js` 新增结构标红分离、L1 注入多标签粘连检测及标点无关骨架哈希阻断（`CONTEXT2_RED_WARNING_PUNCTUATION_ONLY_BYPASS`）；抽出独立 L2 原语 `context2-row-restructure.js` 并接入 `production-orchestrator.js` 打通任意行表格章节 Agent 结构重组回写通道；向 L1 `user_config.db` 沉淀 S2/S11 标签映射、正反例与翻译记忆；同步加固 `msds-production-sop` Skill。
+- **反思**：机械引擎修好缩进与审计后，绝不能默认生产 Agent 的 `Context 2` 内容已治理合格；凡遇 `RED_WARNING` 章节必须核验结构骨架是否发生实质重组，并在交付前亲手审阅 S2 与 S11 渲染截图。
