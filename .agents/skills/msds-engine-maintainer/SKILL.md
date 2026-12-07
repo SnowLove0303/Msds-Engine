@@ -45,7 +45,7 @@ description: MSDS-Engine 通用级引擎维护者专属技能。用于结合产�
 ## 四、 维护闭环交付清单（缺一不可）
 
 每次完成问题排查与修复后，必须按序完成以下全部收口动作并呈报 `[Measured]` 实测结果：
-1. **门禁与测试**：`npm run lint`（0 违规 + 反误报自测全过）、新增/相关专项单测、`npm run test:smoke --prefix web`（`SMOKE_PASS`）、`openspec validate <change-id> --strict`。
+1. **门禁与测试**：`npm run lint`（0 违规 + 反误报自测全过）、新增/相关专项单测、`npm run test:smoke --prefix web`（`SMOKE_PASS`）、`openspec validate <change-id> --strict`；**凡涉及 `L2` 核心文件改动，必须由独立只读审阅者通过 `/ortho-audit`（Q1–Q5 + `if` 三问 + 双向反例 FP/FN）方可准出**。
 2. **台账同步**：在 `问题研究报告/MSDS_Agent_Issues_And_Mistakes_Log.md` 对应条目下追加“维护者改进说明（已修复 / 根因 / 建议）”。
 3. **Kit 重打包**：排除运行期 `output/` 与 `temp_sessions/`，重新生成纯净的 `output/MSDS_Studio_Agent_Standard_Kit_v3.0.zip`。
 4. **GitHub 双分支同步**：提交并推送至 `msds-engine-v3.0` 与 `main`。

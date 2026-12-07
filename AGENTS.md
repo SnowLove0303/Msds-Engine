@@ -58,6 +58,10 @@
      - **法定白名单最高效力**：严格认定 `web/src/audit/legal-invariants-oracle.json` 为全系统法定免检与合法改写白名单（如 Section 1.1 留空、Section 8.1/8.2 语义对调等）；
      - **严禁以通用常识挑战法定规范**：严禁任何审计脚本或 Agent 凭通用大模型常识、通用国标层级或字面差异，将白名单内的法定正确行为判定为“缺陷/错误”；
      - **审计报告出具前强制机检过滤**：出具任何形式的审计报告（TXT/MD/JSON）前，必须无条件执行 `npm run lint:audit`。任何命中白名单的虚假指控将直接触发 Exit Code 1 阻断报告流出，强制审计方撤回错误！
+- **OrthoAudit 通用性强制自检铁律（L2 动码必过）**：
+  1. **去先验独立与机制/策略正交**：`L2` 核心严禁以“表面特征启发式”（如用字号 `<= 20` 猜字体度量、用段落数 `< 10` 豁免 `cantSplit`、用标点/长度猜枚举或角色）替代 `L1` 策略与结构属性，严禁在 `L2` 写死豁免角色字面量（如 `SECTION_HEADER`）或默认策略值；`L2` 只消费外部注入策略，缺失则 Fail-Closed 显式报错。
+  2. **Q3 `if` 三问与双向对抗反例（FP + FN）**：`L2` 中每条新增/修改的 `if / else if / switch / ? :` 均须通过通用性三问（是否通用结构/协议不变量？去当前样本后是否成立？能否由 `L1` Schema/表驱动替代？）并构造 1 组防误判（FP）+ 1 组防漏判（FN）反例；任一击穿即禁止进 `L2`。
+  3. **禁巨石叠补丁与独立 `/ortho-audit` 门禁**：严禁向 `> 50 KB` 巨石文件（`template-editor.js`、`ooxml-io.js`、`universal-mechanical-audit.js`、`production-orchestrator.js`）继续无边界叠补丁；任何 `L2` 核心改码交付前须由独立只读审阅者过 `/ortho-audit` 门禁（不可由机械 `npm run lint` 绿灯替代）。
 - 源文件绝对无损保护: 任何导出或生成任务严禁直接原地覆盖同名物理源文件。执行前强制调用 `preserveOriginalFileBackup` 将输入源文件克隆为 `<原文件名>_源文件留存.docx/pdf` 并单向只读封存，永久保护源数据母本。
 - MSDS Studio 唯一法定通道与直改 DOCX 禁令: 所有 MSDS 生产、装配、英译、预设派生与 8 格式导出任务，必须且仅能通过 MSDS Studio（REST API `/api/msds/*` 或工作台底座流水线 `web/run_pipeline.mjs` / `pipeline-engine.js`）执行；严格禁止任何 Agent 绕开 Studio 直接编写 ad-hoc 脚本（如使用 python-docx、原生 XML 修改或文件写入）直接操作 DOCX 文件。任何脱离 Studio 管道的直改行为一律视为非法并直接阻断。
 - 规格落点先行: 任何写入型任务（新增或修改代码、文档、配置、脚本、数据产出）先确认规格落点；`openspec/specs/` 已有对应条目则以其为准，没有则先建 change 提案，规格未落地前不开始实现。
