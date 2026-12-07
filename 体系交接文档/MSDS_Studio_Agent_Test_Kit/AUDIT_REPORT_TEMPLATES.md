@@ -83,8 +83,8 @@
 ```markdown
 # <DOC_ID> 综合终审裁决报告（Agent 审计任务 3）
 
-## 1. 审计凭据汇总（必须如实引自机器报告 JSON，严禁谎报 0 告警）
-- **机械审计结果**：`run_standard_production.mjs --approveContext2` 退出码、`universal_audit_report.json` 实测 `errorCount`（必须为 `0`）与 `warningCount`（如实引用实测值，若 `> 0` 严禁谎称 0 告警）。
+## 1. 审计凭据汇总（必须如实引自机器报告 JSON，严禁虚报无告警）
+- **机械审计结果**：`run_standard_production.mjs --approveContext2` 退出码、`universal_audit_report.json` 实测 `errorCount`（必须为 `0`）与 `warningCount`（如实引用实测值，若 `> 0` 严禁虚报无告警或留空）。
 - **交付物 SHA-256 完整性**：确认全部交付物与 `<DOC_ID>_three_task_audit_lock.json` 记录的 SHA-256 哈希一致、未被静默篡改。
 - **内容审计结论（任务 1）**：引用 `<DOC_ID>_content_audit_report.md` 结论与关键发现。
 - **拓扑审计结论（任务 2）**：引用 `<DOC_ID>_topology_audit_report.md` 结论、全部 PDF 页数/填充率与看图目检记录。

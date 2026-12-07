@@ -654,3 +654,32 @@
     - 阶段 B（无 `--skipAudit`）退出码 `0`（0 ERROR），`run_three_task_audit_prep.mjs --universalAudit` 退出码 `0`；
     - 4 份 DOCX 全 16 节行数严格完全对称 `[9, 4, 9, 6, 5, 2, 3, 12, 20, 4, 9, 4, 4, 5, 8, 2]`（均 183 cells），S3 完整保留 5 组分与全部 4 个 CAS（8 份 DOCX+PDF 100% 4/4 守恒），EN 2 DOCX + 2 PDF 的 CJK 残留为 `0`，`PA-4300F_topology_matrix.md` 4/4 全绿 `PASS`（`缺 cantSplit = 0`，5 角色字号精确匹配）；
     - 注：原 `output\PA-4300F` 现场已原样保留，生产 Agent 可直接用新版引擎与 Kit v3.0 重跑阶段 B 与三任务终审归档。
+
+### 26. [Context 2 双向通道误配] 在 `en->zh` 译文表添加 `"byKey": { "S3:R2:L": "Ingredient:" }` 触发 `TOPOLOGY_COMPILE_BLOCKED`，以及 S3 纳入 `restructuredSections` 缺 `labelEn`/`seq` 导致 `3.1` 丢失与分号残留
+- **问题**：2026-12-07 16:37 在真实暂存目录 [output\PA-4300F](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PA-4300F) 执行阶段 B 以消除 EN 版 S3 `r2` 源稿分号 `3.2 Ingredient;:` 时，首次在 `en->zh` 方向的 `PA-4300F_context2_translations.json` 补加 `"byKey": { "S3:R2:L": "Ingredient:" }`，阶段 B 直接以 `TOPOLOGY_COMPILE_BLOCKED` 退出码 `1` 阻断；撤除 `byKey` 并仅将 `"3"` 加入 `PA-4300F_context2_classification.json` 的 `restructuredSections` 后虽通过阶段 B，但拆包实物检查发现 S3 `r1` 丢失 `3.1` 序号（`Product type:`/`产品类型：`）、`r2` 被顺延重编为 `3.1` 且 EN 版 `r2` 仍残留分号 `\t3.1\tIngredient;:`。
+- **报错内容（完整 log 提示）**：
+  ```text
+  ❌ 流水线执行异常中断: [TOPOLOGY_COMPILE_BLOCKED] 流水线全量诊断发现 1 项阻断错误，已全部汇总输出：
+    [1/1] [UNTRANSLATED] (目标=en | Section 3 | 槽位=R2.labelCn | 角色=SEQ_LABEL) 存在未翻译或残留源语字符的字段 (labelCn)
+         源文: Ingredient:
+         当前: Ingredient:
+         建议: 请在 PA-4300F_context2_translations.json 中对应源文键修正或补全译文
+    诊断日志: F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\体系交接文档\MSDS_Studio_Agent_Test_Kit\output\PA-4300F\PA-4300F_error_diagnostics.log
+  ```
+- **原因**：
+  1. `PA-4300F` 源语种为英文，其 `PA-4300F_context2_translations.json` 通道方向为 `en->zh`，`byKey` 值对应目标译文槽位（中文 `labelCn`）；写入英文 `"Ingredient:"` 反而把 `R2.labelCn` 覆写为英文并触发未翻译门禁阻断；
+  2. 将 `"3"` 放入 `restructuredSections` 时，`unifiedNodes["3"]` 中 `r1` 与 `r2` 仅保留了 Stage A 初始字段（`r1` 缺 `seq: "3.1"`、`labelEn`/`valueEn` 且 `labelText` 无 `3.1` 前缀；`r2` 缺 `seq: "3.2"`、`labelCn`/`labelEn` 与 `restructuredByAgent: true`），致使 `r1` 失序且 `r2` 未命中显式 `labelEn` 而回落命中译文表靠前的 `"Ingredient;:": "成分："`。
+- **不改源码可解性研判**：**可完全在不修改源码的前提下，仅在纯 Context 2 平面解决**。
+- **处理**：撤除 `PA-4300F_context2_translations.json` 中误加的 `byKey`（保持原有 217 条审校译文及 `__review_meta__` 不变）；在 `PA-4300F_context2_classification.json` 保留 `"3"` 于 `restructuredSections`，并参照同文件 S5/S11 重构节点格式，仅对 `unifiedNodes["3"]` 的 `r1`、`r2` 补齐 `seq`（`"3.1"`/`"3.2"`）、`labelCn`/`valueCn`/`textCn`、`labelEn`/`valueEn`/`textEn` 与 `restructuredByAgent: true`。重跑官方阶段 B（无 `--skipAudit`，退出码 `0`，耗时 70.90s）及双模式 `run_three_task_audit_prep.mjs`（退出码 `0`）后，拆包核验全 4 份 DOCX 与 4 份 PDF：EN 版 S3 均干净输出 `r1 = \t3.1\tProduct type: | mixture`、`r2 = \t3.2\tIngredient:`（CN 版对应 `\t3.1\t产品类型： | 混合物`、`\t3.2\t成分：`），8 份交付物 4/4 CAS 守恒、EN 版 CJK 残留 0、4/4 拓扑矩阵全绿 `PASS`。
+- **反思**：对于 `sourceLanguage=en` 的反向译文表，`translations.json`（含 `byKey`）只能写中文目标译文而不能用于修英文源文错字；修改英文源文异常标点须在 `classification.json` 的 `restructuredSections` 对应节点显式补全 `seq` + 双语 `labelCn`/`labelEn` + `restructuredByAgent: true`，且每次阶段 B 绿灯后必须直接拆包 XML 核验目标单元格而非仅信退出码 0。
+
+### 27. [真实三阶段独立对抗审计首轮全链路打通与 3 项真缺陷闭环] Task 1/Task 2/Task 3 独立审计实战拦截及 L1/模板根治（`PA-4300F` 正式 `VERIFIED` 归档）
+- **问题**：2026-12-07 16:40–17:22 首次对 `PA-4300F` 真实暂存区 [output\PA-4300F](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PA-4300F) 执行完整多 Agent 隔离分工（独立生产 Agent + 独立 Task 1 内容审计员 + 独立 Task 2 拓扑与视觉看图审计员 + 独立 Task 3 终审与 `PA-4821A` 标杆对比审计员），三阶段审计**首轮即真实拦截 3 项实质问题**（证明对抗审计不可替代）：
+  1. **Task 1 首轮实测抓出 `DEFECT-S1-CN-MODEL-MISSING`**：CN 冠志/国彩 `S1 R02` 标签为 `化学品分类：`，不在 L1 `cnProductNamePolicy.chineseNamePatterns` 白名单中，导致中文版正表格未拼接产品型号 `PA-4300F`（`four_layer_audit_matrix.md` 标红 `❌ 未命中`）；
+  2. **Task 2 首轮真物 PDF 渲染与 PNG 看图抓出 `EN Guanzhi` P5→P6 跨页撕裂**：L1 `paginationPolicy.maxCantSplitVisualLines = 4` 将 5–6 视觉行的正常毒理/消防/处置行（含 `11.6 Sensitization:`）剥离了 `<w:cantSplit/>`，导致 `11.6` 在第 5 页底部与第 6 页顶部被腰斩；同时暴露 `run_three_task_audit_prep.mjs` 未按 `targetLang` 隔离注入 L1 策略，使 `nine-layer-topology-audit.js` 将英文 `fontSize=19` 误覆写至中文期望值；
+  3. **Task 3 终审执行 `--verifyAuditReports` 抓出模板自触发陷阱**：`AUDIT_REPORT_TEMPLATES.md` 原文提示语 `严禁谎报 0 告警` / `严禁谎称 0 告警` 经报告沿用后自触发 `AUDIT_REPORT_HALLUCINATED_ZERO_WARNINGS` 正则拦截。
+- **处理与根治**：
+  1. **纯 L1 策略升级（`web/data/user_config.db` `ugp_global_msds_standard`，未动 `user_templates` 4 套底模）**：`cnProductNamePolicy.chineseNamePatterns` 补充 `"化学品分类"`；`paginationPolicy.maxCantSplitVisualLines` 调整为 `8`；
+  2. **按语种隔离 L1 策略注入（`web/src/audit/nine-layer-topology-audit.js` + `run_three_task_audit_prep.mjs`，已通过独立 `/ortho-audit` `APPROVED`、`lint:code` 0 违规、`test:regression` 13/13 PASS）**：新增可选 `l1PoliciesByLang`，使 `zh`/`en` 各自使用对应语种 L1 策略与 `maxCantSplitVisualLines`；
+  3. **修复 `AUDIT_REPORT_TEMPLATES.md` 提示语措辞**：改为 `"严禁虚报无告警"` 彻底消除模板自触发陷阱；
+  4. **Round 2 全链路复产与三任务独立复审闭环**：重跑阶段 B（无 `--skipAudit`，退出码 `0`）→ Task 1 独立复审 `PASS`（`DEFECT-S1-CN-MODEL-MISSING` 100% 闭环，8/8 文件 4/4 CAS 守恒，EN 0 CJK）→ Task 2 独立重渲染全 26 页 PNG 并目检 21 张新图 `PASS`（24/24 `<w:cantSplit/>` 覆盖，`11.6 Sensitization:` 完整落于 P6，非末页填充 `89.2%–92.7%` 无留白副作用）→ Task 3 独立复算 8/8 SHA-256、实拆对比 `PA-4821A` 同大类标杆（`PASS`）、目检 10 张新图、如实引述 `errorCount=0 / warningCount=603`，运行 `--verifyAuditReports` 退出码 **`0`**（`✅ [AUDIT_REPORTS_VERIFIED]`，`auditStatus: "VERIFIED"`, `finalVerdict: "APPROVED_FOR_DELIVERY"`, `openDefects: []`），随后将 8 份经哈希核销的交付物正式归档至 `TDS MSDS 重写版\Word` 与 `PDF\02-3 水性羟基丙烯酸二级分散体 PA\PA-4300F\`。

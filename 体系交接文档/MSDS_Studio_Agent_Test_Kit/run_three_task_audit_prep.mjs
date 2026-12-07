@@ -16,6 +16,7 @@ import { recognizeDocumentUniversal, serializeUniversalToMarkdown } from '../../
 import { recognizeTemplateTopology } from '../../web/src/template-topology-recognizer.js';
 import { buildFourLayerAuditMatrix } from '../../web/src/audit/four-layer-content-audit.js';
 import { buildNineLayerTopologyAudit } from '../../web/src/audit/nine-layer-topology-audit.js';
+import { resolveUserGovernanceContext } from '../../web/src/user-config-db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,7 +51,11 @@ if (args.includes('--universalAudit')) {
     fs.writeFileSync(path.join(outDir, 'four_layer_audit_matrix.json'), JSON.stringify(fourLayer, null, 2));
     summary.fourLayerCount = fourLayer.deliverables.length;
 
-    const nineLayer = await buildNineLayerTopologyAudit({ targetDir, templatePath: templatePath || '', modelCode });
+    const l1PoliciesByLang = {
+      zh: resolveUserGovernanceContext({ targetLang: 'zh' })?.policy || {},
+      en: resolveUserGovernanceContext({ targetLang: 'en' })?.policy || {}
+    };
+    const nineLayer = await buildNineLayerTopologyAudit({ targetDir, templatePath: templatePath || '', modelCode, l1Policy: l1PoliciesByLang.zh, l1PoliciesByLang });
     fs.writeFileSync(path.join(outDir, `${modelCode}_topology_matrix.md`), nineLayer.matrixMarkdown);
     fs.writeFileSync(path.join(outDir, `${modelCode}_topology_matrix.json`), JSON.stringify(nineLayer, null, 2));
     summary.nineLayerDocxCount = nineLayer.docxAudits.length;
@@ -92,10 +97,16 @@ const defaultTargetDir = getDefaultArg('--targetDir=');
 const defaultModel = getDefaultArg('--model=') || (defaultTargetDir ? path.basename(path.resolve(defaultTargetDir)) : 'MSDS');
 const defaultTpl = getDefaultArg('--template=');
 if (defaultTargetDir && fs.existsSync(defaultTargetDir)) {
+  const l1PoliciesByLang = {
+    zh: resolveUserGovernanceContext({ targetLang: 'zh' })?.policy || {},
+    en: resolveUserGovernanceContext({ targetLang: 'en' })?.policy || {}
+  };
   const nineLayer = await buildNineLayerTopologyAudit({
     targetDir: defaultTargetDir,
     templatePath: defaultTpl || '',
-    modelCode: defaultModel
+    modelCode: defaultModel,
+    l1Policy: l1PoliciesByLang.zh,
+    l1PoliciesByLang
   });
   fs.writeFileSync(path.join(defaultTargetDir, `${defaultModel}_topology_matrix.md`), nineLayer.matrixMarkdown);
   fs.writeFileSync(path.join(defaultTargetDir, `${defaultModel}_topology_matrix.json`), JSON.stringify(nineLayer, null, 2));

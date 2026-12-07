@@ -105,7 +105,8 @@ export async function buildNineLayerTopologyAudit({
   templatePath = '',
   modelCode = '',
   deliverables = null,
-  l1Policy = {}
+  l1Policy = {},
+  l1PoliciesByLang = null
 } = {}) {
   const effectiveModel = modelCode || (targetDir ? path.basename(targetDir) : 'MSDS');
   const resolvedDeliverables = Array.isArray(deliverables) && deliverables.length > 0
@@ -132,16 +133,19 @@ export async function buildNineLayerTopologyAudit({
   const refBaseTopoZh = (tplTopo && !tplIsEn)
     ? tplTopo
     : (docxTopologies.find((d) => !EN_DELIVERABLE_NAME_RE.test(d.file))?.topo || tplTopo || docxTopologies[0]?.topo || null);
-  const effectiveTopologyEn = buildEffectiveTopology(refBaseTopoEn, l1Policy || {});
-  const effectiveTopologyZh = buildEffectiveTopology(refBaseTopoZh, l1Policy || {});
+  const policyEn = l1PoliciesByLang?.en || l1Policy || {};
+  const policyZh = l1PoliciesByLang?.zh || l1Policy || {};
+  const effectiveTopologyEn = buildEffectiveTopology(refBaseTopoEn, policyEn);
+  const effectiveTopologyZh = buildEffectiveTopology(refBaseTopoZh, policyZh);
   const effectiveTopology = effectiveTopologyZh || effectiveTopologyEn;
   const provenance = effectiveTopology?.effectiveOutlinePolicy?.provenance || {};
 
-  const maxCantSplitVisualLines = Number(l1Policy?.paginationPolicy?.maxCantSplitVisualLines ?? 4);
   const docxAudits = [];
   for (const entry of docxTopologies) {
     const t = entry.topo;
     const isEn = EN_DELIVERABLE_NAME_RE.test(entry.file);
+    const entryPolicy = isEn ? policyEn : policyZh;
+    const maxCantSplitVisualLines = Number(entryPolicy?.paginationPolicy?.maxCantSplitVisualLines ?? 4);
     const entryEffectiveTopology = isEn ? effectiveTopologyEn : effectiveTopologyZh;
     const entryProvenance = entryEffectiveTopology?.effectiveOutlinePolicy?.provenance || provenance;
     const defaultValSz = Number(t.typographyProfile?.valueFontSize || (isEn ? 19 : 24));
