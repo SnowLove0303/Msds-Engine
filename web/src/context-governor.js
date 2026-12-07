@@ -38,6 +38,13 @@ import {
   applyLabelMappingsAndParentRestore
 } from './context-universal-governor.js';
 import { normalizeRoleKey, computeSafeSeqTabStopDxa } from './topology-classification-schema.js';
+import {
+  detectDocumentSourceLanguage,
+  buildReverseTranslationMap,
+  resolveReverseChineseTranslation,
+  isTranslatableProseForReverseZh,
+  splitParallelMultilineCells
+} from './source-language-primitives.js';
 
 const __cgFilename = fileURLToPath(import.meta.url);
 const __cgDirname = path.dirname(__cgFilename);
@@ -680,6 +687,8 @@ export function buildStructuredContext2(context1, options = {}) {
   }
 
   const modelCode = context1.modelCode || 'UNKNOWN';
+  const sourceLanguage = options?.sourceLanguage || detectDocumentSourceLanguage(context1);
+  const isEnSource = sourceLanguage === 'en';
   const effectiveTopology = options?.effectiveTopology || options?.topology || null;
   const governed = governContext(context1, {
     presetId: options?.presetId || null,
@@ -698,8 +707,28 @@ export function buildStructuredContext2(context1, options = {}) {
   const pendingGapCollector = createPendingGapCollector();
   const rawTrans = options?.translations && typeof options.translations === 'object' ? options.translations : {};
   const healEnSpacing = healTargetSpacing;
+  const activePackRoot = loadDomainPack(options?.domainPack);
+  const reverseZhMap = isEnSource
+    ? buildReverseTranslationMap({
+        userTmMap: userGov.tmMap,
+        domainPackMap: tm,
+        chemicalDict: activePackRoot.chemicalDict,
+        standardLabelsEn: activePackRoot.standardLabelsEn,
+        labelMappings: userGov?.labelMappings || []
+      })
+    : null;
 
   const resolveEn = (cnText, fallbackEn, keyHint = null) => {
+    if (isEnSource) {
+      const rawSrc = String(cnText || '').trim();
+      const byKey = keyHint && rawTrans?.byKey && typeof rawTrans.byKey === 'object' ? rawTrans.byKey[keyHint] : null;
+      if (typeof byKey === 'string' && byKey.trim() && !/[\u4e00-\u9fff]/.test(byKey)) {
+        return healEnSpacing(byKey.trim());
+      }
+      if (rawSrc && !/[\u4e00-\u9fff]/.test(rawSrc)) {
+        return healEnSpacing(rawSrc);
+      }
+    }
     const resolved = resolveTranslationWithPriority({
       sourceText: cnText,
       keyHint,
@@ -713,7 +742,17 @@ export function buildStructuredContext2(context1, options = {}) {
     return resolved.text;
   };
 
-  const activePackRoot = loadDomainPack(options?.domainPack);
+  const resolveCn = (enText, fallbackCn = '', keyHint = null) => {
+    if (!isEnSource) return enText;
+    return resolveReverseChineseTranslation({
+      sourceText: enText,
+      keyHint,
+      runtimeTranslations: rawTrans,
+      reverseMap: reverseZhMap,
+      fallbackCn
+    }).text;
+  };
+
   const STANDARD_SECTION_TITLE_EN = activePackRoot.standardSectionTitlesEn || {};
   const emptyDecisions = [];
   const l1Policy = options?.userPolicy || userGov?.policy || {};
@@ -890,8 +929,8 @@ export function buildStructuredContext2(context1, options = {}) {
         });
       } else {
         const reclassStrategy = options?.reclassificationStrategy || userGov?.policy?.contentReclassification || null;
-        const reclassifiedS2 = applyContentReclassificationStrategy(s2Lines, reclassStrategy, { isEnglish: false });
-        const labelMappedS2 = applyLabelMappingsAndParentRestore(reclassifiedS2, userGov?.labelMappings || [], '2');
+        const reclassifiedS2 = applyContentReclassificationStrategy(s2Lines, reclassStrategy, { isEnglish: isEnSource });
+        const labelMappedS2 = applyLabelMappingsAndParentRestore(reclassifiedS2, userGov?.labelMappings || [], '2', { sourceLanguage });
         const outlinePolicy = options?.outlinePolicy || userGov?.policy?.outlineAlignment || {};
         effectiveS2Lines = normalizeOutlineLines(labelMappedS2, outlinePolicy)
           .map((l) => applyGovernancePolicyToText(l, userGov?.policy));
@@ -928,10 +967,10 @@ export function buildStructuredContext2(context1, options = {}) {
           });
         }
 
-        // 动态消费 L1 user_label_mappings 与 section2OutlinePolicy（零业务词硬编码）
+        // 动态消费 L1 user_label_mappings 与 section2OutlinePolicy（零业务词硬编码；英文源稿跳过中文父级强写避免污染 *En）
         const s2Policy = userGov?.policy?.section2OutlinePolicy || l1Policy?.section2OutlinePolicy || null;
         const s2Mappings = (userGov?.labelMappings || []).filter((m) => !m.sectionHint || String(m.sectionHint) === '2');
-        if (s2Policy || s2Mappings.length > 0) {
+        if (!isEnSource && (s2Policy || s2Mappings.length > 0)) {
           const normKey = (s) => String(s || '').replace(/^\d+(?:\.\d+)*[\s\t]*/, '').replace(/[：:\s]/g, '').toLowerCase();
           const matchMapping = (lineText) => {
             const headPart = String(lineText || '').split(/[：:]/)[0];
@@ -1019,9 +1058,13 @@ export function buildStructuredContext2(context1, options = {}) {
         const legacyRole = meta.outlineRole === 'PARENT_HEADER'
           ? 'PARENT_HEADER'
           : (meta.boldLabel ? 'SUB_LABEL_KV' : 'VALUE_LINE');
-        const kv = l.match(/^([^：:]+[：:])\s*(.*)$/);
-        const labelPart = meta.boldLabel && kv ? kv[1] : (meta.boldLabel ? l : null);
-        const valPart = meta.boldLabel && kv ? kv[2] : (meta.boldLabel ? '' : l);
+        const lineTextEn = (isEnSource && !/[\u4e00-\u9fff]/.test(l))
+          ? l
+          : resolveEn(l, translateChemicalTerm(l), `S2:L${idx + 1}`);
+        const lineTextCn = isEnSource ? resolveCn(l, '', `S2:L${idx + 1}`) : l;
+        const kv = lineTextCn.match(/^([^：:]+[：:])\s*(.*)$/);
+        const labelPart = meta.boldLabel && kv ? kv[1] : (meta.boldLabel ? lineTextCn : null);
+        const valPart = meta.boldLabel && kv ? kv[2] : (meta.boldLabel ? '' : lineTextCn);
         return {
           lineIndex: idx + 1,
           role: legacyRole,
@@ -1030,10 +1073,10 @@ export function buildStructuredContext2(context1, options = {}) {
           hierarchyLevel: meta.hierarchyLevel,
           labelCn: labelPart,
           valueCn: valPart,
-          textCn: l,
+          textCn: lineTextCn,
           boldLabel: Boolean(meta.boldLabel),
           boldValue: Boolean(meta.boldValue),
-          textEn: resolveEn(l, translateChemicalTerm(l), `S2:L${idx + 1}`)
+          textEn: lineTextEn
         };
       });
 
@@ -1105,41 +1148,37 @@ export function buildStructuredContext2(context1, options = {}) {
             continue;
           }
         }
-        if ((r.cells || []).length >= 3 && /化学品名称|CAS/i.test(full)) {
+        if ((r.cells || []).length >= 3 && /(?:化学品名称|Chemical\s*name|CAS)/i.test(full)) {
+          const rawHdrCells = r.cells.map(c => c.text.trim());
           items.push({
             rowIndex: r.rowIndex,
             role: 'TABLE_HEADER',
             bold: true,
-            cellsCn: r.cells.map(c => c.text.trim()),
-            cellsEn: ['Chemical name', 'CAS NO.', 'Concentration % (w/w)'],
-            placement: { gridType: '3_COL_TABLE', colSpan: 1, targetCols: [0, 1, 2] }
+            cellsCn: isEnSource ? rawHdrCells.map((c, ci) => resolveCn(c, '', `S${s}:R${r.rowIndex}:C${ci}`)) : rawHdrCells,
+            cellsEn: isEnSource ? rawHdrCells : ['Chemical name', 'CAS NO.', 'Concentration % (w/w)'],
+            placement: { gridType: '3_COL_TABLE', colSpan: 1, targetCols: rawHdrCells.map((_, ci) => ci) }
           });
           continue;
         }
         if ((r.cells || []).length >= 3) {
-          const nameCnRaw = r.cells[0]?.text?.trim() || '';
-          const casRaw = r.cells[1]?.text?.trim() || '';
-          const concRaw = r.cells[r.cells.length - 1]?.text?.trim() || '';
-          const names = nameCnRaw.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-          const cass = casRaw.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-          const concs = concRaw.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-          const rowCount = Math.max(names.length, cass.length, concs.length, 1);
+          const rawCells3 = (r.cells || []).map((c) => (c.text || '').trim());
+          const expandedRows = splitParallelMultilineCells(rawCells3);
+          const rowCount = expandedRows.length;
           for (let k = 0; k < rowCount; k++) {
-            const nCn = names[k] ?? (rowCount === 1 ? nameCnRaw : '');
-            const cCn = cass[k] ?? (rowCount === 1 ? casRaw : '');
-            const pCn = concs[k] ?? (rowCount === 1 ? concRaw : '');
+            const atomicCells = expandedRows[k];
             const subRowIdx = rowCount === 1 ? r.rowIndex : `${r.rowIndex}.${k + 1}`;
+            const targetCols = atomicCells.map((_, ci) => ci);
             items.push({
               rowIndex: subRowIdx,
               role: 'COMPONENT_ROW',
               bold: false,
-              cellsCn: [nCn, cCn, pCn],
-              cellsEn: [
-                resolveEn(nCn, translateChemicalTerm(nCn), `S3:R${subRowIdx}:C0`),
-                resolveEn(cCn, translateChemicalTerm(cCn), `S3:R${subRowIdx}:C1`),
-                resolveEn(pCn, translateChemicalTerm(pCn), `S3:R${subRowIdx}:C2`)
-              ],
-              placement: { gridType: '3_COL_TABLE', colSpan: 1, targetCols: [0, 1, 2] }
+              cellsCn: isEnSource
+                ? atomicCells.map((cell, ci) => resolveCn(cell, '', `S${s}:R${subRowIdx}:C${ci}`))
+                : atomicCells,
+              cellsEn: isEnSource
+                ? atomicCells
+                : atomicCells.map((cell, ci) => resolveEn(cell, translateChemicalTerm(cell), `S${s}:R${subRowIdx}:C${ci}`)),
+              placement: { gridType: '3_COL_TABLE', colSpan: 1, targetCols }
             });
           }
           continue;
@@ -1401,6 +1440,9 @@ export function buildStructuredContext2(context1, options = {}) {
       const STANDARD_LABEL_EN = activePack.standardLabelsEn || {};
       const translateLineEn = (cnStr) => {
         if (!cnStr) return '';
+        if (isEnSource && !/[\u4e00-\u9fff]/.test(String(cnStr))) {
+          return sanitizeDegreeAndPunctuation(cnStr);
+        }
         let t = sanitizeDegreeAndPunctuation(cnStr);
         t = translateChemicalTerm(t, activePack);
         for (const pRule of (activePack.phraseReplaceRules || [])) {
@@ -1445,21 +1487,25 @@ export function buildStructuredContext2(context1, options = {}) {
         if (r._consumedByPrev) continue;
         const cellCount = (r.cells || []).length;
         if (cellCount >= 3) {
-          const cellsCn = (r.cells || []).map(c => (c.text || '').trim());
-          const fullRow = cellsCn.join(' | ');
+          const rawCells = (r.cells || []).map(c => (c.text || '').trim());
+          const fullRow = rawCells.join(' | ');
           const looksLikeData = /\b\d{2,7}-\d{2}-\d\b/.test(fullRow)
-            || cellsCn.slice(1).some((t) => /^\s*(?:[<>≤≥~～]|\d+(?:\.\d+)?)\s*(?:[%~～\-–]|ppm|mg|g|kg|ml|L|$)/i.test(t));
+            || rawCells.slice(1).some((t) => /^\s*(?:[<>≤≥~～]|\d+(?:\.\d+)?)\s*(?:[%~～\-–]|ppm|mg|g|kg|ml|L|$)/i.test(t));
           const oelHdrRe = activePackRoot.sourceExtractionRules?.oelHeaderPattern
             ? new RegExp(activePackRoot.sourceExtractionRules.oelHeaderPattern, 'i')
             : null;
           const isHdr = !looksLikeData && (oelHdrRe ? oelHdrRe.test(fullRow) : false);
-          items.push({
-            rowIndex: r.rowIndex,
-            role: isHdr ? 'TABLE_HEADER' : 'MULTI_COL_DATA',
-            bold: isHdr,
-            cellsCn,
-            cellsEn: cellsCn.map((cell, ci) => resolveEn(cell, translateLineEn(cell), `S${s}:R${r.rowIndex}:C${ci}`)),
-            placement: { gridType: 'MULTI_COL_TABLE', colSpan: 1, targetCols: cellsCn.map((_, ci) => ci) }
+          const expandedRows = isHdr ? [rawCells] : splitParallelMultilineCells(rawCells);
+          expandedRows.forEach((rowCells, k) => {
+            const subRowIdx = expandedRows.length === 1 ? r.rowIndex : `${r.rowIndex}.${k + 1}`;
+            items.push({
+              rowIndex: subRowIdx,
+              role: isHdr ? 'TABLE_HEADER' : 'MULTI_COL_DATA',
+              bold: isHdr,
+              cellsCn: isEnSource ? rowCells.map((cell, ci) => resolveCn(cell, '', `S${s}:R${subRowIdx}:C${ci}`)) : rowCells,
+              cellsEn: isEnSource ? rowCells : rowCells.map((cell, ci) => resolveEn(cell, translateLineEn(cell), `S${s}:R${subRowIdx}:C${ci}`)),
+              placement: { gridType: 'MULTI_COL_TABLE', colSpan: 1, targetCols: rowCells.map((_, ci) => ci) }
+            });
           });
           continue;
         }
@@ -1695,7 +1741,7 @@ export function buildStructuredContext2(context1, options = {}) {
           { items },
           pol.params,
           effectiveTopology,
-          { translateFn: translateLineEn }
+          { translateFn: translateLineEn, sourceLanguage }
         );
         if (res?.action === 'UPDATED' && Array.isArray(res.items)) {
           items.length = 0;
@@ -1765,6 +1811,33 @@ export function buildStructuredContext2(context1, options = {}) {
       .trim());
   };
 
+  const hasCJK = (v) => /[\u4e00-\u9fff]/.test(String(v || ''));
+
+  // 英文源稿统一反向映射 *Cn 槽位（仅对尚未含中文的 *Cn 走 resolveCn，保持 *En 100% 原汁原味）
+  if (isEnSource) {
+    for (const s of sectionNumbers) {
+      for (const item of annotatedSections[s]?.items || []) {
+        if (item.role === 'MIGRATED_TO_S2') continue;
+        if (item.role === 'FULL_WIDTH_STRUCTURED') continue;
+        if (Array.isArray(item.cellsEn) && Array.isArray(item.cellsCn)) {
+          item.cellsCn = item.cellsCn.map((c, ci) =>
+            (c && !hasCJK(c)) ? resolveCn(item.cellsEn[ci] || c, '', `S${s}:R${item.rowIndex}:C${ci}`) : c
+          );
+          continue;
+        }
+        if (item.labelCn && item.labelCn !== '—' && !hasCJK(item.labelCn)) {
+          item.labelCn = resolveCn(item.labelEn || item.labelCn, '', `S${s}:R${item.rowIndex}:L`);
+        }
+        if (item.valueCn && !hasCJK(item.valueCn)) {
+          item.valueCn = resolveCn(item.valueEn || item.valueCn, '', `S${s}:R${item.rowIndex}:V`);
+        }
+        if (item.textCn && !hasCJK(item.textCn)) {
+          item.textCn = resolveCn(item.textEn || item.textCn, '', `S${s}:R${item.rowIndex}`);
+        }
+      }
+    }
+  }
+
   for (const s of sectionNumbers) {
     for (const item of annotatedSections[s]?.items || []) {
       if (item.labelCn) item.labelCn = normalizeCnText(item.labelCn);
@@ -1809,11 +1882,33 @@ export function buildStructuredContext2(context1, options = {}) {
     }
   }
 
-  // 全量英文完整性审计：任何英文输出槽位残留中文字符均标记为待 Agent 逐句翻译项
-  const hasCJK = (v) => /[\u4e00-\u9fff]/.test(String(v || ''));
+  // 全量双向翻译完整性审计：依据源语种 (zh|en) 与目标语种对称检测缺失译文
+  const targetLangs = Array.isArray(options?.targetLanguages) && options.targetLanguages.length
+    ? options.targetLanguages
+    : (options?.targetLang ? [options.targetLang] : ['zh', 'en']);
+  const wantsEn = targetLangs.some((l) => /^en/i.test(String(l).trim()));
+  const wantsZh = targetLangs.some((l) => /^(?:zh|cn)/i.test(String(l).trim()));
+  const requiresTranslation = isEnSource ? wantsZh : wantsEn;
+
   const untranslatedItems = [];
   let totalItems = 0;
   let emptySectionsCount = 0;
+
+  const pushReverseUntranslated = (sectionNumber, rowIndex, role, field, enSrc, curCn) => {
+    if (!wantsZh) return;
+    if (!isTranslatableProseForReverseZh(curCn)) return;
+    untranslatedItems.push({
+      sectionNumber,
+      rowIndex,
+      role,
+      field,
+      missingLang: 'zh',
+      cnSource: enSrc,
+      enSource: enSrc,
+      currentCn: curCn,
+      currentEn: enSrc
+    });
+  };
 
   for (const s of sectionNumbers) {
     const sec = annotatedSections[s];
@@ -1823,6 +1918,30 @@ export function buildStructuredContext2(context1, options = {}) {
 
     for (const item of secItems) {
       if (item.role === 'MIGRATED_TO_S2') continue;
+      if (isEnSource) {
+        if (item.role === 'FULL_WIDTH_STRUCTURED') {
+          for (const sub of item.lines || []) {
+            pushReverseUntranslated(s, `L${sub.lineIndex}`, sub.role, 'textCn', sub.textEn || '', sub.textCn || '');
+          }
+        } else if (item.role === 'TABLE_HEADER' || item.role === 'MULTI_COL_DATA' || item.role === 'COMPONENT_ROW' || item.placement?.gridType === 'MULTI_COL_TABLE' || item.placement?.gridType === '3_COL_TABLE') {
+          (item.cellsCn || []).forEach((cCn, ci) => {
+            pushReverseUntranslated(s, item.rowIndex, item.role, `cellsCn[${ci}]`, item.cellsEn?.[ci] || '', cCn || '');
+          });
+        } else {
+          if (item.labelCn && item.labelCn !== '—') {
+            pushReverseUntranslated(s, item.rowIndex, item.role, 'labelCn', item.labelEn || '', item.labelCn);
+          }
+          if (item.valueCn) {
+            pushReverseUntranslated(s, item.rowIndex, item.role, 'valueCn', item.valueEn || '', item.valueCn);
+          }
+          if (item.textCn && !item.labelCn && !item.valueCn) {
+            pushReverseUntranslated(s, item.rowIndex, item.role, 'textCn', item.textEn || '', item.textCn);
+          } else if (item.role === 'SECTION_HEADER' && item.textCn) {
+            pushReverseUntranslated(s, item.rowIndex, item.role, 'textCn', item.textEn || '', item.textCn);
+          }
+        }
+        continue;
+      }
       if (item.role === 'FULL_WIDTH_STRUCTURED') {
         for (const sub of item.lines || []) {
           if (hasCJK(sub.textEn)) {
@@ -1836,7 +1955,7 @@ export function buildStructuredContext2(context1, options = {}) {
             });
           }
         }
-      } else if (item.role === 'TABLE_HEADER' || item.role === 'MULTI_COL_DATA' || item.placement?.gridType === 'MULTI_COL_TABLE') {
+      } else if (item.role === 'TABLE_HEADER' || item.role === 'MULTI_COL_DATA' || item.role === 'COMPONENT_ROW' || item.placement?.gridType === 'MULTI_COL_TABLE' || item.placement?.gridType === '3_COL_TABLE') {
         (item.cellsEn || []).forEach((cEn, ci) => {
           if (hasCJK(cEn)) {
             untranslatedItems.push({
@@ -1884,10 +2003,10 @@ export function buildStructuredContext2(context1, options = {}) {
     }
   }
 
-  // 构建去重待译模板 + 数字/CAS 守恒校验
+  // 构建去重待译模板 + 双向数字/CAS 守恒校验
   const untranslatedTemplate = {};
   for (const u of untranslatedItems) {
-    const key = String(u.cnSource || '').replace(/\r\n/g, '\n').trim();
+    const key = String(isEnSource ? (u.enSource || u.cnSource || '') : (u.cnSource || '')).replace(/\r\n/g, '\n').trim();
     if (key && !(key in untranslatedTemplate)) {
       untranslatedTemplate[key] = '';
     }
@@ -1895,6 +2014,19 @@ export function buildStructuredContext2(context1, options = {}) {
 
   const numericMismatches = [];
   const checkNumericConservation = (sectionNumber, rowIndex, field, cnSrc, enVal) => {
+    if (isEnSource) {
+      if (!wantsZh || !enVal || !cnSrc || !hasCJK(cnSrc)) return;
+      const strippedEn = String(enVal).replace(/^\s*\d+(?:\.\d+)*\s*/, '');
+      const nums = strippedEn.match(/\d+(?:[.-]\d+)*/g) || [];
+      const normCn = String(cnSrc).replace(/[－−–]/g, '-').replace(/³/g, '3').replace(/²/g, '2').replace(/¹/g, '1');
+      for (const n of nums) {
+        if (!normCn.includes(n) && !normCn.includes(n.replace(/-/g, ' '))) {
+          numericMismatches.push({ sectionNumber, rowIndex, field, missingNumber: n, cnSource: cnSrc, currentEn: enVal });
+          break;
+        }
+      }
+      return;
+    }
     if (!cnSrc || !enVal || hasCJK(enVal)) return;
     const strippedCn = String(cnSrc).replace(/^\s*\d+(?:\.\d+)*\s*/, '');
     const nums = strippedCn.match(/\d+(?:[.-]\d+)*/g) || [];
@@ -1912,6 +2044,41 @@ export function buildStructuredContext2(context1, options = {}) {
   const recordBilingualPair = (sectionNumber, slotId, role, cnSrc, enDst) => {
     const cnTrim = String(cnSrc || '').trim();
     const enTrim = String(enDst || '').trim();
+    if (isEnSource) {
+      if (!enTrim || enTrim === '—') return;
+      if (!wantsZh) {
+        bilingualReviewLedger.push({
+          sectionNumber,
+          slotId,
+          role,
+          sourceTag: 'SOURCE_EN_ONLY',
+          reviewStatus: 'VERIFIED',
+          cnSource: cnTrim,
+          enTarget: enTrim,
+          fidelityIssues: []
+        });
+        return;
+      }
+      const isUntranslated = isTranslatableProseForReverseZh(cnTrim);
+      const hasExplicitAgent = Object.prototype.hasOwnProperty.call(agentTrMap, enTrim)
+        || Object.prototype.hasOwnProperty.call(agentTrMap, String(enDst || '').replace(/\r\n/g, '\n').trim());
+      const sourceTag = isUntranslated ? 'UNTRANSLATED' : (hasExplicitAgent ? 'AGENT_REVIEWED' : 'TM_DRAFT');
+      const fidelity = (!isUntranslated && hasCJK(cnTrim)) ? auditBilingualSegmentFidelity(cnTrim, enTrim) : { issues: [] };
+      for (const iss of fidelity.issues) {
+        fidelityIssues.push({ sectionNumber, slotId, role, ...iss, cnSource: cnTrim, currentEn: enTrim });
+      }
+      bilingualReviewLedger.push({
+        sectionNumber,
+        slotId,
+        role,
+        sourceTag,
+        reviewStatus: isUntranslated ? 'UNTRANSLATED' : (hasExplicitAgent ? 'VERIFIED' : 'PENDING_REVIEW'),
+        cnSource: cnTrim,
+        enTarget: enTrim,
+        fidelityIssues: fidelity.issues
+      });
+      return;
+    }
     if (!cnTrim || cnTrim === '—') return;
     const isUntranslated = hasCJK(enTrim);
     const hasExplicitAgent = Object.prototype.hasOwnProperty.call(agentTrMap, cnTrim)
@@ -1941,9 +2108,9 @@ export function buildStructuredContext2(context1, options = {}) {
           checkNumericConservation(s, `L${sub.lineIndex}`, 'textEn', sub.textCn, sub.textEn);
           recordBilingualPair(s, `L${sub.lineIndex}`, item.role, sub.textCn, sub.textEn);
         }
-      } else if (item.role === 'TABLE_HEADER' || item.role === 'MULTI_COL_DATA' || item.placement?.gridType === 'MULTI_COL_TABLE') {
+      } else if (item.role === 'TABLE_HEADER' || item.role === 'MULTI_COL_DATA' || item.role === 'COMPONENT_ROW' || item.placement?.gridType === 'MULTI_COL_TABLE' || item.placement?.gridType === '3_COL_TABLE') {
         (item.cellsEn || []).forEach((cEn, ci) => {
-          checkNumericConservation(s, item.rowIndex, `cellsEn[${ci}]`, item.cellsCn?.[ci], cEn);
+          checkNumericConservation(s, item.rowIndex, isEnSource ? `cellsCn[${ci}]` : `cellsEn[${ci}]`, item.cellsCn?.[ci], cEn);
           recordBilingualPair(s, `R${item.rowIndex}C${ci}`, item.role, item.cellsCn?.[ci], cEn);
         });
       } else {
@@ -1982,8 +2149,8 @@ export function buildStructuredContext2(context1, options = {}) {
   for (const s of sectionNumbers) {
     for (const item of (annotatedSections[s]?.items || [])) {
       const texts = item.role === 'FULL_WIDTH_STRUCTURED'
-        ? (item.lines || []).map((sub) => ({ slot: `S${s}:L${sub.lineIndex}`, text: sub.textCn }))
-        : [{ slot: `S${s}:R${item.rowIndex}`, text: item.textCn || item.valueCn || '' }];
+        ? (item.lines || []).map((sub) => ({ slot: `S${s}:L${sub.lineIndex}`, text: isEnSource ? sub.textEn : sub.textCn }))
+        : [{ slot: `S${s}:R${item.rowIndex}`, text: isEnSource ? (item.textEn || item.valueEn || '') : (item.textCn || item.valueCn || '') }];
       for (const entry of texts) {
         for (const iss of detectPunctuationMixedIssues(entry.text)) {
           contentPolicyReviews.push({ sectionNumber: Number(s), slot: entry.slot, ...iss });
@@ -2001,13 +2168,10 @@ export function buildStructuredContext2(context1, options = {}) {
     });
   }
   const fingerprintCheck = verifyFactFingerprints(context1, { sections: annotatedSections });
-  const targetLangs = Array.isArray(options?.targetLanguages) && options.targetLanguages.length
-    ? options.targetLanguages
-    : (options?.targetLang ? [options.targetLang] : ['zh', 'en']);
-  const requiresTranslation = targetLangs.some((l) => !/^(?:zh|cn)$/i.test(String(l).trim()));
 
   return {
     modelCode,
+    sourceLanguage,
     generatedAt: new Date().toISOString(),
     stage: 'CONTEXT_2_STRUCTURED_GOVERNED',
     isHazardous: governed.cn.isHazardous,
@@ -2021,6 +2185,7 @@ export function buildStructuredContext2(context1, options = {}) {
     sections: annotatedSections,
     editorOps,
     validation: {
+      sourceLanguage,
       coveredSections: sectionNumbers.length - emptySectionsCount,
       emptySectionsCount,
       totalItems,
@@ -2052,11 +2217,12 @@ export function buildStructuredContext2(context1, options = {}) {
 export function serializeContext2ToMarkdown(ctx2) {
   const esc = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ↵ ');
   const v = ctx2.validation || {};
+  const srcLang = ctx2.sourceLanguage || v.sourceLanguage || 'zh';
   const lines = [];
   lines.push(`# ${ctx2.modelCode} Context 2 结构化标注与覆写治理资产`);
   lines.push('');
   lines.push(`> **生成时间**：${ctx2.generatedAt}`);
-  lines.push(`> **数据阶段**：\`${ctx2.stage}\` (100% 溯源 Context 1，已启用标准化表格拓扑 + 全量英译零中文残留门禁)`);
+  lines.push(`> **数据阶段**：\`${ctx2.stage}\` (100% 溯源 Context 1，源语种=\`${srcLang}\`，已启用标准化表格拓扑 + 双向翻译守恒门禁)`);
   lines.push(`> **产品型号**：\`${ctx2.modelCode}\` | **GHS 判定**：${ctx2.isHazardous ? '危险化学品' : '非危险化学品 (未分类)'}`);
   lines.push('');
   lines.push('## 一、 全局治理与英文翻译门禁摘要');

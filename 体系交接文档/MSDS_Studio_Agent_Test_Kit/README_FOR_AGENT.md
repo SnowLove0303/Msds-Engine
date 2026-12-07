@@ -88,8 +88,15 @@ node ../../web/scripts/msds_mcp_gateway.mjs --list-tools
    ```
    *(多源文件批量模式可用 `--sourceDir="<DIR>" --concurrency=3` 替代 `--source`。)*
 3. **Agent 逐节校对 Context 2（严禁脚本批量代签，强制 L1 正反例动态握手 + 译文分类同步确认）**：
-   - 先通读随包内置的 `skill/context2-content-classification/SKILL.md` 与本次 Stage A 终端契约（`AWAITING_CALLER_COGNITIVE_ACTION`）列出的 **L1 动态正反例索引（`l1GuidanceManifest`）**；
+   - 先通读随包内置的 `skill/context2-content-classification/SKILL.md` 与本次 Stage A 终端契约（`AWAITING_CALLER_COGNITIVE_ACTION`）列出的 **L1 动态正反例索引（`l1GuidanceManifest`）** 与 **语种通道（`sourceLanguage` / `targetLanguages`）**；
+   - **双向语种通道适配**：引擎基于 Unicode 字符集自动探测 `sourceLanguage`（`zh` 或 `en`）。当源稿为英文（`sourceLanguage=en`）时：
+     - 仅产英文交付物传 `--languages="en"`，引擎自动 `requiresTranslation=false` 且零中文标签污染；
+     - 产出双语（`--languages="zh,en"`）时，`<DOC_ID>_context2_translations.json` 自动切换为 **`en -> zh` 反向补译表**，Agent 逐条补齐中文译文即可产出真实中文版与英文版；
+   - **多列表格（`MULTI_COL_TABLE`）拆行与重组**：对齐的多行堆叠单元格由引擎自动 1:N 原子拆行；若源表存在行错位或需人工调整，`unifiedNodes` 已完整保留 `cellsCn` / `cellsEn` 数组，可在 `classification.json` 直接拆改并标记 `restructuredByAgent: true`；
    - **同时**审校 `<DOC_ID>_context2_translations.json`（译文补丁）与 `<DOC_ID>_context2_classification.json`（分类与层级）：对照 `<DOC_ID>_context1_recognition.md` 与 `<DOC_ID>_context2_review.md`，在 `__review_meta__.l1GuidanceReceipt` 中写回动态摘要（`acknowledgedDigest`）与已核查的正反例 ID 列表（`reviewedExampleIds`），并对每一条 `RED_WARNING` 标红告警写明 `resolvedByAgent: true` 与 `appliedExampleId`（引用有效 L1 正反例 ID，或填 `"NONE_APPLICABLE"` 并附 ≥6 字 `resolutionRationale`）；
+   - **源文档实质缺陷 vs 机械标点告警分诊铁律**：
+     - **机械格式/标点告警**（如全角/半角冒号混用、正文内含二级说明冒号触发 `PUNCTUATION_MIXED_CANDIDATE` / `COMPOUND_MULTI_KV_LINE`）：属于正常 Stage A 治理项，由 Agent 在 `classification.json` 直接核验并消解，不得误报为引擎故障；
+     - **源文档自身实质内容冲突**（如整节重复粘贴、键值左右写反、危害分类与象形图不自洽、引用已废止法规、悬空无值条目、缩写明显错拼）：严禁擅自静默篡改源事实，必须列出待裁定清单向用户确认业务口径后再在 Context 2 落实；
    - 重点确认：标签与值彻底拆开、带编号子项（如 `^\d+\.\d+`）未被误归为普通说明行或 `DATA_ROW`、同父级下的平级子项 `hierarchyLevel` 一致、空值父级题头未吞并下行、目标语无漏译与数字/单位/标准号漂移；凡在 `classification.json` 对合并节点执行 `1:N` 拆分时，**必须同步在 `translations.json` 补齐拆分后的全部独立子键译文**；
    - **再次提醒**：此步骤只能调整 Context 2 确认的内容与分类，若遇源码级缺陷立即停机向用户汇报。
 4. **阶段 B（批准写入、导出与机械审计）**：

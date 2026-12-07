@@ -586,3 +586,41 @@
 - **不改源码可解性研判**：**无法仅靠 Context 2 解决**，须从 L2 拓扑分页层、OOXML 段落写入层与 Stage 06 机械审计层彻底根治。
 - **处理**：经 OpenSpec `2026-12-07-topology-pagination-s11-seq-and-value-breaks` 立法审批，新建 L2 纯拓扑分页模块 `topology-pagination-primitives.js`（无缝拆行、视觉行数 `cantSplit`、精确空题头 `keepNext`），升级 `ooxml-io.js` 真 `<w:p>` 段落写入，在 `universal-mechanical-audit.js` 固化 3 道永久防复发门禁，更新 L1 `paginationPolicy` 与黄金标准 S11 正例并重产验证。
 - **反思**：凡用户历史上已治理过的版式/序号/换行铁律，必须全部下沉为 L2 拓扑原语与 Stage 06 机械硬阻断，绝不能仅靠人工/Agent 记忆维持。
+
+---
+
+## 任务 4：`PA-4300F`（源文件：`02-3 水性羟基丙烯酸二级分散体 PA\PA-4300F\PA-4300F msds_EN Guanzhi.docx`，Kit v3.0 实操）
+
+### 24. [英文源文档不支持 + L1 混入中文 + S15 数值守恒自相矛盾 + 源文多处缺陷] `PA-4300F` 阶段 A 暴露英文源文档全链路阻断与源稿高危问题
+- **问题**：2026-12-07 14:35 使用新版 `MSDS_Studio_Agent_Standard_Kit_v3.0.zip`（与 `MSDS_Studio_Agent_Test_Kit` 16 文件 SHA-256 完全一致）对纯英文源文档 `PA-4300F msds_EN Guanzhi.docx` 执行阶段 A（`--prepareOnly`）后，经 `Context 2` 实测与逐节核查发现以下阻断问题，导致无法在不改源码、不篡改源文事实的前提下完成“冠志/国彩 × 中/英 × DOCX/PDF”标准 8 格式产出：
+  1. **引擎单向假设中文源文（无 `EN -> CN` 通道）**：`msds-source-semantic-adapter.js` 与 `context-governor.js` 默认全部源文档为中文，把 `PA-4300F` 英文原文直接填入全 16 节 `*Cn` 槽位（`labelCn` / `valueCn` / `textCn` / `cellsCn`）；若继续生产 `msds_CN` 中文版交付物，`topology-matcher.js` 读取 `*Cn` 会直接写出英文正文；
+  2. **第 3 节多列成分表合并行无法在纯 Context 2 拆分与英译中**：源文档第 3 节 `row 4` 将 5 个组分（`Acrylic polymer / Water / Propylene glycol butyl ether / Petroleum Solvent / N,N-dimethyl ethanolamine`）及其 CAS、含量用换行合并在单行 `cellsCn` 中；而 `context2-row-restructure.js` 仅支持 `2_COL_KV` 与 `1_COL_MERGED` 节点物化，无法通过 `classification.json` / `translations.json` 为 `MULTI_COL_DATA` 写入中文 `cellsCn` 或将单行拆为 5 行独立组分；
+  3. **阶段 A 机械将中文 L1 标签注入英文上下文并引发自相矛盾告警**：S2 与 S8 被混入中文结构标签（`2.2 标签要素`、`2.3 危险性说明`、`危害性说明: May cause an allergic skin reaction.`、`2.4 防范说明`、`8.1 暴露控制：`、`8.2 控制参数：`），直接触发 `untranslatedCount = 2`（`OMISSION_CHINESE_RESIDUE`）及 S8 `8.1/8.2` 与源文顺序倒置；
+  4. **S15 L1 翻译记忆主动替换法规编号触发 `FACT_FINGERPRINT_MISMATCH` 阻断**：阶段 A 对 S15 英文源文命中 L1 翻译记忆，将 `GB 13690-2009` 改写为 `GB 13690`、将 `GB 20576 - GB20598` 升级为 `GB 30000.2-29`，随即被自身 `checkNumericConservation` 与 `auditBilingualSegmentFidelity` 判定 `factFingerprintOk = false`（`numericMismatches = 4`, `fidelityIssues = 6`），在阶段 B 前置诊断必报 `[TOPOLOGY_COMPILE_BLOCKED]`；
+  5. **源文件自身存在多处需业务裁定的内容/法规冲突**（未获确认禁擅自修改）：S1 缺失中文品名且与同目录 `PA-4300F tds_CN 冠志.docx` 命名口径不一（MSDS 英文为 `Aqueous Acrylic Secondary Dispersion`，TDS 中文为 `含氟水性羟基丙烯酸分散体 PA-4300F`，目录为 `水性羟基丙烯酸二级分散体 PA`）；S2 仅嵌有一张 `GHS07 (!)` 感叹号象形图、警示词 `Warning` 与 `May cause an allergic skin reaction.`，但 `2.1` 仅写了 `Chronic hazard to water environment, Category 1`（缺皮肤致敏分类与 `H317/H410/P` 码）；S6 整节内容在源文档中完全重复两遍（`rows 0-1` 与 `rows 2-3` 相同）；S10 `Hazardous decomposition products` 与 `Possible hazardous reactions` 左右值完全对调互错；S11 结尾 `Subacute, subchronic and delayed toxicity` 无数据悬空且含拼写错误 `LINA`（应为 `LLNA`）；S14 `row 3` 将 `Air transportation` 与 `Special precautions for users` 挤在同一行且均声明为非危险货物（与 S2 慢性水生危害 1 类潜在冲突）；S15 引用已废止法规（`Decree No. 344`、`GB 13690-2009`、`GB 20576 - GB20598`）；另有 `127.0.0.1:5173/api/msds/presets` 返回 `HTTP 500`。
+- **报错内容（完整 log / 实测证据）**：
+  ```text
+  Stage A (--prepareOnly):
+    [GATE: AWAITING_CALLER_COGNITIVE_ACTION] 未译项=2 | RED_WARNING 标红=12 | 全部策略告警=13 | 指纹守恒=false
+  buildStructuredContext2 & context1 实测:
+    factFingerprintOk: false
+    numericMismatches (4):
+      S15 R6 (valueEn/textEn): missingNumber="13690-2009" ("GB 13690-2009 General Rules..." -> "GB 13690 General rules...")
+      S15 R7 (valueEn/textEn): missingNumber="20576" ("GB 20576 - GB20598..." -> "GB 30000.2-29...")
+    fidelityIssues (6):
+      S2 L7/L8: OMISSION_CHINESE_RESIDUE ("2.3 危险性说明", "危害性说明: May cause an allergic skin reaction.")
+      S15 R6.val: OMISSION_FACT_LOSS (2009)
+      S15 R7.val: OMISSION_FACT_LOSS (20576), OVER_TRANSLATION_EXOGENOUS (29, 30000.2)
+  context1.ghs.pictogramCount = 1 (image1.png = GHS07 感叹号)
+  context1.physicalProperties = [] (Adapter 仅按中文键名抽取，英文 S9 返回 0 条)
+  http://127.0.0.1:5173/api/msds/presets -> HTTP 500
+  ```
+- **原因**：引擎设计假定所有输入源稿为中文并仅支持单向 `CN -> EN` 翻译治理与 `2_COL_KV`/`1_COL_MERGED` 行重构；同时英文源稿本身存在重复行、键值错位、GHS 要素与分类不匹配及废止法规等问题。
+- **不改源码可解性研判**：**无法在不修改源码的情况下完整产出合规的标准 8 格式（中文+英文）**。即使人工修改 `translations.json` 消解 `S2` 中文残留与 `S15` 数值守恒，仍无法通过纯 `Context 2` 为 `msds_CN` 交付物填充第 3 节多列成分表中文名称并拆行、亦无法在未裁定源稿多处实体冲突（S1/S2/S6/S10/S11/S14/S15）前擅自改写原稿事实；仅纯英文 4 份交付物（`msds_EN`）在理论上可基于英文源稿继续推进，但仍需用户先裁定源稿本身缺陷与是否允许先产纯英文版。
+- **处理**：严格遵守红线，未修改任何 `web/src/*` 源码，未跳过审计，亦未生成虚假中文版或向 `TDS MSDS 重写版` 归档任何文件；已保留 `output\PA-4300F\` 现场、记录本条异常日志，并立即停止当前任务，将引擎阻断与源文档问题清单如实向用户汇报请示。
+- **反思**：启动新产品任务前，若源文档为非中文语种（如 `msds_EN`）且目标包含中文产出，应在阶段 A 识别完成后立刻核查 `Context 1` 语种、多列网格回写通道与 `factFingerprintOk` 状态，一旦确认引擎缺口或源稿实质缺陷立即停机沟通，杜绝硬跑生成错语种/假事实交付物。
+- **维护者改进说明（2026-12-07 · OpenSpec `2026-12-07-bidirectional-source-governance-and-pa4821a-benchmark`）**：
+  - **已修复（引擎 L1/L2 通用根治）**：① 新增纯 L2 模块 `web/src/source-language-primitives.js`，全链路打通源语种自动探测（`zh` / `en`）与双向 `ZH ↔ EN` 翻译/校验通道（`--languages=en` 零假缺口，`--languages=zh,en` 自动导出 `en -> zh` 补译表）；② 修复 `msds-source-semantic-adapter.js` `parseSection9` 字段键名错位导致的 S9 理化抽取永远为 0 的隐性缺陷；③ 修复 L1 `oelHeaderPattern` 误含裸词 `CAS` 导致英文 S3 被误判为 OEL 表、抽取共享 `splitParallelMultilineCells` 统一 1:N 拆行，并在 `unifiedNodes` 完整透传 `cellsCn`/`cellsEn`（注：`context2-row-restructure.js` 原本已支持 `MULTI_COL_TABLE` 物化）；④ 升级 `applyLabelMappingsAndParentRestore` 与 `reorder_and_merge_groups` 语种感知，消除英文源稿 S2/S8 中文标签污染；⑤ 将 L1 `phraseReplaceRules` 法规替换改为严格保留原标准编号并跳过英文源稿执行，彻底根治 S15 指纹守恒自相矛盾；⑥ Docker `/api/msds/presets` HTTP 500 已在前序 `bee389a` 彻底修复；
+  - **已优化（工作流与 Kit v3.0）**：在 `README_FOR_AGENT.md` 与 `skill/SKILL.md` 补齐双向语种治理、`MULTI_COL_TABLE` 拆行及《源文档实质缺陷 vs 机械标点告警分诊铁律》，并重打包 `MSDS_Studio_Agent_Standard_Kit_v3.0.zip`；
+  - **标杆沉淀**：`PA-4821A` 4 份达标 DOCX 已入库 `msds_repo.db`（`02-3` 类别基准）并接入 `test_golden_corpus_benchmark.mjs` 回归套件（`user_templates` 4 套底模保持不变）；
+  - **待产出侧业务裁定**：`PA-4300F` 源稿自身 10 节实质缺陷（S1/S2/S3/S6/S9/S10/S11/S13/S14/S15）均经 XML+实图核实属实（其中 S14 合并行已由引擎自动拆行），待用户确认业务口径后即可使用新版 Kit v3.0 正常产出。

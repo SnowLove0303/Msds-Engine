@@ -14,7 +14,7 @@
     "lint": "npm run lint:code && npm run lint:audit",
     "audit:master": "node scripts/run_master_msds_audit.mjs",
     "test:smoke": "node tests/smoke.mjs",
-    "test:regression": "npm run lint && npm run test:smoke && node tests/test_topology_pagination_and_s11.mjs && node tests/test_agent_handshake_and_audit_loop.mjs && node tests/bilingual-fidelity-gate.test.mjs && node tests/fingerprint-and-seq-purity.test.mjs && node tests/outline-folding-and-enum.test.mjs && node tests/agent-classification-override.test.mjs && node tests/template-resolver-consistency.test.mjs && node tests/pluggable-reclassification.test.mjs",
+    "test:regression": "npm run lint && npm run test:smoke && node tests/test_topology_pagination_and_s11.mjs && node tests/test_agent_handshake_and_audit_loop.mjs && node tests/test_bidirectional_source_governance.mjs && node tests/test_golden_corpus_benchmark.mjs && node tests/bilingual-fidelity-gate.test.mjs && node tests/fingerprint-and-seq-purity.test.mjs && node tests/outline-folding-and-enum.test.mjs && node tests/agent-classification-override.test.mjs && node tests/template-resolver-consistency.test.mjs && node tests/pluggable-reclassification.test.mjs",
     "test:annotations": "node tests/test_smart_matching_20_annotations.mjs",
     "start": "node server.mjs"
   },

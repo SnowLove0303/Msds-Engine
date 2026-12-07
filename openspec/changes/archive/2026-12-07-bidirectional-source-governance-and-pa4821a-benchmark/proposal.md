@@ -1,0 +1,30 @@
+# Proposal: Bidirectional Source Governance, Multi-Col SSOT, S15 Fidelity Decoupling & PA-4821A Benchmark Ingestion
+
+> **Change ID**: `2026-12-07-bidirectional-source-governance-and-pa4821a-benchmark`  
+> **Trigger**: User ruling on `PA-4300F_英文源文档产出阻断与源稿缺陷审查报告.md` & `PA-4821A` benchmark authorization (2026-12-07).  
+> **Scope**: L1 Domain Pack + L2 Universal Governance/Restructure Primitives + L4 Benchmark Ingestion Script + Golden Corpus Regression + Kit v3.0 Workflow Optimization + Issue Ledger Feedback.  
+> **Strict Non-Goal**: Do **NOT** replace `user_config.db` `user_templates` (4 formal templates remain untouched).
+
+## 1. Problem Ledger (`[ISSUE-01]`–`[ISSUE-06]`)
+
+| Issue ID | Root Cause Summary | Layer / Class | Solution Principle |
+| :--- | :--- | :---: | :--- |
+| **`[ISSUE-01]`** | `PA-4821A` 4 final DOCX deliverables are user-approved compliant, but `msds_repo.db` (`msds_records=0`, `benchmark_category_specs` missing `02-3`) and `npm run test:regression` have no `PA-4821A` benchmark record or automated Golden Corpus guard. | L1 Data + L4 Script + Test | Build reusable parameterized `scripts/ingest_benchmark_model.mjs` to ingest `PA-4821A` into `msds_repo.db` (`batches`, `msds_records`, `benchmark_category_specs` for `02-3`) + add `web/tests/test_golden_corpus_benchmark.mjs` to `npm run test:regression`. Keep `user_templates` unchanged. |
+| **`[ISSUE-02]`** | Engine unconditionally assumes Chinese source (`source -> *Cn`, `translation -> *En`); pure English sources dump English into `*Cn` (causing `msds_CN` to output English), lack `EN -> CN` translation gap tracking, and `parseSection9` reads `pair.rawLabel/rawValue` instead of `pair.label/value` (returning 0 physical properties for all docs). | Class D (L2) | Introduce zero-hardcoding `web/src/source-language-primitives.js` (Unicode script ratio detection + bidirectional slot resolution & reverse TM index); wire `sourceLanguage: 'zh' \| 'en'` through `context-governor.js`, `context2-row-restructure.js`, `production-orchestrator.js`; fix `parseSection9` property keys in `msds-source-semantic-adapter.js`. |
+| **`[ISSUE-03]`** | `applyLabelMappingsAndParentRestore`, S2 parent-order grouping, and `reorder_and_merge_groups` (`msds_s8_exposure_control_before_parameters`) ignore `sourceLanguage`, overwriting English source slots with Chinese labels (`2.2 标签要素`, `2.3 危险性说明`, `危害性说明:`, `8.1 暴露控制：`) and self-inflicting `untranslatedCount` / `OMISSION_CHINESE_RESIDUE`. | Class B (L1) + Class D (L2) | Make `applyLabelMappingsAndParentRestore` and `reorder_and_merge_groups` strictly `sourceLanguage`-aware so English source slots retain canonical English labels in `*En` while mapping canonical Chinese labels cleanly into `*Cn` without contaminating `*En`. |
+| **`[ISSUE-04]`** | L1 `oelHeaderPattern` contains bare `CAS`, causing any English 3-column component table (`Chemical name \| CAS NO. \| %`) to bypass multi-line row splitting and fall into the generic `cellCount >= 3` branch; additionally, `unifiedNodes` omits `cellsCn`/`cellsEn` arrays and `refreshValidationAfterRestructure` skips `MULTI_COL_TABLE` validation. | Class B (L1) + Class D (L2) | Remove bare `CAS` from `oelHeaderPattern` in L1 pack; share one SSOT `splitParallelMultilineCells` helper in `context-governor.js`; preserve `cellsCn`/`cellsEn` in `production-orchestrator.js` `unifiedNodes` and validate `MULTI_COL_TABLE` cells in `context2-row-restructure.js`. |
+| **`[ISSUE-05]`** | L1 `phraseReplaceRules` silently strips `-2009` from `GB 13690-2009`, silently rewrites `GB 20576-20598` to `GB 30000.2-29` and `344号` to `591`, AND fires on already-English source text — directly contradicting L2 numeric fingerprint conservation (`factFingerprintOk = false`). | Class B (L1) + Class D (L2) | Make L1 regulatory `phraseReplaceRules` strictly number-preserving (standard upgrades are explicit business rulings, never silent translation-regex mutations) and skip CN->EN `phraseReplaceRules` when `sourceLanguage === 'en'`. |
+| **`[ISSUE-06]`** | Agent Kit v3.0 lacks documented workflow for English-source (`EN -> CN` / `--lang en`), `MULTI_COL_TABLE` restructuring, and substantive source-document defect triage vs mechanical warnings; issue reports lack maintainer resolution feedback. | L1 Kit + Docs | Update Kit v3.0 (`README_FOR_AGENT.md`, `skill/SKILL.md`, `run_standard_production.mjs`), repack `MSDS_Studio_Agent_Standard_Kit_v3.0.zip`, append feedback to `PA-4300F` report & `MSDS_Agent_Issues_And_Mistakes_Log.md`, and emit `docs/RERUN_HANDOFF_REPORT_2026-12-07_PA4300F_AND_PA4821A.md`. |
+
+## 2. Axiom 85 Four-Dimensional Universality Proof (All L2 Changes)
+
+1. **Context Stripping**: Every L2 addition (`detectDocumentSourceLanguage`, bidirectional `resolveSlotPair`, `splitParallelMultilineCells`, `cellsCn`/`cellsEn` passthrough, `parseSection9` key fix) holds identically even if `PA-4300F`, `PA-4821A`, or the entire chemical domain pack is deleted.
+2. **Non-Externalizable**: Source-script detection, bidirectional `*Cn <-> *En` slot assignment, multi-column parallel newline splitting, and `unifiedNodes` array preservation are structural IR mechanics that cannot be expressed purely as static JSON mappings.
+3. **Universal Invariants**:
+   - Script invariance: Unicode CJK vs Latin script distribution determines source language (`L0`).
+   - Faithfulness invariance: translation layers never mutate source numbers or overwrite source-language slots with foreign-language labels.
+   - Structural SSOT: all `cellCount >= 3` multi-line stacked tables share one parallel-line split primitive and full `cellsCn`/`cellsEn` round-trip.
+4. **>= 2 Orthogonal Scenarios**:
+   - Scenario 1: Chinese MSDS source (`PA-4821A` / `PU-218A`) -> CN + EN 8 deliverables (100% regression parity).
+   - Scenario 2: Pure English MSDS source (`PA-4300F` / any overseas supplier SDS) -> EN-only 4 deliverables (zero false Chinese gaps) AND CN+EN 8 deliverables via `EN -> CN` `translations.json`.
+   - Scenario 3: Any 3+ column table (chemical composition, BOM, parameter matrix) with stacked newline cells & Agent 1:N restructuring.

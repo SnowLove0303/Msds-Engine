@@ -1703,11 +1703,12 @@ function parseSection8(record, facts) {
 function parseSection9(record, facts) {
   const rows = record.rows || [];
   for (const row of rows) {
+    if (row.rowIndex === 0) continue;
     const pairs = decomposeCellPairToFacts(row.cells?.[0], row.cells?.[1], row, 9);
     for (const pair of pairs) {
-      if (!pair.rawLabel && !pair.rawValue) continue;
-      const label = pair.rawLabel || '';
-      const val = pair.rawValue || '';
+      const label = String(pair.label ?? pair.rawLabel ?? '').trim();
+      const val = String(pair.value ?? pair.rawValue ?? '').trim();
+      if (!label && !val) continue;
       const seqMatch = label.match(/^9\.(\d{1,2})/);
       const seq = seqMatch ? Number(seqMatch[1]) : null;
 

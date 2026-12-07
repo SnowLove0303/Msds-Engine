@@ -1269,8 +1269,9 @@ export function detectUniversalSectionAnomalies(lines = [], sectionNumber = null
  * 依据 L1 user_label_mappings 执行非标标签归一化与缺失父级分组补全
  * (L2 零硬编码：完全消费外部数据库映射规则，不内置任何业务词)
  */
-export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [], sectionHint = '') {
+export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [], sectionHint = '', options = {}) {
   const list = Array.isArray(lines) ? lines : [];
+  if (options?.sourceLanguage === 'en') return list;
   const mappings = Array.isArray(labelMappings) ? labelMappings.filter((m) => m && m.enabled !== false) : [];
   if (!list.length || !mappings.length) return list;
 
@@ -1979,10 +1980,12 @@ export const UNIVERSAL_OPERATORS = Object.freeze({
     const dynamicIndentDxa = Number(effectiveTopology?.typographyProfile?.docMultiColTabDxa || 0);
 
     for (const it of bodyItems) {
-      const candidateText = it.cleanKey || it.labelCn || it.textCn || '';
+      const candidateText = it.cleanKey || it.labelEn || it.labelCn || it.textEn || it.textCn || '';
+      const rawLineText = it.textEn || it.labelEn || it.textCn || it.labelCn || '';
       const matchedDef = groupDefs.find((g) => {
-        const inc = new RegExp(g.matchPattern, g.flags || 'i').test(candidateText);
-        const exc = g.excludePattern ? new RegExp(g.excludePattern, 'i').test(it.textCn || it.labelCn || '') : false;
+        const inc = new RegExp(g.matchPattern, g.flags || 'i').test(candidateText)
+          || new RegExp(g.matchPattern, g.flags || 'i').test(rawLineText);
+        const exc = g.excludePattern ? new RegExp(g.excludePattern, 'i').test(it.textCn || it.labelCn || it.textEn || it.labelEn || '') : false;
         return inc && !exc;
       });
       if (matchedDef) {
@@ -2007,15 +2010,17 @@ export const UNIVERSAL_OPERATORS = Object.freeze({
 
     if (params.adjacentMerge?.targetGroupId) {
       const grp = buckets[params.adjacentMerge.targetGroupId];
-      if (grp && grp.length > 1 && !(grp[0].valueCn || '').trim()) {
+      const isEnSource = context.sourceLanguage === 'en';
+      const firstEmptyVal = isEnSource ? !(grp?.[0]?.valueEn || '').trim() : !(grp?.[0]?.valueCn || '').trim();
+      if (grp && grp.length > 1 && firstEmptyVal) {
         const nextIt = grp[1];
         const nextTxtCn = (nextIt.textCn || nextIt.valueCn || '').trim();
         const nextTxtEn = (nextIt.textEn || nextIt.valueEn || '').trim();
         const mergeRe = params.adjacentMerge.nextTextPattern ? new RegExp(params.adjacentMerge.nextTextPattern, 'i') : null;
-        if (nextIt.role === 'EXPLANATION' || (mergeRe && mergeRe.test(nextTxtCn))) {
+        if (nextIt.role === 'EXPLANATION' || (mergeRe && (mergeRe.test(nextTxtCn) || mergeRe.test(nextTxtEn)))) {
           const translate = typeof context.translateFn === 'function' ? context.translateFn : ((s) => s);
           grp[0].valueCn = nextTxtCn;
-          grp[0].valueEn = nextTxtEn || translate(nextTxtCn);
+          grp[0].valueEn = isEnSource ? (nextTxtEn || nextTxtCn) : (nextTxtEn || translate(nextTxtCn));
           grp[0].placement = { gridType: '2_COL_KV', colSpan: 1, targetCols: { label: 0, value: 1 } };
           grp.splice(1, 1);
         }

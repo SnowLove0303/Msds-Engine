@@ -75,6 +75,8 @@ export function computeL1GuidanceManifest({
  */
 export function buildStageAHandoffContract({
   modelCode = 'DOCUMENT',
+  sourceLanguage = 'zh',
+  targetLanguages = ['zh', 'en'],
   paths = {},
   counts = {},
   l1Manifest = null,
@@ -96,6 +98,8 @@ export function buildStageAHandoffContract({
     owner: 'CALLING_AGENT_YOU',
     forbiddenAction: 'RETRY_MECHANICAL_STEP_OR_BATCH_RUBBER_STAMP',
     modelCode,
+    sourceLanguage,
+    targetLanguages: Array.isArray(targetLanguages) ? targetLanguages : ['zh', 'en'],
     requiredFilesToReview: {
       context1JsonPath: paths.context1JsonPath || null,
       context1MdPath: paths.context1MdPath || null,
@@ -134,6 +138,7 @@ export function formatStageAHandoffBanner(contract) {
     '============================================================',
     `⏸️  [GATE: ${contract.state}] (${contract.owner}) ${contract.modelCode} Context 1 & Context 2 已就绪！`,
     `   • 禁止动作: ${contract.forbiddenAction}（严禁跳过分类审校或脚本批量盖章）`,
+    `   • 语种通道: sourceLanguage=${contract.sourceLanguage || 'zh'} | targetLanguages=${(contract.targetLanguages || ['zh', 'en']).join(',')} (${contract.sourceLanguage === 'en' ? 'EN→CN 双向治理' : 'CN→EN 标准治理'})`,
     `   • Context 1 (JSON): ${f.context1JsonPath || '-'}`,
     `   • Context 1 (1:1 MD): ${f.context1MdPath || '-'}`,
     `   • Context 2 校对视图 (MD): ${f.reviewMdPath || '-'}`,

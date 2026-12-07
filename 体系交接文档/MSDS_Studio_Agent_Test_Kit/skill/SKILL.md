@@ -30,8 +30,9 @@ description: "MSDS Studio 工业级受控工作流规范 (Zero-Hardcoding Editio
 2. **父级分组题头保护**：统领下级子项的父级分类题头，当其自身无一句话总述时保留加粗题头与纯净空白值格，不删行（防止下级结构错位）。
 3. **零外生虚增**：源文档未提及的危害要素（如象形图、信号词或附加说明）严禁凭空补写“无 / None”等外生标签行。
 4. **排版几何完全参数化**：所有字阶、行高、垂直对齐（`vAlign`）、缩进层级、制表位（单个 `<w:tab/>`）与页眉页脚样式，一律继承自目标母版动态提取的 `TemplateProfile` / `EffectiveTopology`，严禁在工作流中写死固定 `dxa`、`twips` 或 `pt` 魔数。
-5. **格式服从原文**：单列通栏、多列键值、多维数据网格、化学式上下标富文本均依据源事实结构与目标拓扑动态适配，中英文及其他目标语种保持结构对称且目标语纯度达标。
-6. **受控 PDF 转换通道**：所有 PDF 转换必须经由 `web/src/pdf-converter.js`（优先 Windows Word/WPS COM，无 COM 环境下自动走受控 `normalizeDocxForLibreOfficePdf` 标准化 LibreOffice 通道），严禁脱离流水线裸转 PDF。
+5. **格式服从原文与双向源语种对称**：单列通栏、多列键值、多维数据网格（含 `MULTI_COL_TABLE` 的 `cellsCn`/`cellsEn` 数组透传与 1:N 对齐拆行）、化学式上下标富文本均依据源事实结构与目标拓扑动态适配；引擎自动探测源文档主语种（`zh` / `en`）并对称驱动 `zh -> en` 或 `en -> zh` 翻译门禁（单语产出自动免除多余跨语种缺口校验），严禁向英文源稿强注中文标签或静默改写源文档法规标准号。
+6. **源文档实质缺陷 vs 机械告警分诊铁律**：机械标点/二级冒号告警由 Agent 在 Context 2 直接审校消解（不得误判为引擎故障）；源文档自身实质缺陷（整节重复、键值互换、危害分类与象形图冲突、悬空无值行、废止法规）严禁静默擅改，须列清待裁定表请用户确认业务口径后再执行。
+7. **受控 PDF 转换通道**：所有 PDF 转换必须经由 `web/src/pdf-converter.js`（优先 Windows Word/WPS COM，无 COM 环境下自动走受控 `normalizeDocxForLibreOfficePdf` 标准化 LibreOffice 通道），严禁脱离流水线裸转 PDF。
 
 ---
 

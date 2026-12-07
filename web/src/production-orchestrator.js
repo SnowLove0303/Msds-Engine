@@ -960,6 +960,8 @@ async function _produceStandardDeliverablesCore({
             ...(item.valueText ? { valueText: item.valueText } : {}),
             ...(item.valueCn ? { valueCn: item.valueCn } : {}),
             ...(item.valueEn ? { valueEn: item.valueEn } : {}),
+            ...(Array.isArray(item.cellsCn) ? { cellsCn: [...item.cellsCn] } : {}),
+            ...(Array.isArray(item.cellsEn) ? { cellsEn: [...item.cellsEn] } : {}),
             ...(item.valueRole ? { valueRole: item.valueRole } : {}),
             roleParamsKey: item.roleParamsKey || item.role,
             hierarchyLevel: item.hierarchyLevel ?? 0,
@@ -1005,19 +1007,33 @@ async function _produceStandardDeliverablesCore({
   if (prepareOnly) {
     const reviewMdPath = path.join(effectiveTargetDir, `${effectiveModel}_context2_review.md`);
     const translationsJsonPath = path.join(effectiveTargetDir, `${effectiveModel}_context2_translations.json`);
+    const srcLang = ctx2Structured.sourceLanguage || 'zh';
+    const isEnSrc = srcLang === 'en';
     const translationsMap = {};
+    const recordTrEntry = (cnVal, enVal) => {
+      if (isEnSrc) {
+        const enK = String(enVal || '').trim();
+        const cnV = String(cnVal || '').trim();
+        if (!enK || enK === '—') return;
+        translationsMap[enK] = /[\u4e00-\u9fff]/.test(cnV) ? cnV : '';
+      } else {
+        const cnK = String(cnVal || '').trim();
+        const enV = String(enVal || '').trim();
+        if (cnK && cnK !== '—' && enV) translationsMap[cnK] = enV;
+      }
+    };
     for (const s of Object.keys(ctx2Structured.sections || {})) {
       for (const item of (ctx2Structured.sections?.[s]?.items || [])) {
-        if (item.labelCn && item.labelEn && item.labelCn !== '—') translationsMap[item.labelCn] = item.labelEn;
-        if (item.valueCn && item.valueEn) translationsMap[item.valueCn] = item.valueEn;
-        if (item.textCn && item.textEn) translationsMap[item.textCn] = item.textEn;
+        recordTrEntry(item.labelCn, item.labelEn);
+        recordTrEntry(item.valueCn, item.valueEn);
+        recordTrEntry(item.textCn, item.textEn);
         for (const sub of (item.lines || [])) {
           const k = sub.textCn || `${sub.labelCn || ''}${sub.valueCn ? ` ${sub.valueCn}` : ''}`.trim();
-          if (k && sub.textEn) translationsMap[k] = sub.textEn;
+          recordTrEntry(k, sub.textEn);
         }
         if (Array.isArray(item.cellsCn) && Array.isArray(item.cellsEn)) {
           item.cellsCn.forEach((cnC, ci) => {
-            if (cnC && item.cellsEn[ci]) translationsMap[cnC] = item.cellsEn[ci];
+            recordTrEntry(cnC, item.cellsEn[ci]);
           });
         }
       }
@@ -1027,6 +1043,8 @@ async function _produceStandardDeliverablesCore({
     const untranslatedCount = ctx2Structured.validation?.untranslatedCount || 0;
     const outJson = {
       __review_meta__: {
+        sourceLanguage: srcLang,
+        translationDirection: isEnSrc ? 'en->zh' : 'zh->en',
         requireFullSegmentReview: true,
         allSegmentsReviewed: false,
         totalSegments: ledger.length,
@@ -1134,6 +1152,12 @@ async function _produceStandardDeliverablesCore({
           rowNode.valueRole = rowRole === 'DATA_ROW' ? 'DATA_ROW' : 'VALUE_LINE';
           if (realRowLabel) rowNode.hasSplitParts = true;
         }
+        if (Array.isArray(item.cellsCn) && item.cellsCn.length >= 3) {
+          rowNode.cellsCn = [...item.cellsCn];
+        }
+        if (Array.isArray(item.cellsEn) && item.cellsEn.length >= 3) {
+          rowNode.cellsEn = [...item.cellsEn];
+        }
         return [attachCollabMeta(rowNode)];
       });
     }
@@ -1233,6 +1257,8 @@ async function _produceStandardDeliverablesCore({
     }
     const stageAHandoffContract = buildStageAHandoffContract({
       modelCode: effectiveModel,
+      sourceLanguage: ctx2Structured.sourceLanguage || 'zh',
+      targetLanguages: confirmedReq.languages,
       paths: {
         context1JsonPath,
         context1MdPath: context1.context1MdPath,

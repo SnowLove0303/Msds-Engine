@@ -16,6 +16,7 @@ import {
   auditBilingualSegmentFidelity,
   verifyFactFingerprints
 } from './context-universal-governor.js';
+import { isTranslatableProseForReverseZh } from './source-language-primitives.js';
 
 const MERGED_ONLY_ROLES = new Set([
   'SECTION_HEADER',
@@ -100,7 +101,13 @@ export function isRowSectionRestructuredByAgent({
   const submittedBodyCount = nonFwNodes.filter((n) => (n.roleParamsKey || n.role) !== 'SECTION_HEADER').length;
   if (submittedBodyCount > 0 && submittedBodyCount !== existingBodyCount) return true;
 
-  if (nonFwNodes.some((n) => n.labelCn !== undefined || n.valueCn !== undefined || Boolean(n.placement?.gridType))) {
+  if (nonFwNodes.some((n) =>
+    n.labelCn !== undefined
+    || n.valueCn !== undefined
+    || Array.isArray(n.cellsCn)
+    || Array.isArray(n.cellsEn)
+    || Boolean(n.placement?.gridType)
+  )) {
     return true;
   }
   return false;
@@ -146,8 +153,10 @@ export function materializeRestructuredRowItems({
       continue;
     }
 
-    if (Array.isArray(node.cellsCn) && node.cellsCn.length >= 3) {
-      const cellsCn = node.cellsCn.map((c) => String(c ?? '').trim());
+    if ((Array.isArray(node.cellsCn) && node.cellsCn.length >= 3) || (Array.isArray(node.cellsEn) && node.cellsEn.length >= 3)) {
+      const cellsCn = Array.isArray(node.cellsCn)
+        ? node.cellsCn.map((c) => String(c ?? '').trim())
+        : node.cellsEn.map((c) => String(c ?? '').trim());
       const cellsEn = Array.isArray(node.cellsEn) && node.cellsEn.length === cellsCn.length
         ? node.cellsEn.map((c, ci) => resolveMultilineEn(cellsCn[ci], c, trOpts))
         : cellsCn.map((c) => resolveMultilineEn(c, '', trOpts));
@@ -236,6 +245,28 @@ export function refreshValidationAfterRestructure(ctx2Structured, context1, rest
   const keptUntranslated = (v.untranslatedItems || []).filter((u) => !secSet.has(String(u.sectionNumber)));
   const keptFidelity = (v.fidelityIssues || []).filter((f) => !secSet.has(String(f.sectionNumber)));
 
+  const isEnSource = (ctx2Structured.sourceLanguage || v.sourceLanguage) === 'en';
+  const checkUntranslatedPair = (sNum, slot, fieldCn, fieldEn, cn, en, role) => {
+    if (isEnSource) {
+      if (v.requiresTranslation && isTranslatableProseForReverseZh(cn)) {
+        keptUntranslated.push({ sectionNumber: sNum, slot, field: fieldCn, missingLang: 'zh', cnSource: en, enSource: en, currentCn: cn, currentEn: en });
+      } else if (v.requiresTranslation && hasCjk(cn) && en) {
+        for (const iss of auditBilingualSegmentFidelity(cn, en).issues) {
+          keptFidelity.push({ sectionNumber: sNum, slotId: slot, role, ...iss, cnSource: cn, currentEn: en });
+        }
+      }
+      return;
+    }
+    if (cn) {
+      if (!en || hasCjk(en)) {
+        keptUntranslated.push({ sectionNumber: sNum, slot, field: fieldEn, cnSource: cn, currentEn: en });
+      }
+      for (const iss of auditBilingualSegmentFidelity(cn, en).issues) {
+        keptFidelity.push({ sectionNumber: sNum, slotId: slot, role, ...iss, cnSource: cn, currentEn: en });
+      }
+    }
+  };
+
   for (const sKey of secSet) {
     const sNum = Number(sKey);
     const items = ctx2Structured.sections?.[sKey]?.items || ctx2Structured.sections?.[sNum]?.items || [];
@@ -245,40 +276,27 @@ export function refreshValidationAfterRestructure(ctx2Structured, context1, rest
         for (const sub of (item.lines || [])) {
           const cn = String(sub?.textCn || '').trim();
           const en = String(sub?.textEn || '').trim();
-          if (cn && (!en || hasCjk(en))) {
-            keptUntranslated.push({ sectionNumber: sNum, slot: `L${sub.lineIndex}`, field: 'textEn', cnSource: cn, currentEn: en });
-          }
-          for (const iss of auditBilingualSegmentFidelity(cn, en).issues) {
-            keptFidelity.push({ sectionNumber: sNum, slotId: `L${sub.lineIndex}`, role: item.role, ...iss, cnSource: cn, currentEn: en });
-          }
+          checkUntranslatedPair(sNum, `L${sub.lineIndex}`, 'textCn', 'textEn', cn, en, item.role);
+        }
+      } else if (item.placement?.gridType === 'MULTI_COL_TABLE' || item.placement?.gridType === '3_COL_TABLE' || (Array.isArray(item.cellsCn) && item.cellsCn.length >= 3)) {
+        const len = Math.max(item.cellsCn?.length || 0, item.cellsEn?.length || 0);
+        for (let ci = 0; ci < len; ci++) {
+          const cn = String(item.cellsCn?.[ci] || '').trim();
+          const en = String(item.cellsEn?.[ci] || '').trim();
+          checkUntranslatedPair(sNum, `R${item.rowIndex}C${ci}`, `cellsCn[${ci}]`, `cellsEn[${ci}]`, cn, en, item.role);
         }
       } else if (item.placement?.gridType === '2_COL_KV') {
         const pairs = [
-          { field: 'labelEn', slotId: `R${item.rowIndex}.lbl`, cn: item.labelCn, en: item.labelEn },
-          { field: 'valueEn', slotId: `R${item.rowIndex}.val`, cn: item.valueCn, en: item.valueEn }
+          { fieldCn: 'labelCn', fieldEn: 'labelEn', slotId: `R${item.rowIndex}.lbl`, cn: item.labelCn, en: item.labelEn },
+          { fieldCn: 'valueCn', fieldEn: 'valueEn', slotId: `R${item.rowIndex}.val`, cn: item.valueCn, en: item.valueEn }
         ];
         for (const p of pairs) {
-          const cn = String(p.cn || '').trim();
-          const en = String(p.en || '').trim();
-          if (!cn) continue;
-          if (!en || hasCjk(en)) {
-            keptUntranslated.push({ sectionNumber: sNum, slot: p.slotId, field: p.field, cnSource: cn, currentEn: en });
-          }
-          for (const iss of auditBilingualSegmentFidelity(cn, en).issues) {
-            keptFidelity.push({ sectionNumber: sNum, slotId: p.slotId, role: item.role, ...iss, cnSource: cn, currentEn: en });
-          }
+          checkUntranslatedPair(sNum, p.slotId, p.fieldCn, p.fieldEn, String(p.cn || '').trim(), String(p.en || '').trim(), item.role);
         }
       } else {
         const cn = String(item.textCn || item.valueCn || '').trim();
         const en = String(item.textEn || item.valueEn || '').trim();
-        if (cn) {
-          if (!en || hasCjk(en)) {
-            keptUntranslated.push({ sectionNumber: sNum, slot: `R${item.rowIndex}`, field: 'textEn', cnSource: cn, currentEn: en });
-          }
-          for (const iss of auditBilingualSegmentFidelity(cn, en).issues) {
-            keptFidelity.push({ sectionNumber: sNum, slotId: `R${item.rowIndex}.txt`, role: item.role, ...iss, cnSource: cn, currentEn: en });
-          }
-        }
+        checkUntranslatedPair(sNum, `R${item.rowIndex}`, 'textCn', 'textEn', cn, en, item.role);
       }
     }
   }

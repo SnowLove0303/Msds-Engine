@@ -853,22 +853,42 @@
       "replacement": "Relevant safety, health and environmental regulations for the substance or mixture."
     },
     {
-      "pattern": "危险化学品安全管理条例[，,]?\\s*国务院令(?:591|344)号",
+      "pattern": "危险化学品安全管理条例[，,]?\\s*国务院令344号",
+      "flags": "g",
+      "replacement": "Regulations on the Safety Management of Hazardous Chemicals, State Council Decree No. 344."
+    },
+    {
+      "pattern": "危险化学品安全管理条例[，,]?\\s*国务院令591号",
       "flags": "g",
       "replacement": "Regulations on the Safety Management of Hazardous Chemicals, State Council Decree No. 591."
     },
     {
-      "pattern": "GB\\/T\\s*16483(?:-2008)?[^\\n]*",
+      "pattern": "GB\\/T\\s*16483-2008[^\\n]*",
+      "flags": "g",
+      "replacement": "GB/T 16483-2008 Safety data sheet for chemical products - Content and order of sections."
+    },
+    {
+      "pattern": "GB\\/T\\s*16483(?!-\\d{4})[^\\n]*",
       "flags": "g",
       "replacement": "GB/T 16483 Safety data sheet for chemical products - Content and order of sections."
     },
     {
-      "pattern": "GB\\s*13690(?:-2009)?[^\\n]*",
+      "pattern": "GB\\s*13690-2009[^\\n]*",
+      "flags": "g",
+      "replacement": "GB 13690-2009 General rules for classification and hazard communication of chemicals."
+    },
+    {
+      "pattern": "GB\\s*13690(?!-\\d{4})[^\\n]*",
       "flags": "g",
       "replacement": "GB 13690 General rules for classification and hazard communication of chemicals."
     },
     {
-      "pattern": "GB\\s*(?:30000\\.2-29|20576[^\\n]*)",
+      "pattern": "GB\\s*20576[^\\n]*",
+      "flags": "g",
+      "replacement": "GB 20576-GB 20598 Safety rules for classification, precautionary labelling and precautionary statements of chemicals."
+    },
+    {
+      "pattern": "GB\\s*30000\\.2-29[^\\n]*",
       "flags": "g",
       "replacement": "GB 30000.2-29 Rules for classification and labelling of chemicals."
     },
@@ -1091,7 +1111,7 @@
   ],
   "sourceExtractionRules": {
     "multiColTableHeaderPattern": "化学品名称|CAS编号|%\\s*（w\\/w）|Component|CAS|Basis|Type|Value|暴露限值|职业接触限值|MAC|PC-TWA",
-    "oelHeaderPattern": "物质|CAS|TWA|STEL|限值|OEL|组分|MAC",
+    "oelHeaderPattern": "物质|TWA|STEL|限值|OEL|MAC|TLV|PEL|依据|Basis",
     "componentHeaderExcludePattern": "化学品名称|CAS|质量分数|浓度|Component|Concentration",
     "componentNameExcludePattern": "^(?:3\\.\\d.*|化学品名称.*|CAS.*|成分.*|混合物|物质)$",
     "specialHazardPattern": "(?:特殊危害|特别危险性|5\\.3)",
