@@ -16,8 +16,8 @@ description: "MSDS Studio 工业级受控工作流规范 (Zero-Hardcoding Editio
 > 1. **唯一可变面约束（仅限 Context 2 输入调整）**：产出过程中**只允许**调整 Context 2 确认下来的内容、语义分类、父子层级与译文，借此驱动编辑器调整输入与产出内容；**严格禁止修改任何程序源码（`web/src/*`、`web/scripts/*`）与审计脚本/白名单**。
 > 2. **遇无法靠输入解决的问题立即停机**：一旦遇到修改 Context 2 输入内容无法解决的问题（如引擎能力缺失、拓扑异常、机械审计阻断或无法自愈的排版缺陷），**必须立即停下并向用户详细描述问题**，严禁私自改源码或编写临时绕过脚本。
 > 3. **严禁产出临时脚本与批量代签**：禁止生成任何绕过标准流水线直改 DOCX/PDF 的脚本（如 `python-docx`、原生 XML 拼接或裸调 `soffice`）；`--prepareOnly` 挂起后，**严禁使用脚本批量统一写入模板占位句代签**。
-> 4. **Context 2 必须亲自逐节治理（`AWAITING_AGENT_PROOFREAD`）**：机械预处理仅作草稿。Agent 必须依据 `context2-content-classification/SKILL.md` 与 L1 策略库亲自校对每一节内容、分类与译文，确认无误后再以 `--approveContext2` 放行。
-> 5. **三任务审计必须亲自全量完成（`AWAITING_AGENT_THREE_TASK_AUDIT`）**：阶段 B 返回码 0 不代表可交付！必须先执行前置采集（`run_three_task_audit_prep.mjs`），再逐一完成内容审计、拓扑审计与综合终审，输出单文档 4 份 `.md` 报告并跑通 `--verifyAuditReports`。
+> 4. **Context 2 必须亲自逐节治理并完成 L1 动态握手（`AWAITING_CALLER_COGNITIVE_ACTION`）**：机械预处理仅作草稿。Agent 必须依据随包内置的 `context2-content-classification/SKILL.md` 与 Stage A 输出的 L1 动态正反例清单（`l1GuidanceManifest`）亲自校对每一节内容、分类与译文，写回 `__review_meta__.l1GuidanceReceipt` 与逐条 `RED_WARNING` 的 `appliedExampleId` 归因凭证后再以 `--approveContext2` 放行。
+> 5. **三任务审计必须亲自全量完成并走通缺陷闭环（`AWAITING_AGENT_THREE_TASK_AUDIT`）**：阶段 B 返回码 0 不代表可交付！必须先执行前置采集（`run_three_task_audit_prep.mjs` 含 `--universalAudit`），完成实物看图真审并如实引用 `universal_audit_report.json` 指标，输出单文档 4 份 `.md` 报告并跑通 `--verifyAuditReports`（SHA-256 证据链 + 防伪校验 + `AUDIT_DEFECTS_OPEN` 非零阻断闭环）。
 > 6. **改后重审铁律**：每次重跑阶段 B 都会刷新交付物时间戳并使旧审计失效（`STALE_AUDIT_REAUDIT_REQUIRED`），必须基于最新产物重做完整三任务审计。
 
 ### 1.1 三层正交解耦公理
@@ -79,4 +79,4 @@ description: "MSDS Studio 工业级受控工作流规范 (Zero-Hardcoding Editio
 | 技能文件 | 适用时机 | 用途说明 |
 | :--- | :--- | :--- |
 | [msds-production-sop/SKILL.md](./msds-production-sop/SKILL.md) | **新 Agent 启动产出任务时必须加入会话记忆** | 固化标准流程包执行闭环、禁改源码红线、源文件与 Word/PDF 分类归档路径规范，以及“先记 log → 研判可解性 → 权内推进/越界停机”自主排障铁律。 |
-| `../../.agents/skills/context2-content-classification/SKILL.md` | 执行 `Context 1 -> Context 2` 治理时必读 | 指导零硬编码分类、标签值拆分、父子层级对齐与冷启动处理。 |
+| [context2-content-classification/SKILL.md](./context2-content-classification/SKILL.md) | 执行 `Context 1 -> Context 2` 治理时必读 | 指导零硬编码分类、标签值拆分、父子层级对齐、L1 正反例库对照与冷启动处理。 |

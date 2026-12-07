@@ -70,7 +70,7 @@
 | **Layer 6：行与单元格几何** | `standardRowHeightDxa`、`rowHeightRule`、`cantSplit`（防跨页腰斩）、`vAlign` | （核销 `missingCantSplitCount` 与非阻断原型差异） | PASS / PASS_WITH_NOTE / FAIL |
 | **Layer 7：大纲缩进与制表位** | `indentTiersDxa`、`tabStops` (`tierA`/`tierB`)、`fullWidthAlignMode` vs `multiColKvAlignMode`、`provenance` | （通栏大纲 vs 分列顶格分别核销） | PASS / FAIL |
 | **Layer 8：分角色统一参数** | `resolveUnifiedRoleParam`（`SECTION_HEADER`～`EXPLANATION` 的字体、字号、`expectedBold`） | （明确允许 `PARENT_LABEL` 与 `SUB_LABEL` 共享字体字号） | PASS / PASS_WITH_NOTE / FAIL |
-| **Layer 9：完备性与 PDF 物理渲染** | `completenessCheck`、`pageCount`、末页纯空检测、跨页截断/压线/豆腐块视觉复核 | （逐份列出全部 PDF 页数与抽页渲染结论） | PASS / FAIL |
+| **Layer 9：完备性与 PDF 物理渲染（必填实测证据）** | `completenessCheck`、全份 PDF 总页数、第 1 页与全部非末页最低填充率、末页纯空检测、`pymupdf` 渲染 PNG 目检结果 | （逐份列出全部 PDF 页数、首页/非末页最低填充率与实际看图目检结论，严禁仅贴文件名交差） | PASS / FAIL |
 
 ## 3. 任务 2 单项结论
 - **结论**：`PASS` / `PASS_WITH_NOTE` / `FAIL`（附具体几何偏差项、L1 策略说明与实测证据）
@@ -83,10 +83,11 @@
 ```markdown
 # <DOC_ID> 综合终审裁决报告（Agent 审计任务 3）
 
-## 1. 审计凭据汇总
-- **机械审计结果**：`run_standard_production.mjs --approveContext2` 退出码与告警数（必须为 0）。
+## 1. 审计凭据汇总（必须如实引自机器报告 JSON，严禁谎报 0 告警）
+- **机械审计结果**：`run_standard_production.mjs --approveContext2` 退出码、`universal_audit_report.json` 实测 `errorCount`（必须为 `0`）与 `warningCount`（如实引用实测值，若 `> 0` 严禁谎称 0 告警）。
+- **交付物 SHA-256 完整性**：确认全部交付物与 `<DOC_ID>_three_task_audit_lock.json` 记录的 SHA-256 哈希一致、未被静默篡改。
 - **内容审计结论（任务 1）**：引用 `<DOC_ID>_content_audit_report.md` 结论与关键发现。
-- **拓扑审计结论（任务 2）**：引用 `<DOC_ID>_topology_audit_report.md` 结论与关键发现。
+- **拓扑审计结论（任务 2）**：引用 `<DOC_ID>_topology_audit_report.md` 结论、全部 PDF 页数/填充率与看图目检记录。
 - **L1 法定白名单复核**：确认任务 1 与任务 2 的结论均未与 `legal-invariants-oracle.json` 冲突。
 
 ## 2. 交付物 1:1 双向核销表
@@ -98,7 +99,9 @@
 - **EN 译文润色 / TM 优化建议**（汇总自任务 1 第 4 节，供维护者沉淀至 L1 `user_translation_memory`）：（列出建议词条，无则填“无”）。
 - **非阻断拓扑原型微差**（汇总自任务 2，确认不影响视觉对齐与分页）：（列出说明，无则填“无”）。
 
-## 4. 终审裁决（呈报用户）
-- **最终状态**：`APPROVED_FOR_DELIVERY`（准予交付）/ `BLOCKED`（阻断，附需停机汇报的问题详情）
-- **说明**：若存在任何仅靠调整 Context 2 输入无法解决的底座或渲染问题，须在此明确列出并停机等待用户裁决。
+## 4. 终审裁决与缺陷闭环分流（呈报用户）
+- **最终状态**：`APPROVED_FOR_DELIVERY`（准予交付）/ `BLOCKED`（阻断，`--verifyAuditReports` 将以 `AUDIT_DEFECTS_OPEN` 非零退出码 `1` 硬拦截）
+- **缺陷闭环分流（若为 `BLOCKED` 或存在未关闭缺陷，必填）**：
+  - `CONTEXT2_FIXABLE`（内容/分类/译文/编号/换行问题）→ 立即回流 `Context 2` 修正 → 重跑阶段 B → 对最新产物重做全量三任务审计直至清零；
+  - `ENGINE_OR_TEMPLATE_BLOCKER`（不改源码无法解决的引擎/模板/渲染问题）→ 立即停机并呈报完整错误日志与实测截图等待用户裁决，严禁私自改码或带病交付。
 ```

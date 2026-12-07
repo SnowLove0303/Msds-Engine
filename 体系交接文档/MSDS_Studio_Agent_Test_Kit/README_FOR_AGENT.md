@@ -21,9 +21,9 @@
 | 资产路径 | 所属层级 | 作用说明 |
 | :--- | :--- | :--- |
 | [skill/SKILL.md](./skill/SKILL.md) | L4 流程总纲 | 与主工作区 `.agents/skills/msds-studio/SKILL.md` 100% 同步的生产与工具契约 |
-| [skill/msds-production-sop/SKILL.md](./skill/msds-production-sop/SKILL.md) | **L4 会话记忆必载** | **新 Agent 执行产出时加入会话记忆的核心 SOP**（含归档路径规范、禁改源码红线与自主排障闭环） |
-| [AUDIT_REPORT_TEMPLATES.md](./AUDIT_REPORT_TEMPLATES.md) | L4 审计模板 | 三任务审计报告标准化结构模板与自检清单 |
-| [../../.agents/skills/context2-content-classification/SKILL.md](../../.agents/skills/context2-content-classification/SKILL.md) | L4/L2 治理规范 | **Context 1 → Context 2 分类、拆包、标签值分离与治理核心指南（必读）** |
+| [skill/msds-production-sop/SKILL.md](./skill/msds-production-sop/SKILL.md) | **L4 会话记忆必载** | **新 Agent 执行产出时加入会话记忆的核心 SOP**（含归档路径规范、禁改源码红线、L1 动态握手与 `AUDIT_DEFECTS_OPEN` 闭环） |
+| [skill/context2-content-classification/SKILL.md](./skill/context2-content-classification/SKILL.md) | **L4/L2 治理规范（必读）** | **Context 1 → Context 2 零硬编码分类、拆包、标签值分离与治理核心指南（已随 Kit 同包内置）** |
+| [AUDIT_REPORT_TEMPLATES.md](./AUDIT_REPORT_TEMPLATES.md) | L4 审计模板 | 三任务审计报告标准化结构模板（含 SHA-256 证据链、PDF 物理渲染表与 `AUDIT_DEFECTS_OPEN` 缺陷分流规范） |
 | [../../web/src/audit/legal-invariants-oracle.json](../../web/src/audit/legal-invariants-oracle.json) | **L1 法定白名单** | **全系统法定合法改写与免检白名单（审计前必读，防止将合法规范误判为缺陷）** |
 | [../../docs/MSDS_AGENT_COGNITIVE_AUDIT_MANUAL.md](../../docs/MSDS_AGENT_COGNITIVE_AUDIT_MANUAL.md) | L4 认知审计手册 | 敌手审计思维模型、层级树辨析与真假缺陷区分手册 |
 | [run_standard_production.mjs](./run_standard_production.mjs) | L4 受控 Runner | 唯一标准生产与 `--verifyAuditReports` 门禁脚本 |
@@ -87,9 +87,9 @@ node ../../web/scripts/msds_mcp_gateway.mjs --list-tools
      --prepareOnly
    ```
    *(多源文件批量模式可用 `--sourceDir="<DIR>" --concurrency=3` 替代 `--source`。)*
-3. **Agent 逐节校对 Context 2（严禁脚本批量代签，译文与分类须同步确认）**：
-   - 先读取 `context2-content-classification/SKILL.md`；
-   - **同时**审校 `<DOC_ID>_context2_translations.json`（译文补丁）与 `<DOC_ID>_context2_classification.json`（分类与层级）：对照 `<DOC_ID>_context1_recognition.md` 与 `<DOC_ID>_context2_review.md`，消解全部告警并逐项确认；
+3. **Agent 逐节校对 Context 2（严禁脚本批量代签，强制 L1 正反例动态握手 + 译文分类同步确认）**：
+   - 先通读随包内置的 `skill/context2-content-classification/SKILL.md` 与本次 Stage A 终端契约（`AWAITING_CALLER_COGNITIVE_ACTION`）列出的 **L1 动态正反例索引（`l1GuidanceManifest`）**；
+   - **同时**审校 `<DOC_ID>_context2_translations.json`（译文补丁）与 `<DOC_ID>_context2_classification.json`（分类与层级）：对照 `<DOC_ID>_context1_recognition.md` 与 `<DOC_ID>_context2_review.md`，在 `__review_meta__.l1GuidanceReceipt` 中写回动态摘要（`acknowledgedDigest`）与已核查的正反例 ID 列表（`reviewedExampleIds`），并对每一条 `RED_WARNING` 标红告警写明 `resolvedByAgent: true` 与 `appliedExampleId`（引用有效 L1 正反例 ID，或填 `"NONE_APPLICABLE"` 并附 ≥6 字 `resolutionRationale`）；
    - 重点确认：标签与值彻底拆开、带编号子项（如 `^\d+\.\d+`）未被误归为普通说明行或 `DATA_ROW`、同父级下的平级子项 `hierarchyLevel` 一致、空值父级题头未吞并下行、目标语无漏译与数字/单位/标准号漂移；凡在 `classification.json` 对合并节点执行 `1:N` 拆分时，**必须同步在 `translations.json` 补齐拆分后的全部独立子键译文**；
    - **再次提醒**：此步骤只能调整 Context 2 确认的内容与分类，若遇源码级缺陷立即停机向用户汇报。
 4. **阶段 B（批准写入、导出与机械审计）**：
@@ -121,11 +121,12 @@ node ../../web/scripts/msds_mcp_gateway.mjs --list-tools
    - `<DOC_ID>_content_audit_report.md`（内容审计：三层对照 + L1 白名单核销）
    - `<DOC_ID>_topology_audit_report.md`（拓扑审计：模板继承 + 预设隔离 + 网格/对齐/字阶 + PDF 渲染）
    - `<DOC_ID>_final_audit_report.md`（综合终审裁决：综合任务 1 + 任务 2 + L1 法规/白名单）
-3. **解锁终审门禁**：
+3. **解锁终审门禁（SHA-256 真物证据链 + `AUDIT_DEFECTS_OPEN` 缺陷阻断闭环）**：
    ```powershell
    node run_standard_production.mjs --verifyAuditReports --model="<DOC_ID>" --targetDir="<OUT_DIR>"
    ```
-   确认输出 `✅ [AUDIT_REPORTS_VERIFIED]` 后方可向用户交付。
+   - 门禁将自动核验：① 全量交付物 SHA-256 防篡改；② 与 `universal_audit_report.json` 交叉防伪（禁止 `errorCount > 0` 签发通过、禁止 `warningCount > 0` 谎报 0 告警）；③ 含 PDF 时任务 2 报告包含实测页数/填充率/渲染目检证据；④ 缺陷闭环状态机——**凡任务 1/2 判 `FAIL`、任务 3 判 `BLOCKED` 或存在未关闭缺陷，命令将以 `AUDIT_DEFECTS_OPEN` 非零退出码 `1` 硬阻断**：属 `CONTEXT2_FIXABLE` 必须回流 Context 2 修正 → 重跑阶段 B → 重做三任务审计直至清零；属 `ENGINE_OR_TEMPLATE_BLOCKER` 必须停机上报用户；
+   - 仅在确认输出 `✅ [AUDIT_REPORTS_VERIFIED]` 且退出码为 `0` 后，方可向用户交付归档。
 
 ---
 
