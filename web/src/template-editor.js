@@ -2497,8 +2497,9 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
       }
     }
 
-    const resolveCtx2CellRole = (cellTextVal) => {
-      const txt = String(cellTextVal || '').trim();
+    const resolveCtx2CellRole = (cellTextVal, colCount = 1) => {
+      const norm = (s) => String(s || '').replace(/\u00A0/g, ' ').replace(/：/g, ':').replace(/\s+/g, ' ').trim();
+      const txt = norm(cellTextVal);
       if (!txt) return '';
       const rawCtxSec = session.context2?.unifiedNodes?.[secNum]
         || session.context2?.classificationSections?.[secNum]
@@ -2506,21 +2507,29 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
         || session.context2?.sections?.[secNum]
         || [];
       const ctxNodes = Array.isArray(rawCtxSec) ? rawCtxSec : [];
-      const ctxHit = ctxNodes.find((n) => {
-        const ntCn = String(n.textCn || n.labelCn || n.cellsCn?.[0] || '').trim();
-        const ntEn = String(n.textEn || n.labelEn || n.cellsEn?.[0] || '').trim();
-        return (ntCn && (ntCn === txt || txt.startsWith(ntCn) || ntCn.startsWith(txt)))
-          || (ntEn && (ntEn === txt || txt.startsWith(ntEn) || ntEn.startsWith(txt)));
+      const extractRole = (n) => String(n.roleParam?.roleKey || n.roleParamsKey || n.roleKey || n.role || '').toUpperCase();
+      const exactHit = ctxNodes.find((n) => {
+        const ntCn = norm(n.textCn || n.labelCn || n.cellsCn?.[0]);
+        const ntEn = norm(n.textEn || n.labelEn || n.cellsEn?.[0]);
+        return (ntCn && ntCn === txt) || (ntEn && ntEn === txt);
       });
-      if (!ctxHit) return '';
-      return String(ctxHit.roleParam?.roleKey || ctxHit.roleParamsKey || ctxHit.roleKey || ctxHit.role || '').toUpperCase();
+      if (exactHit) return extractRole(exactHit);
+      if (colCount >= 2) {
+        const prefixHit = ctxNodes.find((n) => {
+          const ntCn = norm(n.textCn || n.labelCn || n.cellsCn?.[0]);
+          const ntEn = norm(n.textEn || n.labelEn || n.cellsEn?.[0]);
+          return (ntCn && ntCn.startsWith(txt)) || (ntEn && ntEn.startsWith(txt));
+        });
+        if (prefixHit) return extractRole(prefixHit);
+      }
+      return '';
     };
 
     for (let rIdx = 1; rIdx < record.rows.length; rIdx++) {
       const row = record.rows[rIdx];
       const cells = row.cells || [];
       const rowC0Trim = (cells[0]?.text || '').trim();
-      const rowCtxRole = (cells.length <= 2) ? resolveCtx2CellRole(rowC0Trim) : '';
+      const rowCtxRole = (cells.length <= 2) ? resolveCtx2CellRole(rowC0Trim, cells.length) : '';
       const rowIsExplicitExplanation = rowCtxRole === 'EXPLANATION';
       const isRowMultiColHeader = (firstMultiColRowIdx > 0 && rIdx === firstMultiColRowIdx && cells.length >= 3);
       const isRowMultiColData = (cells.length >= 3 && !isRowMultiColHeader && !/^\d+\.\d+/.test(rowC0Trim));
@@ -2658,7 +2667,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           if (cells.length !== 1 || isPreGridExplanationRow) return false;
           const pCnt = cell.node.getElementsByTagNameNS(W_NS, 'p').length;
           if (pCnt > 1 || !rawCellText) return false;
-          const rk = resolveCtx2CellRole(rawCellText);
+          const rk = resolveCtx2CellRole(rawCellText, cells.length);
           if (rk === 'SUB_LABEL' || rk === 'PARENT_LABEL') return true;
           if (rk === 'EXPLANATION' || rk === 'VALUE') return false;
           const tplSec = (session.topology?.sections || []).find((s) => Number(s.sectionNumber) === Number(secNum));
