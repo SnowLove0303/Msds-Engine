@@ -693,7 +693,7 @@ function deriveRoleStyles(records) {
 }
 
 
-function parsePartRecords(xml, partName, relationshipMap, prefix = '', numbering = null) {
+function parsePartRecords(xml, partName, relationshipMap, prefix = '', numbering = null, prevTableSections = null) {
   const root = xml.documentElement;
   const records = [];
   let tableIndex = 0;
@@ -702,9 +702,14 @@ function parsePartRecords(xml, partName, relationshipMap, prefix = '', numbering
   for (const child of directChildren(root, 'body').flatMap((body) => directChildren(body))) {
     if (localName(child) === 'tbl') {
       const rec = buildTableRecord(child, tableIndex, partName, relationshipMap, prefix, numbering);
+      const preservedSec = prevTableSections?.get(tableIndex);
       if (rec.sectionNumber) {
         currentSectionNumber = rec.sectionNumber;
         currentSectionTitle = rec.title;
+      } else if (preservedSec) {
+        rec.sectionNumber = preservedSec;
+        rec.section = prefix || `第 ${preservedSec} 部分`;
+        currentSectionNumber = preservedSec;
       } else if (currentSectionNumber) {
         rec.sectionNumber = currentSectionNumber;
         rec.section = prefix || `第 ${currentSectionNumber} 部分`;
@@ -1534,7 +1539,7 @@ export async function loadDocx(source, sourceName = 'document.docx') {
       this.records = [];
       this.warnings = [];
       const numbering = { definitions: this.numberingDefinitions, state: {} };
-      this.records.push(...parsePartRecords(this.documentXml, 'word/document.xml', this.relationshipMap, '', numbering));
+      this.records.push(...parsePartRecords(this.documentXml, 'word/document.xml', this.relationshipMap, '', numbering, prevTableSections));
       for (const rec of this.records) {
         if (rec.part === 'word/document.xml' && rec.kind === 'table' && !rec.sectionNumber && prevTableSections.has(rec.tableIndex)) {
           const secNum = prevTableSections.get(rec.tableIndex);
