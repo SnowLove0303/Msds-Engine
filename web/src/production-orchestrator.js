@@ -13,13 +13,15 @@ import {
   verifyAgentContext2Submission,
   computeClassificationStructureDigest,
   computeStructuralSkeletonDigest,
-  resolveTranslationWithPriority
+  resolveTranslationWithPriority,
+  extractNumericAndCasFingerprints
 } from './context-universal-governor.js';
 import {
   isRowSectionRestructuredByAgent,
   materializeRestructuredRowItems,
   refreshValidationAfterRestructure
 } from './context2-row-restructure.js';
+import { resolveReverseChineseTranslation } from './source-language-primitives.js';
 import {
   computeL1GuidanceManifest,
   buildStageAHandoffContract
@@ -412,9 +414,25 @@ export async function runUniversalDeliverableAudit({
     const plainText = uni.tables
       .flatMap((t) => (t.rows || []).flatMap((r) => (r.cells || []).map((c) => c.text || '')))
       .join('\n');
-    const fpAudit = includeContentAudit === true
-      ? auditDeliverableFingerprintsAndRoles({ outputPlainText: plainText, context1, context2: ctx2Structured || context2, governed })
-      : { ok: true, skipped: true, findings: [] };
+    let fpAudit;
+    if (includeContentAudit === true) {
+      fpAudit = auditDeliverableFingerprintsAndRoles({ outputPlainText: plainText, context1, context2: ctx2Structured || context2, governed });
+    } else {
+      const expectedCas = extractNumericAndCasFingerprints(ctx2Structured || context1 || '').cas || [];
+      const actualCasSet = new Set(extractNumericAndCasFingerprints(plainText).cas || []);
+      const missingCas = expectedCas.filter((cas) => !actualCasSet.has(cas) && !plainText.includes(cas));
+      fpAudit = missingCas.length > 0
+        ? {
+            ok: false,
+            fingerprintCheck: { ok: false, missingCas, missingNumbers: [] },
+            findings: [{
+              ruleId: 'CONTENT_CAS_FINGERPRINT_LOSS',
+              severity: 'ERROR',
+              message: `[${path.basename(docxPath)}] 最终交付物丢失源文档/Context2 强标识符 (CAS 缺失 ${missingCas.length}/${expectedCas.length}: ${missingCas.join(', ')})`
+            }]
+          }
+        : { ok: true, skipped: false, fingerprintCheck: { ok: true, missingCas: [], missingNumbers: [] }, findings: [] };
+    }
 
     if (!uniOk) failures.push(`UNIVERSAL_CONTENT_MISMATCH:${path.basename(docxPath)}`);
     if (!topoOk) failures.push(`TOPOLOGY_INCOMPLETE:${path.basename(docxPath)}:${(topo.completenessCheck?.missingItems || []).map(m => m.id).join(',')}`);
@@ -583,20 +601,7 @@ async function _produceStandardDeliverablesCore({
       '[CONTEXT2_AGENT_APPROVAL_REQUIRED] 禁止机械程序直接完成 Context1->Context2->产出！请先运行 --prepareOnly 生成 Context 1 (JSON+MD) 与 Context 2 校对包，由 Agent 结合映射库完成逐句校对翻译后，再传入 --approveContext2（及可选 --translations=<json>）放行编辑器写入与产出。'
     );
   }
-  const rawTranslations = facts?.translations && typeof facts.translations === 'object' ? facts.translations : null;
-  const reviewMeta = rawTranslations?.__review_meta__ || null;
-  if (!prepareOnly && approveContext2 && confirmedReq.languages.includes('en') && reviewMeta?.requireFullSegmentReview && reviewMeta.allSegmentsReviewed !== true) {
-    throw new Error(
-      `[CONTEXT2_FULL_REVIEW_REQUIRED] 禁止强依赖映射库免检跳过！尚有 ${reviewMeta.tmDraftCount ?? '?'} 条映射库草稿与 ${reviewMeta.untranslatedCount ?? '?'} 条待译项需逐段核验（防漏翻/多翻/错翻）。请在完成逐句审校后，将 translations JSON 中的 __review_meta__.allSegmentsReviewed 置为 true 再执行 Stage B。`
-    );
-  }
-  const cleanTranslations = rawTranslations
-    ? Object.fromEntries(
-        Object.entries(rawTranslations)
-          .filter(([k]) => k !== '__review_meta__')
-          .map(([k, v]) => [String(k).replace(/\r\n/g, '\n'), v])
-      )
-    : null;
+  const explicitRawTranslations = facts?.translations && typeof facts.translations === 'object' ? facts.translations : null;
   const globalStartTime = Date.now();
   const stages = {
     stage0: {
@@ -637,6 +642,36 @@ async function _produceStandardDeliverablesCore({
   if (!fs.existsSync(effectiveTargetDir)) {
     fs.mkdirSync(effectiveTargetDir, { recursive: true });
   }
+
+  let rawTranslations = explicitRawTranslations;
+  if (!prepareOnly && approveContext2) {
+    const siblingTrPath = path.join(effectiveTargetDir, `${effectiveModel}_context2_translations.json`);
+    if (fs.existsSync(siblingTrPath)) {
+      const siblingTr = JSON.parse(fs.readFileSync(siblingTrPath, 'utf8'));
+      if (siblingTr && typeof siblingTr === 'object') {
+        rawTranslations = explicitRawTranslations
+          ? { ...siblingTr, ...explicitRawTranslations }
+          : siblingTr;
+      }
+    }
+  }
+  const reviewMeta = rawTranslations?.__review_meta__ || null;
+  const metaSrcLang = String(reviewMeta?.sourceLanguage || 'zh').toLowerCase();
+  const needsCrossLangReview = metaSrcLang === 'en'
+    ? confirmedReq.languages.some((l) => /^(?:zh|cn)/i.test(String(l)))
+    : confirmedReq.languages.some((l) => /^en/i.test(String(l)));
+  if (!prepareOnly && approveContext2 && needsCrossLangReview && reviewMeta?.requireFullSegmentReview && reviewMeta.allSegmentsReviewed !== true) {
+    throw new Error(
+      `[CONTEXT2_FULL_REVIEW_REQUIRED] 禁止强依赖映射库免检跳过！尚有 ${reviewMeta.tmDraftCount ?? '?'} 条映射库草稿与 ${reviewMeta.untranslatedCount ?? '?'} 条待译项需逐段核验（防漏翻/多翻/错翻）。请在完成逐句审校后，将 translations JSON 中的 __review_meta__.allSegmentsReviewed 置为 true 再执行 Stage B。`
+    );
+  }
+  const cleanTranslations = rawTranslations
+    ? Object.fromEntries(
+        Object.entries(rawTranslations)
+          .filter(([k]) => k !== '__review_meta__')
+          .map(([k, v]) => [String(k).replace(/\r\n/g, '\n'), v])
+      )
+    : null;
 
   stages.stage1 = {
     name: 'Source Discovery',
@@ -811,7 +846,10 @@ async function _produceStandardDeliverablesCore({
       const items = ctx2Structured.sections?.[s]?.items;
       if (!Array.isArray(items)) continue;
       const fw = items.find(i => i.role === 'FULL_WIDTH_STRUCTURED');
-      const fwSubNodes = subNodes.filter(n => n.gridType === 'full_width' || n.lineIndex !== undefined);
+      const fwSubNodes = fw
+        ? subNodes.filter(n => n && (n.lineIndex != null || n.gridType === 'full_width'))
+        : [];
+      const isEnDocSource = (ctx2Structured.sourceLanguage || 'zh') === 'en';
       if (fw && fwSubNodes.length > 0 && fwSubNodes.every(n => n.textCn)) {
         const existingLines = Array.isArray(fw.lines) ? fw.lines : [];
         const normKey = (t) => String(t || '').replace(/[\s：:]+/g, '');
@@ -826,8 +864,18 @@ async function _produceStandardDeliverablesCore({
           const matched = existingByCn.get(String(n.textCn || '').trim())
             || existingByCn.get(normKey(n.textCn))
             || (existingLines.length === fwSubNodes.length ? existingLines[idx] : null);
+          let resolvedCn = String(n.textCn || '').trim();
+          if (isEnDocSource && resolvedCn && !/[\u4e00-\u9fff]/.test(resolvedCn)) {
+            const revCn = resolveReverseChineseTranslation({
+              sourceText: resolvedCn,
+              runtimeTranslations: cleanTranslations
+            });
+            if (revCn.text && /[\u4e00-\u9fff]/.test(revCn.text)) {
+              resolvedCn = revCn.text;
+            }
+          }
           const trResolved = resolveTranslationWithPriority({
-            sourceText: n.textCn,
+            sourceText: resolvedCn,
             targetLang: activeTargetLang,
             runtimeTranslations: cleanTranslations,
             userTmMap: userGovernance?.tmMap
@@ -840,7 +888,7 @@ async function _produceStandardDeliverablesCore({
             hierarchyLevel: n.hierarchyLevel ?? 0,
             boldLabel: Boolean(n.boldLabel),
             boldValue: Boolean(n.boldValue),
-            textCn: n.textCn,
+            textCn: resolvedCn,
             ...(resolvedEn ? { textEn: resolvedEn } : {})
           };
         });
@@ -848,11 +896,13 @@ async function _produceStandardDeliverablesCore({
         restructuredSectionKeys.push(s);
       }
 
-      // 通用行表格/混排章节 Agent 结构重组回写通道（支持合并/拆分/双列统一标签重构与多行 \n 值格）
-      const nonFwCandidates = [
-        ...unifiedSecNodes.filter(n => n && n.gridType !== 'full_width' && n.lineIndex === undefined),
-        ...subNodes.filter(n => n && n.gridType !== 'full_width' && n.lineIndex === undefined)
-      ];
+      // 通用行表格/混排章节 Agent 结构重组回写通道（支持合并/拆分/双列统一标签重构、单列说明行保留与多行 \n 值格）
+      const nonFwCandidates = fw
+        ? []
+        : [
+            ...unifiedSecNodes.filter(n => n && n.lineIndex == null),
+            ...subNodes.filter(n => n && n.lineIndex == null)
+          ];
       if (!fw && isRowSectionRestructuredByAgent({
         sectionKey: s,
         existingItems: items,
@@ -861,10 +911,11 @@ async function _produceStandardDeliverablesCore({
       })) {
         const rebuiltItems = materializeRestructuredRowItems({
           existingItems: items,
-          submittedNodes: unifiedSecNodes.filter((n) => n && n.gridType !== 'full_width' && n.lineIndex === undefined),
+          submittedNodes: unifiedSecNodes.filter((n) => n && n.lineIndex == null),
           runtimeTranslations: cleanTranslations,
           userTmMap: userGovernance?.tmMap,
-          targetLang: activeTargetLang
+          targetLang: activeTargetLang,
+          sourceLanguage: ctx2Structured.sourceLanguage || 'zh'
         });
         if (rebuiltItems.length > 0) {
           ctx2Structured.sections[s].items = rebuiltItems;
@@ -1084,6 +1135,9 @@ async function _produceStandardDeliverablesCore({
             boldLabel: Boolean(l.boldLabel),
             boldValue: Boolean(l.boldValue)
           }, activeTopologyProfile);
+          if (l.textEn) {
+            node.textEn = l.textEn;
+          }
           if (l.labelCn) {
             node.labelText = l.labelCn;
             node.labelRole = lRole;
@@ -1114,6 +1168,9 @@ async function _produceStandardDeliverablesCore({
               boldLabel: Boolean(l.boldLabel),
               boldValue: Boolean(l.boldValue)
             }, activeTopologyProfile);
+            if (l.textEn) {
+              node.textEn = l.textEn;
+            }
             if (realLabel) {
               node.labelText = realLabel;
               node.labelRole = lRole;
@@ -1152,6 +1209,9 @@ async function _produceStandardDeliverablesCore({
           rowNode.valueRole = rowRole === 'DATA_ROW' ? 'DATA_ROW' : 'VALUE_LINE';
           if (realRowLabel) rowNode.hasSplitParts = true;
         }
+        if (item.textEn) rowNode.textEn = item.textEn;
+        if (item.labelEn) rowNode.labelEn = item.labelEn;
+        if (item.valueEn) rowNode.valueEn = item.valueEn;
         if (Array.isArray(item.cellsCn) && item.cellsCn.length >= 3) {
           rowNode.cellsCn = [...item.cellsCn];
         }

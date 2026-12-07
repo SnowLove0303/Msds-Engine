@@ -1296,7 +1296,7 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
   }
 
   const rawParagraphs = expandedParagraphs.map((e) => e.item);
-  const hasSequencedParent = rawParagraphs.some((item) => {
+  const hasSequencedParent = Boolean(options.sectionHasSequencedParent) || rawParagraphs.some((item) => {
     const t = (typeof item === 'string' ? item : String(item?.text || '')).trim();
     return /^\d+(?:\.\d+)+\s+/.test(t);
   });

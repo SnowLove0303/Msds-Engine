@@ -153,6 +153,14 @@ export function resolveReverseChineseTranslation({
     if (typeof rt[raw] === 'string' && rt[raw].trim()) {
       return { text: rt[raw].trim(), source: 'runtime_exact', status: 'RESOLVED' };
     }
+    const colonAscii = raw.replace(/：/g, ':');
+    if (colonAscii !== raw && typeof rt[colonAscii] === 'string' && rt[colonAscii].trim()) {
+      return { text: rt[colonAscii].trim(), source: 'runtime_colon_norm', status: 'RESOLVED' };
+    }
+    const colonFull = raw.replace(/:/g, '：');
+    if (colonFull !== raw && typeof rt[colonFull] === 'string' && rt[colonFull].trim()) {
+      return { text: rt[colonFull].trim(), source: 'runtime_colon_full', status: 'RESOLVED' };
+    }
     const strippedRaw = raw.replace(/[：:]+$/, '').trim();
     if (strippedRaw && typeof rt[strippedRaw] === 'string' && rt[strippedRaw].trim()) {
       const hasTrailingColon = /[：:]$/.test(raw);

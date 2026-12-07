@@ -16,7 +16,10 @@ import {
   auditBilingualSegmentFidelity,
   verifyFactFingerprints
 } from './context-universal-governor.js';
-import { isTranslatableProseForReverseZh } from './source-language-primitives.js';
+import {
+  isTranslatableProseForReverseZh,
+  resolveReverseChineseTranslation
+} from './source-language-primitives.js';
 
 const MERGED_ONLY_ROLES = new Set([
   'SECTION_HEADER',
@@ -78,6 +81,42 @@ function resolveMultilineEn(cnText, explicitEn, { runtimeTranslations, userTmMap
   return direct || cn;
 }
 
+function normalizeRestructuredRole(rawRole) {
+  const r = String(rawRole || 'SUB_LABEL');
+  return r === 'SEQUENCED_LABEL' ? 'SEQ_LABEL' : r;
+}
+
+function resolveBilingualField({
+  cnCandidate,
+  enCandidate,
+  isEnSource = false,
+  trOpts = {},
+  reverseZhMap = null
+} = {}) {
+  const rawCn = String(cnCandidate ?? '').replace(/\r\n?/g, '\n').trim();
+  const rawEn = String(enCandidate ?? '').replace(/\r\n?/g, '\n').trim();
+  if (isEnSource) {
+    const finalEn = (rawEn && !hasCjk(rawEn))
+      ? rawEn
+      : ((!hasCjk(rawCn) && rawCn) ? rawCn : resolveMultilineEn(rawCn, rawEn, trOpts));
+    let finalCn = rawCn;
+    if ((!finalCn || !hasCjk(finalCn)) && finalEn) {
+      const rev = resolveReverseChineseTranslation({
+        sourceText: finalEn,
+        runtimeTranslations: trOpts.runtimeTranslations,
+        reverseMap: reverseZhMap,
+        fallbackCn: rawCn
+      });
+      if (rev.text && hasCjk(rev.text)) {
+        finalCn = rev.text;
+      }
+    }
+    return { cn: finalCn || finalEn, en: finalEn };
+  }
+  const finalEn = resolveMultilineEn(rawCn, rawEn, trOpts);
+  return { cn: rawCn, en: finalEn };
+}
+
 /**
  * 判断非通栏章节是否由 Agent 执行了行级结构重组（而非仅确认角色/缩进）
  */
@@ -94,18 +133,40 @@ export function isRowSectionRestructuredByAgent({
   if (explicitList.includes(String(sectionKey))) return true;
   if (unifiedNodes.some((n) => n?.restructuredByAgent === true)) return true;
 
-  const nonFwNodes = unifiedNodes.filter((n) => n && n.gridType !== 'full_width' && n.lineIndex === undefined);
+  const nonFwNodes = unifiedNodes.filter((n) => n && n.lineIndex == null);
   if (nonFwNodes.length === 0) return false;
 
   const existingBodyCount = existingItems.filter((i) => i && i.role !== 'SECTION_HEADER' && i.role !== 'MIGRATED_TO_S2').length;
   const submittedBodyCount = nonFwNodes.filter((n) => (n.roleParamsKey || n.role) !== 'SECTION_HEADER').length;
   if (submittedBodyCount > 0 && submittedBodyCount !== existingBodyCount) return true;
 
+  const hasCjkInList = (arr) => (arr || []).some((x) => hasCjk(x));
+  const multiSigOf = (list, useEnOnly = false) => list
+    .filter((i) => i && (Array.isArray(i.cellsCn) || Array.isArray(i.cellsEn)))
+    .map((i) => {
+      const enPart = (i.cellsEn || []).map((c) => String(c ?? '').replace(/＞/g, '>').replace(/＜/g, '<').replace(/（/g, '(').replace(/）/g, ')').trim()).join('\u001f');
+      if (useEnOnly) return enPart;
+      const cnPart = (i.cellsCn || []).map((c) => String(c ?? '').trim()).join('\u001f');
+      return `${cnPart}||${enPart}`;
+    })
+    .join('\u001e');
+  const submittedMultiNodes = nonFwNodes.filter((n) => Array.isArray(n.cellsCn) || Array.isArray(n.cellsEn));
+  const existingMultiItems = existingItems.filter((i) => i && (Array.isArray(i.cellsCn) || Array.isArray(i.cellsEn)));
+  const isUntouchedPreTranslationMulti = submittedMultiNodes.length > 0
+    && submittedMultiNodes.length === existingMultiItems.length
+    && existingMultiItems.every((i) => Array.isArray(i.cellsEn) && i.cellsEn.length > 0)
+    && submittedMultiNodes.every((n) => Array.isArray(n.cellsEn) && n.cellsEn.length > 0)
+    && multiSigOf(submittedMultiNodes, true) === multiSigOf(existingMultiItems, true)
+    && submittedMultiNodes.some((n, idx) => !hasCjkInList(n.cellsCn) && hasCjkInList(existingMultiItems[idx]?.cellsCn));
+  const existingMultiSig = multiSigOf(existingMultiItems, false);
+  const submittedMultiSig = multiSigOf(submittedMultiNodes, false);
+  if (submittedMultiSig && submittedMultiSig !== existingMultiSig && !isUntouchedPreTranslationMulti) {
+    return true;
+  }
+
   if (nonFwNodes.some((n) =>
     n.labelCn !== undefined
     || n.valueCn !== undefined
-    || Array.isArray(n.cellsCn)
-    || Array.isArray(n.cellsEn)
     || Boolean(n.placement?.gridType)
   )) {
     return true;
@@ -121,10 +182,19 @@ export function materializeRestructuredRowItems({
   submittedNodes = [],
   runtimeTranslations = null,
   userTmMap = null,
-  targetLang = 'en'
+  targetLang = 'en',
+  sourceLanguage = 'zh',
+  reverseZhMap = null
 } = {}) {
   const existingHeader = existingItems.find((i) => i?.role === 'SECTION_HEADER') || null;
+  const existingByRowIdx = new Map();
+  for (const ex of existingItems) {
+    if (ex && ex.rowIndex !== undefined && ex.rowIndex !== null) {
+      existingByRowIdx.set(String(ex.rowIndex), ex);
+    }
+  }
   const trOpts = { runtimeTranslations, userTmMap, targetLang };
+  const isEnSource = sourceLanguage === 'en';
   const result = [];
 
   const firstNodeRole = submittedNodes[0]?.roleParamsKey || submittedNodes[0]?.role || '';
@@ -136,17 +206,29 @@ export function materializeRestructuredRowItems({
   let nextRowIdx = result.length;
   for (const node of submittedNodes) {
     if (!node || typeof node !== 'object') continue;
-    const role = String(node.roleParamsKey || node.role || 'SUB_LABEL');
+    const rawRole = String(node.roleParamsKey || node.role || 'SUB_LABEL');
+    const role = normalizeRestructuredRole(rawRole);
     if (role === 'SECTION_HEADER') {
-      const hdrCn = String(node.textCn || existingHeader?.textCn || '').trim();
-      const hdrEn = resolveMultilineEn(hdrCn, node.textEn || existingHeader?.textEn || '', trOpts);
+      const nodeHdrCn = String(node.textCn || '').trim();
+      const existHdrCn = String(existingHeader?.textCn || '').trim();
+      const preferredHdrCn = (isEnSource && !hasCjk(nodeHdrCn) && hasCjk(existHdrCn))
+        ? existHdrCn
+        : (nodeHdrCn || existHdrCn);
+      const preferredHdrEn = String(node.textEn || existingHeader?.textEn || (!hasCjk(nodeHdrCn) ? nodeHdrCn : '')).trim();
+      const resolvedHdr = resolveBilingualField({
+        cnCandidate: preferredHdrCn,
+        enCandidate: preferredHdrEn,
+        isEnSource,
+        trOpts,
+        reverseZhMap
+      });
       result.push({
         ...(existingHeader || {}),
         rowIndex: 0,
         role: 'SECTION_HEADER',
         bold: true,
-        textCn: hdrCn,
-        textEn: hdrEn,
+        textCn: resolvedHdr.cn,
+        textEn: resolvedHdr.en,
         placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' }
       });
       nextRowIdx = Math.max(nextRowIdx, result.length);
@@ -154,17 +236,40 @@ export function materializeRestructuredRowItems({
     }
 
     if ((Array.isArray(node.cellsCn) && node.cellsCn.length >= 3) || (Array.isArray(node.cellsEn) && node.cellsEn.length >= 3)) {
-      const cellsCn = Array.isArray(node.cellsCn)
+      const matchedMultiExisting = (node.rowIndex !== undefined && node.rowIndex !== null)
+        ? existingByRowIdx.get(String(node.rowIndex)) || null
+        : null;
+      const rawCellsCn = Array.isArray(node.cellsCn)
         ? node.cellsCn.map((c) => String(c ?? '').trim())
         : node.cellsEn.map((c) => String(c ?? '').trim());
-      const cellsEn = Array.isArray(node.cellsEn) && node.cellsEn.length === cellsCn.length
-        ? node.cellsEn.map((c, ci) => resolveMultilineEn(cellsCn[ci], c, trOpts))
-        : cellsCn.map((c) => resolveMultilineEn(c, '', trOpts));
+      const rawCellsEn = Array.isArray(node.cellsEn) && node.cellsEn.length === rawCellsCn.length
+        ? node.cellsEn.map((c) => String(c ?? '').trim())
+        : rawCellsCn.map((_, ci) => String(matchedMultiExisting?.cellsEn?.[ci] ?? '').trim());
+      const cellsCn = [];
+      const cellsEn = [];
+      for (let ci = 0; ci < rawCellsCn.length; ci++) {
+        const cnCand = (isEnSource && !hasCjk(rawCellsCn[ci]) && hasCjk(matchedMultiExisting?.cellsCn?.[ci]))
+          ? String(matchedMultiExisting.cellsCn[ci]).trim()
+          : rawCellsCn[ci];
+        const pair = resolveBilingualField({
+          cnCandidate: cnCand,
+          enCandidate: rawCellsEn[ci],
+          isEnSource,
+          trOpts,
+          reverseZhMap
+        });
+        cellsCn.push(pair.cn);
+        cellsEn.push(pair.en);
+      }
+      const multiJoined = `${cellsCn.join(' ')} ${cellsEn.join(' ')}`;
+      const normalizedMultiRole = (rawRole === 'DATA_ROW' || rawRole === 'COMPONENT_ROW' || rawRole === 'MULTI_COL_DATA')
+        ? (/\b\d{2,7}-\d{2}-\d\b/.test(multiJoined) ? 'COMPONENT_ROW' : 'MULTI_COL_DATA')
+        : role;
       result.push({
         rowIndex: nextRowIdx++,
-        role,
-        roleParamsKey: role,
-        bold: role === 'TABLE_HEADER' || Boolean(node.boldLabel),
+        role: normalizedMultiRole,
+        roleParamsKey: rawRole,
+        bold: normalizedMultiRole === 'TABLE_HEADER' || Boolean(node.boldLabel),
         cellsCn,
         cellsEn,
         hierarchyLevel: Number.isFinite(Number(node.hierarchyLevel)) ? Number(node.hierarchyLevel) : 0,
@@ -177,8 +282,10 @@ export function materializeRestructuredRowItems({
     const rawValueCn = String(node.valueCn ?? node.valueText ?? '').trim();
     const rawTextCn = String(node.textCn ?? (rawLabelCn && rawValueCn ? `${rawLabelCn} ${rawValueCn}` : (rawLabelCn || rawValueCn))).trim();
     const explicitGrid = node.placement?.gridType || node.gridType || '';
-    const isTwoCol = explicitGrid === '2_COL_KV'
-      || (!explicitGrid && !MERGED_ONLY_ROLES.has(role) && Boolean(rawLabelCn) && (node.valueCn !== undefined || node.valueText !== undefined));
+    const isExplicitTwoCol = explicitGrid === '2_COL_KV' || explicitGrid === 'kv';
+    const isExplicitMerged = explicitGrid === '1_COL_MERGED' || explicitGrid === 'full_width';
+    const isTwoCol = isExplicitTwoCol
+      || (!isExplicitMerged && !MERGED_ONLY_ROLES.has(rawRole) && !MERGED_ONLY_ROLES.has(role) && Boolean(rawLabelCn) && (node.valueCn !== undefined || node.valueText !== undefined));
 
     const seqMatch = (rawLabelCn || rawTextCn).match(/^(\d+\.\d+)(?!\d)/);
     const seq = node.seq !== undefined ? node.seq : (seqMatch ? seqMatch[1] : null);
@@ -186,43 +293,68 @@ export function materializeRestructuredRowItems({
       .replace(/^\d+\.\d+[\s\t]*/, '')
       .replace(/[：:\s]/g, '');
 
+    const matchedExisting = (node.rowIndex !== undefined && node.rowIndex !== null)
+      ? existingByRowIdx.get(String(node.rowIndex)) || null
+      : null;
     if (isTwoCol) {
-      const labelEn = resolveMultilineEn(rawLabelCn, node.labelEn, trOpts);
-      const valueEn = resolveMultilineEn(rawValueCn, node.valueEn, trOpts);
+      const lblPair = resolveBilingualField({
+        cnCandidate: rawLabelCn,
+        enCandidate: node.labelEn ?? matchedExisting?.labelEn,
+        isEnSource,
+        trOpts,
+        reverseZhMap
+      });
+      const valPair = resolveBilingualField({
+        cnCandidate: rawValueCn,
+        enCandidate: node.valueEn ?? matchedExisting?.valueEn,
+        isEnSource,
+        trOpts,
+        reverseZhMap
+      });
       result.push({
         rowIndex: nextRowIdx++,
         role,
-        roleParamsKey: role,
+        roleParamsKey: rawRole,
         seq,
-        labelCn: rawLabelCn,
+        labelCn: lblPair.cn,
         cleanKey,
-        valueCn: rawValueCn,
-        textCn: rawTextCn || `${rawLabelCn} ${rawValueCn}`.trim(),
-        labelEn,
-        valueEn,
-        textEn: [labelEn, valueEn].filter(Boolean).join(' '),
+        valueCn: valPair.cn,
+        textCn: [lblPair.cn, valPair.cn].filter(Boolean).join(' ') || rawTextCn,
+        labelEn: lblPair.en,
+        valueEn: valPair.en,
+        textEn: [lblPair.en, valPair.en].filter(Boolean).join(' '),
         boldLabel: node.boldLabel !== undefined ? Boolean(node.boldLabel) : true,
         boldValue: node.boldValue !== undefined ? Boolean(node.boldValue) : false,
         hierarchyLevel: Number.isFinite(Number(node.hierarchyLevel)) ? Number(node.hierarchyLevel) : 0,
         placement: { gridType: '2_COL_KV', colSpan: 1, targetCols: { label: 0, value: 1 } }
       });
     } else {
-      const textEn = resolveMultilineEn(rawTextCn, node.textEn, trOpts);
-      const labelEn = rawLabelCn ? resolveMultilineEn(rawLabelCn, node.labelEn, trOpts) : '';
-      const valueEn = rawValueCn ? resolveMultilineEn(rawValueCn, node.valueEn, trOpts) : '';
+      const txtPair = resolveBilingualField({
+        cnCandidate: rawTextCn,
+        enCandidate: node.textEn,
+        isEnSource,
+        trOpts,
+        reverseZhMap
+      });
+      const lblPair = rawLabelCn
+        ? resolveBilingualField({ cnCandidate: rawLabelCn, enCandidate: node.labelEn, isEnSource, trOpts, reverseZhMap })
+        : { cn: '', en: '' };
+      const valPair = rawValueCn
+        ? resolveBilingualField({ cnCandidate: rawValueCn, enCandidate: node.valueEn, isEnSource, trOpts, reverseZhMap })
+        : { cn: '', en: '' };
       result.push({
         rowIndex: nextRowIdx++,
         role,
-        roleParamsKey: role,
+        roleParamsKey: rawRole,
         seq,
-        labelCn: rawLabelCn,
+        labelCn: lblPair.cn,
         cleanKey,
-        valueCn: rawValueCn,
-        textCn: rawTextCn,
-        ...(labelEn ? { labelEn } : {}),
-        ...(valueEn ? { valueEn } : {}),
-        textEn,
-        boldLabel: node.boldLabel !== undefined ? Boolean(node.boldLabel) : DEFAULT_BOLD_LABEL_ROLES.has(role),
+        valueCn: valPair.cn,
+        textCn: txtPair.cn,
+        ...(lblPair.en ? { labelEn: lblPair.en } : {}),
+        ...(valPair.en ? { valueEn: valPair.en } : {}),
+        textEn: txtPair.en,
+        boldLabel: node.boldLabel !== undefined ? Boolean(node.boldLabel) : (DEFAULT_BOLD_LABEL_ROLES.has(rawRole) || DEFAULT_BOLD_LABEL_ROLES.has(role)),
         boldValue: Boolean(node.boldValue),
         hierarchyLevel: Number.isFinite(Number(node.hierarchyLevel)) ? Number(node.hierarchyLevel) : 0,
         placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' }
@@ -306,11 +438,18 @@ export function refreshValidationAfterRestructure(ctx2Structured, context1, rest
   for (const sKey of secSet) {
     const rawSec = context1?.sections?.[sKey] || context1?.sections?.[Number(sKey)] || null;
     if (!rawSec || !Array.isArray(rawSec.rows)) continue;
+    const secPrefixRe = new RegExp(`^\\s*${String(sKey).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\.\\d+)?(?!\\d)[.、\\s]+`);
     const srcCellTexts = [];
     for (const r of rawSec.rows) {
       if (r?.rowIndex === 0) continue;
-      for (const c of (r?.cells || [])) {
-        if (c?.text) srcCellTexts.push(String(c.text));
+      const rowCells = Array.isArray(r?.cells) ? r.cells : [];
+      for (let ci = 0; ci < rowCells.length; ci++) {
+        const c = rowCells[ci];
+        if (!c?.text) continue;
+        const txt = ci === 0
+          ? String(c.text).split(/\r?\n/).map((line) => line.replace(secPrefixRe, '')).join('\n')
+          : String(c.text);
+        srcCellTexts.push(txt);
       }
     }
     if (srcCellTexts.length === 0) continue;

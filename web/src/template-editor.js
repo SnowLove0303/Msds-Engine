@@ -2001,6 +2001,20 @@ export function pruneRowsSafely(session, sectionNumber, rowIndices = []) {
     const isParentHeader = Boolean(isParentByCtx2 || isParentByL1);
 
     if (isParentHeader) {
+      const normHdr = (s) => String(s || '').replace(/[\s：:]+/g, '').toLowerCase();
+      const targetHdrNorm = normHdr(c0Text);
+      const valColText = (row.cells || []).slice(1).map((c) => (c.text || '').trim()).join('');
+      const hasDuplicateSurvivingSibling = !valColText && Boolean(targetHdrNorm) && record.rows.some((otherRow, idx) =>
+        idx > 0
+        && idx !== rIdx
+        && !deleteSet.has(idx)
+        && normHdr(otherRow?.cells?.[0]?.text) === targetHdrNorm
+      );
+      if (hasDuplicateSurvivingSibling) {
+        deleteDocxRow(session.engine, record, rIdx);
+        deleted.push({ rowIndex: rIdx, text: c0Text });
+        continue;
+      }
       // 检查后续是否存在不被删除的非空子行
       let hasSurvivingChild = false;
       for (let k = rIdx + 1; k < record.rows.length; k++) {
@@ -2436,6 +2450,10 @@ export function applyTopologyTypographyLock(session, typographyProfile = null, p
     const legacyCompat = session.legacyCompat !== false;
     // 纯单列通栏大纲章节（如多层级通栏）禁止执行序号重排
     const isPureFullWidthRecord = record.rows.length > 1 && record.rows.slice(1).every(r => (r.cells || []).length === 1);
+    const isFullWidthOutlineRecord = isPureFullWidthRecord && (
+      (session.context2?.sections?.[secNum]?.items || []).some((it) => it?.role === 'FULL_WIDTH_STRUCTURED')
+      || (session.topology?.sections || []).some((s) => Number(s.sectionNumber) === Number(secNum) && (s.layoutType === 'FULL_WIDTH_OUTLINE' || s.capabilities?.isFullWidthOutline))
+    );
 
     // 若章节内序号因语义锚点匹配+末尾追加而出现乱序/跳号，则自动重排为连续序号
     const seqRows = [];
@@ -2705,12 +2723,14 @@ export function applyTopologyTypographyLock(session, typographyProfile = null, p
         }
         const rawCellText = (cell.text || '').trim();
 
+        const cellPCount = cell.node.getElementsByTagNameNS(W_NS, 'p').length;
+        const isOutlineCell = cells.length === 1 && (cellPCount > 1 || isFullWidthOutlineRecord);
+
         // A. 三源确定性子题头判定（零标点/字数猜测：仅认 Context2 审批角色 + 母版固有加粗样式 + L1 用户策略）
         const mustBoldCell = isLabelCol && (/[：:]$/.test(rawCellText) || /^\d+\.\d+\b/.test(rawCellText));
         const mustBoldSingleCol = (() => {
-          if (cells.length !== 1 || isPreGridExplanationRow) return false;
-          const pCnt = cell.node.getElementsByTagNameNS(W_NS, 'p').length;
-          if (pCnt > 1 || !rawCellText) return false;
+          if (cells.length !== 1 || isPreGridExplanationRow || isOutlineCell) return false;
+          if (!rawCellText) return false;
           const rk = resolveCtx2CellRole(rawCellText, cells.length);
           if (rk === 'SUB_LABEL' || rk === 'PARENT_LABEL') return true;
           if (rk === 'EXPLANATION' || rk === 'VALUE') return false;
@@ -2724,16 +2744,15 @@ export function applyTopologyTypographyLock(session, typographyProfile = null, p
           return Array.isArray(userPats) && userPats.some((pat) => { try { return new RegExp(pat, 'i').test(rawCellText); } catch { return false; } });
         })();
 
-        // B. 编号标签单 <w:tab/> 间隔与模板动态 tabStop 悬挂缩进规范化（跳过多段通栏大纲格，保留其层级缩进）
+        // B. 编号标签单 <w:tab/> 间隔与模板动态 tabStop 悬挂缩进规范化（跳过通栏大纲格，保留其层级缩进与无缝边距）
         let formattedFirstP = null;
-        const cellPCount = cell.node.getElementsByTagNameNS(W_NS, 'p').length;
-        // 统一单元格内边距引用（除多段通栏大纲格外，清除单元格级残留 tcMar 覆写，回归表级统一 stdCellMargins）
-        if (stdCellMargins && !(cells.length === 1 && cellPCount > 1)) {
+        // 统一单元格内边距引用（除通栏大纲格外，清除单元格级残留 tcMar 覆写，回归表级统一 stdCellMargins）
+        if (stdCellMargins && !isOutlineCell) {
           const tcPrEl = cell.node.getElementsByTagNameNS(W_NS, 'tcPr')?.[0];
           const oldTcMar = tcPrEl?.getElementsByTagNameNS(W_NS, 'tcMar')?.[0];
           if (oldTcMar) tcPrEl.removeChild(oldTcMar);
         }
-        if (cIdx === 0 && !isMultiColDataRow && !isMultiColHeaderRow && !isPreGridExplanationRow && !(cells.length === 1 && cellPCount > 1)) {
+        if (cIdx === 0 && !isMultiColDataRow && !isMultiColHeaderRow && !isPreGridExplanationRow && !isOutlineCell) {
           const ps = Array.from(cell.node.getElementsByTagNameNS(W_NS, 'p'));
           const firstP = ps[0];
           const pText = (firstP?.textContent || '').replace(/\u00A0/g, ' ').trim();
@@ -2862,7 +2881,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null, p
             pPr = doc.createElementNS(W_NS, 'w:pPr');
             p.insertBefore(pPr, p.firstChild);
           }
-          if (targetLineSpacing && !(cells.length === 1 && cellPCount > 1)) {
+          if (targetLineSpacing && !isOutlineCell) {
             let spEl = pPr.getElementsByTagNameNS(W_NS, 'spacing')?.[0];
             if (!spEl) {
               spEl = doc.createElementNS(W_NS, 'w:spacing');
@@ -2920,7 +2939,7 @@ export function applyTopologyTypographyLock(session, typographyProfile = null, p
           if (p === formattedFirstP) continue;
           const runs = Array.from(p.getElementsByTagNameNS(W_NS, 'r'));
           const isValueCol = (cIdx >= 1 && cells.length === 2);
-          const isMultiParaOutlineCell = (cells.length === 1 && psAll.length > 1);
+          const isMultiParaOutlineCell = isOutlineCell;
           const isSingleColExplanation = (!isMultiParaOutlineCell && cells.length === 1 && !mustBoldSingleCol && !/^\d+(?:\.\d+)+/.test(rawCellText));
           if (isSingleColExplanation) {
             clearParagraphIndent(pPr);

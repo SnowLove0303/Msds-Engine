@@ -790,7 +790,8 @@ export function buildStructuredContext2(context1, options = {}) {
     if (m) {
       const seq = m[1];
       const body = m[2].replace(/^[.\s\t]+/, '').trim();
-      const label = body.endsWith('：') || body.endsWith(':') ? body : `${body}：`;
+      const defaultColon = isEnSource ? ':' : '：';
+      const label = body.endsWith('：') || body.endsWith(':') ? body : `${body}${defaultColon}`;
       const dynIndent = tplTabStops ? computeSafeSeqTabStopDxa({ seqText: seq, tabStops: tplTabStops }) : null;
       return { isSeq: true, seq, label, cleanKey: label.replace(/[：:\s]/g, ''), indentDxa: dynIndent };
     }
@@ -1875,13 +1876,13 @@ export function buildStructuredContext2(context1, options = {}) {
           continue;
         }
         if (item.labelCn && item.labelCn !== '—' && !hasCJK(item.labelCn)) {
-          item.labelCn = resolveCn(item.labelEn || item.labelCn, '', `S${s}:R${item.rowIndex}:L`);
+          item.labelCn = resolveCn(normalizeEnText(item.labelEn || item.labelCn), '', `S${s}:R${item.rowIndex}:L`);
         }
         if (item.valueCn && !hasCJK(item.valueCn)) {
-          item.valueCn = resolveCn(item.valueEn || item.valueCn, '', `S${s}:R${item.rowIndex}:V`);
+          item.valueCn = resolveCn(normalizeEnText(item.valueEn || item.valueCn), '', `S${s}:R${item.rowIndex}:V`);
         }
         if (item.textCn && !hasCJK(item.textCn)) {
-          item.textCn = resolveCn(item.textEn || item.textCn, '', `S${s}:R${item.rowIndex}`);
+          item.textCn = resolveCn(normalizeEnText(item.textEn || item.textCn), '', `S${s}:R${item.rowIndex}`);
         }
       }
     }

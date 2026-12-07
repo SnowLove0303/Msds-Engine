@@ -98,7 +98,7 @@ export function applyOptionalContentMappingAndDbFill(context2, options = {}) {
 export function resolveSectionGridStrategy({ tplSec = {}, c2Items = [] } = {}) {
   const items = Array.isArray(c2Items) ? c2Items : [];
   const hasMultiColData = items.some(i =>
-    (i.role === 'COMPONENT_ROW' || i.role === 'OEL_ROW')
+    (i.role === 'COMPONENT_ROW' || i.role === 'OEL_ROW' || i.role === 'MULTI_COL_DATA' || i.role === 'DATA_ROW')
     && Boolean(i.cellsCn?.[1] || i.cellsCn?.[2] || i.cellsEn?.[1] || i.cellsEn?.[2])
   );
   if (hasMultiColData && tplSec.capabilities?.hasMultiColGrid) {
@@ -107,7 +107,7 @@ export function resolveSectionGridStrategy({ tplSec = {}, c2Items = [] } = {}) {
 
   const hasFwStructured = items.some(i => i.role === 'FULL_WIDTH_STRUCTURED');
   const hasStandaloneKv = items.some(i =>
-    (i.role === 'SEQ_LABEL' || i.role === 'SUB_LABEL')
+    (i.role === 'SEQ_LABEL' || i.role === 'SEQUENCED_LABEL' || i.role === 'SUB_LABEL')
     && Boolean(i.valueCn || i.valueEn || i.labelCn || i.labelEn)
     && i.placement?.gridType !== '1_COL_MERGED'
   );
@@ -258,8 +258,12 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
         ? splitOutlineLinesIntoTopLevelBlocks(content, fwItem?.lines || [])
         : [{ content, lineMetas: fwItem?.lines || [], position: 'single' }];
       if (tplRows.length >= 2) {
+        const sectionHasSequencedParent = String(content || '')
+          .split(/\r?\n/)
+          .some((line) => /^\d+(?:\.\d+)+\s+/.test(String(line || '').trim()));
         const baseFwOptions = {
           isFullWidthOutline: true,
+          sectionHasSequencedParent,
           effectiveTopology: options.effectiveTopology || templateSchema?.topology || null,
           l1Policy: options.userPolicy || null,
           docSeqTabStopDxa,
@@ -312,7 +316,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     const gridHeaders = c2Items.filter(i => i.role === 'TABLE_HEADER');
     // 排除仅有标题而无 CAS/浓度的数据行 (例如 3.2成分 属于题头分类)
     const rawGridData = c2Items.filter(i => 
-      (i.role === 'COMPONENT_ROW' || i.role === 'OEL_ROW' || i.role === 'MULTI_COL_DATA') && 
+      (i.role === 'COMPONENT_ROW' || i.role === 'OEL_ROW' || i.role === 'MULTI_COL_DATA' || i.role === 'DATA_ROW') && 
       Boolean(i.cellsCn?.[1] || i.cellsCn?.[2] || i.cellsEn?.[1] || i.cellsEn?.[2])
     );
     // 通用并行多行数据格展开：若某多列数据行全部非空列按换行均拆出相同条目数 K >= 2，则展开为 K 个独立表格行，避免折行错位
@@ -336,15 +340,15 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     });
     // 查找位于多列数据表格之前的子题头行 (纯结构位置判定：位于首个 TABLE_HEADER / gridData 之前的最近一个 SUB_LABEL / PRE_GRID_SUBHEADER)
     const firstGridItemIdx = c2Items.findIndex(i => i.role === 'TABLE_HEADER' || rawGridData.includes(i));
-    const preGridHeaderItem = firstGridItemIdx >= 0
+        const preGridHeaderItem = firstGridItemIdx >= 0
       ? c2Items.slice(0, firstGridItemIdx).reverse().find(i =>
           i.role === 'PRE_GRID_SUBHEADER' ||
-          ((i.role === 'COMPONENT_ROW' || i.role === 'MULTI_COL_DATA') && !rawGridData.includes(i)) ||
+          ((i.role === 'COMPONENT_ROW' || i.role === 'MULTI_COL_DATA' || i.role === 'DATA_ROW') && !rawGridData.includes(i)) ||
           i.role === 'SUB_LABEL'
         )
       : null;
     const regularItems = c2Items.filter(i => 
-      !['TABLE_HEADER', 'COMPONENT_ROW', 'OEL_ROW', 'MULTI_COL_DATA'].includes(i.role) && i !== preGridHeaderItem
+      !['TABLE_HEADER', 'COMPONENT_ROW', 'OEL_ROW', 'MULTI_COL_DATA', 'DATA_ROW'].includes(i.role) && i !== preGridHeaderItem
     );
 
     const tplMultiRows = tplRows.filter(r => r.rowIndex >= 1 && r.cellsCount >= 3);
@@ -634,7 +638,8 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
           const seqPrefixLabel = item.seq ? `${item.seq}\t${cleanLabelNoSeq}` : label;
           const c0 = resolveCell0Label(item, matched, seqPrefixLabel, isSemanticMatch);
           if (isMergedItem || matched.cellsCount === 1) {
-            const mergedContent = ((item.role === 'SUB_LABEL' || item.role === 'SEQ_LABEL') && item.seq && !(item.valueCn || item.valueEn))
+            const isSeqRole = item.role === 'SEQ_LABEL' || item.role === 'SEQUENCED_LABEL';
+            const mergedContent = ((item.role === 'SUB_LABEL' || isSeqRole) && item.seq && !(item.valueCn || item.valueEn))
               ? c0.text
               : text;
             pushOp({
@@ -643,8 +648,8 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
               rowIndex: matched.rowIndex,
               content: mergedContent,
               options: {
-                bold: !(item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM') && Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || item.role === 'SEQ_LABEL'),
-                boldSubheaders: !(item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM') && Boolean(item.boldLabel && (item.valueCn || item.valueEn) && item.role !== 'SEQ_LABEL'),
+                bold: !(item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM') && Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || isSeqRole),
+                boldSubheaders: !(item.role === 'EXPLANATION' || item.role === 'REGULATION_ITEM') && Boolean(item.boldLabel && (item.valueCn || item.valueEn) && !isSeqRole),
                 indentDxa: item.indentDxa || 0,
                 l1Policy: options.userPolicy || null
               }
@@ -728,7 +733,8 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
           const rawSeqSource = label || text;
           const cleanSeqSource = item.seq ? String(rawSeqSource || '').replace(/^\d+\.\d+[\s\t]*/, '') : rawSeqSource;
           const seqPrefixContent = item.seq ? `${item.seq}\t${cleanSeqSource}` : text;
-          const mergedContent = ((item.role === 'SUB_LABEL' || item.role === 'SEQ_LABEL') && item.seq)
+          const isSeqRole = item.role === 'SEQ_LABEL' || item.role === 'SEQUENCED_LABEL';
+          const mergedContent = ((item.role === 'SUB_LABEL' || isSeqRole) && item.seq)
             ? seqPrefixContent
             : text;
           pushOp({
@@ -737,8 +743,8 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
             rowIndex: insertCursor,
             content: mergedContent,
             options: {
-              bold: Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || item.role === 'SEQ_LABEL'),
-              boldSubheaders: Boolean(item.boldLabel && (item.valueCn || item.valueEn) && item.role !== 'SEQ_LABEL'),
+              bold: Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || isSeqRole),
+              boldSubheaders: Boolean(item.boldLabel && (item.valueCn || item.valueEn) && !isSeqRole),
               indentDxa: item.indentDxa || 0
             }
           });

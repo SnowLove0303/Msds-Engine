@@ -641,3 +641,16 @@
 - **不改源码可解性研判**：**无法在不修改源码的情况下解决**。`ooxml-io.js` 为 `production-orchestrator.js` 启动阶段必载底层模块，语法错误阻断一切阶段 B 写盘与后续产出流程；另前序 `CAS_MISMATCH` 系将 `"3"` 放入 `restructuredSections` 时 `materializeRestructuredRowItems` 未保留多列表格组分行所致（已在 `PA-4300F_context2_classification.json` 移除 `"3"` 改用 `before restructure` 多列拆分）。
 - **处理**：严格遵守红线未修改任何 `web/src/*` 源码，立即停机保留 [output\PA-4300F](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PA-4300F) 中已审校完毕的 `Context 2` 资产现场，并记入异常日志等待维护者修复工作区 `ooxml-io.js` 语法错误后继续执行阶段 B。
 - **反思**：在多角色并发修改同一仓库时，若工作区存在未提交且未通过基础语法加载的引擎源码改动，运行阶段 B 应于第一时间拦截并原样上报文件与行号，绝不越权修复源码。
+- **维护者改进说明（2026-12-07 · OpenSpec `2026-12-07-stage-ab-contract-and-e2e-closure`，独立隔离 E2E 实测 PASS + 独立 `/ortho-audit` APPROVED）**：
+  - **并发语法异常已清零**：`ooxml-io.js:2507` 语法错误已于 `492984f` 修复并通过全量回归；
+  - **阶段 A↔阶段 B 契约断链与隔离 E2E 实测揪出的 12 项深层通用缺陷一次性根治**：
+    1. **行重组节点清空与网格塌缩（`production-orchestrator.js` + `context2-row-restructure.js`）**：修正 `lineIndex === undefined` 误杀 Stage A 规范 `lineIndex: null` 节点（此即第 25 条将 `"3"` 加入 `restructuredSections` 后 S3 变空触发 4 个 `CAS_MISMATCH` 的真正元凶），取消误删 `EXPLANATION` 的 `gridType !== 'full_width'` 过滤，支持 Stage A 规范 `gridType: "kv"` 映射为 `2_COL_KV`；
+    2. **多列 `DATA_ROW` 丢表与 Stage 06 CAS 盲区封堵（`context2-row-restructure.js` + `topology-matcher.js` + `production-orchestrator.js`）**：识别未修改的预译多列快照防止误覆写中文组分名，将多列 `DATA_ROW` 归一化为 `COMPONENT_ROW`/`MULTI_COL_DATA` 并在 `topology-matcher.js` 全链路接纳；在 Stage 06 `runUniversalDeliverableAudit` 默认强制校验源文档/Context2 全部 CAS 号在每份终产物 DOCX 中的 100% 守恒（`CONTENT_CAS_FINGERPRINT_LOSS` 硬阻断）；
+    3. **英文源稿冒号死锁与重组指纹误判（`context-governor.js` + `source-language-primitives.js` + `context-universal-governor.js`）**：`parseSeqLabel` 按源语种使用 `:`/`：`，反向查表兼容全半角冒号等价；重组指纹仅在标签列 `ci === 0` 行首剥离结构子序号（保留值列全部科学数值），且 `collectSemanticTextForFingerprints` 新增 `hasRawRows` 消除 XML 坐标污染；
+    4. **单段无缝通栏大纲三端对称（`topology-matcher.js` + `universal-editor-primitives.js` + `template-editor.js` + `universal-mechanical-audit.js`）**：跨分块透传 `sectionHasSequencedParent` 并以 `isOutlineCell` 保护单段通栏块缩进与边距，修复 `S2 r1` 缩进口径分裂；
+    5. **S8 同名空模板残行去重与九层拓扑矩阵对齐（`template-editor.js` + `topology-pagination-primitives.js` + `nine-layer-topology-audit.js`）**：`pruneRowsSafely` 放行已有同名存活兄弟行的空模板残行（消除 CN 冠志 S8 空残行，四版严格对称 12 行）；修复 `EN_DELIVERABLE_NAME_RE` 空格 EN 文件名匹配，并用 SSOT 视觉行数原语 `estimateTopologyRowVisualLines` 彻底替换旧 `paragraphsCount < 10` 启发式；
+    6. **永久端到端防线（`web/tests/test_stage_ab_e2e_closure.mjs`）**：纳入真实 Stage A（`lineIndex: null` / `gridType: "kv"`）→ 重组 → Stage B → Stage 06 集成测试接入 `npm run test:regression`（13/13 全绿、`lint:code` 0 违规）。
+  - **独立隔离 E2E 实测验收证据（保留 `output\PA-4300F` 原现场未动，在独立隔离目录基于真实 `PA-4300F` `Context 2` 全量实跑）**：
+    - 阶段 B（无 `--skipAudit`）退出码 `0`（0 ERROR），`run_three_task_audit_prep.mjs --universalAudit` 退出码 `0`；
+    - 4 份 DOCX 全 16 节行数严格完全对称 `[9, 4, 9, 6, 5, 2, 3, 12, 20, 4, 9, 4, 4, 5, 8, 2]`（均 183 cells），S3 完整保留 5 组分与全部 4 个 CAS（8 份 DOCX+PDF 100% 4/4 守恒），EN 2 DOCX + 2 PDF 的 CJK 残留为 `0`，`PA-4300F_topology_matrix.md` 4/4 全绿 `PASS`（`缺 cantSplit = 0`，5 角色字号精确匹配）；
+    - 注：原 `output\PA-4300F` 现场已原样保留，生产 Agent 可直接用新版引擎与 Kit v3.0 重跑阶段 B 与三任务终审归档。

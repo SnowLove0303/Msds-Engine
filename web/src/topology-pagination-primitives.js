@@ -164,6 +164,37 @@ export function estimateRowVisualLines(trNode, { defaultColWidthDxa = 5500, defa
 }
 
 /**
+ * 基于已解析拓扑行对象估算最大视觉行数（供审计侧与 `shouldApplyRowCantSplit` 共用统一阈值，零 `paragraphsCount < 10` 启发式）。
+ */
+export function estimateTopologyRowVisualLines(row, { defaultColWidthDxa = 5500, defaultFontSizeHalfPt = 24 } = {}) {
+  const cells = Array.isArray(row?.cells) ? row.cells : [];
+  if (cells.length === 0) return 1;
+  let maxCellVisualLines = 1;
+  for (const cell of cells) {
+    const rawW = Number(cell?.widthDxa || cell?.tcW || 0);
+    const cellWidthDxa = rawW > 400 ? rawW : defaultColWidthDxa;
+    const paras = Array.isArray(cell?.styleProto?.paragraphs) && cell.styleProto.paragraphs.length > 0
+      ? cell.styleProto.paragraphs
+      : String(cell?.text || '').split(/\r?\n/).map((text) => ({ text, sz: cell?.styleProto?.sz }));
+    if (paras.length === 0) continue;
+    let cellLines = 0;
+    for (const p of paras) {
+      const rawSz = Number(p?.sz || cell?.styleProto?.sz || 0);
+      const fontSizeHalfPt = rawSz >= 12 ? rawSz : defaultFontSizeHalfPt;
+      const usableDxa = Math.max(1200, cellWidthDxa - 216);
+      const charsPerLine = Math.max(10, Math.floor(usableDxa / (fontSizeHalfPt * 10)));
+      const segs = String(p?.text || '').split(/\r?\n/);
+      for (const seg of segs) {
+        const w = computeVisualCharWidth(seg.trim());
+        cellLines += Math.max(1, Math.ceil(w / charsPerLine));
+      }
+    }
+    if (cellLines > maxCellVisualLines) maxCellVisualLines = cellLines;
+  }
+  return maxCellVisualLines;
+}
+
+/**
  * 拓扑分页决策：决定某表格行是否应持有 `<w:cantSplit/>`（零 `rowPCount >= 10` 启发式）。
  * - 章节表头行 (`rowIndex === 0`) 恒定 `true`；
  * - 正文行当估算视觉行数 <= L1 `paginationPolicy.maxCantSplitVisualLines`（默认 4）时保持 `true` 防止短行撕裂；

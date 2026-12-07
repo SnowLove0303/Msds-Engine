@@ -3,7 +3,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { recognizeTemplateTopology } from '../template-topology-recognizer.js';
 import { buildEffectiveTopology, resolveUnifiedRoleParam } from '../topology-classification-schema.js';
+import { estimateTopologyRowVisualLines } from '../topology-pagination-primitives.js';
 import { discoverDeliverablesInDir } from './four-layer-content-audit.js';
+
+const EN_DELIVERABLE_NAME_RE = /(?:^|[\s_.-])EN(?:[\s_.-]|$)|\bEnglish\b/i;
 
 const AUDITED_ROLES = Object.freeze([
   'SECTION_HEADER',
@@ -122,28 +125,33 @@ export async function buildNineLayerTopologyAudit({
     docxTopologies.push({ file: path.basename(fp), path: fp, sizeBytes: fs.statSync(fp).size, topo });
   }
 
-  const tplIsEn = Boolean(templatePath && /_EN_|English/i.test(path.basename(templatePath)));
+  const tplIsEn = Boolean(templatePath && EN_DELIVERABLE_NAME_RE.test(path.basename(templatePath)));
   const refBaseTopoEn = (tplTopo && tplIsEn)
     ? tplTopo
-    : (docxTopologies.find((d) => /_EN_|English/i.test(d.file))?.topo || tplTopo || docxTopologies[0]?.topo || null);
+    : (docxTopologies.find((d) => EN_DELIVERABLE_NAME_RE.test(d.file))?.topo || tplTopo || docxTopologies[0]?.topo || null);
   const refBaseTopoZh = (tplTopo && !tplIsEn)
     ? tplTopo
-    : (docxTopologies.find((d) => !/_EN_|English/i.test(d.file))?.topo || tplTopo || docxTopologies[0]?.topo || null);
+    : (docxTopologies.find((d) => !EN_DELIVERABLE_NAME_RE.test(d.file))?.topo || tplTopo || docxTopologies[0]?.topo || null);
   const effectiveTopologyEn = buildEffectiveTopology(refBaseTopoEn, l1Policy || {});
   const effectiveTopologyZh = buildEffectiveTopology(refBaseTopoZh, l1Policy || {});
   const effectiveTopology = effectiveTopologyZh || effectiveTopologyEn;
   const provenance = effectiveTopology?.effectiveOutlinePolicy?.provenance || {};
 
+  const maxCantSplitVisualLines = Number(l1Policy?.paginationPolicy?.maxCantSplitVisualLines ?? 4);
   const docxAudits = [];
   for (const entry of docxTopologies) {
     const t = entry.topo;
-    const isEn = /_EN_|English/i.test(entry.file);
+    const isEn = EN_DELIVERABLE_NAME_RE.test(entry.file);
     const entryEffectiveTopology = isEn ? effectiveTopologyEn : effectiveTopologyZh;
     const entryProvenance = entryEffectiveTopology?.effectiveOutlinePolicy?.provenance || provenance;
+    const defaultValSz = Number(t.typographyProfile?.valueFontSize || (isEn ? 19 : 24));
+    const defaultColW = Number(t.geometryProfile?.standardTwoColGridDxa?.[1] || 5500);
     const bodyRows = (t.sections || []).flatMap((sec) =>
       (sec.rows || []).filter((r) =>
         Number(r.rowIndex || 0) > 0
-        && (r.cells || []).every((c) => Number(c?.styleProto?.paragraphsCount || 1) < 10)
+        && (!Number.isFinite(maxCantSplitVisualLines) || maxCantSplitVisualLines <= 0
+          ? false
+          : estimateTopologyRowVisualLines(r, { defaultColWidthDxa: defaultColW, defaultFontSizeHalfPt: defaultValSz }) <= maxCantSplitVisualLines)
       )
     );
     const missingCantSplitCount = bodyRows.filter((r) => r.cantSplit === false).length;

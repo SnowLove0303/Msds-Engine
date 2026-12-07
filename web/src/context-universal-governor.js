@@ -542,6 +542,18 @@ function collectSemanticTextForFingerprints(node, out = [], seen = new Set()) {
       }
       return out;
     }
+    const hasRawRows = secVals.some((s) => Array.isArray(s?.rows));
+    if (hasRawRows) {
+      for (const sec of secVals) {
+        for (const row of (sec?.rows || [])) {
+          if (row?.rowIndex === 0) continue;
+          for (const cell of (row?.cells || [])) {
+            if (cell?.text) out.push(String(cell.text));
+          }
+        }
+      }
+      return out;
+    }
   }
 
   for (const [k, v] of Object.entries(node)) {

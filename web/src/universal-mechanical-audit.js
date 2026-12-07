@@ -838,6 +838,11 @@ export function auditContentClassificationConformance({
     const isPureFullWidthUnsequenced = secBodyRows.length > 0
       && secBodyRows.every((r) => (r.cells || []).length === 1)
       && !secBodyRows.some((r) => /^\d+\.\d+/.test(String(r.cells?.[0]?.text || '').trim()));
+    const hasSeqParentInOutlineSec = secBodyRows.some((r) =>
+      (r.cells || []).some((cl) =>
+        (cl?.styleProto?.paragraphs || []).some((p) => /^\d+(?:\.\d+)+\s*/.test(String(p?.text || '').trim()))
+      )
+    );
 
     for (const row of oSec.rows || []) {
       const cells = row.cells || [];
@@ -854,8 +859,13 @@ export function auditContentClassificationConformance({
           ? rowFilteredNodes
           : (isOutlineSec ? declaredNodes.filter((n) => n.gridType === 'full_width') : []);
 
-        if (cells.length === 1 && paras.length > 1 && lineNodes.length > 1 && (isOutlineSec || lineNodes.some(n => n.gridType === 'full_width'))) {
-          const hasSeqParentInCell = paras.some((p) => /^\d+(?:\.\d+)+\s*/.test(String(p?.text || '').trim()));
+        const isSingleOrMultiOutlineBlock = Number(row.rowIndex ?? 0) >= 1 && (
+          (isOutlineSec && paras.length >= 1 && lineNodes.length >= 1)
+          || (paras.length > 1 && lineNodes.length > 1 && lineNodes.some(n => n.gridType === 'full_width'))
+        );
+        if (cells.length === 1 && isSingleOrMultiOutlineBlock) {
+          const hasSeqParentInCell = hasSeqParentInOutlineSec
+            || paras.some((p) => /^\d+(?:\.\d+)+\s*/.test(String(p?.text || '').trim()));
           const normStr = (s) => String(s || '').replace(/\s+/g, '');
           for (let pIdx = 0; pIdx < paras.length; pIdx++) {
             const pStyle = paras[pIdx];
@@ -903,9 +913,10 @@ export function auditContentClassificationConformance({
           continue;
         }
 
-        const matchedNode = (cells.length === 1 && cell.text)
-          ? declaredNodes.find((n) => String(n.textCn || '').includes(String(cell.text).slice(0, 12))
-            || String(n.textEn || '').includes(String(cell.text).slice(0, 12)))
+        const effectiveCellText = String(cell.text || paras.map((p) => p?.text || '').join('\n')).trim();
+        const matchedNode = (cells.length === 1 && effectiveCellText)
+          ? declaredNodes.find((n) => String(n.textCn || '').includes(effectiveCellText.slice(0, 12))
+            || String(n.textEn || '').includes(effectiveCellText.slice(0, 12)))
           : null;
         const rawRole = (cells.length === 1 && (matchedNode?.roleParam?.roleKey || matchedNode?.roleParamsKey))
           ? (matchedNode?.roleParam?.roleKey || matchedNode?.roleParamsKey)
@@ -1016,6 +1027,11 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
     const isPureFullWidthUnsequenced = secBodyRows.length > 0
       && secBodyRows.every((r) => (r.cells || []).length === 1)
       && !secBodyRows.some((r) => /^\d+\.\d+/.test(String(r.cells?.[0]?.text || '').trim()));
+    const hasSeqParentInOutlineSec = secBodyRows.some((r) =>
+      (r.cells || []).some((cl) =>
+        (cl?.styleProto?.paragraphs || []).some((p) => /^\d+(?:\.\d+)+\s*/.test(String(p?.text || '').trim()))
+      )
+    );
     const secExpectedSubLabelIndent = isPureFullWidthUnsequenced ? 0 : expectedSubLabelIndent;
     for (const row of oSec.rows || []) {
       checkedRows++;
