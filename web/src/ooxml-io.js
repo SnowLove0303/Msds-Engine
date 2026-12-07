@@ -317,7 +317,9 @@ function isPunctuationOnly(str) {
 
 
 function isSectionTitle(str) {
-  return /^\s*(?:v)?\d{1,2}[\.、\s]/i.test(str) && /(?:标识|概述|成分|急救|消防|泄漏|操作|接触|理化|稳定|毒|生态|废弃|运输|法规|其他|Identification|Hazards|Composition|First|Fire|Accidental|Handling|Exposure|Physical|Stability|Toxicological|Ecological|Disposal|Transport|Regulatory|Other)/i.test(str);
+  const s = String(str || '').trim();
+  if (!s || /^\d+\.\d+/.test(s)) return false;
+  return /^(?:v)?\d{1,2}\s*[.、．\s]\s*\S+/i.test(s) && s.length <= 120;
 }
 
 
@@ -510,7 +512,7 @@ function buildFieldCandidates(rows) {
 }
 
 
-function buildTableRecord(table, tableIndex, partName, relationshipMap, prefix = '', numbering = null) {
+function buildTableRecord(table, tableIndex, partName, relationshipMap, prefix = '', numbering = null, options = {}) {
   const grid = firstChild(table, 'tblGrid');
   const columns = directChildren(grid, 'gridCol').length || 1;
   const rows = [];
@@ -563,9 +565,12 @@ function buildTableRecord(table, tableIndex, partName, relationshipMap, prefix =
   };
   record.searchText = textOfRecord(record);
   record.aliases = [];
-  if (/H(?:316|320|332)\b/i.test(record.searchText)) record.aliases.push('GHS07', '感叹号', '刺激', '吸入有害', '有害');
-  if (/H(?:360|370|373)\b/i.test(record.searchText)) record.aliases.push('GHS08', '健康危害', '生殖毒性', '靶器官');
-  record.searchText = `${record.searchText} ${record.aliases.join(' ')}`;
+  for (const rule of (Array.isArray(options?.searchAliasRules) ? options.searchAliasRules : [])) {
+    if (rule?.pattern && Array.isArray(rule.aliases) && new RegExp(rule.pattern, rule.flags || 'i').test(record.searchText)) {
+      record.aliases.push(...rule.aliases);
+    }
+  }
+  record.searchText = record.aliases.length > 0 ? `${record.searchText} ${record.aliases.join(' ')}` : record.searchText;
   const firstMultiColHeaderRow = rows.find((r) => r.index > 0 && r.cells.length >= 3 && r.cells.every((c) => (c.text || '').trim().length > 0));
   for (const row of rows) {
     const isHeaderRow = row.index === 0 ||
@@ -2290,15 +2295,17 @@ export function writeCellValue(cell, value, roleStyle = null) {
 }
 
 
-export function writeCellLabel(cell, value, allowLabelEdit = false, roleStyle = null) {
+export function writeCellLabel(cell, value, allowLabelEdit = false, roleStyle = null, options = {}) {
   if (!allowLabelEdit) throw new DocxEngineError('标签默认锁定，请先开启“允许修改标签文本”。', 'LOCKED_LABEL');
   if (!cell?.labelNodes?.length) throw new DocxEngineError('该单元格没有可编辑的标签运行区。', 'NO_LABEL');
   let clean = String(value ?? '').trim();
   let rewrotePrefix = false;
   const callerPrefixMatch = clean.match(/^(\d+\.\d+)(\s+)(.*)$/);
   if (callerPrefixMatch) {
+    const noColonList = Array.isArray(options?.noTrailingColonExceptions) ? options.noTrailingColonExceptions : [];
+    const skipColon = (txt) => noColonList.some((ex) => ex && txt.includes(ex));
     let core = callerPrefixMatch[3].trim();
-    if (!/[：:]$/.test(core) && !core.includes('其他危害')) core += '：';
+    if (!/[：:]$/.test(core) && !skipColon(core)) core += '：';
     const num = callerPrefixMatch[1];
     const prefixDigits = num.split('.')[0].length;
     const padLen = prefixDigits >= 2 ? 6 : 5;
@@ -2306,13 +2313,15 @@ export function writeCellLabel(cell, value, allowLabelEdit = false, roleStyle = 
     const prefix = `${num}${' '.repeat(spaceCount)}`;
     clean = prefix + core;
     rewrotePrefix = true;
-  } else if (cell.row >= 1 && /^\s*(\d+\.\d+)/.test(cell.text) && !/物质或混合物分类/.test(clean)) {
+  } else if (cell.row >= 1 && /^\s*(\d+\.\d+)/.test(cell.text)) {
+    const noColonList = Array.isArray(options?.noTrailingColonExceptions) ? options.noTrailingColonExceptions : [];
+    const skipColon = (txt) => noColonList.some((ex) => ex && txt.includes(ex));
     const existingPrefixMatch = cell.text.match(/^\s*(\d+\.\d+)/);
     const num = existingPrefixMatch[1];
     const prefixDigits = num.split('.')[0].length;
     const padLen = prefixDigits >= 2 ? 6 : 5;
     clean = clean.replace(/^\s*\d+\.\d+\s*/, '').trim();
-    if (!/[：:]$/.test(clean) && !clean.includes('其他危害') && !clean.includes('物质或混合物分类')) clean += '：';
+    if (!/[：:]$/.test(clean) && !skipColon(clean)) clean += '：';
     const spaceCount = num.length >= 5 ? 2 : Math.max(1, padLen - num.length);
     const prefix = `${num}${' '.repeat(spaceCount)}`;
     clean = prefix + clean;
@@ -2463,7 +2472,7 @@ export function healAllTableTopologies(docXml) {
  * 彻底杜绝因删列或收敛导致的总宽度缺失、gridSpan 遗漏或悬空 vMerge 破坏排版
  */
 
-export function formatSection9LabelCell(cell, numberStr, labelText, isEnglish = false) {
+export function formatSection9LabelCell(cell, numberStr, labelText, isEnglish = false, options = {}) {
   if (!cell?.node) return;
   // 严格继承模板事实：悬挂缩进 420 dxa，零制表位，行间距 300 dxa
   applyStandardHangingIndent(cell, '420', '420');
@@ -2486,28 +2495,20 @@ export function formatSection9LabelCell(cell, numberStr, labelText, isEnglish = 
     // 英文版方案 A 工业合规排版：Arial 9.5pt (sz=19) 加粗，序号与标签之间双半角空格，半角冒号结尾
     // 标准物理特性 Canonical 规范化，直接免疫任何历史残留重复！
     let cleanLabel = labelText.replace(/：/g, ':').trim();
-    if (/log Pow|n-octanol/i.test(cleanLabel)) {
-      cleanLabel = 'log Pow (n-octanol/water partition coefficient):';
-    } else if (/Auto-ignition/i.test(cleanLabel)) {
-      cleanLabel = 'Auto-ignition temperature:';
-    } else if (/Ignition temp/i.test(cleanLabel)) {
-      cleanLabel = 'Ignition temperature:';
-    } else if (/Hazardous decomposition/i.test(cleanLabel)) {
-      cleanLabel = 'Hazardous decomposition products:';
-    } else if (/Decomposition/i.test(cleanLabel)) {
-      cleanLabel = 'Decomposition temperature:';
-    } else if (/Saturated vapour/i.test(cleanLabel)) {
-      cleanLabel = 'Saturated vapour pressure:';
-    } else if (/Minimum film-forming|film forming|MFFT/i.test(cleanLabel)) {
-      cleanLabel = /\/[℃°]C?/i.test(cleanLabel)
-        ? 'Minimum film-forming temperature (MFFT)/°C:'
-        : 'Minimum film-forming temperature (MFFT):';
-    } else if (/Glass transition|玻璃化|转变温度|\bTg\b/i.test(cleanLabel)) {
-      cleanLabel = /\/[℃°]C?/i.test(cleanLabel)
-        ? 'Glass transition temperature (Tg)/°C:'
-        : 'Glass transition temperature (Tg):';
-    } else {
-      if (!cleanLabel.endsWith(':')) cleanLabel += ':';
+    const canonicalRules = Array.isArray(options?.enLabelCanonicalRules) ? options.enLabelCanonicalRules : [];
+    let matchedCanonical = false;
+    for (const rule of canonicalRules) {
+      if (!rule?.pattern || !rule?.replacement) continue;
+      if (new RegExp(rule.pattern, rule.flags || 'i').test(cleanLabel)) {
+        cleanLabel = (rule.tempUnitReplacement && /\/[℃°]C?/i.test(cleanLabel))
+          ? rule.tempUnitReplacement
+          : rule.replacement;
+        matchedCanonical = true;
+        break;
+      }
+    }
+    if (!matchedCanonical && !cleanLabel.endsWith(':')) {
+      cleanLabel += ':';
     }
 
     // 英文版激光绝对垂直对齐 (G-38): Run 1 序号加粗 + <w:tab/>，Run 2 标签 Arial 9.5pt 加粗
@@ -2924,9 +2925,12 @@ export function renderFullWidthRow(record, rowIndex, content, options = {}) {
         } else if (options.bold) {
           runSpecs = [{ text: pText, bold: true }];
         } else {
-          const isBold = options.isEnglish
-            ? /^(?:GHS hazard classification|Label elements|GHS pictograms|Signal word|Hazard statements|Precautionary statements|Prevention|Response|Storage|Disposal|Physical and chemical hazards|Health hazards|Environmental hazards)[:：]/i.test(trimmed)
-            : /^(?:GHS危险性类别|羟基丙烯酸酯聚合物GHS危险性分类|标签要素|象形图|警告词|危害性说明|防范说明|预防措施|事故响应|安全储存|安全存储|废弃处置|物理化学危险|健康危害|环境危害)[:：]?/i.test(trimmed);
+          const customSubRe = options.subHeaderBoldPattern
+            ? new RegExp(options.subHeaderBoldPattern, 'i')
+            : null;
+          const isBold = customSubRe
+            ? customSubRe.test(trimmed)
+            : (/^\d+\.\d+/.test(trimmed) || /^[^：:\n]{1,36}[：:]\s*$/.test(trimmed));
           runSpecs = [{ text: pText, bold: Boolean(options.boldSubheaders && isBold) }];
         }
       }

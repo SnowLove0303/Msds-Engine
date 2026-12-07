@@ -191,17 +191,24 @@ export function resolveReverseChineseTranslation({
 /**
  * 纯结构判别：英文字符串是否包含需要译为中文的自然语言词（排除纯数值、CAS 号、物理单位、型号编码与标准号代码）
  */
-export function isTranslatableProseForReverseZh(text) {
+export function isTranslatableProseForReverseZh(text, { unitTokens = null } = {}) {
   const raw = String(text || '').trim();
   if (!raw || raw === '—' || HAS_CJK_RE.test(raw)) return false;
 
-  const stripped = raw
-    // 剔除带数值的常见 SI/物理量纲表达（如 50-4000 mPa.s, 1.06 g/cm3, 480 min, 0.4 mm）
-    .replace(/\b\d+(?:[.,\-–—±]\d+)*\s*(?:mPa[·.]s|g\/cm[³3]|mg\/[kl]g|mm|cm|min|hPa|ppm|kPa|Pa|wt%|%)\b/gi, ' ')
-    // 剔除带连字符的型号/标准/编码（如 PA-4300F, EN 374-3, OECD 404, UN 3082, GB/T 16483-2008）
+  let stripped = raw
+    // 剔除纯结构化“数字 + 短量纲符号”表达（L0 数值量纲语法，零具体化学单位硬编码）
+    .replace(/\b\d+(?:[.,\-–—±]\d+)*\s*(?:[a-zA-Z]{1,4}(?:[·./][a-zA-Z0-9³²¹]{1,4})?|%)\b/g, ' ')
+    // 剔除带连字符的型号/标准/编码（如 AA-1234B, XX 123-4）
     .replace(/\b[A-Z]{1,6}(?:\/[A-Z]{1,4})?(?:[-_\s]+\d[\w.,\-/]*)\b/g, ' ')
-    // 剔除纯大写缩写代码（如 CAS, NO., PH, FKM, IIR, NBR, LLNA, GHS07）
-    .replace(/\b[A-Z]{2,8}\d*\b/g, ' ')
+    // 剔除纯大写缩写代码（如 AB, ABC01）
+    .replace(/\b[A-Z]{2,8}\d*\b/g, ' ');
+
+  if (Array.isArray(unitTokens) && unitTokens.length > 0) {
+    const esc = unitTokens.map((u) => String(u).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    stripped = stripped.replace(new RegExp(`\\b\\d+(?:[.,\\-–—±]\\d+)*\\s*(?:${esc})\\b`, 'gi'), ' ');
+  }
+
+  stripped = stripped
     // 剔除所有数字与标点符号
     .replace(/[\d\s.,;:：；+\-–—/<>≤≥±~～%°℃()（）\[\]|'"`]+/g, ' ')
     .trim();

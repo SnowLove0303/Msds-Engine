@@ -11,19 +11,18 @@ import { splitOutlineLinesIntoTopLevelBlocks } from './topology-pagination-primi
  * 3. 严禁修改或捏造任何化学事实与翻译文本；遇未知/不兼容模板直接报错阻断。
  */
 
-// @FIX_TAG(2026-11-23/topology-matcher/FIX-ANCHOR-SYNONYM): 补齐 S15 法规导语中英同义归一化，确保 EN S15 位置与 CN 1:1 一致
-function normAnchor(text) {
-  return String(text || '')
+function normAnchor(text, synonymRules = []) {
+  let normalized = String(text || '')
     .replace(/^\s*\d+(?:\.\d+)*\.?\s*/, '')
-    .replace(/阀值/g, '阈值')
-    .replace(/其它/g, '其他')
     .replace(/[：:\s\-_–—()（）/]/g, '')
-    .toLowerCase()
-    .replace(/complywith/g, 'complieswith')
-    .replace(/regulatoryrequirements?/g, 'regulations')
-    .replace(/workplacecomponentcontrolparameters|controlparametersforworkplacecomponents/g, 'workplaceoeltitle')
-    .replace(/suitablematerialforprotectivegloves/g, 'suitableglovematerial')
-    .replace(/specialprecautionsforuser/g, 'userprecautions');
+    .toLowerCase();
+  if (Array.isArray(synonymRules) && synonymRules.length > 0) {
+    for (const rule of synonymRules) {
+      if (!rule?.pattern || rule.replacement === undefined) continue;
+      normalized = normalized.replace(new RegExp(rule.pattern, rule.flags || 'g'), rule.replacement);
+    }
+  }
+  return normalized;
 }
 
 function extractSeq(text) {
@@ -178,6 +177,11 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
   if (options.presetKey) {
     operations.push({ op: 'applyPreset', presetKey: options.presetKey, modelCode: context2.modelCode || null });
   }
+
+  const anchorSynonyms = Array.isArray(options?.anchorSynonyms)
+    ? options.anchorSynonyms
+    : (Array.isArray(options?.userPolicy?.anchorSynonyms) ? options.userPolicy.anchorSynonyms : []);
+  const normA = (t) => normAnchor(t, anchorSynonyms);
 
   const PRESET_LOCKED_ANCHORS = new Set(
     (Array.isArray(options.presetProtectedAnchors) ? options.presetProtectedAnchors : [])
@@ -491,17 +495,17 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
         const curIsEmptySeqParent = Boolean(cur?.seq && cur.placement?.gridType !== '1_COL_MERGED' && cur.role !== 'EXPLANATION' && !String(curTexts.value || '').trim());
         const nxtIsUnseqChildWithValue = Boolean(nxt && !nxt.seq && nxt.role !== 'EXPLANATION' && nxt.role !== 'REGULATION_ITEM' && nxt.placement?.gridType !== '1_COL_MERGED' && String(nxtTexts?.value || '').trim());
         if (curIsEmptySeqParent && nxtIsUnseqChildWithValue) {
-          const curAnchor = normAnchor(curTexts.label || '');
-          const curAnchorCn = normAnchor(cur.cleanKey || cur.labelCn || '');
+          const curAnchor = normA(curTexts.label || '');
+          const curAnchorCn = normA(cur.cleanKey || cur.labelCn || '');
           const curTplRow = tplRegularRows.find((r) => {
-            const rAnc = normAnchor(r.cells?.[0]?.text);
+            const rAnc = normA(r.cells?.[0]?.text);
             return (curAnchor && rAnc === curAnchor) || (curAnchorCn && rAnc === curAnchorCn);
           }) || tplRegularRows.find((r) => extractSeq(r.cells?.[0]?.text) === cur.seq);
           const curTplIsEmptyGroupHeader = Boolean(
             curTplRow && curTplRow.cellsCount === 2 && !String(curTplRow.cells?.[1]?.text || '').trim()
           );
-          const nxtAnchor = normAnchor(nxtTexts.label || nxt.labelCn || '');
-          const nxtHasTplSlot = Boolean(nxtAnchor && tplRegularRows.some((r) => normAnchor(r.cells?.[0]?.text) === nxtAnchor));
+          const nxtAnchor = normA(nxtTexts.label || nxt.labelCn || '');
+          const nxtHasTplSlot = Boolean(nxtAnchor && tplRegularRows.some((r) => normA(r.cells?.[0]?.text) === nxtAnchor));
           if (curTplRow && !curTplIsEmptyGroupHeader && !nxtHasTplSlot) {
             folded.push({
               ...cur,
@@ -536,17 +540,17 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     let lastPassARowIdx = 0;
     for (const item of effectiveRegularItems) {
       if (item.role === 'FULL_WIDTH_STRUCTURED' || (item._forceInsertBeforeMulti && hasOelAnchor)) continue;
-      const itemAnchor = normAnchor(item.cleanKey || item.labelCn);
-      const itemAnchorEn = normAnchor(item.labelEn);
+      const itemAnchor = normA(item.cleanKey || item.labelCn);
+      const itemAnchorEn = normA(item.labelEn);
       const isMergedItem = item.placement?.gridType === '1_COL_MERGED' || item.role === 'EXPLANATION';
       const wantsTwoCol = !isMergedItem && item.placement?.gridType === '2_COL_KV';
       const inOrder = (r) => !enforceMonotonicOrder || r.rowIndex > lastPassARowIdx;
       let matched = null;
       if (itemAnchor) {
-        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && inOrder(r) && (!wantsTwoCol || r.cellsCount === 2) && normAnchor(r.cells?.[0]?.text) === itemAnchor);
+        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && inOrder(r) && (!wantsTwoCol || r.cellsCount === 2) && normA(r.cells?.[0]?.text) === itemAnchor);
       }
       if (!matched && itemAnchorEn) {
-        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && inOrder(r) && (!wantsTwoCol || r.cellsCount === 2) && normAnchor(r.cells?.[0]?.text) === itemAnchorEn);
+        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && inOrder(r) && (!wantsTwoCol || r.cellsCount === 2) && normA(r.cells?.[0]?.text) === itemAnchorEn);
       }
       if (matched) {
         passAMatch.set(item, matched);
@@ -616,9 +620,9 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       if (matched) {
         usedTplRows.add(matched.rowIndex);
         lastMatchedRowIdx = matched.rowIndex;
-        const itemAnchor = normAnchor(item.cleanKey || item.labelCn);
-        const itemAnchorEn = normAnchor(item.labelEn);
-        const tplRowAnchor = normAnchor(matched.cells?.[0]?.text);
+        const itemAnchor = normA(item.cleanKey || item.labelCn);
+        const itemAnchorEn = normA(item.labelEn);
+        const tplRowAnchor = normA(matched.cells?.[0]?.text);
         const isPresetProtected = Boolean(options.presetKey) && (
           PRESET_LOCKED_ANCHORS.has(itemAnchor) ||
           PRESET_LOCKED_ANCHORS.has(itemAnchorEn) ||

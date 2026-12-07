@@ -139,7 +139,7 @@ export class ReviewSession {
     templateHash = '',
     matchingRunId = '',
     language = 'zh',
-    companyVariant = 'guanzhi',
+    companyVariant = '',
   } = {}) {
     this.schemaVersion = ANNOTATION_SCHEMA_VERSION;
     this.reviewSessionId = reviewSessionId || `RS-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

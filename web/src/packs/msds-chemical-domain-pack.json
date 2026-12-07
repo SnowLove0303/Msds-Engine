@@ -1158,5 +1158,83 @@
         "饮酒精饮料会加剧毒性影响"
       ]
     }
-  ]
+  ],
+  "anchorSynonyms": [
+    { "pattern": "阀值", "flags": "g", "replacement": "阈值" },
+    { "pattern": "其它", "flags": "g", "replacement": "其他" },
+    { "pattern": "complywith", "flags": "g", "replacement": "complieswith" },
+    { "pattern": "regulatoryrequirements?", "flags": "g", "replacement": "regulations" },
+    { "pattern": "workplacecomponentcontrolparameters|controlparametersforworkplacecomponents", "flags": "g", "replacement": "workplaceoeltitle" },
+    { "pattern": "suitablematerialforprotectivegloves", "flags": "g", "replacement": "suitableglovematerial" },
+    { "pattern": "specialprecautionsforuser", "flags": "g", "replacement": "userprecautions" }
+  ],
+  "ooxmlDomainRules": {
+    "noTrailingColonExceptions": ["其他危害", "物质或混合物分类"],
+    "searchAliasRules": [
+      { "pattern": "H(?:316|320|332)\\b", "flags": "i", "aliases": ["GHS07", "感叹号", "刺激", "吸入有害", "有害"] },
+      { "pattern": "H(?:360|370|373)\\b", "flags": "i", "aliases": ["GHS08", "健康危害", "生殖毒性", "靶器官"] }
+    ],
+    "enLabelCanonicalRules": [
+      { "pattern": "log Pow|n-octanol", "replacement": "log Pow (n-octanol/water partition coefficient):" },
+      { "pattern": "Auto-ignition", "replacement": "Auto-ignition temperature:" },
+      { "pattern": "Ignition temp", "replacement": "Ignition temperature:" },
+      { "pattern": "Hazardous decomposition", "replacement": "Hazardous decomposition products:" },
+      { "pattern": "Decomposition", "replacement": "Decomposition temperature:" },
+      { "pattern": "Saturated vapour", "replacement": "Saturated vapour pressure:" },
+      { "pattern": "Minimum film-forming|film forming|MFFT", "replacement": "Minimum film-forming temperature (MFFT):", "tempUnitReplacement": "Minimum film-forming temperature (MFFT)/°C:" },
+      { "pattern": "Glass transition|玻璃化|转变温度|\\bTg\\b", "replacement": "Glass transition temperature (Tg):", "tempUnitReplacement": "Glass transition temperature (Tg)/°C:" }
+    ],
+    "subHeaderBoldPatterns": {
+      "en": "^(?:GHS hazard classification|Label elements|GHS pictograms|Signal word|Hazard statements|Precautionary statements|Prevention|Response|Storage|Disposal|Physical and chemical hazards|Health hazards|Environmental hazards)[:：]",
+      "zh": "^(?:GHS危险性类别|标签要素|象形图|警告词|危害性说明|防范说明|预防措施|事故响应|安全储存|安全存储|废弃处置|物理化学危险|健康危害|环境危害)[:：]?"
+    }
+  },
+  "unitFormattingRules": {
+    "unitTokens": ["mm", "cm", "m", "min", "h", "s", "mg/kg", "g/kg", "mPa·s", "kPa", "MPa", "ppm", "ppb", "g/cm³", "g/cm3"],
+    "unitNormalizations": [
+      { "pattern": "(\\d)\\s*mPa\\.\\s*s\\b", "flags": "gi", "replacement": "$1 mPa·s" },
+      { "pattern": "mPa\\.\\s*s\\b", "flags": "gi", "replacement": "mPa·s" }
+    ]
+  },
+  "emptyValueMarkers": [
+    "无", "无数据", "无资料", "无数据资料", "无可用资料", "无可用数据", "无适用资料",
+    "未测定", "未测试", "不适用", "无意义", "暂无", "暂无数据", "未分类", "未被分类",
+    "N/A", "NA", "None", "No data", "No data available", "Not applicable", "Not determined", "Not classified"
+  ],
+  "termPatternRules": [
+    {
+      "id": "dilution_ratio_water",
+      "matchPattern": "(?:按\\s*)?(\\d+:\\d+)(?:.*比例)?.*稀释",
+      "numPattern": "[\\d.-]+",
+      "template": "{num} (diluted with water at a ratio of {g1})."
+    },
+    {
+      "id": "one_percent_aqueous",
+      "matchPattern": "1%水溶液|1%.*溶液",
+      "numPattern": "[\\d.-]+",
+      "template": "{num} (1% aqueous solution)."
+    }
+  ],
+  "postPhraseFormatRules": [
+    {
+      "id": "temp_bounds_zh_to_en",
+      "pattern": "温度不可高于\\s*([+\\-－−–]?\\d+)\\s*(?:°C|℃|C)?[，,]?\\s*温度不可低于\\s*([+\\-－−–]?\\d+)\\s*(?:°C|℃|C)?[。.]?",
+      "flags": "gi",
+      "normalizeDash": true,
+      "replacement": "Temperature must not exceed $1°C and must not fall below $2°C."
+    }
+  ],
+  "parentChildConceptRules": {
+    "noColonExactLabels": ["亚急性，亚慢性和延迟毒性"],
+    "parentPrefixesPattern": "^(急性毒性|生殖毒性|STOT\\s*评估)"
+  },
+  "defaultComponentTableHeadersEn": ["Chemical name", "CAS NO.", "Concentration % (w/w)"],
+  "hazardClassificationRules": {
+    "nonHazardousPattern": "不属于危险[品物]|非危险[品物]|不属于危害|未分类为危险|Not classified as hazardous",
+    "nonDangerousTransportPattern": "非危险",
+    "signalWordMap": { "危险": "Danger", "警告": "Warning" },
+    "shippingFallbackNonDangerousEn": "Not classified as dangerous goods",
+    "shippingFallbackDangerousEn": "Dangerous goods"
+  },
+  "prosePeriodClosingSections": [4, 5, 6, 7, 10, 12, 13]
 }

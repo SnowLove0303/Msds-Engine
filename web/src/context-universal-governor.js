@@ -18,44 +18,55 @@ export function cloneFactImmutable(fact) {
   return JSON.parse(JSON.stringify(fact));
 }
 
-export const DEFAULT_PHYSICAL_UNIT_TOKENS = Object.freeze([
-  'mm', 'cm', 'm', 'min', 'h', 's',
-  'mg/kg', 'g/kg', 'mPa·s', 'kPa', 'MPa', 'ppm', 'ppb', 'g/cm³', 'g/cm3'
-]);
+export const DEFAULT_PHYSICAL_UNIT_TOKENS = Object.freeze([]);
 
 function buildUnitSpacingRegex(unitTokens = null) {
   const list = Array.isArray(unitTokens) && unitTokens.length > 0 ? unitTokens : DEFAULT_PHYSICAL_UNIT_TOKENS;
+  if (list.length === 0) return null;
   const escaped = list.map((u) => String(u).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   return new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(${escaped})\\b\\.?`, 'gi');
 }
 
-export function sanitizeDegreeAndPunctuation(text, { unitTokens = null } = {}) {
+function applyUnitNormalizations(text, unitNormalizations = null) {
+  let out = text;
+  if (Array.isArray(unitNormalizations)) {
+    for (const rule of unitNormalizations) {
+      if (!rule?.pattern || rule.replacement === undefined) continue;
+      out = out.replace(new RegExp(rule.pattern, rule.flags || 'gi'), rule.replacement);
+    }
+  }
+  return out;
+}
+
+export function sanitizeDegreeAndPunctuation(text, { unitTokens = null, unitNormalizations = null } = {}) {
   if (text === null || text === undefined) return '';
   let out = String(text).replace(/\r+/g, '');
   out = out.replace(/(\d+)\s*[°º]\s*C\b/gi, '$1 °C');
   out = out.replace(/(\d+)\s*℃/g, '$1 °C');
   out = out.replace(/℃/g, '°C');
   out = out.replace(/≧/g, '≥').replace(/≦/g, '≤');
-  out = out.replace(/(\d)\s*mPa\.\s*s\b/gi, '$1 mPa·s').replace(/mPa\.\s*s\b/gi, 'mPa·s');
-  out = out.replace(buildUnitSpacingRegex(unitTokens), '$1 $2');
+  out = applyUnitNormalizations(out, unitNormalizations);
+  const unitRe = buildUnitSpacingRegex(unitTokens);
+  if (unitRe) out = out.replace(unitRe, '$1 $2');
   out = out.replace(/^(\d+\.\d+)([^\s\d.])/gm, '$1 $2');
   out = out.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
   out = out.replace(/[ \t]{2,}/g, ' ');
   return out.trim();
 }
 
-export function healTargetSpacing(str, { unitTokens = null } = {}) {
-  return String(str ?? '')
+export function healTargetSpacing(str, { unitTokens = null, unitNormalizations = null } = {}) {
+  let out = String(str ?? '')
     .replace(/\r+/g, '')
     .replace(/℃/g, '°C')
     .replace(/＜/g, '<')
     .replace(/＞/g, '>')
     .replace(/≧/g, '≥')
     .replace(/≦/g, '≤')
-    .replace(/\(\s*e\.\s*g\.,/gi, '(e.g.,')
-    .replace(/(\d)\s*mPa\.\s*s\b/gi, '$1 mPa·s')
-    .replace(/mPa\.\s*s\b/gi, 'mPa·s')
-    .replace(buildUnitSpacingRegex(unitTokens), '$1 $2')
+    .replace(/\(\s*e\.\s*g\.,/gi, '(e.g.,');
+  out = applyUnitNormalizations(out, unitNormalizations);
+  const unitRe = buildUnitSpacingRegex(unitTokens);
+  if (unitRe) out = out.replace(unitRe, '$1 $2');
+  return out
     .replace(/^(\d+\.\d+)([A-Za-z\u4e00-\u9fa5])/gm, '$1 $2')
     .replace(/([a-z][.!?])([A-Za-z])/g, '$1 $2')
     .replace(/[ \t]{2,}/g, ' ')
@@ -418,7 +429,7 @@ export const UNIVERSAL_ROLE_POLICIES = Object.freeze({
 });
 
 const DEFAULT_EMPTY_VALUE_PATTERNS = [
-  /^(?:无|无数据|无资料|无可用数据|未测定|未测试|不适用|无意义|暂无|N\/?A|None|No\s+data(?:\s+available)?|Not\s+applicable|Not\s+determined)\.?$/i
+  /^(?:—|-|N\/?A)\.?$/i
 ];
 
 export function governByContentRole({
@@ -635,8 +646,8 @@ export function auditBilingualSegmentFidelity(cnText = '', enText = '') {
       issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `多译外生危害编码: ${code}` });
     }
   }
-  if (/^(?:无|无资料|无适用资料|不适用|未分类)[。.:：]?$/.test(cn) && en.length > 80) {
-    issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `源文为纯否定/无资料("${cn}")，译文却出现长篇外生描述(${en.length} chars)` });
+  if (cn.length <= 5 && !/\d/.test(cn) && en.length > 80) {
+    issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `源文极短("${cn}")，译文却出现长篇外生描述(${en.length} chars)` });
   }
 
   // 3. 错翻检查 (强否定/禁用极性词守恒)

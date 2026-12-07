@@ -285,7 +285,7 @@ function getOrCreateSession(sessionId = 'default') {
       sourceEngine: null,
       matchResult: null,
       editorEngine: null,
-      templateVariant: 'CN_GUANZHI',
+      templateVariant: '',
       baseCnEngine: null,
       baseEnEngine: null,
       presetEngines: null,
@@ -1201,8 +1201,8 @@ export async function handleApiRequest(req, res) {
 
       editorDrafts.set(draftId, {
         draftId,
-        model: model || 'PU-Standard',
-        baselineId: baselineId || 'baseline_cn_guanzhi',
+        model: model || 'DOCUMENT',
+        baselineId: baselineId || '',
         engine,
         docxBuffer,
         fieldsCount: modifiedCount,
@@ -1215,8 +1215,8 @@ export async function handleApiRequest(req, res) {
         success: true,
         data: {
           draftId,
-          model: model || 'PU-Standard',
-          baselineId: baselineId || 'baseline_cn_guanzhi',
+          model: model || 'DOCUMENT',
+          baselineId: baselineId || '',
           modifiedFields: modifiedCount,
           createdAt: Date.now(),
         },
@@ -1321,7 +1321,7 @@ export async function handleApiRequest(req, res) {
     if (pathname === '/api/msds/import' && req.method === 'POST') {
       const body = await parseJsonBody(req);
       const sessionId = body.sessionId || 'default';
-      const templateVariant = body.templateVariant || 'CN_GUANZHI';
+      const templateVariant = body.templateVariant || '';
       let fileBuffer = null;
       let fileName = body.fileName || 'imported.docx';
 
@@ -1616,7 +1616,7 @@ export async function handleApiRequest(req, res) {
       }
 
       const model = session.model || body.model || 'MSDS';
-      const entityId = body.entityId || 'GUOCAI';
+      const entityId = body.entityId || '';
 
       const { cnPresetEngine, enPresetEngine } = await derivePresetEngines({
         modelCode: model,

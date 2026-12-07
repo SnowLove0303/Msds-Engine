@@ -109,8 +109,8 @@ export function bundledCandidates() {
         candidates.push(path.isAbsolute(declared) ? declared : path.join(dir, declared));
       }
     }
-  } catch {
-    // 清单损坏时忽略，继续走布局探测
+  } catch (manifestErr) {
+    console.warn('[pdf-converter] runtime.json parse warning:', manifestErr?.message || manifestErr);
   }
 
   candidates.push(
@@ -485,8 +485,8 @@ try {
     }
 } finally {
     if ($null -ne $app) {
-        try { $app.Quit() } catch {}
-        try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($app) | Out-Null } catch {}
+        try { $app.Quit() } catch { Write-Verbose $_ }
+        try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($app) | Out-Null } catch { Write-Verbose $_ }
         [System.GC]::Collect()
         [System.GC]::WaitForPendingFinalizers()
     }
@@ -719,8 +719,8 @@ export async function convertBatchDocxToPdf(items = [], options = {}) {
   } finally {
     try {
       await fs.rm(tmpDir, { recursive: true, force: true });
-    } catch {
-      // 忽略临时文件清理告警
+    } catch (cleanupErr) {
+      console.warn('[pdf-converter] temp dir cleanup warning:', cleanupErr?.message || cleanupErr);
     }
   }
 }
@@ -765,19 +765,20 @@ function isNewLogicalTableLine(line, prevText) {
   if (/^(?:[（(][^）)]{1,20}[）)][：:]?)$/.test(t)) return false;
   const p = String(prevText || '').trim();
   if (!p) return true;
-  if (/^\d+\.\d+/.test(p) && !/[：:]$/.test(p) && /^(?:无数据资料|无适用资料|不适用|未分类|未被分类|No data(?:\s+available)?|Not applicable|Not classified)[。.!]?$/i.test(t)) return true;
-  if (/^(?:未被分类|不适用|无适用资料|无数据|Not classified|Not applicable|No data)$/i.test(p)) return true;
+  if (/^\d+\.\d+/.test(p) && !/[：:]$/.test(p) && /[。.!]$/.test(t)) return true;
   if (/[。；;！!？?]$/.test(p) && !/^[）)】\]」』等器]/.test(t)) return true;
   return false;
 }
 
-function trySplitBorderlessColumns(line) {
+function trySplitBorderlessColumns(line, columnHeaderPattern = null) {
   const t = String(line || '').trim();
   if (!t) return null;
   const casMatch = t.match(/^(.+?)\s+(\d{2,7}-\d{2}-\d|N\/A)\s+(\S.*)$/);
   if (casMatch) return [casMatch[1].trim(), casMatch[2].trim(), casMatch[3].trim()];
-  const hdrMatch = t.match(/^(化学品名称|Chemical\s*Name|Component|Ingredient)\s+(CAS\s*编号|CAS\s*No\.?|CAS)\s+(含量.*|Content.*)$/i);
-  if (hdrMatch) return [hdrMatch[1].trim(), hdrMatch[2].trim(), hdrMatch[3].trim()];
+  if (columnHeaderPattern) {
+    const hdrMatch = t.match(new RegExp(columnHeaderPattern, 'i'));
+    if (hdrMatch && hdrMatch.length >= 4) return [hdrMatch[1].trim(), hdrMatch[2].trim(), hdrMatch[3].trim()];
+  }
   return null;
 }
 
@@ -872,8 +873,8 @@ function healAndExpandTableRows(cleanedRows, options = {}) {
     const prevNonEmptyIdx = prevRow.reduce((acc, c, idx) => (String(c || '').trim() ? idx : acc), -1);
     const prevText = prevNonEmptyIdx >= 0 ? String(prevRow[prevNonEmptyIdx] || '').trim() : '';
 
-    // Skip consecutive identical placeholder lines (e.g. repeated "无数据资料。" / "危险性说明")
-    if (prevText === line && /^(?:无数据资料|无适用资料|不适用|危险性说明|No data(?:\s+available)?|Not applicable)[。.!]?$/i.test(line)) {
+    // Skip consecutive identical short placeholder lines (pure structural dedup)
+    if (prevText === line && line.length <= 24 && !/\d/.test(line)) {
       continue;
     }
 
@@ -898,7 +899,7 @@ function healAndExpandTableRows(cleanedRows, options = {}) {
     if (prevRow.length >= 2 && prevNonEmptyIdx === 0 && /[：:]$/.test(prevText) && !String(prevRow[1] || '').trim()) {
       if (isParentheticalLabelSuffix) {
         prevRow[0] = joinWrappedLine(prevText.replace(/[：:]$/, ''), line);
-      } else if (isRightColAligned || !/^[A-Z]{2,}\/?[A-Z]*\s+\d+|^(?:危险化学品|Regulations|Complies|符合下列)/.test(line)) {
+      } else if (isRightColAligned || !/^[A-Z]{2,}\/?[A-Z]*\s+\d+/.test(line)) {
         prevRow[1] = line;
       } else {
         expandedRows.push([line]);
@@ -1158,14 +1159,14 @@ try {
         }
     }
     $app.Visible = $false
-    try { $app.DisplayAlerts = 0 } catch {}
+    try { $app.DisplayAlerts = 0 } catch { Write-Verbose $_ }
     $doc = $app.Documents.Open($srcPath, $false, $true)
     $doc.SaveAs2($dstPath, 16)
     $doc.Close($false)
 } finally {
     if ($null -ne $app) {
-        try { $app.Quit() } catch {}
-        try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($app) | Out-Null } catch {}
+        try { $app.Quit() } catch { Write-Verbose $_ }
+        try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($app) | Out-Null } catch { Write-Verbose $_ }
         [System.GC]::Collect()
         [System.GC]::WaitForPendingFinalizers()
     }
@@ -1228,8 +1229,8 @@ try {
   } finally {
     try {
       await fs.rm(tmpDir, { recursive: true, force: true });
-    } catch {
-      // ignore temp cleanup warning
+    } catch (cleanupErr) {
+      console.warn('[pdf-converter] src2docx temp dir cleanup warning:', cleanupErr?.message || cleanupErr);
     }
   }
 }

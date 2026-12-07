@@ -624,3 +624,20 @@
   - **已优化（工作流与 Kit v3.0）**：在 `README_FOR_AGENT.md` 与 `skill/SKILL.md` 补齐双向语种治理、`MULTI_COL_TABLE` 拆行及《源文档实质缺陷 vs 机械标点告警分诊铁律》，并重打包 `MSDS_Studio_Agent_Standard_Kit_v3.0.zip`；
   - **标杆沉淀**：`PA-4821A` 4 份达标 DOCX 已入库 `msds_repo.db`（`02-3` 类别基准）并接入 `test_golden_corpus_benchmark.mjs` 回归套件（`user_templates` 4 套底模保持不变）；
   - **待产出侧业务裁定**：`PA-4300F` 源稿自身 10 节实质缺陷（S1/S2/S3/S6/S9/S10/S11/S13/S14/S15）均经 XML+实图核实属实（其中 S14 合并行已由引擎自动拆行），待用户确认业务口径后即可使用新版 Kit v3.0 正常产出。
+
+### 25. [重做阶段 B 阻断] `web/src/ooxml-io.js:2507` 存在 `SyntaxError: Unexpected token 'else'`，导致阶段 B 无法启动执行
+- **问题**：2026-12-07 15:22 获取用户全部 4 项源稿业务裁定并基于新版 Kit v3.0 完成 `PA-4300F` `Context 2`（217 条双向译文、11 条 `RED_WARNING` 处置与 S2/S5/S6/S10/S11 结构重构）后，首次运行阶段 B 暴露：当 `restructuredSections` 包含 `"3"` 时，`materializeRestructuredRowItems` 将 S3 节点物化为空表仅剩 `SECTION_HEADER` 触发 4 个 `CAS_MISMATCH`；将 `"3"` 移出 `restructuredSections` 后于 15:22:38 重跑阶段 B，`run_standard_production.mjs` 在加载引擎模块阶段直接因 `web/src/ooxml-io.js:2507` 语法错误崩溃退出（退出码 1）。
+- **报错内容（完整 log 提示）**：
+  ```text
+  file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/web/src/ooxml-io.js:2507
+      } else {
+        ^^^^
+
+  SyntaxError: Unexpected token 'else'
+      at compileSourceTextModule (node:internal/modules/esm/utils:318:16)
+      at ModuleLoader.moduleStrategy (node:internal/modules/esm/translators:89:18)
+  ```
+- **原因**：`F:\App Location\Guanzhi Tong\Skill\MSDS-Engine` 工作区当前存在未提交改动（`M web/src/ooxml-io.js` 等及 `?? openspec/changes/2026-12-07-l2-universal-layer-deep-purification/`），其中 `ooxml-io.js` 第 2499–2509 行 `formatSection9LabelCell` 出现无效 `for (...) { ... } else { ... }` 语法（且第 2498 行引用了未声明的 `options`），导致 Node 无法加载 `ooxml-io.js`。
+- **不改源码可解性研判**：**无法在不修改源码的情况下解决**。`ooxml-io.js` 为 `production-orchestrator.js` 启动阶段必载底层模块，语法错误阻断一切阶段 B 写盘与后续产出流程；另前序 `CAS_MISMATCH` 系将 `"3"` 放入 `restructuredSections` 时 `materializeRestructuredRowItems` 未保留多列表格组分行所致（已在 `PA-4300F_context2_classification.json` 移除 `"3"` 改用 `before restructure` 多列拆分）。
+- **处理**：严格遵守红线未修改任何 `web/src/*` 源码，立即停机保留 [output\PA-4300F](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PA-4300F) 中已审校完毕的 `Context 2` 资产现场，并记入异常日志等待维护者修复工作区 `ooxml-io.js` 语法错误后继续执行阶段 B。
+- **反思**：在多角色并发修改同一仓库时，若工作区存在未提交且未通过基础语法加载的引擎源码改动，运行阶段 B 应于第一时间拦截并原样上报文件与行号，绝不越权修复源码。

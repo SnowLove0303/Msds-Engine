@@ -184,7 +184,11 @@ const PURIFIED_L2_CORE = [
   'topology-classification-schema.js',
   'topology-plugin-slot.js',
   'topology-matcher.js',
+  'topology-pagination-primitives.js',
   'context-universal-governor.js',
+  'context2-row-restructure.js',
+  'source-language-primitives.js',
+  'agent-handshake-protocol.js',
   'universal-editor-primitives.js',
   'template-editor.js',
   'audit-planner.js',
@@ -192,7 +196,8 @@ const PURIFIED_L2_CORE = [
   'render-utils.js',
   'annotation-engine.js',
   'sentence-translator.js',
-  'universal-mechanical-audit.js'
+  'universal-mechanical-audit.js',
+  'pdf-converter.js'
 ];
 for (const l2File of PURIFIED_L2_CORE) {
   const l2Path = path.join(SRC_DIR, l2File);
@@ -211,9 +216,21 @@ for (const l2File of PURIFIED_L2_CORE) {
     },
     {
       id: 'LINT-L2-NO-MAGIC-LAYOUT',
-      pattern: /(?:\|\|\s*(?:9781|9579|3519|6262)\b|\b9579\b|Math\.round\([^)]*\*\s*1\.33\b|80\.28\b|indent(?:Left|Hanging)\s*<=\s*560\b)/,
+      pattern: /(?:\|\|\s*(?:9781|9579|3519|6262)\b|\b9579\b|Math\.round\([^)]*\*\s*1\.33\b|80\.28\b|indent(?:Left|Hanging)\s*<=\s*560\b|indentDxa\s*[:=][^,\n;]*\b(?:420|560)\b)/,
       message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码纸张/列宽/缩进上限/坐标魔数兜底！`,
       remediation: '改为从 templateProfile / EffectiveTopology / measureWidthFromSession() 动态获取。'
+    },
+    {
+      id: 'LINT-L2-NO-SECTION-ARRAY',
+      pattern: /\[\s*(?:\d+\s*,\s*){2,}\d+\s*\]\.includes\(/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码章节号数组判断！`,
+      remediation: '改为由 L1 策略包或拓扑角色属性驱动。'
+    },
+    {
+      id: 'LINT-L2-NO-DOMAIN-LITERALS-IN-CORE',
+      pattern: /羟基丙烯酸|GHS危险性类别|workplaceoeltitle|suitableglovematerial|userprecautions|Hazardous decomposition products:|Minimum film-forming temperature|温度不可高于|1%水溶液/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁回流具体化学品/GHS/MSDS 业务字面量！`,
+      remediation: '请下沉至 L1 packs/msds-chemical-domain-pack.json 或 user_config.db，经 IoC 参数注入。'
     },
     {
       id: 'LINT-L2-NO-SCRIPT-AUDIT-IMPORT',
@@ -241,7 +258,7 @@ for (const l2File of PURIFIED_L2_CORE) {
     }] : []),
     {
       id: 'LINT-L2-NO-BRAND-HARDCODE',
-      pattern: /冠志|国彩|Guanzhi|Guocai/,
+      pattern: /冠志|国彩|Guanzhi|Guocai|CN_GUANZHI|baseline_cn_guanzhi/i,
       message: `已净化的 L2 纯通用模块 (${l2File}) 严禁出现具体企业/品牌字面量！`,
       remediation: '改为从 L1 user_config.db 或调用参数注入。'
     },
@@ -315,9 +332,30 @@ scanLines(path.join(SRC_DIR, 'context-governor.js'), [
   },
   {
     id: 'LINT-L2-NO-MAGIC-LAYOUT',
-    pattern: /420\/560\s*dxa|indentDxa\s*=\s*420\b|indentDxa:\s*420\b/,
+    pattern: /420\/560\s*dxa|indentDxa\s*[:=][^,\n;]*\b(?:420|560)\b/,
     message: 'context-governor.js 严禁硬编码 420/560 dxa 标尺或缩进魔数！',
     remediation: '改为消费 effectiveTopology.typographyProfile.docMultiColTabDxa。'
+  },
+  {
+    id: 'LINT-L2-NO-SECTION-ARRAY',
+    pattern: /\[\s*(?:\d+\s*,\s*){2,}\d+\s*\]\.includes\(/,
+    message: 'context-governor.js 严禁硬编码章节号数组！',
+    remediation: '改为消费 L1 prosePeriodClosingSections 或拓扑属性。'
+  },
+  {
+    id: 'LINT-L2-NO-DOMAIN-LITERALS-IN-CORE',
+    pattern: /急性毒性|生殖毒性|STOT\\s\*评估|温度不可高于|1%水溶液|diluted with water at a ratio of|Not classified as dangerous goods/,
+    message: 'context-governor.js 严禁硬编码化学短语/运输兜底翻译规则！',
+    remediation: '改为在 L1 packs/msds-chemical-domain-pack.json 声明。'
+  }
+]);
+
+scanLines(path.join(SRC_DIR, 'msds-api-controller.js'), [
+  {
+    id: 'LINT-L2-NO-BRAND-HARDCODE',
+    pattern: /['"](?:CN_GUANZHI|baseline_cn_guanzhi|GUOCAI|PU-Standard)['"]/,
+    message: 'msds-api-controller.js 严禁硬编码默认企业品牌/型号字面量！',
+    remediation: '改为由请求参数或 L1 user_config.db 动态解析。'
   }
 ]);
 

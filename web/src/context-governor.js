@@ -133,15 +133,18 @@ export function translateChemicalTerm(term, customPack = null) {
   if (chemDict[trimmed]) return chemDict[trimmed];
   if (transMap[trimmed]) return transMap[trimmed];
 
-  // 参数化稀释/溶液浓度数值保留格式化（通用数值结构规则）
-  if (/(?:按\s*)?(\d+:\d+)(?:.*比例)?.*稀释/i.test(trimmed)) {
-    const mRatio = trimmed.match(/(\d+:\d+)/);
-    const numMatch = trimmed.match(/[\d.-]+/);
-    return `${numMatch ? numMatch[0] : ''} (diluted with water at a ratio of ${mRatio ? mRatio[1] : ''}).`.trim();
-  }
-  if (/1%水溶液|1%.*溶液/i.test(trimmed)) {
-    const numMatch = trimmed.match(/[\d.-]+/);
-    return `${numMatch ? numMatch[0] : ''} (1% aqueous solution).`.trim();
+  // 消费 L1 termPatternRules（零硬编码具体化学短语格式化）
+  for (const rule of (pack.termPatternRules || [])) {
+    if (!rule?.matchPattern || !rule?.template) continue;
+    const m = trimmed.match(new RegExp(rule.matchPattern, rule.flags || 'i'));
+    if (m) {
+      const numMatch = rule.numPattern ? trimmed.match(new RegExp(rule.numPattern)) : null;
+      return rule.template
+        .replace(/\{num\}/g, numMatch ? numMatch[0] : '')
+        .replace(/\{g1\}/g, m[1] || '')
+        .replace(/\{g2\}/g, m[2] || '')
+        .trim();
+    }
   }
 
   for (const rule of (pack.regexTermRules || [])) {
@@ -211,22 +214,31 @@ export function sanitizeDegreeAndPunctuation(text) {
     .trim()
 }
 
-export function normalizeParentChildLabel(rawEndpoint, semanticOverride = null) {
+export function normalizeParentChildLabel(rawEndpoint, semanticOverride = null, customPack = null) {
   if (semanticOverride?.parentConcept && semanticOverride?.childConcept) {
     return `${String(semanticOverride.parentConcept).trim()}（${String(semanticOverride.childConcept).trim()}）：`;
   }
   const stripped = String(rawEndpoint || '').replace(/^\d+\.\d+[\s\t]*/, '').replace(/[：:]+$/, '').trim();
-  if (/^亚急性[，,\s]*亚慢性和延迟毒性$/i.test(stripped)) return '亚急性，亚慢性和延迟毒性';
-  const parentChildMatch = stripped.match(/^(急性毒性|生殖毒性|STOT\s*评估)[，,\s\/\-–—]+(.+)$/i);
-  if (parentChildMatch) {
-    const parent = parentChildMatch[1].replace(/\s+/g, '');
-    const child = parentChildMatch[2].replace(/^[（(]|[)）]$/g, '').trim();
-    return `${parent}（${child}）：`;
-  }
-  const existingParenMatch = stripped.match(/^(急性毒性|生殖毒性|STOT\s*评估)\s*[（(]([^)）]+)[)）]$/i);
-  if (existingParenMatch) {
-    const parent = existingParenMatch[1].replace(/\s+/g, '');
-    return `${parent}（${existingParenMatch[2].trim()}）：`;
+  const pcRules = (customPack && typeof customPack === 'object' ? customPack : DEFAULT_DOMAIN_PACK)?.parentChildConceptRules || {};
+  const noColonExact = Array.isArray(pcRules.noColonExactLabels) ? pcRules.noColonExactLabels : [];
+  const normStripped = stripped.replace(/[，,\s]+/g, '，');
+  const exactHit = noColonExact.find((lbl) => String(lbl).replace(/[，,\s]+/g, '，') === normStripped);
+  if (exactHit) return exactHit;
+  if (pcRules.parentPrefixesPattern) {
+    const pRe = new RegExp(`${pcRules.parentPrefixesPattern}[，,\\s\\/\\-–—]+(.+)$`, 'i');
+    const parentChildMatch = stripped.match(pRe);
+    if (parentChildMatch) {
+      const parent = parentChildMatch[1].replace(/\s+/g, '');
+      const child = parentChildMatch[2].replace(/^[（(]|[)）]$/g, '').trim();
+      return `${parent}（${child}）：`;
+    }
+    const existRe = new RegExp(`${pcRules.parentPrefixesPattern}\\s*[（(]([^)）]+)[)）]$`, 'i');
+    const existingParenMatch = stripped.match(existRe);
+    if (existingParenMatch) {
+      const parent = existingParenMatch[1].replace(/\s+/g, '');
+      const child = existingParenMatch[2].trim();
+      return `${parent}（${child}）：`;
+    }
   }
   return stripped ? `${stripped}：` : '';
 }
@@ -254,21 +266,25 @@ export function governContext(context1, overrides = {}) {
     return translateChemicalTerm(clean)
   }
 
-  // 2. GHS 非危品判定与防外生虚增契约 (INV-ZERO-EXOGENOUS)
+  const activePack = loadDomainPack(overrides.domainPack)
+  const hazRules = activePack.hazardClassificationRules || {}
+  const nonHazRe = hazRules.nonHazardousPattern ? new RegExp(hazRules.nonHazardousPattern, 'i') : null
+  const nonDangTrRe = hazRules.nonDangerousTransportPattern ? new RegExp(hazRules.nonDangerousTransportPattern, 'i') : null
+
+  // 2. 非危品判定与防外生虚增契约 (消费 L1 hazardClassificationRules，零硬编码业务词)
   const sec2Raw = raw.sections?.['2'] || raw.sections?.[2] || ''
   const sec2Text = typeof sec2Raw === 'string' ? sec2Raw : JSON.stringify(sec2Raw)
   const isNonHazardous = !raw.ghs?.isHazardous ||
-    /不属于危险[品物]|非危险[品物]|不属于危害|未分类为危险|Not classified as hazardous/i.test(sec2Text) ||
+    Boolean(nonHazRe && nonHazRe.test(sec2Text)) ||
     Boolean(raw.isNonHazardousComposite)
 
-  // 运输分类独立判定 (非危化品或未归入危运)
+  // 运输分类独立判定
   const isTransportNonDangerous = Boolean(raw.transport?.isNonDangerousGoods) ||
     !raw.transport?.unNumber ||
     raw.transport?.unNumber === '无' ||
-    /非危险/i.test(raw.transport?.shippingNameCn || '') ||
-    /非危险/i.test(raw.transport?.generalStatement || '')
+    Boolean(nonDangTrRe && nonDangTrRe.test(raw.transport?.shippingNameCn || '')) ||
+    Boolean(nonDangTrRe && nonDangTrRe.test(raw.transport?.generalStatement || ''))
 
-  const activePack = loadDomainPack(overrides.domainPack)
   const fallbacks = {
     ...(activePack.defaultFallbacks || {}),
     ...(userGov.policy?.fallbacks || {})
@@ -405,10 +421,11 @@ export function governContext(context1, overrides = {}) {
   }
 
   const enShippingName = isTransportNonDangerous
-    ? 'Not classified as dangerous goods'
+    ? (hazRules.shippingFallbackNonDangerousEn || fallbacks.shippingFallbackNonDangerousEn || '')
     : (raw.transport?.shippingNameEn && raw.transport.shippingNameEn !== 'CHEMICALS'
         ? raw.transport.shippingNameEn
-        : (unProper?.en || (raw.transport?.shippingNameCn ? translateChemicalTerm(raw.transport.shippingNameCn) : 'Dangerous goods')));
+        : (unProper?.en || (raw.transport?.shippingNameCn ? translateChemicalTerm(raw.transport.shippingNameCn) : (hazRules.shippingFallbackDangerousEn || ''))));
+  const signalWordMap = hazRules.signalWordMap || {};
 
   const en = {
     modelCode,
@@ -423,7 +440,7 @@ export function governContext(context1, overrides = {}) {
       isHazardous: !isNonHazardous,
       hasPictograms: isNonHazardous ? false : Boolean(raw.ghs?.hasPictograms),
       pictogramCount: isNonHazardous ? 0 : (raw.ghs?.pictogramCount || 0),
-      signalWord: raw.ghs?.signalWord === '危险' ? 'Danger' : (raw.ghs?.signalWord === '警告' ? 'Warning' : (raw.ghs?.signalWord ? translateChemicalTerm(raw.ghs.signalWord) : null)),
+      signalWord: raw.ghs?.signalWord ? (signalWordMap[raw.ghs.signalWord] || translateChemicalTerm(raw.ghs.signalWord)) : null,
       categories: isNonHazardous ? [] : (raw.ghs?.categories || []).map(c => translateChemicalTerm(c)),
       hazardStatements: (raw.ghs?.hazardStatements || []).map(h => ({
         code: h.code,
@@ -706,8 +723,12 @@ export function buildStructuredContext2(context1, options = {}) {
   const userGov = options?.userGovernance || { tmMap: {}, fieldMappings: [], policy: options?.userPolicy || {} };
   const pendingGapCollector = createPendingGapCollector();
   const rawTrans = options?.translations && typeof options.translations === 'object' ? options.translations : {};
-  const healEnSpacing = healTargetSpacing;
   const activePackRoot = loadDomainPack(options?.domainPack);
+  const unitFmtOpts = {
+    unitTokens: activePackRoot.unitFormattingRules?.unitTokens || null,
+    unitNormalizations: activePackRoot.unitFormattingRules?.unitNormalizations || null
+  };
+  const healEnSpacing = (str) => healTargetSpacing(str, unitFmtOpts);
   const reverseZhMap = isEnSource
     ? buildReverseTranslationMap({
         userTmMap: userGov.tmMap,
@@ -1087,7 +1108,7 @@ export function buildStructuredContext2(context1, options = {}) {
         placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' },
         lines: cnAnnotated
       });
-      editorOps.push({ op: 'renderFullWidthRow', sectionNumber: 2, isSection2: true });
+      editorOps.push({ op: 'renderFullWidthRow', sectionNumber: s, isOutlineSection: true });
     } else if (rows.slice(1).some((r) => (r.cells || []).length >= 3) && !(activePackRoot.toxicologyParadigmRules?.endpointPattern && allRawLinesForSection.some((l) => new RegExp(activePackRoot.toxicologyParadigmRules.endpointPattern, 'i').test(l))) && !discoverMatchingPolicies('row_transform', { cellCount: 1, text: allRawLinesForSection.join('\n') }, activeL1Policies).length && !rows.slice(1).some((r) => {
       const rCells = (r.cells || []).map((c) => (c.text || '').trim());
       if (rCells.length < 3) return false;
@@ -1148,14 +1169,20 @@ export function buildStructuredContext2(context1, options = {}) {
             continue;
           }
         }
-        if ((r.cells || []).length >= 3 && /(?:化学品名称|Chemical\s*name|CAS)/i.test(full)) {
+        const compHdrMatchRe = activePackRoot.sourceExtractionRules?.multiColTableHeaderPattern
+          ? new RegExp(activePackRoot.sourceExtractionRules.multiColTableHeaderPattern, 'i')
+          : null;
+        if ((r.cells || []).length >= 3 && compHdrMatchRe && compHdrMatchRe.test(full)) {
           const rawHdrCells = r.cells.map(c => c.text.trim());
+          const defaultEnHdrs = Array.isArray(activePackRoot.defaultComponentTableHeadersEn)
+            ? activePackRoot.defaultComponentTableHeadersEn
+            : rawHdrCells.map((c) => translateChemicalTerm(c, activePackRoot));
           items.push({
             rowIndex: r.rowIndex,
             role: 'TABLE_HEADER',
             bold: true,
             cellsCn: isEnSource ? rawHdrCells.map((c, ci) => resolveCn(c, '', `S${s}:R${r.rowIndex}:C${ci}`)) : rawHdrCells,
-            cellsEn: isEnSource ? rawHdrCells : ['Chemical name', 'CAS NO.', 'Concentration % (w/w)'],
+            cellsEn: isEnSource ? rawHdrCells : defaultEnHdrs,
             placement: { gridType: '3_COL_TABLE', colSpan: 1, targetCols: rawHdrCells.map((_, ci) => ci) }
           });
           continue;
@@ -1370,10 +1397,15 @@ export function buildStructuredContext2(context1, options = {}) {
             placement: { gridType: '1_COL_MERGED', colSpan: 2, targetCol: '0..1 (通栏合并)' },
             lines: detailLines
           });
-          editorOps.push({ op: 'renderFullWidthRow', sectionNumber: 11, paradigm: 'PARADIGM_1_FULL_WIDTH_MERGED' });
+          editorOps.push({ op: 'renderFullWidthRow', sectionNumber: s, paradigm: 'PARADIGM_1_FULL_WIDTH_MERGED' });
         }
       } else {
         let s11SeqIdx = 1;
+        const emptyMarkerSet = new Set(
+          (Array.isArray(activePackRoot.emptyValueMarkers) ? activePackRoot.emptyValueMarkers : [])
+            .map((m) => String(m).toLowerCase().replace(/[。.!]+$/, ''))
+        );
+        const isEmptyPlaceholder = (str) => emptyMarkerSet.has(String(str || '').trim().toLowerCase().replace(/[。.!]+$/, ''));
         for (const r of rows.slice(1)) {
           const c0 = r.cells?.[0]?.text?.trim() || '';
           const c1 = r.cells?.[r.cells.length - 1]?.text?.trim() || '';
@@ -1388,12 +1420,11 @@ export function buildStructuredContext2(context1, options = {}) {
           if (isSingle) {
             const txt = c0 || c1;
             const prevItem = items[items.length - 1];
-            const noDataRe = /^(?:无数据资料|无可用资料|无数据|暂无数据|No\s+data(?:\s+available)?)[。.]?$/i;
             if (
               prevItem &&
               (prevItem.role === 'SEQ_LABEL' || prevItem.role === 'SUB_LABEL') &&
-              noDataRe.test(txt) &&
-              noDataRe.test((prevItem.valueCn || '').trim())
+              isEmptyPlaceholder(txt) &&
+              isEmptyPlaceholder(prevItem.valueCn)
             ) {
               continue;
             }
@@ -1404,7 +1435,7 @@ export function buildStructuredContext2(context1, options = {}) {
               labelCn: '',
               valueCn: txt,
               textCn: txt,
-              textEn: resolveEn(txt, translateChemicalTerm(txt), `S11:R${r.rowIndex}`),
+              textEn: resolveEn(txt, translateChemicalTerm(txt), `S${s}:R${r.rowIndex}`),
               boldLabel: false,
               boldValue: false,
               indentDxa: 0,
@@ -1412,23 +1443,26 @@ export function buildStructuredContext2(context1, options = {}) {
             });
           } else {
             const isEndpoint = seqInfo.isSeq || S11_ENDPOINT_RE.test(seqInfo.label);
-            const seqNum = isEndpoint ? `11.${s11SeqIdx++}` : null;
+            const seqNum = isEndpoint ? `${s}.${s11SeqIdx++}` : null;
             const normLbl = isEndpoint ? normalizeS11EndpointLabel(seqInfo.label) : seqInfo.label;
             const lblEnBase = translateChemicalTerm(normLbl.replace(/[：:]+$/, ''));
             const lblEn = seqNum
               ? (normLbl.endsWith('：') ? `${seqNum} ${lblEnBase}:` : `${seqNum} ${lblEnBase}`)
               : lblEnBase;
+            const dynSeqIndent = seqNum
+              ? (effectiveTopology?.typographyProfile?.docMultiColTabDxa || seqInfo.indentDxa || null)
+              : seqInfo.indentDxa;
             items.push({
               rowIndex: r.rowIndex,
               role: seqNum ? 'SEQ_LABEL' : 'SUB_LABEL',
               seq: seqNum,
               labelCn: seqNum ? `${seqNum} ${normLbl}` : normLbl,
               valueCn: c1,
-              labelEn: resolveEn(normLbl, lblEn, `S11:R${r.rowIndex}:L`),
-              valueEn: resolveEn(c1, translateChemicalTerm(c1), `S11:R${r.rowIndex}:V`),
+              labelEn: resolveEn(normLbl, lblEn, `S${s}:R${r.rowIndex}:L`),
+              valueEn: resolveEn(c1, translateChemicalTerm(c1), `S${s}:R${r.rowIndex}:V`),
               boldLabel: true,
               boldValue: false,
-              indentDxa: seqNum ? 420 : seqInfo.indentDxa,
+              indentDxa: dynSeqIndent,
               placement: { gridType: '2_COL_KV', colSpan: 1, targetCols: { label: 0, value: 1 } }
             });
           }
@@ -1453,12 +1487,24 @@ export function buildStructuredContext2(context1, options = {}) {
             // ignore invalid pattern
           }
         }
-        t = t
-          .replace(/温度不可高于\s*([+\-－−–]?\d+)\s*(?:°C|℃|C)?[，,]?\s*温度不可低于\s*([+\-－−–]?\d+)\s*(?:°C|℃|C)?[。.]?/gi, (_, hi, lo) => {
-            const norm = v => v.replace(/[－−–]/g, '-');
-            return `Temperature must not exceed ${norm(hi)}°C and must not fall below ${norm(lo)}°C.`;
-          })
-          .replace(/^(\d+(?:\s*[-–]\s*\d+)?\s*\([^)]+\))\.$/, '$1');
+        for (const fRule of (activePack.postPhraseFormatRules || [])) {
+          if (!fRule?.pattern || fRule.replacement === undefined) continue;
+          try {
+            t = t.replace(new RegExp(fRule.pattern, fRule.flags || 'gi'), (...args) => {
+              let out = String(fRule.replacement);
+              for (let gi = 1; gi <= 4; gi++) {
+                if (typeof args[gi] === 'string') {
+                  const val = fRule.normalizeDash ? args[gi].replace(/[－−–]/g, '-') : args[gi];
+                  out = out.replace(new RegExp(`\\$${gi}`, 'g'), val);
+                }
+              }
+              return out;
+            });
+          } catch (fmtErr) {
+            console.warn('[context-governor] postPhraseFormatRules error:', fmtErr?.message || fmtErr);
+          }
+        }
+        t = t.replace(/^(\d+(?:\s*[-–]\s*\d+)?\s*\([^)]+\))\.$/, '$1');
         return t;
       };
 
@@ -1637,7 +1683,7 @@ export function buildStructuredContext2(context1, options = {}) {
           let c1Lines = c1.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
           const seqC0Count = c0Lines.filter(l => /^\d+\.\d+/.test(l)).length;
           if (c0Lines.length > 1 && seqC0Count === c0Lines.length && c1Lines.length === 1) {
-            const spaceTokens = c1Lines[0].match(/无数据|不适用|\S+/g) || [];
+            const spaceTokens = c1Lines[0].match(/\S+/g) || [];
             if (spaceTokens.length === c0Lines.length) c1Lines = spaceTokens;
           }
           let kvPairs = [{ rawLbl: c0, rawVal: c1 }];
@@ -1663,8 +1709,10 @@ export function buildStructuredContext2(context1, options = {}) {
           for (const pair of kvPairs) {
             const seqInfo = parseSeqLabel(pair.rawLbl);
             let cleanValCn = sanitizeDegreeAndPunctuation(pair.rawVal);
-            // @FIX_TAG(2026-11-23/context-governor/FIX-CN-PROSE-PUNCT): 中文长句正文多行/句末缺句号自动闭合，避免换行无标点
-            if ([4, 5, 6, 7, 10, 12, 13].includes(s) && cleanValCn) {
+            const proseSections = Array.isArray(l1Policy?.prosePeriodClosingSections)
+              ? l1Policy.prosePeriodClosingSections
+              : (Array.isArray(activePack.prosePeriodClosingSections) ? activePack.prosePeriodClosingSections : []);
+            if (proseSections.includes(s) && cleanValCn) {
               cleanValCn = cleanValCn
                 .split('\n')
                 .map(seg => {
@@ -1676,7 +1724,8 @@ export function buildStructuredContext2(context1, options = {}) {
             const roleEval = governByContentRole({
               role: seqInfo.isSeq ? UNIVERSAL_CONTENT_ROLES.KV_PAIR : UNIVERSAL_CONTENT_ROLES.SUB_LABEL_KV,
               label: seqInfo.label,
-              value: cleanValCn
+              value: cleanValCn,
+              emptyMarkers: activePack.emptyValueMarkers || null
             });
             if (roleEval.isPrunableEmpty) {
               emptyDecisions.push({ section: s, rowIndex: r.rowIndex, label: seqInfo.label, value: cleanValCn });
