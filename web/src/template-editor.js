@@ -2506,7 +2506,11 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
         || session.context2?.sections?.[secNum]?.items
         || session.context2?.sections?.[secNum]
         || [];
-      const ctxNodes = Array.isArray(rawCtxSec) ? rawCtxSec : [];
+      const expectedGrid = colCount === 1 ? 'full_width' : (colCount === 2 ? 'kv' : 'multi_col');
+      const ctxNodes = (Array.isArray(rawCtxSec) ? rawCtxSec : []).filter((n) => {
+        const gt = String(n?.gridType || n?.roleParam?.gridType || '').toLowerCase();
+        return !gt || gt === expectedGrid;
+      });
       const extractRole = (n) => String(n.roleParam?.roleKey || n.roleParamsKey || n.roleKey || n.role || '').toUpperCase();
       const exactHit = ctxNodes.find((n) => {
         const ntCn = norm(n.textCn || n.labelCn || n.cellsCn?.[0]);
