@@ -266,16 +266,35 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     // 2. 分离多列数据网格 (3_COL_TABLE / MULTI_COL_TABLE) 与常规 KV/说明行
     const gridHeaders = c2Items.filter(i => i.role === 'TABLE_HEADER');
     // 排除仅有标题而无 CAS/浓度的数据行 (例如 3.2成分 属于题头分类)
-    const gridData = c2Items.filter(i => 
+    const rawGridData = c2Items.filter(i => 
       (i.role === 'COMPONENT_ROW' || i.role === 'OEL_ROW' || i.role === 'MULTI_COL_DATA') && 
       Boolean(i.cellsCn?.[1] || i.cellsCn?.[2] || i.cellsEn?.[1] || i.cellsEn?.[2])
     );
+    // 通用并行多行数据格展开：若某多列数据行全部非空列按换行均拆出相同条目数 K >= 2，则展开为 K 个独立表格行，避免折行错位
+    const gridData = rawGridData.flatMap((rowItem) => {
+      const activeCells = (lang === 'en' ? rowItem.cellsEn : rowItem.cellsCn) || rowItem.cellsCn || rowItem.cellsEn || [];
+      if (!Array.isArray(activeCells) || activeCells.length < 2) return [rowItem];
+      const splitCols = (arr) => (Array.isArray(arr) ? arr : []).map((c) => String(c ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean));
+      const activeSplits = splitCols(activeCells);
+      const nonEmptyCounts = activeSplits.map((s) => s.length).filter((n) => n > 0);
+      if (nonEmptyCounts.length < 2 || nonEmptyCounts[0] < 2 || !nonEmptyCounts.every((n) => n === nonEmptyCounts[0])) {
+        return [rowItem];
+      }
+      const k = nonEmptyCounts[0];
+      const cnSplits = splitCols(rowItem.cellsCn);
+      const enSplits = splitCols(rowItem.cellsEn);
+      return Array.from({ length: k }, (_, idx) => ({
+        ...rowItem,
+        cellsCn: cnSplits.length > 0 ? cnSplits.map((col) => col[idx] ?? col[0] ?? '') : rowItem.cellsCn,
+        cellsEn: enSplits.length > 0 ? enSplits.map((col) => col[idx] ?? col[0] ?? '') : rowItem.cellsEn
+      }));
+    });
     // 查找位于多列数据表格之前的子题头行 (纯结构位置判定：位于首个 TABLE_HEADER / gridData 之前的最近一个 SUB_LABEL / PRE_GRID_SUBHEADER)
-    const firstGridItemIdx = c2Items.findIndex(i => i.role === 'TABLE_HEADER' || gridData.includes(i));
+    const firstGridItemIdx = c2Items.findIndex(i => i.role === 'TABLE_HEADER' || rawGridData.includes(i));
     const preGridHeaderItem = firstGridItemIdx >= 0
       ? c2Items.slice(0, firstGridItemIdx).reverse().find(i =>
           i.role === 'PRE_GRID_SUBHEADER' ||
-          ((i.role === 'COMPONENT_ROW' || i.role === 'MULTI_COL_DATA') && !gridData.includes(i)) ||
+          ((i.role === 'COMPONENT_ROW' || i.role === 'MULTI_COL_DATA') && !rawGridData.includes(i)) ||
           i.role === 'SUB_LABEL'
         )
       : null;
@@ -428,8 +447,8 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
         const nxt = effectiveRegularItems[idx + 1];
         const curTexts = getItemTexts(cur, lang);
         const nxtTexts = nxt ? getItemTexts(nxt, lang) : null;
-        const curIsEmptySeqParent = Boolean(cur?.seq && !String(curTexts.value || '').trim());
-        const nxtIsUnseqChildWithValue = Boolean(nxt && !nxt.seq && String(nxtTexts?.value || '').trim());
+        const curIsEmptySeqParent = Boolean(cur?.seq && cur.placement?.gridType !== '1_COL_MERGED' && cur.role !== 'EXPLANATION' && !String(curTexts.value || '').trim());
+        const nxtIsUnseqChildWithValue = Boolean(nxt && !nxt.seq && nxt.role !== 'EXPLANATION' && nxt.role !== 'REGULATION_ITEM' && nxt.placement?.gridType !== '1_COL_MERGED' && String(nxtTexts?.value || '').trim());
         if (curIsEmptySeqParent && nxtIsUnseqChildWithValue) {
           const curAnchor = normAnchor(curTexts.label || '');
           const curAnchorCn = normAnchor(cur.cleanKey || cur.labelCn || '');
@@ -469,25 +488,29 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       }
     }
 
-    // 语义锚点优先两阶段匹配 (Pass A 语义锚点锁定 -> Pass B 有序落位与空槽复用，非语义复用强制覆写 cell0 杜绝张冠李戴)
+    // 语义锚点优先两阶段匹配 (Pass A 语义锚点单调锁定 -> Pass B 有序落位与空槽复用，非语义复用强制覆写 cell0 杜绝张冠李戴)
     const reservedTplRows = new Set(usedTplRows);
     const passAMatch = new Map();
+    const enforceMonotonicOrder = c2Sec?.preserveSourceOrder !== false;
+    let lastPassARowIdx = 0;
     for (const item of effectiveRegularItems) {
       if (item.role === 'FULL_WIDTH_STRUCTURED' || (item._forceInsertBeforeMulti && hasOelAnchor)) continue;
       const itemAnchor = normAnchor(item.cleanKey || item.labelCn);
       const itemAnchorEn = normAnchor(item.labelEn);
       const isMergedItem = item.placement?.gridType === '1_COL_MERGED' || item.role === 'EXPLANATION';
       const wantsTwoCol = !isMergedItem && item.placement?.gridType === '2_COL_KV';
+      const inOrder = (r) => !enforceMonotonicOrder || r.rowIndex > lastPassARowIdx;
       let matched = null;
       if (itemAnchor) {
-        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && (!wantsTwoCol || r.cellsCount === 2) && normAnchor(r.cells?.[0]?.text) === itemAnchor);
+        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && inOrder(r) && (!wantsTwoCol || r.cellsCount === 2) && normAnchor(r.cells?.[0]?.text) === itemAnchor);
       }
       if (!matched && itemAnchorEn) {
-        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && (!wantsTwoCol || r.cellsCount === 2) && normAnchor(r.cells?.[0]?.text) === itemAnchorEn);
+        matched = tplRegularRows.find(r => !reservedTplRows.has(r.rowIndex) && inOrder(r) && (!wantsTwoCol || r.cellsCount === 2) && normAnchor(r.cells?.[0]?.text) === itemAnchorEn);
       }
       if (matched) {
         passAMatch.set(item, matched);
         reservedTplRows.add(matched.rowIndex);
+        lastPassARowIdx = matched.rowIndex;
       }
     }
 
@@ -586,9 +609,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
           } else {
             if (matched.cellsCount >= 2) {
               const kvRole = item.roleParamsKey || item.role || 'SUB_LABEL';
-              const needsCell0Sync = !c0.isTplPreserved
-                ? Boolean(c0.text && c0.text !== c0.rawTplLabel)
-                : Boolean(item.seq && c0.text && c0.text !== c0.rawTplLabel);
+              const needsCell0Sync = Boolean(c0.text && c0.text !== c0.rawTplLabel);
               if (needsCell0Sync) {
                 pushOp({
                   op: 'writeCell',

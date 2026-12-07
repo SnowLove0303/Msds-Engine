@@ -1286,6 +1286,11 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
       tierAOverride: options.docSeqTabStopDxa || null
     });
 
+    const isOutlineHeadingRole = roleKey === 'SEQUENCED_LABEL' || roleKey === 'SUB_LABEL' || roleKey === 'PARENT_LABEL';
+    if (isOutlineHeadingRole && pIdx < rawParagraphs.length - 1) {
+      pPr.appendChild(doc.createElementNS(W_NS, 'w:keepNext'));
+    }
+
     const pAlign = unifiedRole.align || fullWidthAlign;
     if (pAlign && pAlign !== 'inherit') {
       const jc = doc.createElementNS(W_NS, 'w:jc');

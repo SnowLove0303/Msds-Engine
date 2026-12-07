@@ -913,11 +913,12 @@ export function writeCellValueToSession(session, { sectionNumber, rowIndex, cell
     Array.from(row.node.getElementsByTagNameNS(W_NS, 'gridAfter')).forEach((ga) => ga.parentNode?.removeChild(ga));
   }
 
-  // @FIX_TAG(2026-11-23/template-editor/FIX-CELL0-REPLACE): 改写 cellIndex=0 标签格时直接重建单段单 Run，彻底清零原 labelNodes 防新旧标签叠加
+  // @FIX_TAG(2026-11-23/template-editor/FIX-CELL0-REPLACE): 改写 cellIndex=0 标签格时按换行逐段重建 <w:p>，彻底清零原 labelNodes 防新旧标签叠加及多行合并为空格
   if (cellIndex === 0 && cell.node) {
     const doc = cell.node.ownerDocument;
     const ps = Array.from(cell.node.getElementsByTagNameNS(W_NS, 'p'));
     const firstP = ps[0] || cell.node.appendChild(doc.createElementNS(W_NS, 'w:p'));
+    const templatePPr = firstP.getElementsByTagNameNS(W_NS, 'pPr')?.[0] || null;
     for (let pi = ps.length - 1; pi >= 1; pi--) cell.node.removeChild(ps[pi]);
     Array.from(firstP.getElementsByTagNameNS(W_NS, 'r')).forEach(r => firstP.removeChild(r));
     const isHdrRow = rowIndex === 0;
@@ -928,32 +929,43 @@ export function writeCellValueToSession(session, { sectionNumber, rowIndex, cell
     const eaFont = lblProto.font || (isHdrRow ? typo.headerFontFamily : null) || typo.fontFamily || (session.isEnglish ? 'Arial' : '宋体');
     const ascFont = lblProto.asciiFont || eaFont;
     const lblSz = String(lblProto.sz || (isHdrRow ? (typo.headerFontSize || '24') : (typo.labelFontSize || (session.isEnglish ? '19' : '24'))));
-    const run = doc.createElementNS(W_NS, 'w:r');
-    const rPr = doc.createElementNS(W_NS, 'w:rPr');
-    const rFonts = doc.createElementNS(W_NS, 'w:rFonts');
-    setWAttr(rFonts, 'eastAsia', eaFont);
-    setWAttr(rFonts, 'ascii', ascFont);
-    setWAttr(rFonts, 'hAnsi', lblProto.hAnsiFont || ascFont);
-    setWAttr(rFonts, 'cs', lblProto.csFont || ascFont);
-    rPr.appendChild(rFonts);
-    if (bold) {
-      rPr.appendChild(doc.createElementNS(W_NS, 'w:b'));
-      rPr.appendChild(doc.createElementNS(W_NS, 'w:bCs'));
+    const lines = String(text ?? '').split(/\r?\n/);
+    const createdRuns = [];
+    for (let li = 0; li < lines.length; li++) {
+      let targetP = firstP;
+      if (li > 0) {
+        targetP = doc.createElementNS(W_NS, 'w:p');
+        if (templatePPr) targetP.appendChild(templatePPr.cloneNode(true));
+        cell.node.appendChild(targetP);
+      }
+      const run = doc.createElementNS(W_NS, 'w:r');
+      const rPr = doc.createElementNS(W_NS, 'w:rPr');
+      const rFonts = doc.createElementNS(W_NS, 'w:rFonts');
+      setWAttr(rFonts, 'eastAsia', eaFont);
+      setWAttr(rFonts, 'ascii', ascFont);
+      setWAttr(rFonts, 'hAnsi', lblProto.hAnsiFont || ascFont);
+      setWAttr(rFonts, 'cs', lblProto.csFont || ascFont);
+      rPr.appendChild(rFonts);
+      if (bold) {
+        rPr.appendChild(doc.createElementNS(W_NS, 'w:b'));
+        rPr.appendChild(doc.createElementNS(W_NS, 'w:bCs'));
+      }
+      const szNode = doc.createElementNS(W_NS, 'w:sz');
+      setWAttr(szNode, 'val', lblSz);
+      rPr.appendChild(szNode);
+      const szCsNode = doc.createElementNS(W_NS, 'w:szCs');
+      setWAttr(szCsNode, 'val', lblSz);
+      rPr.appendChild(szCsNode);
+      run.appendChild(rPr);
+      const t = doc.createElementNS(W_NS, 'w:t');
+      t.setAttribute('xml:space', 'preserve');
+      t.textContent = lines[li];
+      run.appendChild(t);
+      targetP.appendChild(run);
+      createdRuns.push(run);
     }
-    const szNode = doc.createElementNS(W_NS, 'w:sz');
-    setWAttr(szNode, 'val', lblSz);
-    rPr.appendChild(szNode);
-    const szCsNode = doc.createElementNS(W_NS, 'w:szCs');
-    setWAttr(szCsNode, 'val', lblSz);
-    rPr.appendChild(szCsNode);
-    run.appendChild(rPr);
-    const t = doc.createElementNS(W_NS, 'w:t');
-    t.setAttribute('xml:space', 'preserve');
-    t.textContent = String(text ?? '');
-    run.appendChild(t);
-    firstP.appendChild(run);
     cell.labelNodes = [];
-    cell.valueNodes = [run];
+    cell.valueNodes = createdRuns;
     cell.text = String(text ?? '');
     session.modifiedSections.add(sectionNumber);
     return { success: true, sectionNumber, rowIndex, cellIndex };
@@ -2331,13 +2343,15 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
     if (secNum >= 1 && record.rows[0]?.cells?.length > 0) {
       for (const hCell of record.rows[0].cells) {
         const hTxt = (hCell.text || '').trim();
+        const garbledPrefixRe = new RegExp(`^[a-zA-Z]{1,3}${secNum}\\s*[.．、]\\s*`);
         if (hTxt && !new RegExp(`^${secNum}\\s*[.．、]`).test(hTxt)) {
+          const cleanHTxt = hTxt.replace(garbledPrefixRe, '').trim();
           const tNodes = Array.from(hCell.node?.getElementsByTagNameNS(W_NS, 't') || []);
           const firstNonEmpty = tNodes.find(tn => (tn.textContent || '').trim().length > 0);
           if (firstNonEmpty) {
-            firstNonEmpty.textContent = `${secNum}. ${firstNonEmpty.textContent.trimStart()}`;
+            firstNonEmpty.textContent = `${secNum}. ${firstNonEmpty.textContent.trimStart().replace(garbledPrefixRe, '').trimStart()}`;
           }
-          hCell.text = `${secNum}. ${hTxt}`;
+          hCell.text = `${secNum}. ${cleanHTxt}`;
         }
         for (const hp of Array.from(hCell.node?.getElementsByTagNameNS(W_NS, 'p') || [])) {
           let hpPr = hp.getElementsByTagNameNS(W_NS, 'pPr')?.[0];

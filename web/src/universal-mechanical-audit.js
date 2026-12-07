@@ -1441,32 +1441,112 @@ export async function auditDocxFilesWithTopology({
     });
   }
 
-  // 基于 Context 2 SSOT 的混合 KV 章节 EXPLANATION 行守恒核验（零魔数启发式）
+  // 基于 XML 拓扑与 Context 2 SSOT 的五项结构防线（零魔数启发式）：
+  // 1) 节标题脏前缀检测 2) 多列数据行段落数失配 3) 通栏大纲标题 keepNext 4) 混合 KV EXPLANATION 守恒 5) 模板残留虚增子节号
   const ssotCtx = ctx2Structured || context2;
-  if (ssotCtx) {
-    for (const res of results) {
-      for (const sec of res.outputTopology?.sections || []) {
-        if (sec.layoutType === 'FULL_WIDTH_OUTLINE') continue;
-        const sNum = Number(sec.sectionNumber);
-        const rows = sec.rows || [];
-        const kvRows = rows.filter((r, idx) => idx > 0 && (r.cells || []).length === 2).length;
-        if (kvRows === 0) continue;
-        const rawCtxNodes = ssotCtx?.unifiedNodes?.[sNum] || ssotCtx?.sections?.[sNum]?.items || [];
+  for (const res of results) {
+    for (const sec of res.outputTopology?.sections || []) {
+      const sNum = Number(sec.sectionNumber);
+      const rows = sec.rows || [];
+      const hdrText = String(rows[0]?.cells?.[0]?.styleProto?.text || rows[0]?.cells?.[0]?.text || '').trim();
+      if (hdrText && /^\d+\.\s*[a-zA-Z]{1,3}\d+\s*[.．、]/.test(hdrText)) {
+        res.findings.push({
+          ruleId: 'CORRUPTED_SECTION_HEADER_PREFIX',
+          severity: 'ERROR',
+          sectionNumber: sNum,
+          message: `[S${sNum} r0] 章节标题存在重复/脏编号前缀: "${hdrText}"`
+        });
+        res.ok = false;
+      }
+
+      if (sec.layoutType === 'FULL_WIDTH_OUTLINE') {
+        const outlineParas = rows[1]?.cells?.[0]?.styleProto?.paragraphs || [];
+        for (let pi = 0; pi < outlineParas.length - 1; pi++) {
+          const op = outlineParas[pi];
+          const opTxt = String(op?.text || '').trim();
+          const isOutlineHeading = /^\d+(?:\.\d+)+/.test(opTxt) || (op?.bold === true && /[：:]$/.test(opTxt));
+          if (isOutlineHeading && op?.keepNext !== true) {
+            res.findings.push({
+              ruleId: 'OUTLINE_HEADING_MISSING_KEEP_NEXT',
+              severity: 'ERROR',
+              sectionNumber: sNum,
+              message: `[S${sNum} r1.p${pi}] 通栏大纲标题/子标签 "${opTxt.slice(0, 32)}" 缺失 w:keepNext，存在跨页孤行风险`
+            });
+            res.ok = false;
+          }
+        }
+      }
+
+      for (let ri = 1; ri < rows.length; ri++) {
+        const cells = rows[ri]?.cells || [];
+        if (cells.length >= 3) {
+          const nonEmptyPCounts = cells
+            .filter((c) => String(c?.styleProto?.text || c?.text || '').trim().length > 0)
+            .map((c) => Number(c?.styleProto?.paragraphsCount || c?.styleProto?.paragraphs?.length || 1));
+          if (nonEmptyPCounts.length >= 3) {
+            const singleCols = nonEmptyPCounts.filter((n) => n === 1);
+            const multiCols = nonEmptyPCounts.filter((n) => n >= 2);
+            if (singleCols.length === 1 && multiCols.length >= 2 && multiCols.every((n) => n === multiCols[0])) {
+              res.findings.push({
+                ruleId: 'MULTI_COL_PARAGRAPH_DESYNC',
+                severity: 'ERROR',
+                sectionNumber: sNum,
+                message: `[S${sNum} r${rows[ri].rowIndex}] 多列数据行各列段落数失配 (${nonEmptyPCounts.join(' / ')})，疑似单列换行被压缩为空格`
+              });
+              res.ok = false;
+            }
+          }
+        }
+      }
+
+      if (!ssotCtx || sec.layoutType === 'FULL_WIDTH_OUTLINE') continue;
+      const kvRows = rows.filter((r, idx) => idx > 0 && (r.cells || []).length === 2).length;
+      const rawCtxNodes = ssotCtx?.unifiedNodes?.[sNum] || ssotCtx?.sections?.[sNum]?.items || [];
+      const secItems = Array.isArray(ssotCtx?.sections?.[sNum]?.items) ? ssotCtx.sections[sNum].items : [];
+      if (kvRows > 0) {
         const expectedExplanations = Array.isArray(rawCtxNodes)
           ? rawCtxNodes.filter((n) => String(n?.roleParam?.roleKey || n?.roleParamsKey || n?.role || '').toUpperCase() === 'EXPLANATION')
           : [];
-        if (expectedExplanations.length === 0) continue;
-        const actualUnseqOneCol = rows.filter(
-          (r, idx) => idx > 0 && (r.cells || []).length === 1 && !/^\d+\.\d+/.test(String(r.cells?.[0]?.text || '').trim())
-        ).length;
-        if (actualUnseqOneCol < expectedExplanations.length) {
-          res.findings.push({
-            ruleId: 'MIXED_KV_EXPLANATION_CONSERVATION_FAILED',
-            severity: 'ERROR',
-            sectionNumber: sNum,
-            message: `[S${sNum}] 混合 KV 章节实际无序号单列说明行 (${actualUnseqOneCol}) 少于 Context 2 SSOT 期望 EXPLANATION 项数 (${expectedExplanations.length})，疑似行塌缩或漏行`
-          });
-          res.ok = false;
+        if (expectedExplanations.length > 0) {
+          const actualUnseqOneCol = rows.filter((r, idx) => {
+            if (idx === 0 || (r.cells || []).length !== 1) return false;
+            const c0Txt = String(r.cells[0]?.styleProto?.text || r.cells[0]?.text || '').trim();
+            return !/^\d+\.\d+/.test(c0Txt);
+          }).length;
+          if (actualUnseqOneCol < expectedExplanations.length) {
+            res.findings.push({
+              ruleId: 'MIXED_KV_EXPLANATION_CONSERVATION_FAILED',
+              severity: 'ERROR',
+              sectionNumber: sNum,
+              message: `[S${sNum}] 混合 KV 章节实际无序号单列说明行 (${actualUnseqOneCol}) 少于 Context 2 SSOT 期望 EXPLANATION 项数 (${expectedExplanations.length})，疑似行塌缩或漏行`
+            });
+            res.ok = false;
+          }
+        }
+        if (secItems.length > 0) {
+          const declaredSeqs = new Set();
+          for (const it of [...secItems, ...(Array.isArray(rawCtxNodes) ? rawCtxNodes : [])]) {
+            if (it?.seq) declaredSeqs.add(String(it.seq).trim());
+            for (const f of [it?.textCn, it?.labelCn, it?.textEn, it?.labelEn, it?.cellsCn?.[0], it?.cellsEn?.[0]]) {
+              const m = String(f || '').trim().match(/^(\d+\.\d+)/);
+              if (m) declaredSeqs.add(m[1]);
+            }
+          }
+          if (declaredSeqs.size > 0) {
+            for (let ri = 1; ri < rows.length; ri++) {
+              const c0Txt = String(rows[ri]?.cells?.[0]?.styleProto?.text || rows[ri]?.cells?.[0]?.text || '').trim();
+              const sm = c0Txt.match(/^(\d+\.\d+)/);
+              if (sm && !declaredSeqs.has(sm[1])) {
+                res.findings.push({
+                  ruleId: 'SPURIOUS_SUBSECTION_NUMBER',
+                  severity: 'ERROR',
+                  sectionNumber: sNum,
+                  message: `[S${sNum} r${rows[ri].rowIndex}] 产出物出现 Context 2 SSOT 未声明的子节编号 ${sm[1]} ("${c0Txt.slice(0, 32)}")，疑似模板残留编号泄漏`
+                });
+                res.ok = false;
+              }
+            }
+          }
         }
       }
     }

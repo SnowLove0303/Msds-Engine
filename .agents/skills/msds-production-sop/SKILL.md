@@ -1,11 +1,11 @@
 ---
 name: msds-production-sop
-description: "MSDS 标准化产出作业规范与自主排障闭环 Skill：严格遵循 MSDS_Studio_Agent_Standard_Kit_v3.0.zip 标准流程、严禁私自改码、规范源文件与归档目录（按源文品名定大类并区分 Word/PDF），以及遇到问题先记 log 异常文档、再研判不改源码可解性并在权限内自主推进的执行铁律。"
+description: "MSDS 标准化产出作业规范与自主排障闭环 Skill：严格遵循 MSDS_Studio_Agent_Standard_Kit_v3.0.zip 标准流程、严禁私自改码、规范源文件/暂存区与 Word/PDF 归档目录、执行过程高危结构主动预警与终局 PDF 看图+实物真审，以及遇到问题先记 log 异常文档、再研判不改源码可解性并在权限内自主推进的执行铁律。"
 ---
 
 # MSDS 标准化产出作业规范与自主排障闭环
 
-> 本 Skill 固化用户指定的 MSDS 标准化产出全流程约束、目录归档规则与问题处理闭环，执行任何 MSDS 产出任务时必须严格遵守。
+> 本 Skill 固化用户指定的 MSDS 标准化产出全流程约束、目录归档规则、过程预警与真物审计门禁，以及问题处理闭环。执行任何 MSDS 产出任务时必须严格遵守。
 
 ---
 
@@ -15,35 +15,67 @@ description: "MSDS 标准化产出作业规范与自主排障闭环 Skill：严�
    - 严格按照 `F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\output\MSDS_Studio_Agent_Standard_Kit_v3.0.zip`（工作区受控执行目录：`F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\体系交接文档\MSDS_Studio_Agent_Test_Kit\`）规定的标准流程与事项执行产出：
      1. 查询 L1 预设与命名格式（`--listPresets`、`--listNamingPatterns`）；
      2. 阶段 A（`--prepareOnly`）：导出 `Context 1` 与 `Context 2` 校对包；
-     3. Agent 逐节治理 `Context 2`（同时校对 `*_context2_translations.json` 与 `*_context2_classification.json`，消解全部 `contentPolicyReviews` 并逐项确认 `agentReview`）；
+     3. Agent 逐节治理 `Context 2`（同时直查与校对 `*_context1_universal.json`、`*_context2_translations.json` 与 `*_context2_classification.json`，消解全部 `contentPolicyReviews` 并逐项确认 `agentReview`）；
      4. 阶段 B（`--approveContext2`）：写入模板、绑定预设、受控导出 DOCX/PDF 并通过 Stage 06 机械审计（严禁联用 `--skipAudit`）；
-     5. 三任务全量审计：运行 `run_three_task_audit_prep.mjs`（含 `--universalAudit`），全量核验全部 DOCX 与 PDF（严禁抽检与轻信机械审计 PASS），产出 4 份 `.md` 报告并执行 `--verifyAuditReports` 解锁。
+     5. 三任务全量审计：运行 `run_three_task_audit_prep.mjs`（含 `--universalAudit`），完成**终局实物真审**（见第四节）后产出 4 份 `.md` 报告，最后执行 `--verifyAuditReports` 解锁。
 2. **绝对禁改源码红线**：
    - **禁止私自定位和修改任何程序源码**（`web/src/*`、`web/scripts/*`）以及审计脚本、校验规则或白名单；
    - 严禁编写 `python-docx`/XML 直改脚本或裸调 LibreOffice 绕过流水线；
+   - **严禁自定义缩进、字号等几何参数**：Agent 只负责内容分类、层级归属、拆分与译文审校，排版参数必须由模板拓扑与 L1 策略自动带出；
    - 唯一允许调整的平面为 `Context 2` 输入（`classification`、`translations`、`facts`）。
 
 ---
 
-## 二、 源文件与产出物归档路径规范
+## 二、 源文件、暂存与归档路径规范
 
 1. **待标准化源文件根目录**：
    - `F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\源文件材料`
-2. **标准化产出物归档根目录**：
+   - 若任务涉及修订源文档事实（如调整 pH 范围），修改落盘后必须**重跑阶段 A** 重建 `Context 1`/`Context 2`，严禁沿用修改前的旧 `Context` 缓存。
+2. **先行暂存统一输出目录（先验后归档）**：
+   - 每次执行须先产出至 `F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\体系交接文档\MSDS_Studio_Agent_Test_Kit\output\<型号>\`，连同 `Context 1/2/3`、诊断日志与四份审计报告同处核验，**不得未经真审直接覆盖正式归档库**。
+3. **标准化产出物归档根目录**：
    - `F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\TDS MSDS 重写版`
-3. **格式区分与目录层级**：
    - 必须在归档根目录下严格区分存储为：
      - Word：`F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\TDS MSDS 重写版\Word\<大类目录>\<型号目录>\`
      - PDF：`F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\算法训练材料\TDS MSDS 重写版\PDF\<大类目录>\<型号目录>\`
-   - 仅当三任务全量审计全部通过并解锁（`APPROVED_FOR_DELIVERY`）后，方可归档至上述目录；审计不通过严禁归档。
+   - 仅当三任务全量审计全部通过并解锁（`APPROVED_FOR_DELIVERY`）**且完成第四节实物真审**后，方可归档至上述目录，并在归档后复核 8 个目标文件与 `output/<型号>/` 产物哈希一致。
 4. **大类归属判定原则**：
    - 具体型号从属哪个大类，**必须依据源文件 MSDS 中实际记载的产品名称来界定**，不可仅凭来源目录或型号前缀直接归类。
 
 ---
 
-## 三、 问题记录、研判与自主推进闭环
+## 三、 过程治理解析与高危结构主动预警（做的时候有问题必须说）
 
-产出全过程中遇到任何问题、报错、卡点或审计异常，必须严格按以下顺序处理：
+1. **出现遗漏/错乱必查原始 JSON**：
+   - 遇到疑似写漏、错位或映射异常，必须直接核对 `*_context1_universal.json`、`*_context2_classification.json` 与 `*_context2_translations.json`，不可只凭 `.md` 预览文本或口头猜测下结论。
+2. **高危结构风险前置亮灯（严禁为跑通流程吞掉结构异常）**：
+   - 在阶段 A 识别与 `Context 2` 治理阶段，即使流水线未抛 `EXIT 1` 报错，凡发现以下高危形态，**必须主动向用户预警风险与影响边界**，严禁仅靠批量确认 `agentReview` 强推过关：
+     - **多列共格压缩**：第 3 节或第 8 节多列表格中，多个组分/CAS/浓度被压进同一行同一格（含 `\r\n` 换行合并态）；
+     - **超长混排混合表**：第 11 节等单格塞入大段无层级文本、相邻组分名与端点标题黏连、或模板含 `11.2/11.3` 等多余编号而源文仅到 `11.1`；
+     - **源文错译/缺漏与 L1 策略冲突**：如源文本身存在 `"可再生的毒性"` / `"人的感受"` / 组分名缺前缀等笔误，或 `Context 2` 与 `web/src/audit/legal-invariants-oracle.json`、`user_config.db`（如 `INV-S1-01` 中文 `1.1` 留空、`parentTitlesEn` 编号）存在业务口径冲突需裁定。
+3. **`Context 2` 译文校对最低红线**：
+   - 英文译文必须完整保留原条目序列号前缀（如 `2.1`–`2.5` 不可丢失 `2.4`），句号后合并多句必须保留空格（严禁 `.May` / `.Keep` 粘连），不得残留未翻译中文或低级机翻错词。
+
+---
+
+## 四、 终局实物真审与交接禁令（做完之后必须真审）
+
+**严禁以“机械审计 PASS / `--verifyAuditReports` 退出码 0 / 锁文件 `APPROVED_FOR_DELIVERY` / 上游交接说明”代替真物检查。** 任何产出在宣布合格或归档前，必须亲手完成以下 4 项实测动作：
+
+1. **PDF 渲染看图目检**：
+   - 使用 `pymupdf`（`fitz`）将 CN 主版与 EN 主版的关键页（第 1–2 页含 S1–S3、长表 S8/S11 起始与跨页处、末页 S15–S16）渲染为 PNG 后实际看图核验：确认 S3 无组分名挤行导致 CAS 视觉错行、S11 无孤立标题文字墙、无标题与值跨页劈裂、无纯空/纯落款末页。
+2. **全 4 份 DOCX 逐节结构对比**：
+   - 拆包比对 4 份 DOCX（`CN 冠志`、`CN 国彩`、`EN Guanzhi`、`EN Guocai`）各节表行数与结构对称性（重点防 `EN` S11 塌缩少行或虚增 `11.2`/`11.3`）、子编号连续性（`2.1–2.5`）、`w:cantSplit` / `w:tblHeader` 完整性，并依据 `web/src/audit/legal-invariants-oracle.json` 双向核查（如 `INV-S1-01` 中文 `1.1` 留空且型号并入 `中文名称`、`INV-S8-01` 合法映射、冠志/国彩主体零串号）。
+3. **源文实体与数值 1:1 核销**：
+   - 逐节对账源文档 CAS 集合、组分名频次（如每节每个组分出现次数在各语种一致）、关键毒理数值（`LD50`/`LC50`）、H/P 码、象形图、理化改定值（如 `pH`）及强否定极性在 8 份交付物中 100% 守恒；确认英文版 CJK 字符残留为 `0`。
+4. **三报告防幻觉自洽核对**：
+   - 编写 `content` / `topology` / `final` 报告时，所有数字（`warningCount`、`missingCantSplitCount`、单元格/行实测值、PDF 页数与字符数）必须如实引自机器报告 JSON 与实物拆包结果；若 `universal_audit_report.json` 含 `warningCount > 0` 或 `topology_matrix.md` 含 `FAIL` / `—`，严禁写成“0 告警 / 全绿 PASS”。
+
+---
+
+## 五、 问题记录、研判与自主推进闭环
+
+产出全过程中遇到任何问题、报错、卡点、实物异常或审计拦截，必须严格按以下顺序处理：
 
 1. **先记录（同一篇持续追加）**：
    - 统一追加记录到：`F:\App Location\Guanzhi Tong\Skill\MSDS-Engine\问题研究报告\MSDS_Agent_Issues_And_Mistakes_Log.md`。
@@ -51,8 +83,9 @@ description: "MSDS 标准化产出作业规范与自主排障闭环 Skill：严�
    - **不输出或堆砌系统优化建议**。
 
 2. **再研判（不改源码能否解决）**：
-   - 判断当前问题是否能在**不修改源码及其相关规则**的前提下解决（例如调整 `Context 2` 分类、层级 `hierarchyLevel`、节点 `1:N` 拆分、`translations.json` 译文或极性表达等）。
+   - 对照 `legal-invariants-oracle.json` 与 `Context 2` 权限边界，判断当前问题是否能在**不修改源码及其相关规则**的前提下解决（例如调整 `Context 2` 分类、层级 `hierarchyLevel`、节点 `1:N` 拆分、`translations.json` 译文/编号或极性表达等）。
+   - 凡属**编辑器写入与审计计算口径冲突（如缩进/字号/行距不一致）、编译器压并或抽离聚合导致结构错乱（如 S3 多行共格错位、S11 塌缩）、模板残余错配、缺失 `cantSplit` 或运行期代码异常**者，均属**不改源码无法解决**。
 
 3. **权限范围内直接推进 / 越界即停**：
    - **可不改源码解决**：**无需问询用户，直接在允许范围内（纯 `Context 2` 层）调整并继续推进**；推进过程中遇到的新卡点和问题同样持续记录到上述文档。
-   - **不改源码无法解决**：**立即停止产出并向用户反馈**完整问题、报错 log 与现场路径，绝不私自改码或绕过门禁。
+   - **不改源码无法解决**：**立即停止产出、禁止归档并向用户反馈**完整问题、报错 log/实测截图证据与现场路径，绝不私自改码或绕过门禁。
