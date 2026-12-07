@@ -920,11 +920,14 @@ export function writeCellValueToSession(session, { sectionNumber, rowIndex, cell
     const firstP = ps[0] || cell.node.appendChild(doc.createElementNS(W_NS, 'w:p'));
     for (let pi = ps.length - 1; pi >= 1; pi--) cell.node.removeChild(ps[pi]);
     Array.from(firstP.getElementsByTagNameNS(W_NS, 'r')).forEach(r => firstP.removeChild(r));
-    const lblProto = session.templateProfile?.stylePrototypes?.CHILD_LABEL || session.templateProfile?.stylePrototypes?.SUB_LABEL || {};
+    const isHdrRow = rowIndex === 0;
+    const lblProto = isHdrRow
+      ? (session.templateProfile?.stylePrototypes?.SECTION_HEADER || {})
+      : (session.templateProfile?.stylePrototypes?.CHILD_LABEL || session.templateProfile?.stylePrototypes?.SUB_LABEL || {});
     const typo = session.templateProfile?.typographyProfile || {};
-    const eaFont = lblProto.font || typo.fontFamily || (session.isEnglish ? 'Arial' : '宋体');
+    const eaFont = lblProto.font || (isHdrRow ? typo.headerFontFamily : null) || typo.fontFamily || (session.isEnglish ? 'Arial' : '宋体');
     const ascFont = lblProto.asciiFont || eaFont;
-    const lblSz = String(lblProto.sz || typo.labelFontSize || (session.isEnglish ? '19' : '24'));
+    const lblSz = String(lblProto.sz || (isHdrRow ? (typo.headerFontSize || '24') : (typo.labelFontSize || (session.isEnglish ? '19' : '24'))));
     const run = doc.createElementNS(W_NS, 'w:r');
     const rPr = doc.createElementNS(W_NS, 'w:rPr');
     const rFonts = doc.createElementNS(W_NS, 'w:rFonts');
@@ -2492,12 +2495,15 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           hTcPr.appendChild(hVAlign);
         }
         hVAlign.setAttributeNS(W_NS, 'w:val', 'center');
-        if (profile.fontFamily || profile.asciiFontFamily) {
+        const hdrSpec = GLOBAL_ROLE_STYLE_TOKENS.getRoleSpec('SECTION_HEADER', profile);
+        const hdrSz = String(session.topology?.stylePrototypes?.SECTION_HEADER?.sz || hdrSpec?.fontSize || profile.headerFontSize || 24);
+        if (profile.fontFamily || profile.asciiFontFamily || hdrSz) {
           const hRuns = Array.from(hCell.node.getElementsByTagNameNS(W_NS, 'r'));
           for (const hr of hRuns) {
             setRunStyleNodes(doc, hr, {
-              fontFamily: profile.fontFamily,
-              asciiFontFamily: profile.asciiFontFamily
+              fontFamily: profile.fontFamily || hdrSpec?.fontFamily,
+              asciiFontFamily: profile.asciiFontFamily || hdrSpec?.asciiFontFamily,
+              fontSize: hdrSz
             });
           }
         }
