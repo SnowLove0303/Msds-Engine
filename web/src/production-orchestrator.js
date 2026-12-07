@@ -436,7 +436,10 @@ export async function runUniversalDeliverableAudit({
   }
 
   const pdfPaths = deliverables.filter((p) => /\.pdf$/i.test(p));
-  const pdfResults = auditPdfDeliverables(pdfPaths, { pdfConverterUsed });
+  const pdfResults = auditPdfDeliverables(pdfPaths, {
+    pdfConverterUsed,
+    paginationPolicy: ctx2Structured?.userGovernance?.policy?.paginationPolicy || null
+  });
   for (const pRes of pdfResults) {
     if (!pRes.ok) {
       failures.push(...pRes.findings.filter((f) => f.severity === 'ERROR').map((f) => `${f.ruleId}:${f.message}`));

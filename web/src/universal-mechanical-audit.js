@@ -14,7 +14,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { verifyFactFingerprints, auditExogenousInjection } from './context-universal-governor.js';
+import { execFileSync } from 'node:child_process';
+import { verifyFactFingerprints, auditExogenousInjection, countStructuredKvColonBoundaries } from './context-universal-governor.js';
 import { recognizeTemplateTopology } from './template-topology-recognizer.js';
 import {
   normalizeRoleKey,
@@ -848,7 +849,10 @@ export function auditContentClassificationConformance({
       for (const cell of cells) {
         if (!cell?.text && !cell?.styleProto) continue;
         const paras = Array.isArray(cell?.styleProto?.paragraphs) ? cell.styleProto.paragraphs : [];
-        const lineNodes = declaredNodes.filter((n) => n.rowIndex === null || n.rowIndex === undefined || Number(n.rowIndex) === Number(row.rowIndex));
+        const rowFilteredNodes = declaredNodes.filter((n) => n.rowIndex === null || n.rowIndex === undefined || Number(n.rowIndex) === Number(row.rowIndex));
+        const lineNodes = rowFilteredNodes.length > 0
+          ? rowFilteredNodes
+          : (isOutlineSec ? declaredNodes.filter((n) => n.gridType === 'full_width') : []);
 
         if (cells.length === 1 && paras.length > 1 && lineNodes.length > 1 && (isOutlineSec || lineNodes.some(n => n.gridType === 'full_width'))) {
           const hasSeqParentInCell = paras.some((p) => /^\d+(?:\.\d+)+\s*/.test(String(p?.text || '').trim()));
@@ -1253,6 +1257,48 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
         }
       }
     }
+
+    // 7. 模板连续编号节的产出双列行序号完整性守卫 (SEQUENCED_SECTION_MISSING_NUMBERS)
+    if (tplSec) {
+      const tplTwoColRows = (tplSec.rows || []).filter((r) => Number(r.rowIndex ?? 0) > 0 && (r.cells || []).length === 2);
+      const tplSeqRows = tplTwoColRows.filter((r) => new RegExp(`^${sNum}\\.\\d+`).test(String(r.cells?.[0]?.text || '').trim()));
+      const outTwoColRows = secBodyRows.filter((r) => (r.cells || []).length === 2);
+      const outSeqRows = outTwoColRows.filter((r) => new RegExp(`^${sNum}\\.\\d+`).test(String(r.cells?.[0]?.text || '').trim()));
+      const tplIsDominantlySequenced = tplSeqRows.length >= 3 && (tplSeqRows.length / Math.max(1, tplTwoColRows.length)) >= 0.7;
+      if (tplIsDominantlySequenced && outTwoColRows.length >= 3 && outSeqRows.length < Math.ceil(outTwoColRows.length * 0.5)) {
+        checks.push({ param: `layout[S${sNum}].sequencedNumbersConserved`, ok: false });
+        findings.push({
+          ruleId: 'SEQUENCED_SECTION_MISSING_NUMBERS',
+          severity: 'ERROR',
+          sectionNumber: sNum,
+          message: `[S${sNum}] 目标模板为连续编号双列节（${tplSeqRows.length}/${tplTwoColRows.length} 行带 ${sNum}.x 序号），但交付物 ${outTwoColRows.length} 个双列行仅 ${outSeqRows.length} 行带序号，疑似序号丢失！`
+        });
+      }
+    }
+
+    // 8. 双列值格单段多键值对未换行守卫 (VALUE_CELL_MULTI_KV_UNBROKEN)
+    for (const row of secBodyRows) {
+      const rCells = row.cells || [];
+      if (rCells.length !== 2) continue;
+      const valCell = rCells[1];
+      const valParas = Array.isArray(valCell?.styleProto?.paragraphs) && valCell.styleProto.paragraphs.length > 0
+        ? valCell.styleProto.paragraphs.map((p) => String(p?.text || '').trim()).filter(Boolean)
+        : String(valCell?.text || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      for (let pi = 0; pi < valParas.length; pi++) {
+        const pTxt = valParas[pi];
+        const kvColons = countStructuredKvColonBoundaries(pTxt);
+        const hasJammedMultiKv = kvColons >= 3 || (kvColons >= 2 && /[；;]\s*[^：:；;\r\n]{1,30}[：:]\s*\S/.test(pTxt));
+        if (hasJammedMultiKv) {
+          checks.push({ param: `layout[S${sNum}.r${row.rowIndex}.p${pi}].valueLineBreak`, ok: false });
+          findings.push({
+            ruleId: 'VALUE_CELL_MULTI_KV_UNBROKEN',
+            severity: 'ERROR',
+            sectionNumber: sNum,
+            message: `[S${sNum} r${row.rowIndex}.p${pi}] 值格单段粘连多组键值对未换行: "${pTxt.slice(0, 60)}"`
+          });
+        }
+      }
+    }
   }
 
   const unresolvedReds = Array.isArray(ctx2Structured?.contentPolicyReviews)
@@ -1321,10 +1367,68 @@ export function auditDeliverableFingerprintsAndRoles({ outputPlainText = '', con
   };
 }
 
+function inspectPdfPageFillRatios(pdfPath) {
+  const probeErrors = [];
+  try {
+    const xml = execFileSync('pdftotext', ['-bbox', pdfPath, '-'], {
+      encoding: 'utf8',
+      timeout: 15000,
+      stdio: ['ignore', 'pipe', 'ignore']
+    });
+    const pageMatches = [...xml.matchAll(/<page\s+width="([\d.]+)"\s+height="([\d.]+)">([\s\S]*?)<\/page>/g)];
+    if (pageMatches.length > 0) {
+      return pageMatches.map((pm, idx) => {
+        const h = Number(pm[2]) || 842;
+        const topMargin = h * 0.12;
+        const bottomLimit = h * 0.90;
+        const bodyH = Math.max(1, bottomLimit - topMargin);
+        let maxY = topMargin;
+        for (const wm of pm[3].matchAll(/<word\s+xMin="[\d.]+"\s+yMin="([\d.]+)"\s+xMax="[\d.]+"\s+yMax="([\d.]+)">/g)) {
+          const y1 = Number(wm[1]);
+          const y2 = Number(wm[2]);
+          if (y1 >= topMargin && y2 <= bottomLimit && y2 > maxY) maxY = y2;
+        }
+        return { page: idx + 1, fillRatio: Number(((maxY - topMargin) / bodyH).toFixed(3)) };
+      });
+    }
+  } catch (err) {
+    probeErrors.push(`pdftotext:${err?.code || err?.message || 'unavailable'}`);
+  }
+  try {
+    const pyScript = [
+      'import sys, json, pymupdf',
+      'doc = pymupdf.open(sys.argv[1])',
+      'out = []',
+      'for i, pg in enumerate(doc):',
+      '    h = pg.rect.height or 842.0',
+      '    top_m, bot_l = h * 0.12, h * 0.90',
+      '    body_h = max(1.0, bot_l - top_m)',
+      '    bs = [b for b in pg.get_text("blocks") if b[1] >= top_m and b[3] <= bot_l and str(b[4]).strip()]',
+      '    max_y = max((b[3] for b in bs), default=top_m)',
+      '    out.append({"page": i + 1, "fillRatio": round((max_y - top_m) / body_h, 3)})',
+      'print(json.dumps(out))'
+    ].join('\n');
+    const raw = execFileSync('python', ['-c', pyScript, pdfPath], {
+      encoding: 'utf8',
+      timeout: 15000,
+      stdio: ['ignore', 'pipe', 'ignore']
+    }).trim();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+  } catch (err) {
+    probeErrors.push(`pymupdf:${err?.code || err?.message || 'unavailable'}`);
+  }
+  if (probeErrors.length > 0) {
+    console.warn(`[universal-mechanical-audit] PDF page fill probe skipped (${probeErrors.join('; ')})`);
+  }
+  return null;
+}
+
 /**
- * 6. PDF 物理交付物确定性审计
+ * 6. PDF 物理交付物确定性审计（含非末页大半页异常空白门禁 PDF_HALF_PAGE_BLANK_RISK）
  */
-export function auditPdfDeliverables(pdfPaths = [], { pdfConverterUsed = true } = {}) {
+export function auditPdfDeliverables(pdfPaths = [], { pdfConverterUsed = true, paginationPolicy = null } = {}) {
+  const minFillRatio = Number(paginationPolicy?.minNonFinalPageFillRatio ?? 0.50);
   const results = [];
   for (const pdfPath of pdfPaths) {
     if (!pdfPath || !fs.existsSync(pdfPath)) {
@@ -1351,14 +1455,29 @@ export function auditPdfDeliverables(pdfPaths = [], { pdfConverterUsed = true } 
     if (!pdfConverterUsed) {
       findings.push({ ruleId: 'PDF_BYPASSED_CONVERTER', severity: 'ERROR', message: `${path.basename(pdfPath)} 未经标准 PDF 转换器产出` });
     }
+    const pageFills = validPdfHeader ? inspectPdfPageFillRatios(pdfPath) : null;
+    if (Array.isArray(pageFills) && pageFills.length >= 2 && Number.isFinite(minFillRatio) && minFillRatio > 0) {
+      for (let i = 0; i < pageFills.length - 1; i++) {
+        const pf = pageFills[i];
+        if (pf.fillRatio < minFillRatio) {
+          findings.push({
+            ruleId: 'PDF_HALF_PAGE_BLANK_RISK',
+            severity: 'ERROR',
+            message: `${path.basename(pdfPath)} 第 ${pf.page}/${pageFills.length} 页正文填充率仅 ${(pf.fillRatio * 100).toFixed(1)}%（低于阈值 ${(minFillRatio * 100).toFixed(0)}%），存在大半页异常空白`
+          });
+        }
+      }
+    }
+    const hasPdfErrors = findings.some((f) => f.severity === 'ERROR');
     results.push({
       file: path.basename(pdfPath),
       sizeBytes: buf.length,
       validPdfHeader,
       hasEofMarker,
       viaStandardConverter: Boolean(pdfConverterUsed),
+      pageFills,
       findings,
-      ok: validPdfHeader && Boolean(pdfConverterUsed)
+      ok: !hasPdfErrors && validPdfHeader && Boolean(pdfConverterUsed)
     });
   }
   return results;
@@ -1460,19 +1579,24 @@ export async function auditDocxFilesWithTopology({
       }
 
       if (sec.layoutType === 'FULL_WIDTH_OUTLINE') {
-        const outlineParas = rows[1]?.cells?.[0]?.styleProto?.paragraphs || [];
-        for (let pi = 0; pi < outlineParas.length - 1; pi++) {
-          const op = outlineParas[pi];
-          const opTxt = String(op?.text || '').trim();
-          const isOutlineHeading = /^\d+(?:\.\d+)+/.test(opTxt) || (op?.bold === true && /[：:]$/.test(opTxt));
-          if (isOutlineHeading && op?.keepNext !== true) {
-            res.findings.push({
-              ruleId: 'OUTLINE_HEADING_MISSING_KEEP_NEXT',
-              severity: 'ERROR',
-              sectionNumber: sNum,
-              message: `[S${sNum} r1.p${pi}] 通栏大纲标题/子标签 "${opTxt.slice(0, 32)}" 缺失 w:keepNext，存在跨页孤行风险`
-            });
-            res.ok = false;
+        const isDecomposedMultiRow = rows.length >= 3;
+        for (let ri = 1; ri < rows.length; ri++) {
+          const outlineParas = rows[ri]?.cells?.[0]?.styleProto?.paragraphs || [];
+          const startPi = isDecomposedMultiRow ? 1 : 0;
+          for (let pi = startPi; pi < outlineParas.length - 1; pi++) {
+            const op = outlineParas[pi];
+            const opTxt = String(op?.text || '').trim();
+            const isEmptySeqHeading = /^\d+(?:\.\d+)+/.test(opTxt) && !/[：:]\s*\S+/.test(opTxt);
+            const isEmptyBoldSubLabel = op?.bold === true && /[：:]$/.test(opTxt);
+            if ((isEmptySeqHeading || isEmptyBoldSubLabel) && op?.keepNext !== true) {
+              res.findings.push({
+                ruleId: 'OUTLINE_HEADING_MISSING_KEEP_NEXT',
+                severity: 'ERROR',
+                sectionNumber: sNum,
+                message: `[S${sNum} r${rows[ri].rowIndex}.p${pi}] 通栏大纲空值标题/子标签 "${opTxt.slice(0, 32)}" 缺失 w:keepNext，存在跨页孤行风险`
+              });
+              res.ok = false;
+            }
           }
         }
       }

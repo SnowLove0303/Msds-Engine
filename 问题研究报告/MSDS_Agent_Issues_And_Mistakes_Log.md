@@ -563,3 +563,26 @@
 - **不改源码可解性研判**：**S2 可通过纯 Context 2 解决，但 S11 行级重组回写通道与防标点绕过门禁必须修改 L2 源码与 L1 策略库才能根治**。
 - **处理**：经用户门禁 1/门禁 2 审批（OpenSpec `2026-12-07-agent-cognitive-governance-s2-s11`）：在 L2 `context-universal-governor.js` 新增结构标红分离、L1 注入多标签粘连检测及标点无关骨架哈希阻断（`CONTEXT2_RED_WARNING_PUNCTUATION_ONLY_BYPASS`）；抽出独立 L2 原语 `context2-row-restructure.js` 并接入 `production-orchestrator.js` 打通任意行表格章节 Agent 结构重组回写通道；向 L1 `user_config.db` 沉淀 S2/S11 标签映射、正反例与翻译记忆；同步加固 `msds-production-sop` Skill。
 - **反思**：机械引擎修好缩进与审计后，绝不能默认生产 Agent 的 `Context 2` 内容已治理合格；凡遇 `RED_WARNING` 章节必须核验结构骨架是否发生实质重组，并在交付前亲手审阅 S2 与 S11 渲染截图。
+
+---
+
+### 23. [拓扑分页与 S11 规范复发] 第 1 页 64% 大半页空白 + Section 11 丢失 `11.1–11.17` 序号 + 值格分号挤行未逐项真段落换行
+- **问题**：2026-12-07 12:20 用户复核 `PA-4821A` 产物指出三大复发缺陷：
+  1. 第 1 页正文填充率仅 36.1%（CN）/ 39.2%（EN），下方整整空白 61%–64%（`PU-218A` 第 1 页亦复发至 39.0%），且 S11 第 7 页填充率仅 62.2%；
+  2. Section 11 重组为 17 个双列毒理终点后全部缺失 `11.1`–`11.17` 连续序号（违背锁定模板 `11.1`–`11.16` 与 `PU-2346A`/`HPU-7651`/`PU-218A`）；
+  3. Section 11 右列值把 `物种`/`结果`/`分类`/`方法` 用分号挤在同一行且底层用 `<w:br/>` 软回车替代真 `<w:p>` 段落，背离黄金标准逐项独立成段+物质间空行的规范。
+- **报错内容（完整 log 提示）**：
+  ```text
+  Stage 06 原先未报错放行（审计盲区）：
+  PA-4821A msds_CN 冠志.pdf Page 1 bodyFill=36.1% (64% blank), Page 7 bodyFill=62.2%;
+  PA-4821A msds_EN Guanzhi.pdf Page 1 bodyFill=39.2% (61% blank);
+  PU-218A msds_CN 冠志.pdf Page 1 bodyFill=39.0% (61% blank);
+  PA-4821A S11 17 个双列终点行 0 行带 11.x 序号，右列多键值以分号挤在单 <w:p> 内。
+  ```
+- **原因**：
+  1. `topology-matcher.js` 把 `FULL_WIDTH_OUTLINE` 重新压回单个 `<w:tr>` 且 `universal-editor-primitives.js` 给行内 KV 盲加 `keepNext` 并留 `vAlign="center"`；`template-editor.js:2380` 误用禁止启发式 `rowPCount >= 10` 强锁 `<w:cantSplit/>`；
+  2. `ooxml-io.js` `replaceCellValueContent` 将 `\n` 写成单段 `<w:br/>` 而非独立 `<w:p>`；
+  3. Stage 06 缺少 `PDF_HALF_PAGE_BLANK_RISK`、`SEQUENCED_SECTION_MISSING_NUMBERS`、`VALUE_CELL_MULTI_KV_UNBROKEN` 三道永久防复发门禁。
+- **不改源码可解性研判**：**无法仅靠 Context 2 解决**，须从 L2 拓扑分页层、OOXML 段落写入层与 Stage 06 机械审计层彻底根治。
+- **处理**：经 OpenSpec `2026-12-07-topology-pagination-s11-seq-and-value-breaks` 立法审批，新建 L2 纯拓扑分页模块 `topology-pagination-primitives.js`（无缝拆行、视觉行数 `cantSplit`、精确空题头 `keepNext`），升级 `ooxml-io.js` 真 `<w:p>` 段落写入，在 `universal-mechanical-audit.js` 固化 3 道永久防复发门禁，更新 L1 `paginationPolicy` 与黄金标准 S11 正例并重产验证。
+- **反思**：凡用户历史上已治理过的版式/序号/换行铁律，必须全部下沉为 L2 拓扑原语与 Stage 06 机械硬阻断，绝不能仅靠人工/Agent 记忆维持。

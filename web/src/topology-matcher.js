@@ -1,6 +1,7 @@
 // @ANTIGRAVITY_INVARIANT_LOCK_START: Topology Matcher Ops Compiler
 import { resolveDocumentMultiColTabStopDxa } from './topology-classification-schema.js';
 import { collectContext2Diagnostics, formatDiagnosticsSummary } from './error-diagnostics.js';
+import { splitOutlineLinesIntoTopLevelBlocks } from './topology-pagination-primitives.js';
 /**
  * MSDS-Studio 拓扑匹配编译器 (topology-matcher.js)
  *
@@ -114,7 +115,7 @@ export function resolveSectionGridStrategy({ tplSec = {}, c2Items = [] } = {}) {
   const hasExplanation = items.some(i => i.role === 'EXPLANATION' || i.role === 'REGULATION_ITEM');
 
   if (hasFwStructured) {
-    if (!hasStandaloneKv && !hasExplanation && (tplSec.capabilities?.isFullWidthOutline || tplSec.layoutType === 'FULL_WIDTH_OUTLINE' || tplSec.layoutType === 'FULL_WIDTH')) {
+    if (!hasStandaloneKv && !hasExplanation) {
       return 'FULL_WIDTH_OUTLINE';
     }
     return 'HYBRID';
@@ -242,19 +243,59 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       }
     }
 
-    // 1. 通用分列 vs 通栏仲裁：仅当仲裁为纯通栏大纲 (FULL_WIDTH_OUTLINE) 时走单格全写；HYBRID / KV_TWO_COL / MULTI_COL_GRID 走下方逐行拓扑编译
+    // 1. 通用分列 vs 通栏仲裁：仅当仲裁为纯通栏大纲 (FULL_WIDTH_OUTLINE) 时走通栏写盘；若含 >=2 个顶级编号块且策略允许，按块拆为无缝独立行防首页大半页空白
     const sectionStrategy = resolveSectionGridStrategy({ tplSec, c2Items });
     const isFullWidthOutline = sectionStrategy === 'FULL_WIDTH_OUTLINE';
     if (isFullWidthOutline) {
       const fwItem = c2Items.find(i => i.role === 'FULL_WIDTH_STRUCTURED');
-      let content = fwItem ? getItemTexts(fwItem, lang).text : c2Items.map(i => getItemTexts(i, lang).text).filter(Boolean).join('\n');
+      const content = fwItem ? getItemTexts(fwItem, lang).text : c2Items.map(i => getItemTexts(i, lang).text).filter(Boolean).join('\n');
+      const allowDecompose = options?.userPolicy?.paginationPolicy?.decomposeFullWidthOutlineByTopLevelSeq !== false;
+      const outlineBlocks = allowDecompose
+        ? splitOutlineLinesIntoTopLevelBlocks(content, fwItem?.lines || [])
+        : [{ content, lineMetas: fwItem?.lines || [], position: 'single' }];
       if (tplRows.length >= 2) {
-        pushOp({ op: 'writeFullWidth', sectionNumber: s, content, options: { isFullWidthOutline: true, lineMetas: fwItem?.lines || [], effectiveTopology: options.effectiveTopology || templateSchema?.topology || null, l1Policy: options.userPolicy || null, docSeqTabStopDxa, sourceDocxPath: context2?.sourceFile || null } });
-        secMerges++;
-        secWrites++;
-        for (let r = tplRows.length - 1; r >= 2; r--) {
-          pushOp({ op: 'deleteRow', sectionNumber: s, rowIndex: r });
-          secDeletes++;
+        const baseFwOptions = {
+          isFullWidthOutline: true,
+          effectiveTopology: options.effectiveTopology || templateSchema?.topology || null,
+          l1Policy: options.userPolicy || null,
+          docSeqTabStopDxa,
+          sourceDocxPath: context2?.sourceFile || null
+        };
+        if (outlineBlocks.length >= 2) {
+          const neededBodyRows = outlineBlocks.length;
+          const existingBodyRows = tplRows.length - 1;
+          for (let add = existingBodyRows; add < neededBodyRows; add++) {
+            pushOp({ op: 'insertRowAfter', sectionNumber: s, rowIndex: add, cloneFromRowIndex: 1 });
+            secInserts++;
+          }
+          for (let bi = 0; bi < outlineBlocks.length; bi++) {
+            const blk = outlineBlocks[bi];
+            pushOp({
+              op: 'morphToFullWidth',
+              sectionNumber: s,
+              rowIndex: 1 + bi,
+              content: blk.content,
+              options: {
+                ...baseFwOptions,
+                lineMetas: blk.lineMetas,
+                seamlessOutlinePosition: blk.position
+              }
+            });
+            secMerges++;
+            secWrites++;
+          }
+          for (let r = tplRows.length - 1; r > neededBodyRows; r--) {
+            pushOp({ op: 'deleteRow', sectionNumber: s, rowIndex: r });
+            secDeletes++;
+          }
+        } else {
+          pushOp({ op: 'writeFullWidth', sectionNumber: s, content, options: { ...baseFwOptions, lineMetas: fwItem?.lines || [] } });
+          secMerges++;
+          secWrites++;
+          for (let r = tplRows.length - 1; r >= 2; r--) {
+            pushOp({ op: 'deleteRow', sectionNumber: s, rowIndex: r });
+            secDeletes++;
+          }
         }
       } else {
         throw new Error(`[TOPOLOGY_MISMATCH] 模板 Section ${s} 行数不足 2 行，无法挂载通栏内容！`);
@@ -751,7 +792,8 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
   }
   operations.push({
     op: 'applyTopologyLock',
-    typographyProfile: options.effectiveTopology?.typographyProfile || templateSchema.typographyProfile || null
+    typographyProfile: options.effectiveTopology?.typographyProfile || templateSchema.typographyProfile || null,
+    paginationPolicy: options.userPolicy?.paginationPolicy || null
   });
 
   stats.totalOps = operations.length;

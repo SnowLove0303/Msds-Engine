@@ -514,8 +514,9 @@ function collectSemanticTextForFingerprints(node, out = [], seen = new Set()) {
       for (const sec of secVals) {
         for (const item of (sec?.items || [])) {
           if (item?.role === 'SECTION_HEADER' || item?.role === 'MIGRATED_TO_S2') continue;
+          if (item?.labelCn) out.push(String(item.labelCn));
           if (item?.valueCn) out.push(String(item.valueCn));
-          else if (item?.textCn) out.push(String(item.textCn));
+          else if (!item?.labelCn && item?.textCn) out.push(String(item.textCn));
           if (Array.isArray(item?.cellsCn)) {
             for (const c of item.cellsCn) {
               if (c) out.push(String(c));
@@ -1115,7 +1116,7 @@ export function applyGovernancePolicyToText(text, policy = {}) {
   return out;
 }
 
-function countStructuredKvColonBoundaries(line) {
+export function countStructuredKvColonBoundaries(line) {
   const sanitized = String(line || '')
     .replace(/\b(?:https?|ftp):\/\//gi, ' ')
     .replace(/\b\d{1,4}:\d{1,4}(?::\d{1,4})?\b/g, ' ');

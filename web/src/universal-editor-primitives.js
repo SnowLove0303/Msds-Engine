@@ -1,5 +1,6 @@
 import { W_NS, DocxEngineError, writeCellValue, updateHeaderFooterData, refreshCellText, parseParagraph, transferDrawingNodesToParagraph } from './ooxml-io.js';
 import { buildEffectiveTopology, resolveUnifiedRoleParam, computeSafeSeqTabStopDxa } from './topology-classification-schema.js';
+import { isEmptyHeadingParagraph } from './topology-pagination-primitives.js';
 
 /**
  * 通用排版默认设计令牌 (Single Source of Truth Fallback)
@@ -1167,6 +1168,60 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     }
     gs.setAttributeNS(W_NS, 'w:val', String(gridSpanVal));
   }
+  // 通栏多段大纲格统一顶对齐 (vAlign="top")，避免垂直居中阻碍 Word/WPS 跨页流转
+  let vAlignEl = Array.from(tcPr.childNodes).find((n) => n.localName === 'vAlign');
+  if (!vAlignEl) {
+    vAlignEl = doc.createElementNS(W_NS, 'w:vAlign');
+    tcPr.appendChild(vAlignEl);
+  }
+  vAlignEl.setAttributeNS(W_NS, 'w:val', 'top');
+  // 拆行后的无缝通栏大纲：隐藏块间横线，保留外框连续视觉
+  const seamlessPos = options.seamlessOutlinePosition || null;
+  if (seamlessPos === 'first' || seamlessPos === 'middle' || seamlessPos === 'last') {
+    let tcBorders = Array.from(tcPr.childNodes).find((n) => n.localName === 'tcBorders');
+    if (!tcBorders) {
+      tcBorders = doc.createElementNS(W_NS, 'w:tcBorders');
+      tcPr.appendChild(tcBorders);
+    }
+    const setBorderVal = (side, val) => {
+      let el = Array.from(tcBorders.childNodes).find((n) => n.localName === side);
+      if (!el) {
+        el = doc.createElementNS(W_NS, `w:${side}`);
+        tcBorders.appendChild(el);
+      }
+      el.setAttributeNS(W_NS, 'w:val', val);
+      if (val === 'none') {
+        el.setAttributeNS(W_NS, 'w:sz', '0');
+        el.setAttributeNS(W_NS, 'w:space', '0');
+        el.setAttributeNS(W_NS, 'w:color', 'auto');
+      } else {
+        el.setAttributeNS(W_NS, 'w:sz', '4');
+        el.setAttributeNS(W_NS, 'w:space', '0');
+        el.setAttributeNS(W_NS, 'w:color', 'auto');
+      }
+    };
+    setBorderVal('top', seamlessPos === 'first' ? 'single' : 'none');
+    setBorderVal('bottom', seamlessPos === 'last' ? 'single' : 'none');
+    setBorderVal('left', 'single');
+    setBorderVal('right', 'single');
+    // 无缝拆行收敛块间垂直留白，避免继承大格 160/160 dxa 造成块间虚高断层
+    let tcMar = Array.from(tcPr.childNodes).find((n) => n.localName === 'tcMar');
+    if (!tcMar) {
+      tcMar = doc.createElementNS(W_NS, 'w:tcMar');
+      tcPr.appendChild(tcMar);
+    }
+    const setMar = (side, wVal) => {
+      let m = Array.from(tcMar.childNodes).find((n) => n.localName === side);
+      if (!m) {
+        m = doc.createElementNS(W_NS, `w:${side}`);
+        tcMar.appendChild(m);
+      }
+      m.setAttributeNS(W_NS, 'w:w', String(wVal));
+      m.setAttributeNS(W_NS, 'w:type', 'dxa');
+    };
+    setMar('top', seamlessPos === 'first' ? 100 : 30);
+    setMar('bottom', seamlessPos === 'last' ? 100 : 30);
+  }
 
   for (const p of Array.from(tcNode.getElementsByTagNameNS(W_NS, 'p'))) {
     tcNode.removeChild(p);
@@ -1286,8 +1341,9 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
       tierAOverride: options.docSeqTabStopDxa || null
     });
 
-    const isOutlineHeadingRole = roleKey === 'SEQUENCED_LABEL' || roleKey === 'SUB_LABEL' || roleKey === 'PARENT_LABEL';
-    if (isOutlineHeadingRole && pIdx < rawParagraphs.length - 1) {
+    // 拆行后的首段 (pIdx === 0) 禁挂 w:keepNext，防止 LibreOffice/OOXML 提升为行级联锁整表锁死
+    const isDecomposedSeamlessRow = seamlessPos === 'first' || seamlessPos === 'middle' || seamlessPos === 'last';
+    if (isEmptyHeadingParagraph(trimmed, roleKey, lineMeta) && pIdx < rawParagraphs.length - 1 && !(isDecomposedSeamlessRow && pIdx === 0)) {
       pPr.appendChild(doc.createElementNS(W_NS, 'w:keepNext'));
     }
 

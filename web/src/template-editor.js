@@ -62,6 +62,7 @@ import {
   parseChemicalFormulaRuns
 } from './universal-editor-primitives.js';
 import { buildEffectiveTopology, resolveUnifiedRoleParam } from './topology-classification-schema.js';
+import { shouldApplyRowCantSplit } from './topology-pagination-primitives.js';
 import { recognizeTemplateTopology, buildTemplateProfile, TOPOLOGY_SCHEMA_VERSION } from './template-topology-recognizer.js';
 import { defaultTopologySlot } from './topology-plugin-slot.js';
 
@@ -983,7 +984,8 @@ export function writeCellValueToSession(session, { sectionNumber, rowIndex, cell
   writeCellValue(cell, text, {
     bold: effectiveBold,
     fontSize: unifiedRole?.fontSize || typo.valueFontSize || null,
-    fontFamily: unifiedRole?.fontFamily || typo.fontFamily || null
+    fontFamily: unifiedRole?.fontFamily || typo.fontFamily || null,
+    multilineMode: 'paragraphs'
   });
 
   // 分列 2_col_kv 角色对齐：显式清除残留缩进（值格顶格 0 dxa，区别于通栏大纲缩进）
@@ -1218,7 +1220,10 @@ export function applyCompanyPreset(session, presetKey, options = {}) {
 export async function saveSession(session, outputPath) {
   suppressOversizedRowHeights(session.engine);
   suppressTrailingDocumentParagraph(session.engine);
-  enableCrossPageBreaksForAllSections(session.engine);
+  enableCrossPageBreaksForAllSections(
+    session.engine,
+    session.activePaginationPolicy || session.userPolicy?.paginationPolicy || null
+  );
   healAllTableTopologies(session.engine.documentXml);
 
   for (const record of session.engine.records || []) {
@@ -2107,7 +2112,7 @@ export const GLOBAL_ROLE_STYLE_TOKENS = {
  * 拓扑驱动的编辑器全局几何与字体硬锁 (Apply Topology Typography Lock - REQ-TOPO-LOCK-01~02)
  * 严格以当前模板提取的 typographyProfile 为唯一准绳，统一字号、字体、子题头加粗、单 <w:tab/> 与 420/560 dxa 标尺。
  */
-export function applyTopologyTypographyLock(session, typographyProfile = null) {
+export function applyTopologyTypographyLock(session, typographyProfile = null, paginationPolicy = null) {
   const activeTypo = typographyProfile || session.templateProfile?.typographyProfile || null;
   const geom = session.templateProfile?.geometryProfile || {};
   const measureWidthFromSession = () => {
@@ -2374,12 +2379,19 @@ export function applyTopologyTypographyLock(session, typographyProfile = null) {
           hTrPr.appendChild(doc.createElementNS(W_NS, 'w:cantSplit'));
         }
       }
+      const activePaginationPolicy = paginationPolicy || session?.userPolicy?.paginationPolicy || null;
+      session.activePaginationPolicy = activePaginationPolicy;
+      const defaultValSz = Number(profile?.valueFontSize || (session.isEnglish ? 19 : 24));
       for (let bIdx = 1; bIdx < (record.rows || []).length; bIdx++) {
         const bTr = record.rows[bIdx]?.node;
         if (!bTr) continue;
-        const rowPCount = bTr.getElementsByTagNameNS(W_NS, 'p').length;
         let bTrPr = bTr.getElementsByTagNameNS(W_NS, 'trPr')?.[0];
-        if (rowPCount >= 10) {
+        const keepRowAtomic = shouldApplyRowCantSplit(bTr, {
+          rowIndex: bIdx,
+          paginationPolicy: activePaginationPolicy,
+          defaultFontSizeHalfPt: defaultValSz
+        });
+        if (!keepRowAtomic) {
           if (bTrPr) {
             Array.from(bTrPr.getElementsByTagNameNS(W_NS, 'cantSplit')).forEach((cs) => bTrPr.removeChild(cs));
           }
@@ -3160,7 +3172,7 @@ export async function executeFiveStepEditorPipeline(session, {
       pruneRowsSafely(session, op.sectionNumber, op.rowIndices || []);
     } else if (op.op === 'applyTopologyLock') {
       hasExplicitProject = true;
-      applyTopologyTypographyLock(session, op.typographyProfile || typographyProfile || null);
+      applyTopologyTypographyLock(session, op.typographyProfile || typographyProfile || null, op.paginationPolicy || null);
     } else if (op.op === 'validateInvariants') {
       const invRes = validateTopologicalInvariants(session, op.sectionNumber);
       if (!invRes.valid) {

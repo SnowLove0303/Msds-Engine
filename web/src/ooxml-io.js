@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { shouldApplyRowCantSplit } from './topology-pagination-primitives.js';
 
 /**
  * L2 纯净 OOXML 底层 IO 通道 (ooxml-io.js)
@@ -1869,6 +1870,54 @@ export function replaceCellValueContent(cell, value, roleStyle, skipSection11 = 
     .filter((run) => !run.bold && (run.textNodes.length || /[\r\n\t]/.test(run.text || '')))
     .map((run) => run.node)));
   for (const run of editableRuns) clearRunTextContent(run);
+
+  const normalizedVal = valStr.replace(/\r\n?/g, '\n');
+  const emitTrueParagraphs = roleStyle?.multilineMode === 'paragraphs';
+  const hasBoldLabelInDestP = Boolean(
+    destinationParagraph &&
+    cell.paragraphs.some((p) => p.node === destinationParagraph && p.runs.some((r) => r.bold && (r.text || '').trim()))
+  );
+
+  if (emitTrueParagraphs && normalizedVal.includes('\n') && !hasBoldLabelInDestP && cell.node && destinationParagraph) {
+    const doc = cell.node.ownerDocument;
+    const lines = normalizedVal.split('\n');
+    const templatePPr = firstChild(destinationParagraph, 'pPr');
+    const templateRPr = firstChild(destinationRun, 'rPr');
+
+    writeRunTextContent(destinationRun, lines[0] || '');
+    applyRoleTypography(Array.from(destinationRun.getElementsByTagNameNS(W_NS, 't')), roleStyle, false);
+
+    // 移除除 destinationParagraph 外已清空的非加粗旧段落
+    for (const paragraph of cell.paragraphs) {
+      if (paragraph.node !== destinationParagraph && !paragraphHasContent(paragraph.node)) {
+        paragraph.node.parentNode?.removeChild(paragraph.node);
+      }
+    }
+
+    let anchorNode = destinationParagraph;
+    for (let li = 1; li < lines.length; li++) {
+      const lineText = lines[li];
+      const newP = doc.createElementNS(W_NS, 'w:p');
+      if (templatePPr) newP.appendChild(templatePPr.cloneNode(true));
+      if (lineText.length > 0) {
+        const newRun = doc.createElementNS(W_NS, 'w:r');
+        if (templateRPr) newRun.appendChild(templateRPr.cloneNode(true));
+        writeRunTextContent(newRun, lineText);
+        applyRoleTypography(Array.from(newRun.getElementsByTagNameNS(W_NS, 't')), roleStyle, false);
+        newP.appendChild(newRun);
+      }
+      if (anchorNode.nextSibling) {
+        cell.node.insertBefore(newP, anchorNode.nextSibling);
+      } else {
+        cell.node.appendChild(newP);
+      }
+      anchorNode = newP;
+    }
+
+    cell.paragraphs = directChildren(cell.node, 'p').map((pNode) => parseParagraph(pNode));
+    return;
+  }
+
   writeRunTextContent(destinationRun, value);
   applyRoleTypography(Array.from(destinationRun.getElementsByTagNameNS(W_NS, 't')), roleStyle, false);
 
@@ -1986,8 +2035,8 @@ export function suppressTrailingDocumentParagraph(engine) {
 }
 
 
-export function enableCrossPageBreaksForAllSections(engine) {
-  // 普通数据行与KV行 (<10段) 注入 <w:cantSplit/> 防止跨页腰斩；仅超长通栏多段格 (>=10段) 放开跨页断行
+export function enableCrossPageBreaksForAllSections(engine, paginationPolicy = null) {
+  // 统一复用 L2 几何视觉行数策略 (shouldApplyRowCantSplit + L1 paginationPolicy)，杜绝硬编码段数启发式
   if (!engine?.documentXml) return;
   const doc = engine.documentXml;
   const tables = Array.from(doc.getElementsByTagNameNS(W_NS, 'tbl'));
@@ -1995,9 +2044,12 @@ export function enableCrossPageBreaksForAllSections(engine) {
     const trs = Array.from(tbl.getElementsByTagNameNS(W_NS, 'tr'));
     for (let rIdx = 1; rIdx < trs.length; rIdx++) {
       const tr = trs[rIdx];
-      const pCount = tr.getElementsByTagNameNS(W_NS, 'p').length;
       let trPr = tr.getElementsByTagNameNS(W_NS, 'trPr')[0];
-      if (pCount >= 10) {
+      const keepAtomic = shouldApplyRowCantSplit(tr, {
+        rowIndex: rIdx,
+        paginationPolicy
+      });
+      if (!keepAtomic) {
         if (trPr) {
           const cantSplits = Array.from(trPr.getElementsByTagNameNS(W_NS, 'cantSplit'));
           cantSplits.forEach(cs => trPr.removeChild(cs));
