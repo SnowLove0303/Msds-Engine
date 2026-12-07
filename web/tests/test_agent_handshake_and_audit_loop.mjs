@@ -16,6 +16,8 @@ import {
   verifyAuditEvidenceChain,
   verifyAuditDefectClosure
 } from '../src/audit/four-layer-content-audit.js';
+import { normalizeErrorDiagnostics } from '../src/error-diagnostics.js';
+import { listUserErrorLogs, closeUserConfigDb } from '../src/user-config-db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,13 +48,21 @@ const contract = buildStageAHandoffContract({
     translationsJsonPath: '/tmp/tr.json'
   },
   counts: { untranslatedCount: 5, redWarningCount: 2, totalPolicyReviewCount: 3, factFingerprintOk: true },
-  l1Manifest: m1
+  l1Manifest: m1,
+  recentErrorLogs: [{ docId: 'TEST-01', stage: 'AUDIT_VERIFICATION', primaryCode: 'AUDIT_DEFECTS_OPEN', errorCount: 1, summary: 'Prior open defect sample' }]
 });
 const banner = formatStageAHandoffBanner(contract);
 assert.ok(banner.includes('AWAITING_CALLER_COGNITIVE_ACTION'));
 assert.ok(banner.includes('/tmp/cls.json'));
 assert.ok(banner.includes(m1.digest));
 assert.ok(banner.includes('ex_alpha'));
+assert.ok(banner.includes('AUDIT_DEFECTS_OPEN'), 'Stage A banner must surface recent user_error_logs hints');
+
+// 2b. normalizeErrorDiagnostics extracts concrete Stage 06 / bracketed rule codes
+const s06Diag = normalizeErrorDiagnostics(new Error('[STAGE-06 FATAL] 通用交付物内容/拓扑审计未通过: PDF_HALF_PAGE_BLANK_RISK:sample.pdf 第 1 页填充率偏低'));
+assert.equal(s06Diag[0].code, 'PDF_HALF_PAGE_BLANK_RISK');
+const audDiag = normalizeErrorDiagnostics(new Error('[AUDIT_DEFECTS_OPEN] MOCK-99 终审阻断'));
+assert.equal(audDiag[0].code, 'AUDIT_DEFECTS_OPEN');
 
 // 3. verifyL1GuidanceReceipt + verifyAgentContext2Submission handshake tests
 const legacySubmission = {
@@ -152,11 +162,20 @@ try {
   assert.equal(closureBlocked.hasOpenDefects, true);
   assert.equal(closureBlocked.auditStatus, 'AUDIT_DEFECTS_OPEN');
 
-  const cliBlocked = spawnSync('node', [RUNNER_PATH, `--model=${model}`, `--targetDir=${tmpDir}`, '--verifyAuditReports'], { encoding: 'utf8' });
+  const tempDbPath = path.join(tmpDir, 'test_user_config.db');
+  const cliBlocked = spawnSync('node', [RUNNER_PATH, `--model=${model}`, `--targetDir=${tmpDir}`, '--localOnly', '--verifyAuditReports'], {
+    encoding: 'utf8',
+    env: { ...process.env, MSDS_USER_CONFIG_DB_PATH: tempDbPath }
+  });
   assert.notEqual(cliBlocked.status, 0, 'BLOCKED audit report MUST exit with non-zero code');
   assert.ok((cliBlocked.stderr || '').includes('AUDIT_DEFECTS_OPEN'));
   const updatedLock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
   assert.equal(updatedLock.auditStatus, 'AUDIT_DEFECTS_OPEN');
+  const loggedAuditErrors = listUserErrorLogs({ docId: model, limit: 5 }, tempDbPath);
+  closeUserConfigDb(tempDbPath);
+  assert.ok(loggedAuditErrors.length >= 1, 'AUDIT_DEFECTS_OPEN must persist into user_error_logs');
+  assert.equal(loggedAuditErrors[0].primaryCode, 'AUDIT_DEFECTS_OPEN');
+  assert.equal(loggedAuditErrors[0].stage, 'AUDIT_VERIFICATION');
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }

@@ -16,9 +16,18 @@ export function getUserConfigDb(customDbPath = null) {
   if (dbInstances.has(dbPath)) return dbInstances.get(dbPath);
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
-  initUserConfigSchema(db);
-  if (!customDbPath) {
-    migrateLegacyRepoConfigsIfNeeded(db);
+  try {
+    initUserConfigSchema(db);
+    if (!customDbPath) {
+      migrateLegacyRepoConfigsIfNeeded(db);
+    }
+  } catch (initErr) {
+    try {
+      db.close();
+    } catch (closeErr) {
+      console.warn('[user-config-db] Failed to close DB after init error:', closeErr?.message || closeErr);
+    }
+    throw initErr;
   }
   dbInstances.set(dbPath, db);
   return db;
@@ -110,8 +119,16 @@ export function closeUserConfigDb(customDbPath = null) {
 }
 
 export function initUserConfigSchema(db) {
+  db.exec('PRAGMA busy_timeout = 5000;');
+  // 默认使用 DELETE 回滚日志模式，确保 Windows 宿主机与 Linux Docker 挂载卷跨 OS 共享同一 DB 文件时零 WAL -shm 锁冲突
+  const requestedMode = String(process.env.MSDS_DB_JOURNAL_MODE || 'DELETE').toUpperCase() === 'WAL' ? 'WAL' : 'DELETE';
+  try {
+    db.exec(`PRAGMA journal_mode = ${requestedMode};`);
+  } catch (jErr) {
+    console.warn(`[user-config-db] journal_mode=${requestedMode} failed, falling back to DELETE: ${jErr?.message || jErr}`);
+    db.exec('PRAGMA journal_mode = DELETE;');
+  }
   db.exec(`
-    PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;
 
     CREATE TABLE IF NOT EXISTS user_templates (

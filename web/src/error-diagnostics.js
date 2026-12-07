@@ -164,9 +164,13 @@ export function normalizeErrorDiagnostics(err, meta = {}) {
     }));
   }
   const msg = String(err?.message || err || 'Unknown error');
+  const stage06RuleMatch = msg.match(/\[STAGE-06[^\]]*\][^:：]*[:：]\s*([A-Z][A-Z0-9_]{3,})(?::|\s|$)/);
   const codeMatch = msg.match(/^\[([A-Z0-9_:-]+)\]/);
+  const resolvedCode = stage06RuleMatch
+    ? stage06RuleMatch[1]
+    : (codeMatch ? codeMatch[1] : (meta.code || 'PIPELINE_ERROR'));
   return [{
-    code: codeMatch ? codeMatch[1] : (meta.code || 'PIPELINE_ERROR'),
+    code: resolvedCode,
     stage: meta.stage || 'TOPOLOGY_OR_EDITOR',
     target: meta.target || 'global',
     sectionNumber: meta.sectionNumber ?? null,

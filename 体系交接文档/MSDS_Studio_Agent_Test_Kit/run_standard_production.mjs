@@ -40,6 +40,43 @@ registerOrchestratorL1Provider(userConfigDb);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+async function persistCliErrorLog({ docId, outDir, stage = 'CLI_RUNNER', err, sourcePath = '', apiBase = null } = {}) {
+  try {
+    const safeDocId = String(docId || 'CLI_RUNNER').trim();
+    const resolvedDir = outDir ? path.resolve(outDir) : path.resolve(__dirname, 'output', safeDocId);
+    const diagnostics = normalizeErrorDiagnostics(err, { stage, target: 'global' });
+    const logPath = writeDiagnosticsLog(resolvedDir, safeDocId, diagnostics, { sourcePath, stage });
+    const logText = logPath && fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : String(err?.message || err || '');
+    const payload = {
+      docId: safeDocId,
+      stage: diagnostics[0]?.stage || stage,
+      primaryCode: diagnostics[0]?.code || 'CLI_ERROR',
+      errorCount: diagnostics.length,
+      summary: String(err?.message || err || '').slice(0, 500),
+      diagnostics,
+      logText,
+      logPath: logPath || '',
+      sourcePath: sourcePath || '',
+      executionMode: apiBase ? 'docker-api' : 'local'
+    };
+    userConfigDb.saveUserErrorLog(payload);
+    if (apiBase && typeof fetch === 'function') {
+      const base = String(apiBase).replace(/\/+$/, '');
+      await fetch(`${base}/error-logs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3000)
+      }).catch((postErr) => {
+        console.warn('⚠️ 远端错误日志上报失败（已落本地库）:', postErr?.message || postErr);
+      });
+    }
+    if (logPath) console.error(`📄 错误诊断日志已写入并入库: ${logPath}`);
+  } catch (logErr) {
+    console.warn('⚠️ 错误日志持久化失败:', logErr?.message || logErr);
+  }
+}
+
 function parseArgs() {
   const args = process.argv.slice(2);
   const options = {
@@ -194,21 +231,32 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
       `${model}_topology_audit_report.md`,
       `${model}_final_audit_report.md`
     ];
+    const failAuditGate = async (code, message) => {
+      const fullMsg = `[${code}] ${message}`;
+      console.error(`❌ ${fullMsg}`);
+      await persistCliErrorLog({
+        docId: model,
+        outDir: dir,
+        stage: 'AUDIT_VERIFICATION',
+        err: new Error(fullMsg),
+        sourcePath: options.source || '',
+        apiBase: options.apiBase
+      });
+      process.exit(1);
+    };
     const missing = requiredReports.filter((f) => {
       const fp = path.join(dir, f);
       return !fs.existsSync(fp) || fs.statSync(fp).size === 0;
     });
     if (missing.length > 0) {
-      console.error(`❌ [AUDIT_REPORTS_INCOMPLETE] 缺少或为空的终审报告: ${missing.join(', ')}`);
-      process.exit(1);
+      await failAuditGate('AUDIT_REPORTS_INCOMPLETE', `缺少或为空的终审报告: ${missing.join(', ')}`);
     }
     const lintScript = path.resolve(__dirname, '../../web/scripts/lint_audit_false_positives.mjs');
     for (const f of requiredReports.slice(1)) {
       const fp = path.join(dir, f);
       const res = spawnSync('node', [lintScript, fp], { stdio: 'inherit' });
       if ((res.status ?? 1) !== 0) {
-        console.error(`❌ [AUDIT_REPORT_LINT_FAILED] ${f} 未通过反假报错门禁`);
-        process.exit(res.status ?? 1);
+        await failAuditGate('AUDIT_REPORT_LINT_FAILED', `${f} 未通过反假报错门禁`);
       }
     }
     const ctx3Path = path.join(dir, `${model}_context3.md`);
@@ -239,14 +287,12 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     if (lockObj) {
       const lockDelivs = Array.isArray(lockObj.deliverables) ? lockObj.deliverables : [];
       if (lockDelivs.length === 0) {
-        console.error(`❌ [EMPTY_DELIVERABLES_LOCK] 审计锁 deliverables 为空，禁止放行！请重跑阶段 B。`);
-        process.exit(1);
+        await failAuditGate('EMPTY_DELIVERABLES_LOCK', '审计锁 deliverables 为空，禁止放行！请重跑阶段 B。');
       }
       const latestDelivMtime = Math.max(0, ...lockDelivs.map((d) => Number(d.mtimeMs || 0)));
       const oldestReportMtime = Math.min(...requiredReports.map((f) => fs.statSync(path.join(dir, f)).mtimeMs));
       if (latestDelivMtime > 0 && oldestReportMtime < latestDelivMtime) {
-        console.error(`❌ [STALE_AUDIT_REAUDIT_REQUIRED] 交付物在审计报告之后被重新生成，旧审计已失效！请对最新交付物重做三任务审计。`);
-        process.exit(1);
+        await failAuditGate('STALE_AUDIT_REAUDIT_REQUIRED', '交付物在审计报告之后被重新生成，旧审计已失效！请对最新交付物重做三任务审计。');
       }
     }
 
@@ -255,8 +301,7 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
       c3Failures.push(...evidenceRes.errors);
     }
     if (c3Failures.length > 0) {
-      console.error(`❌ [DELIVERABLE_AUDIT_GATE_FAILED] ${c3Failures.join('; ')}`);
-      process.exit(1);
+      await failAuditGate('DELIVERABLE_AUDIT_GATE_FAILED', c3Failures.join('; '));
     }
 
     const closureRes = verifyAuditDefectClosure({ dir, model, verdictRes });
@@ -279,6 +324,14 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
         console.error(`   • 强制动作: 回流至 Context 2 修正全部缺陷 → 重跑阶段 B (--approveContext2) → 对最新产物重做三任务审计直至缺陷清零后重新执行 --verifyAuditReports！`);
       }
       console.error(`============================================================\n`);
+      await persistCliErrorLog({
+        docId: model,
+        outDir: dir,
+        stage: 'AUDIT_VERIFICATION',
+        err: new Error(`[AUDIT_DEFECTS_OPEN] ${model} 终审阻断 (finalVerdict=${verdictRes.finalVerdict}, route=${closureRes.remediationRoute}, openDefects=${closureRes.openDefects.length})`),
+        sourcePath: options.source || '',
+        apiBase: options.apiBase
+      });
       process.exit(1);
     }
 
@@ -539,38 +592,16 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
 main().catch(async (err) => {
   const cliOpts = parseArgs();
   if (!err?._errorLoggedToDb) {
-    try {
-      const docId = (cliOpts.model || cliOpts.documentId || (cliOpts.source ? path.basename(cliOpts.source, path.extname(cliOpts.source)) : 'CLI_RUNNER')).trim();
-      const outDir = cliOpts.targetDir ? path.resolve(cliOpts.targetDir) : path.resolve(__dirname, 'output', docId);
-      const diagnostics = normalizeErrorDiagnostics(err, { stage: 'CLI_RUNNER', target: 'global' });
-      const logPath = writeDiagnosticsLog(outDir, docId, diagnostics, { sourcePath: cliOpts.source || '', stage: 'CLI_RUNNER' });
-      const logText = logPath && fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : String(err?.message || err || '');
-      const payload = {
-        docId,
-        stage: diagnostics[0]?.stage || 'CLI_RUNNER',
-        primaryCode: diagnostics[0]?.code || 'CLI_ERROR',
-        errorCount: diagnostics.length,
-        summary: String(err?.message || err || '').slice(0, 500),
-        diagnostics,
-        logText,
-        logPath: logPath || '',
-        sourcePath: cliOpts.source || '',
-        executionMode: cliOpts.apiBase ? 'docker-api' : 'local'
-      };
-      userConfigDb.saveUserErrorLog(payload);
-      if (cliOpts.apiBase && typeof fetch === 'function') {
-        const base = String(cliOpts.apiBase).replace(/\/+$/, '');
-        await fetch(`${base}/error-logs`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(3000)
-        }).catch(() => {});
-      }
-      if (logPath) console.error(`📄 错误诊断日志已写入并入库: ${logPath}`);
-    } catch (logErr) {
-      console.warn('⚠️ 错误日志持久化失败:', logErr?.message || logErr);
-    }
+    const docId = (cliOpts.model || cliOpts.documentId || (cliOpts.source ? path.basename(cliOpts.source, path.extname(cliOpts.source)) : 'CLI_RUNNER')).trim();
+    const outDir = cliOpts.targetDir ? path.resolve(cliOpts.targetDir) : path.resolve(__dirname, 'output', docId);
+    await persistCliErrorLog({
+      docId,
+      outDir,
+      stage: 'CLI_RUNNER',
+      err,
+      sourcePath: cliOpts.source || '',
+      apiBase: cliOpts.apiBase
+    });
   } else if (err?.diagnosticsLogPath) {
     console.error(`📄 错误诊断日志已写入并入库: ${err.diagnosticsLogPath}`);
   }

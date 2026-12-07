@@ -77,9 +77,20 @@ export function buildStageAHandoffContract({
   modelCode = 'DOCUMENT',
   paths = {},
   counts = {},
-  l1Manifest = null
+  l1Manifest = null,
+  recentErrorLogs = []
 } = {}) {
   const manifest = l1Manifest || computeL1GuidanceManifest();
+  const recentErrorHints = (Array.isArray(recentErrorLogs) ? recentErrorLogs : [])
+    .slice(0, 5)
+    .map((e) => ({
+      docId: String(e?.docId ?? e?.doc_id ?? '').trim(),
+      stage: String(e?.stage || '').trim(),
+      primaryCode: String(e?.primaryCode ?? e?.primary_code ?? 'UNKNOWN').trim(),
+      errorCount: Number(e?.errorCount ?? e?.error_count ?? 1),
+      summary: String(e?.summary || '').replace(/\s+/g, ' ').trim().slice(0, 120)
+    }))
+    .filter((e) => e.primaryCode);
   return {
     state: 'AWAITING_CALLER_COGNITIVE_ACTION',
     owner: 'CALLING_AGENT_YOU',
@@ -99,6 +110,7 @@ export function buildStageAHandoffContract({
       factFingerprintOk: Boolean(counts.factFingerprintOk)
     },
     l1GuidanceManifest: manifest,
+    recentErrorHints,
     requiredCognitiveReceiptSchema: {
       classificationMetaPath: '__review_meta__.l1GuidanceReceipt',
       fields: {
@@ -134,6 +146,13 @@ export function formatStageAHandoffBanner(contract) {
     lines.push('   • 当前 L1 正反例索引（治理前必须对照查阅并在 __review_meta__.l1GuidanceReceipt 签收）:');
     for (const ex of m.examplesIndex) {
       lines.push(`       - [${ex.id}] (${ex.category} / hint=${ex.sectionHint}) ${ex.title}`);
+    }
+  }
+  const hints = Array.isArray(contract.recentErrorHints) ? contract.recentErrorHints : [];
+  if (hints.length > 0) {
+    lines.push('   • 历史报错日志库近期预警（来自 user_error_logs，治理时优先防踩坑）:');
+    for (const h of hints) {
+      lines.push(`       - [${h.primaryCode}] (${h.docId || 'global'} / ${h.stage} / x${h.errorCount}) ${h.summary}`);
     }
   }
   lines.push(

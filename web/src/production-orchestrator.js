@@ -1220,6 +1220,17 @@ async function _produceStandardDeliverablesCore({
       unifiedNodes,
       contentPolicyReviews: allPolicyReviews
     }, null, 2), 'utf8');
+    let recentErrorLogs = [];
+    if (_l1ConfigProvider?.listUserErrorLogs) {
+      try {
+        const docErrors = _l1ConfigProvider.listUserErrorLogs({ docId: effectiveModel, limit: 5 }) || [];
+        recentErrorLogs = docErrors.length > 0
+          ? docErrors
+          : (_l1ConfigProvider.listUserErrorLogs({ limit: 3 }) || []);
+      } catch (errLogReadErr) {
+        console.warn('[production-orchestrator] 读取近期错误日志摘要失败:', errLogReadErr?.message || errLogReadErr);
+      }
+    }
     const stageAHandoffContract = buildStageAHandoffContract({
       modelCode: effectiveModel,
       paths: {
@@ -1235,7 +1246,8 @@ async function _produceStandardDeliverablesCore({
         totalPolicyReviewCount: allPolicyReviews.length,
         factFingerprintOk: Boolean(ctx2Structured.validation?.factFingerprintOk)
       },
-      l1Manifest: l1GuidanceManifest
+      l1Manifest: l1GuidanceManifest,
+      recentErrorLogs
     });
     return {
       success: true,
