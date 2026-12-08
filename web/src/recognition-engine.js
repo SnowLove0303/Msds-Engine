@@ -41,7 +41,7 @@ export function detectSectionHeaderUniversal(text) {
   if (!Number.isFinite(secNum) || secNum < 1) return null;
   const titlePart = match[2].trim();
   if (!titlePart || titlePart.length > 160) return null;
-  return { sectionNumber: secNum, title: `${secNum}.${titlePart}` };
+  return { sectionNumber: secNum, title: `${secNum}. ${titlePart}` };
 }
 
 /**

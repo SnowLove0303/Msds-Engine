@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'url';
 import { JSDOM } from 'jsdom';
 import { verifyFactFingerprints } from './context-universal-governor.js';
-import { computeSafeSeqTabStopDxa, resolveDocumentMultiColTabStopDxa } from './topology-classification-schema.js';
+import { computeSafeSeqTabStopDxa, resolveDocumentMultiColTabStopDxa, resolvePhysicalRowRoleKey } from './topology-classification-schema.js';
 
 let _l1ConfigProvider = null;
 
@@ -62,7 +62,7 @@ import {
   parseChemicalFormulaRuns
 } from './universal-editor-primitives.js';
 import { buildEffectiveTopology, resolveUnifiedRoleParam } from './topology-classification-schema.js';
-import { shouldApplyRowCantSplit } from './topology-pagination-primitives.js';
+import { shouldApplyRowCantSplit, bindLeadingIntroKeepNext } from './topology-pagination-primitives.js';
 import { recognizeTemplateTopology, buildTemplateProfile, TOPOLOGY_SCHEMA_VERSION } from './template-topology-recognizer.js';
 import { defaultTopologySlot } from './topology-plugin-slot.js';
 
@@ -1079,8 +1079,7 @@ export function writeFullWidthSection(session, { sectionNumber, content, options
 
   const effectiveContent = resolveFullWidthContentWithDrawings(session, sectionNumber, content, options);
 
-  const hasDrawings = Array.isArray(effectiveContent) && effectiveContent.some((item) => item && typeof item === 'object' && item.isDrawing);
-  if (Array.isArray(options.lineMetas) && options.lineMetas.length > 0 && !hasDrawings) {
+  if (Array.isArray(options.lineMetas) && options.lineMetas.length > 0) {
     renderUniversalFullWidthRow(record, 1, effectiveContent, {
       isEnglish: session.isEnglish,
       effectiveTopology: options.effectiveTopology || (options.l1Policy ? buildEffectiveTopology(session.topology || session.templateProfile, options.l1Policy) : (session.topology || buildEffectiveTopology(session.templateProfile, null))),
@@ -1226,9 +1225,29 @@ export async function saveSession(session, outputPath) {
   );
   healAllTableTopologies(session.engine.documentXml);
 
+  const stdInsideBorders = session.topology?.geometryProfile?.standardInsideBorders || null;
   for (const record of session.engine.records || []) {
     if (record.kind === 'table') {
-      enforceTableStandardBorders(record);
+      const tplSec = (session.topology?.sections || []).find((s) => Number(s.sectionNumber) === Number(record.sectionNumber));
+      const bodyRows = (record.rows || []).slice(1);
+      const isTplBorderlessOutline = Boolean(
+        tplSec?.borders?.insideH?.val === 'none'
+        && tplSec?.borders?.insideV?.val === 'none'
+        && (tplSec?.layoutType === 'FULL_WIDTH_OUTLINE' || tplSec?.capabilities?.isFullWidthOutline || bodyRows.every((r) => (r.cells || []).length === 1))
+      );
+      const hasExplicitInnerBorders = tplSec?.borders?.insideH?.val === 'dotted' || tplSec?.borders?.insideH?.val === 'single';
+      const isSingleOutlineBlock = !hasExplicitInnerBorders
+        && bodyRows.length === 1
+        && (bodyRows[0]?.cells || []).length === 1
+        && (
+          bodyRows[0]?.cells?.[0]?.paragraphs?.length
+          ?? bodyRows[0]?.cells?.[0]?.node?.getElementsByTagNameNS?.(W_NS, 'p')?.length
+          ?? 0
+        ) >= 2;
+      enforceTableStandardBorders(record, {
+        standardInsideBorders: stdInsideBorders,
+        borderlessInnerCols: isTplBorderlessOutline || isSingleOutlineBlock
+      });
     }
   }
 
@@ -2594,13 +2613,12 @@ export function applyTopologyTypographyLock(session, typographyProfile = null, p
       const rowIsExplicitExplanation = rowCtxRole === 'EXPLANATION';
       const isRowMultiColHeader = (firstMultiColRowIdx > 0 && rIdx === firstMultiColRowIdx && cells.length >= 3);
       const isRowMultiColData = (cells.length >= 3 && !isRowMultiColHeader && !/^\d+\.\d+/.test(rowC0Trim));
-      const rowRoleKey = isRowMultiColHeader
-        ? 'TABLE_HEADER'
-        : (isRowMultiColData
-          ? 'DATA_ROW'
-          : (cells.length === 1
-            ? 'EXPLANATION'
-            : (/^\d+\.\d+/.test(rowC0Trim) ? 'SEQUENCED_LABEL' : 'CHILD_LABEL')));
+      const rowRoleKey = resolvePhysicalRowRoleKey({
+        cells,
+        isMultiColHeader: isRowMultiColHeader,
+        isMultiColData: isRowMultiColData,
+        firstCellText: rowC0Trim
+      });
       const roleRowHeightDxa = Number(
         session.topology?.stylePrototypes?.[rowRoleKey]?.rowHeightDxa
         || profile?.stylePrototypes?.[rowRoleKey]?.rowHeightDxa
@@ -3034,6 +3052,28 @@ export function applyTopologyTypographyLock(session, typographyProfile = null, p
           }
         }
       }
+    }
+    if (!isFullWidthOutlineRecord) {
+      const secTpl = (session.topology?.sections || []).find((s) => Number(s.sectionNumber) === Number(secNum));
+      const firstColWidthDxa = Number(
+        stdWidthDxa
+        || secTpl?.columnWidths?.[0]
+        || secTpl?.geometry?.columnWidths?.[0]
+        || profile?.colWidthDxa
+        || 0
+      );
+      bindLeadingIntroKeepNext(record, session.engine.documentXml, {
+        isFullWidthOutline: false,
+        paginationPolicy: session.activePaginationPolicy || session?.userPolicy?.paginationPolicy || null,
+        defaultColWidthDxa: firstColWidthDxa > 0 ? firstColWidthDxa : undefined,
+        defaultFontSizeHalfPt: Number(profile?.valueFontSize || (isEn ? 19 : 24)),
+        rowRolesByIndex: Object.fromEntries(
+          (record.rows || []).map((r, idx) => [
+            idx,
+            idx === 0 ? 'SECTION_HEADER' : (resolveCtx2CellRole((r.cells?.[0]?.text || '').trim(), (r.cells || []).length) || null)
+          ])
+        )
+      });
     }
     session.modifiedSections.add(secNum);
   }

@@ -141,17 +141,22 @@ export function estimateRowVisualLines(trNode, { defaultColWidthDxa = 5500, defa
       const usableDxa = Math.max(1200, cellWidthDxa - 216);
       const charsPerLine = Math.max(10, Math.floor(usableDxa / (fontSizeHalfPt * 10)));
 
-      // 将段落内的 <w:t> 与 <w:br/> 拆成独立物理子行再按行宽估算折行
-      const subLineSegments = [''];
+      // 将段落内的 <w:t> 与 <w:br/> 拆成独立物理子行再按行宽估算折行（兼容无 <w:r> 直挂 <w:t> 或纯文本段落）
+      let subLineSegments = [''];
       const runs = Array.from(p.getElementsByTagNameNS(W_NS, 'r'));
-      for (const r of runs) {
-        for (const ch of Array.from(r.childNodes || [])) {
-          if (ch.localName === 'br') {
-            subLineSegments.push('');
-          } else if (ch.localName === 't' && ch.textContent) {
-            subLineSegments[subLineSegments.length - 1] += ch.textContent;
+      if (runs.length > 0) {
+        for (const r of runs) {
+          for (const ch of Array.from(r.childNodes || [])) {
+            if (ch.localName === 'br') {
+              subLineSegments.push('');
+            } else if (ch.localName === 't' && ch.textContent) {
+              subLineSegments[subLineSegments.length - 1] += ch.textContent;
+            }
           }
         }
+      } else {
+        const directText = String(p.textContent || '');
+        if (directText) subLineSegments = directText.split(/\r?\n/);
       }
       for (const seg of subLineSegments) {
         const w = computeVisualCharWidth(seg.trim());
@@ -211,4 +216,70 @@ export function shouldApplyRowCantSplit(trNode, {
   if (!Number.isFinite(maxVisualLines) || maxVisualLines <= 0) return false;
   const visualLines = estimateRowVisualLines(trNode, { defaultColWidthDxa, defaultFontSizeHalfPt });
   return visualLines <= maxVisualLines;
+}
+
+
+/**
+ * Bind leading short 1-column intro rows (e.g., short disclaimers immediately after R0)
+ * to the following structured multi-column data row via OOXML <w:keepNext/> so pagination
+ * never orphans R0+R1 at the bottom of a page.
+ *
+ * Pure L2 geometric & structural mechanism: reuses SSOT estimateRowVisualLines + L1 paginationPolicy;
+ * zero domain strings, zero character/newline heuristics, zero full-width outline interference.
+ */
+export function bindLeadingIntroKeepNext(record, doc, options = {}) {
+  const rows = Array.isArray(record?.rows) ? record.rows : [];
+  if (!doc || rows.length < 3 || options?.isFullWidthOutline) return 0;
+
+  const pol = options?.paginationPolicy || {};
+  const maxPrefixRows = Number(options.maxPrefixRows ?? pol.maxLeadingIntroPrefixRows ?? 3);
+  const maxVisualLines = Number(options.maxVisualLines ?? pol.maxLeadingIntroVisualLines ?? 3);
+  const defaultColWidthDxa = Number(options.defaultColWidthDxa ?? pol.colWidthDxa ?? 9000);
+  const defaultFontSizeHalfPt = Number(options.defaultFontSizeHalfPt ?? pol.fontSize ?? 24);
+  const rowRolesByIndex = options.rowRolesByIndex || null;
+
+  // Require an upcoming transition to a multi-column structured row right after the intro prefix
+  // so uniform single-column content tables never get chained together.
+  const limit = Math.min(rows.length - 1, maxPrefixRows);
+  let transitionIdx = -1;
+  for (let rIdx = 1; rIdx <= limit; rIdx++) {
+    const cells = Array.isArray(rows[rIdx]?.cells) ? rows[rIdx].cells : [];
+    if (cells.length > 1) {
+      transitionIdx = rIdx;
+      break;
+    }
+  }
+  if (transitionIdx <= 1) return 0;
+
+  let boundCount = 0;
+  for (let rIdx = 1; rIdx < transitionIdx; rIdx++) {
+    const row = rows[rIdx];
+    const cells = Array.isArray(row?.cells) ? row.cells : [];
+    if (cells.length !== 1) break;
+    const rowRole = rowRolesByIndex ? String(rowRolesByIndex[rIdx] || '').toUpperCase() : null;
+    if (rowRole && rowRole !== 'EXPLANATION') break;
+
+    const cellText = String(cells[0]?.text || '').trim();
+    const rowTr = row?.node || cells[0]?.node?.parentNode || null;
+    const rowVisualLines = rowTr
+      ? estimateRowVisualLines(rowTr, { defaultColWidthDxa, defaultFontSizeHalfPt })
+      : 1;
+    if (cellText && rowVisualLines > maxVisualLines) break;
+
+    const cellNode = cells[0]?.node;
+    if (cellNode) {
+      for (const p of Array.from(cellNode.getElementsByTagNameNS(W_NS, 'p'))) {
+        let pPr = p.getElementsByTagNameNS(W_NS, 'pPr')?.[0];
+        if (!pPr) {
+          pPr = doc.createElementNS(W_NS, 'w:pPr');
+          p.insertBefore(pPr, p.firstChild);
+        }
+        if (!pPr.getElementsByTagNameNS(W_NS, 'keepNext')?.[0]) {
+          pPr.appendChild(doc.createElementNS(W_NS, 'w:keepNext'));
+          boundCount++;
+        }
+      }
+    }
+  }
+  return boundCount;
 }

@@ -107,10 +107,17 @@ export function resolveDocumentMultiColTabStopDxa({
   sections = [],
   tabStops = null,
   seqFontSize = null,
+  seqFontFamily = null,
   fallbackIndentDxa = 0
 } = {}) {
   let maxSeqStr = '';
+  let resolvedSeqFontFamily = seqFontFamily || null;
   for (const sec of Array.isArray(sections) ? sections : []) {
+    if (!resolvedSeqFontFamily) {
+      resolvedSeqFontFamily = sec?.stylePrototypes?.SEQUENCED_LABEL?.asciiFont
+        || sec?.stylePrototypes?.VALUE?.asciiFont
+        || null;
+    }
     const rows = Array.isArray(sec?.rows) ? sec.rows : [];
     const items = Array.isArray(sec?.items) ? sec.items : [];
     const isMultiColSec = rows.some((r, idx) => idx > 0 && (r?.cells || []).length >= 2)
@@ -139,6 +146,7 @@ export function resolveDocumentMultiColTabStopDxa({
     seqText: maxSeqStr,
     tabStops,
     seqFontSize,
+    seqFontFamily: resolvedSeqFontFamily,
     fallbackIndentDxa
   }) || Number(tabStops?.tierA || fallbackIndentDxa || 0);
 }
@@ -204,12 +212,25 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
     } else {
       indentDxa = tierA;
     }
-  } else if (roleKey === 'VALUE_LINE' && !directProto) {
+  } else if (roleKey === 'VALUE_LINE' && (isOutlineContext || !directProto)) {
     const baseAnchor = hasSeqParent
       ? ((Number.isFinite(tierA) && tierA > 0) ? tierA : Number(roles.SUB_LABEL?.indentDxa ?? roles.CHILD_LABEL?.indentDxa ?? tiers[1] ?? 0))
       : 0;
-    // 通栏三级及值行：相对父级起点右缩 2 * indentStepDxa
-    indentDxa = baseAnchor + safeStepDxa * 2;
+    // 通栏三级及更深值行：按 hierarchyLevel 与格宽上限动态缩放，zero depth=5 hardcoding
+    if (hierarchyLevel === 0) {
+      indentDxa = 0;
+    } else if (!isOutlineContext) {
+      indentDxa = baseAnchor + safeStepDxa * 2;
+    } else {
+      const maxDepthCfg = Number(policy?.maxOutlineDepth ?? overrides?.maxOutlineDepth ?? 0);
+      const rawEffDepth = hasSeqParent
+        ? Math.max(Number.isFinite(hierarchyLevel) ? hierarchyLevel : 2, 2)
+        : Math.max(Number.isFinite(hierarchyLevel) ? hierarchyLevel : 1, 1);
+      const boundedDepth = maxDepthCfg > 0 ? Math.min(rawEffDepth, maxDepthCfg) : rawEffDepth;
+      const cellWidthLimit = Number(policy?.colWidthDxa ?? overrides?.colWidthDxa ?? typo.colWidthDxa ?? 0);
+      const rawIndent = baseAnchor + safeStepDxa * boundedDepth;
+      indentDxa = cellWidthLimit > 1200 ? Math.min(rawIndent, Math.max(baseAnchor + safeStepDxa, cellWidthLimit - 1200)) : rawIndent;
+    }
   }
 
   let hangingDxa = Number.isFinite(Number(directProto?.hangingDxa)) ? Number(directProto.hangingDxa) : null;
@@ -341,6 +362,10 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
     ? policyOutline.indentTiersDxa.map(Number).filter(Number.isFinite)
     : rawTiers;
 
+  const maxOutlineDepthCfg = l1Policy?.paginationPolicy?.maxOutlineDepth
+    ?? l1Policy?.governanceGuards?.maxOutlineDepth
+    ?? policyOutline.maxOutlineDepth
+    ?? rawOutline.maxOutlineDepth;
   const effectiveOutline = {
     ...rawOutline,
     ...(alignMode !== null ? { alignMode } : {}),
@@ -360,6 +385,15 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
     ...(colWidthDxa !== null ? { colWidthDxa } : {}),
     ...(fontSize !== null ? { fontSize } : {}),
     ...(lineCapacityChars !== null && Number.isFinite(lineCapacityChars) ? { lineCapacityChars } : {}),
+    ...(maxOutlineDepthCfg !== undefined && maxOutlineDepthCfg !== null ? { maxOutlineDepth: Number(maxOutlineDepthCfg) } : {}),
+    ...(l1Policy?.paginationPolicy?.outlineContainerVAlign || l1Policy?.governanceGuards?.outlineContainerVAlign || rawOutline.outlineContainerVAlign
+      ? {
+          outlineContainerVAlign:
+            l1Policy?.paginationPolicy?.outlineContainerVAlign
+            || l1Policy?.governanceGuards?.outlineContainerVAlign
+            || rawOutline.outlineContainerVAlign
+        }
+      : { outlineContainerVAlign: 'top' }),
     provenance: {
       alignMode: hasPolicyAlign ? 'overridden_by_policy' : (rawOutline.alignMode !== undefined ? 'from_template' : 'unset'),
       multiColKvAlignMode: hasPolicyKvAlign ? 'overridden_by_policy' : (rawOutline.multiColKvAlignMode !== undefined ? 'from_template' : 'unset'),
@@ -413,4 +447,71 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
     typographyProfile: mergedTypo,
     effectiveOutlinePolicy: effectiveOutline
   };
+}
+
+/**
+ * Pure structural OOXML row-role classifier shared between editor and mechanical audit (SSOT).
+ */
+export function resolvePhysicalRowRoleKey({
+  cells = [],
+  isMultiColHeader = false,
+  isMultiColData = false,
+  firstCellText = ''
+} = {}) {
+  if (isMultiColHeader) return 'TABLE_HEADER';
+  if (isMultiColData) return 'DATA_ROW';
+  if (!Array.isArray(cells) || cells.length <= 1) return 'EXPLANATION';
+  const trimmed = String(firstCellText || '').trim();
+  return /^\d+\.\d+/.test(trimmed) ? 'SEQUENCED_LABEL' : 'CHILD_LABEL';
+}
+
+function sectionHasSequencedParent(sec) {
+  return (sec?.rows || []).some((r) =>
+    (r.cells || []).some((cl) =>
+      (cl?.styleProto?.paragraphs || []).some((p) => /^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(String(p?.text || '').trim()))
+    )
+  );
+}
+
+/**
+ * Shared SSOT outline indent ladder calculator (consumed by topology & classification audits).
+ */
+export function resolveOutlineAllowedIndents({
+  sections = [],
+  typographyProfile = {},
+  effectiveOutlinePolicy = null,
+  initialIndents = []
+} = {}) {
+  const allowed = new Set(
+    (Array.isArray(initialIndents) ? initialIndents : []).map(Number).filter(Number.isFinite)
+  );
+  const stepDxa = Number(typographyProfile?.outlineAlignmentPolicy?.indentStepDxa || 0);
+  const tierABase = Number(typographyProfile?.tabStops?.tierA);
+  const maxDepth = Math.max(
+    2,
+    Number(typographyProfile?.outlineAlignmentPolicy?.maxOutlineDepth || effectiveOutlinePolicy?.maxOutlineDepth || 6)
+  );
+  if (stepDxa <= 0) {
+    return Array.from(allowed).sort((a, b) => a - b);
+  }
+  const secList = Array.isArray(sections) ? sections : [];
+  if (secList.length > 0) {
+    for (const sec of secList) {
+      if (sectionHasSequencedParent(sec) && Number.isFinite(tierABase) && tierABase > 0) {
+        allowed.add(tierABase);
+        for (let d = 1; d <= maxDepth; d++) allowed.add(tierABase + stepDxa * d);
+      } else {
+        for (let d = 1; d <= maxDepth; d++) allowed.add(stepDxa * d);
+      }
+    }
+  } else {
+    for (let d = 1; d <= maxDepth; d++) {
+      if (Number.isFinite(tierABase) && tierABase > 0) {
+        allowed.add(tierABase + stepDxa * d);
+      } else {
+        allowed.add(stepDxa * d);
+      }
+    }
+  }
+  return Array.from(allowed).sort((a, b) => a - b);
 }

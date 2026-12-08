@@ -32,6 +32,8 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
 }
 
 import { loadDocx, extractAdaptiveRevisionDate } from './ooxml-io.js';
+import { detectSectionHeaderUniversal } from './recognition-engine.js';
+export { detectSectionHeaderUniversal };
 
 function decomposeCellPairToFacts(c0, c1) {
   const splitLines = (cell) => String(cell?.text || '')
@@ -311,22 +313,6 @@ const SECTION_KEYWORDS = {
 };
 
 /**
- * 通用一级章节标题识别（零章节数上限、零行业词典硬编码）
- */
-export function detectSectionHeaderUniversal(text) {
-  if (!text || typeof text !== 'string') return null;
-  const clean = text.trim();
-  if (/^\s*(?:[vV])?\s*\d+\.\d+/i.test(clean)) return null;
-  const match = clean.match(/^\s*(?:[vV])?\s*(\d+)[\.、\s]+(.+)$/);
-  if (!match) return null;
-  const secNum = Number(match[1]);
-  if (!Number.isFinite(secNum) || secNum < 1) return null;
-  const titlePart = match[2].trim();
-  if (!titlePart || titlePart.length > 160) return null;
-  return { sectionNumber: secNum, title: `${secNum}.${titlePart}` };
-}
-
-/**
  * 判定一段文本是否为一级章节大标题 (如 "1. 化学品及企业标识" 或 "1. Identification")
  */
 export function detectSectionHeaderInText(text, options = {}) {
@@ -348,7 +334,7 @@ export function detectSectionHeaderInText(text, options = {}) {
   const titlePart = match[2].trim();
   const kw = SECTION_KEYWORDS[secNum];
   if (kw && kw.test(titlePart)) {
-    const cleanTitle = `${secNum}.${titlePart}`;
+    const cleanTitle = `${secNum}. ${titlePart}`;
     return { sectionNumber: secNum, title: cleanTitle };
   }
   return null;

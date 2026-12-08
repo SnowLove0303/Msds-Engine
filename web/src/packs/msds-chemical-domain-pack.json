@@ -896,6 +896,26 @@
       "pattern": "GB\\s*15258[^\\n]*",
       "flags": "g",
       "replacement": "GB 15258 General rules for preparation of precautionary label for chemicals."
+    },
+    {
+      "pattern": "氟化橡胶\\s*[–-]\\s*FKM[：:]?",
+      "flags": "g",
+      "replacement": "Fluorinated rubber – FKM:"
+    },
+    {
+      "pattern": "丁基橡胶\\s*[–-]\\s*IIR[：:]?",
+      "flags": "g",
+      "replacement": "Butyl rubber – IIR:"
+    },
+    {
+      "pattern": "丁腈橡胶\\s*[–-]\\s*NBR[：:]?",
+      "flags": "g",
+      "replacement": "Nitrile butadiene rubber – NBR:"
+    },
+    {
+      "pattern": "厚度\\s*[≥>=]+\\s*([0-9.]+)\\s*mm[；;]?\\s*穿透时间\\s*[≥>=]+\\s*([0-9.]+)\\s*min",
+      "flags": "g",
+      "replacement": "Thickness >= $1 mm; breakthrough time >= $2 min"
     }
   ],
   "scenarioPostRules": [
@@ -984,22 +1004,49 @@
       "stage": "pre_outline",
       "priority": 10,
       "match": {
-        "textPattern": "危险性概述|物质或混合物的?分类|GHS|危害性说明|防范说明|宇防护服|P403\\+\\.P233|废物外理厂"
+        "textPattern": "危险性概述|物质或混合物的?分类|GHS|危害性说明|防范说明|宇防护服|P403\\+\\.P233|废物外理厂|Classification of the substance or mixture|GHS\\s*hazard|Label\\s*elements|Hazard\\s*statements?|Precautionary\\s*statements?"
       },
       "op": "text_replace_and_split",
       "params": {
         "replacements": [
-          { "pattern": "宇防护服", "flags": "g", "replacement": "穿防护服" },
-          { "pattern": "P403\\+\\.P233", "flags": "g", "replacement": "P403+P233" },
-          { "pattern": "废物外理厂", "flags": "g", "replacement": "废物处理厂" },
-          { "pattern": "([：:])[ \\t]{2,}", "flags": "g", "replacement": "$1 " }
+          {
+            "pattern": "宇防护服",
+            "flags": "g",
+            "replacement": "穿防护服"
+          },
+          {
+            "pattern": "P403\\+\\.P233",
+            "flags": "g",
+            "replacement": "P403+P233"
+          },
+          {
+            "pattern": "废物外理厂",
+            "flags": "g",
+            "replacement": "废物处理厂"
+          },
+          {
+            "pattern": "([：:])[ \\t]{2,}",
+            "flags": "g",
+            "replacement": "$1 "
+          }
         ],
         "splitRules": [
-          { "pattern": "^(?:GHS-?象形图\\s+)?(必须列在标签上的有害成[份分])[：:\\s]+(危害性?说明[：:]?)$", "flags": "i", "firstSuffix": "：" },
-          { "pattern": "^([^：:]{1,20}[：:]\\s*\\S+?)\\s*(警示性说明[：:]|危害性?说明[：:]|危险性?说明[：:])$", "flags": "" }
+          {
+            "pattern": "^(?:GHS-?象形图\\s+)?(必须列在标签上的有害成[份分])[：:\\s]+(危害性?说明[：:]?)$",
+            "flags": "i",
+            "firstSuffix": "："
+          },
+          {
+            "pattern": "^([^：:]{1,20}[：:]\\s*\\S+?)\\s*(警示性说明[：:]|危害性?说明[：:]|危险性?说明[：:])$",
+            "flags": ""
+          },
+          {
+            "pattern": "^(Hazard\\s*statements?[：:])\\s+(.+)$",
+            "flags": "i"
+          }
         ],
         "unwrapCommaContinuations": true,
-        "nextLineStartPattern": "^(?:2\\.\\d+|(?:P|H|EUH)\\d{3}|[^：:]{1,24}[：:])",
+        "nextLineStartPattern": "^(?:2\\.\\d+|(?:P|H|EUH)\\d{3}|(?:GHS\\s*(?:hazard|pictogram|label)|Signal\\s*word|Hazard\\s*statements?|Precautionary\\s*statements?|Prevention|Response|Storage|Disposal|Physical\\s*(?:and\\s*chemical\\s*)?hazards?|Health\\s*hazards?|Environmental\\s*hazards?|Other\\s*hazards?|Hazardous\\s*(?:ingredients|components)|IF\\s+ON\\s+|[^：:\\r\\n]{1,36}[：:]))",
         "emptyCompletions": [
           {
             "triggerPattern": "^必须列在标签上的有害成[份分][：:]?$",
@@ -1007,12 +1054,23 @@
             "completedLine": "必须列在标签上的有害成分：无"
           }
         ],
-        "parentUpgrade": {
-          "presentSeqPattern": "^2\\.\\d+\\s*物质或混合物的?分类",
-          "bareParentPattern": "^物质或混合物的?分类[：:]?$",
-          "upgradedTitle": "2.1 物质或混合物的分类"
-        },
-        "dedupeHeaderPattern": "^(?:2\\.\\d+)?(?:物质或混合物的?分类|紧急情况概述|GHS?标签要素|标签要素|危害性说明|危险性说明|防范说明)$"
+        "dedupeHeaderPattern": "^(?:2\\.\\d+\\s*)?(?:物质或混合物的?分类|紧急情况概述|GHS?标签要素|标签要素|危害性说明|危险性说明|防范说明|Classification of the substance or mixture|GHS?\\s*label\\s*elements|Label\\s*elements|Hazard\\s*statements?|Precautionary\\s*statements?)[：:]?$",
+        "unwrapSoftWraps": true,
+        "parentUpgrades": [
+          {
+            "presentSeqPattern": "^2\\.\\d+\\s*物质或混合物的?分类",
+            "bareParentPattern": "^物质或混合物的?分类[：:]?$",
+            "upgradedTitle": "2.1 物质或混合物的分类"
+          },
+          {
+            "presentSeqPattern": "^2\\.\\d+\\s*Classification of the substance or mixture",
+            "bareParentPattern": "^Classification of the substance or mixture[：:]?$",
+            "upgradedTitle": "2.1 Classification of the substance or mixture"
+          }
+        ],
+        "seqPattern": "^\\s*(\\d+(?:\\.\\d+)+)(?:[\\s.\\t]+|(?=[A-Za-z\\u4e00-\\u9fff]))(.+)$",
+        "headingLinePattern": "^(?:物质或混合物的?分类|紧急情况概述|GHS?标签要素|标签要素|危[险害]性说明|防范说明|预防措施|事故响应|安全储[存藏]|废弃处置|其他危[害险]|Classification\\s+of\\s+the\\s+substance\\s+or\\s+mixture|GHS?\\s*label\\s*elements|Label\\s*elements|Hazard\\s*statements?|Precautionary\\s*statements?|Prevention|Response|Storage|Disposal)[：:]?$",
+        "continuationStartPattern": "^(?:[a-z,]|No\\b|and\\b|or\\b|of\\b|to\\b|in\\b|for\\b|with\\b|Directive\\b|Regulation\\b|Code\\b|Act\\b)"
       }
     },
     {
@@ -1038,8 +1096,18 @@
       },
       "op": "flat_to_table",
       "params": {
-        "headerTokens": ["物质", "依据", "类型", "数值"],
-        "headerEn": ["Substance", "Basis", "Type", "Value"],
+        "headerTokens": [
+          "物质",
+          "依据",
+          "类型",
+          "数值"
+        ],
+        "headerEn": [
+          "Substance",
+          "Basis",
+          "Type",
+          "Value"
+        ],
         "titleEnFallback": "Workplace component control parameters"
       }
     },
@@ -1049,16 +1117,99 @@
       "priority": 20,
       "match": {
         "cellCount": 1,
-        "textPattern": "^(?:氟化橡胶|丁基橡胶|丁腈橡胶)[^：:]*[：:]"
+        "textPattern": "^(?:(?:氟化橡胶|丁基橡胶|丁腈橡胶|氯丁橡胶|天然橡胶|聚乙烯醇|Fluorinated\\s*rubber|Fluoroelastomer|Butyl\\s*rubber|Nitrile(?:\\s*butadiene)?\\s*rubber|Neoprene)[^：:\\r\\n]{0,40})[：:]"
       },
       "op": "inline_kv_split",
       "params": {
-        "splitPattern": "^((?:氟化橡胶|丁基橡胶|丁腈橡胶)[^：:]*[：:])\\s*(.*)$",
-        "labelReplacements": [
-          { "pattern": "氟化橡胶\\s*[–-]\\s*FKM[：:]?", "replacement": "Fluororubber – FKM:" },
-          { "pattern": "丁基橡胶\\s*[–-]\\s*IIR[：:]?", "replacement": "Butyl rubber – IIR:" },
-          { "pattern": "丁腈橡胶\\s*[–-]\\s*NBR[：:]?", "replacement": "Nitrile rubber – NBR:" }
-        ]
+        "splitPattern": "^((?:(?:氟化橡胶|丁基橡胶|丁腈橡胶|氯丁橡胶|天然橡胶|聚乙烯醇|Fluorinated\\s*rubber|Fluoroelastomer|Butyl\\s*rubber|Nitrile(?:\\s*butadiene)?\\s*rubber|Neoprene)[^：:\\r\\n]{0,40})[：:])\\s*(.*)$",
+        "channelOutputAliases": {
+          "zh": ["Cn"],
+          "en": ["En"]
+        },
+        "targetChannelsBySource": {
+          "zh": ["en"],
+          "en": ["zh"]
+        },
+        "labelReplacementsByChannel": {
+          "zh": {
+            "en": [
+              {
+                "pattern": "氟化橡胶\\s*[–-]\\s*FKM[：:]?",
+                "replacement": "Fluororubber – FKM:"
+              },
+              {
+                "pattern": "丁基橡胶\\s*[–-]\\s*IIR[：:]?",
+                "replacement": "Butyl rubber – IIR:"
+              },
+              {
+                "pattern": "丁腈橡胶\\s*[–-]\\s*NBR[：:]?",
+                "replacement": "Nitrile rubber – NBR:"
+              }
+            ]
+          }
+        },
+        "labelNormalizers": {
+          "en": [],
+          "zh": [
+            {
+              "pattern": "：$|^([^：:]+)$",
+              "flags": "",
+              "replacement": "$1："
+            }
+          ]
+        },
+        "valueNormalizers": {
+          "en": [
+            {
+              "pattern": "\\bPenetration\\s+time\\b",
+              "flags": "gi",
+              "replacement": "breakthrough time"
+            },
+            {
+              "pattern": "^thickness\\b",
+              "flags": "i",
+              "replacement": "Thickness"
+            },
+            {
+              "pattern": "(\\d)\\s*(mm|min)\\b",
+              "flags": "gi",
+              "replacement": "$1 $2"
+            },
+            {
+              "pattern": "\\.$",
+              "flags": "",
+              "replacement": ""
+            }
+          ],
+          "zh": []
+        },
+        "labelMaps": {
+          "en": {
+            "zh": {
+              "Fluorinated rubber – FKM:": "氟化橡胶 – FKM：",
+              "Fluorinated rubber - FKM:": "氟化橡胶 – FKM：",
+              "Fluoroelastomer (FKM):": "氟化橡胶 – FKM：",
+              "Butyl rubber – IIR:": "丁基橡胶 – IIR：",
+              "Butyl rubber - IIR:": "丁基橡胶 – IIR：",
+              "Nitrile butadiene rubber – NBR:": "丁腈橡胶 – NBR：",
+              "Nitrile butadiene rubber - NBR:": "丁腈橡胶 – NBR：",
+              "Nitrile rubber – NBR:": "丁腈橡胶 – NBR："
+            }
+          },
+          "zh": {
+            "en": {
+              "氟化橡胶 – FKM：": "Fluorinated rubber – FKM:",
+              "氟化橡胶 –FKM：": "Fluorinated rubber – FKM:",
+              "丁基橡胶 – IIR：": "Butyl rubber – IIR:",
+              "丁基橡胶 –IIR：": "Butyl rubber – IIR:",
+              "丁腈橡胶 – NBR：": "Nitrile butadiene rubber – NBR:"
+            }
+          }
+        },
+        "colonByChannel": {
+          "zh": "：",
+          "en": ":"
+        }
       }
     },
     {
@@ -1131,9 +1282,18 @@
       "含量|concentration|%"
     ],
     "columnKeyRules": [
-      { "key": "name", "pattern": "化学品名称|chemicalname|成分名称" },
-      { "key": "cas", "pattern": "cas编号|cas号|casnumber" },
-      { "key": "concentration", "pattern": "含量|concentration|ww" }
+      {
+        "key": "name",
+        "pattern": "化学品名称|chemicalname|成分名称"
+      },
+      {
+        "key": "cas",
+        "pattern": "cas编号|cas号|casnumber"
+      },
+      {
+        "key": "concentration",
+        "pattern": "含量|concentration|ww"
+      }
     ],
     "excludeFieldFacts": [
       {
@@ -1160,46 +1320,389 @@
     }
   ],
   "anchorSynonyms": [
-    { "pattern": "阀值", "flags": "g", "replacement": "阈值" },
-    { "pattern": "其它", "flags": "g", "replacement": "其他" },
-    { "pattern": "complywith", "flags": "g", "replacement": "complieswith" },
-    { "pattern": "regulatoryrequirements?", "flags": "g", "replacement": "regulations" },
-    { "pattern": "workplacecomponentcontrolparameters|controlparametersforworkplacecomponents", "flags": "g", "replacement": "workplaceoeltitle" },
-    { "pattern": "suitablematerialforprotectivegloves", "flags": "g", "replacement": "suitableglovematerial" },
-    { "pattern": "specialprecautionsforuser", "flags": "g", "replacement": "userprecautions" }
+    {
+      "pattern": "阀值",
+      "flags": "g",
+      "replacement": "阈值"
+    },
+    {
+      "pattern": "其它",
+      "flags": "g",
+      "replacement": "其他"
+    },
+    {
+      "pattern": "complywith",
+      "flags": "g",
+      "replacement": "complieswith"
+    },
+    {
+      "pattern": "regulatoryrequirements?",
+      "flags": "g",
+      "replacement": "regulations"
+    },
+    {
+      "pattern": "workplacecomponentcontrolparameters|controlparametersforworkplacecomponents",
+      "flags": "g",
+      "replacement": "workplaceoeltitle"
+    },
+    {
+      "pattern": "suitablematerialforprotectivegloves",
+      "flags": "g",
+      "replacement": "suitableglovematerial"
+    },
+    {
+      "pattern": "specialprecautionsforuser",
+      "flags": "g",
+      "replacement": "userprecautions"
+    },
+    {
+      "pattern": "misuse",
+      "flags": "g",
+      "replacement": "ingestion"
+    },
+    {
+      "pattern": "contactwithskin",
+      "flags": "g",
+      "replacement": "skincontact"
+    },
+    {
+      "pattern": "suitableextinguishingagent",
+      "flags": "g",
+      "replacement": "suitableextinguishingmedia"
+    },
+    {
+      "pattern": "unsuitableextinguishingagent",
+      "flags": "g",
+      "replacement": "unsuitableextinguishingmedia"
+    },
+    {
+      "pattern": "productusesuggestionsandrestrictions",
+      "flags": "g",
+      "replacement": "recommendeduserestrictions"
+    },
+    {
+      "pattern": "productusesuggestions",
+      "flags": "g",
+      "replacement": "recommendeduserestrictions"
+    },
+    {
+      "pattern": "measuresforaccidentalleakage",
+      "flags": "g",
+      "replacement": "accidentalreleasemeasures"
+    },
+    {
+      "pattern": "operationandstorage",
+      "flags": "g",
+      "replacement": "handlingandstorage"
+    },
+    {
+      "pattern": "toxicityinformation",
+      "flags": "g",
+      "replacement": "toxicologicalinformation"
+    },
+    {
+      "pattern": "handlingprecautions",
+      "flags": "g",
+      "replacement": "disposalconsiderations"
+    },
+    {
+      "pattern": "handlingmethod",
+      "flags": "g",
+      "replacement": "disposalmethods"
+    },
+    {
+      "pattern": "acutetoxicitypercutaneous",
+      "flags": "g",
+      "replacement": "acutetoxicitydermal"
+    },
+    {
+      "pattern": "phvalue",
+      "flags": "g",
+      "replacement": "ph"
+    },
+    {
+      "pattern": "possiblehazardousreactions",
+      "flags": "g",
+      "replacement": "hazardousreactions"
+    },
+    {
+      "pattern": "specialhazardsofsubstancesormixtures",
+      "flags": "g",
+      "replacement": "specialhazardsofmixture"
+    },
+    {
+      "pattern": "firepreventionmeasuresandprotectionequipment",
+      "flags": "g",
+      "replacement": "firefightingprecautionsppe"
+    },
+    {
+      "pattern": "durabilityanddegradability",
+      "flags": "g",
+      "replacement": "persistencedegradability"
+    },
+    {
+      "pattern": "olfactorythreshold",
+      "flags": "g",
+      "replacement": "odorthreshold"
+    },
+    {
+      "pattern": "roadandrailwaytransportation",
+      "flags": "g",
+      "replacement": "roadandrailtransport"
+    },
+    {
+      "pattern": "seatransportation",
+      "flags": "g",
+      "replacement": "maritimetransport"
+    },
+    {
+      "pattern": "airtransportation",
+      "flags": "g",
+      "replacement": "airtransport"
+    },
+    {
+      "pattern": "specialprecautionsforusers",
+      "flags": "g",
+      "replacement": "specialprecautionsforuser"
+    },
+    {
+      "pattern": "otherprovisions",
+      "flags": "g",
+      "replacement": "otherregulations"
+    },
+    {
+      "pattern": "gb\\/t16483",
+      "flags": "g",
+      "replacement": "gbt16483"
+    }
   ],
   "ooxmlDomainRules": {
-    "noTrailingColonExceptions": ["其他危害", "物质或混合物分类"],
+    "noTrailingColonExceptions": [
+      "其他危害",
+      "物质或混合物分类"
+    ],
     "searchAliasRules": [
-      { "pattern": "H(?:316|320|332)\\b", "flags": "i", "aliases": ["GHS07", "感叹号", "刺激", "吸入有害", "有害"] },
-      { "pattern": "H(?:360|370|373)\\b", "flags": "i", "aliases": ["GHS08", "健康危害", "生殖毒性", "靶器官"] }
+      {
+        "pattern": "H(?:316|320|332)\\b",
+        "flags": "i",
+        "aliases": [
+          "GHS07",
+          "感叹号",
+          "刺激",
+          "吸入有害",
+          "有害"
+        ]
+      },
+      {
+        "pattern": "H(?:360|370|373)\\b",
+        "flags": "i",
+        "aliases": [
+          "GHS08",
+          "健康危害",
+          "生殖毒性",
+          "靶器官"
+        ]
+      }
     ],
     "enLabelCanonicalRules": [
-      { "pattern": "log Pow|n-octanol", "replacement": "log Pow (n-octanol/water partition coefficient):" },
-      { "pattern": "Auto-ignition", "replacement": "Auto-ignition temperature:" },
-      { "pattern": "Ignition temp", "replacement": "Ignition temperature:" },
-      { "pattern": "Hazardous decomposition", "replacement": "Hazardous decomposition products:" },
-      { "pattern": "Decomposition", "replacement": "Decomposition temperature:" },
-      { "pattern": "Saturated vapour", "replacement": "Saturated vapour pressure:" },
-      { "pattern": "Minimum film-forming|film forming|MFFT", "replacement": "Minimum film-forming temperature (MFFT):", "tempUnitReplacement": "Minimum film-forming temperature (MFFT)/°C:" },
-      { "pattern": "Glass transition|玻璃化|转变温度|\\bTg\\b", "replacement": "Glass transition temperature (Tg):", "tempUnitReplacement": "Glass transition temperature (Tg)/°C:" }
+      {
+        "pattern": "log Pow|n-octanol",
+        "replacement": "log Pow (n-octanol/water partition coefficient):"
+      },
+      {
+        "pattern": "Auto-ignition",
+        "replacement": "Auto-ignition temperature:"
+      },
+      {
+        "pattern": "Ignition temp",
+        "replacement": "Ignition temperature:"
+      },
+      {
+        "pattern": "Hazardous decomposition",
+        "replacement": "Hazardous decomposition products:"
+      },
+      {
+        "pattern": "Decomposition",
+        "replacement": "Decomposition temperature:"
+      },
+      {
+        "pattern": "Saturated vapour",
+        "replacement": "Saturated vapour pressure:"
+      },
+      {
+        "pattern": "Minimum film-forming|film forming|MFFT",
+        "replacement": "Minimum film-forming temperature (MFFT):",
+        "tempUnitReplacement": "Minimum film-forming temperature (MFFT)/°C:"
+      },
+      {
+        "pattern": "Glass transition|玻璃化|转变温度|\\bTg\\b",
+        "replacement": "Glass transition temperature (Tg):",
+        "tempUnitReplacement": "Glass transition temperature (Tg)/°C:"
+      },
+      {
+        "pattern": "^Misuse[：:]?$",
+        "replacement": "Ingestion:"
+      },
+      {
+        "pattern": "^PH\\s*value[：:]?$",
+        "replacement": "pH:"
+      },
+      {
+        "pattern": "^Suitable\\s+extinguishing\\s+agent[：:]?$",
+        "replacement": "Suitable extinguishing media:"
+      },
+      {
+        "pattern": "^Unsuitable\\s+extinguishing\\s+agent[：:]?$",
+        "replacement": "Unsuitable extinguishing media:"
+      },
+      {
+        "pattern": "^Handling\\s*method[：:]?$",
+        "replacement": "Disposal methods:"
+      },
+      {
+        "pattern": "^Possible\\s+hazardous\\s+reactions[：:]?$",
+        "replacement": "Hazardous reactions:"
+      },
+      {
+        "pattern": "^Special\\s+hazards\\s+of\\s+substances\\s+or\\s+mixtures[：:]?$",
+        "replacement": "Special hazards of mixture:"
+      },
+      {
+        "pattern": "^Fire\\s+prevention\\s+measures\\s+and\\s+protection\\s+equipment[：:]?$",
+        "replacement": "Firefighting precautions & PPE:"
+      },
+      {
+        "pattern": "^Acute\\s+toxicity,\\s*percutaneous[：:]?$",
+        "replacement": "Acute toxicity, dermal (LD50):"
+      }
     ],
     "subHeaderBoldPatterns": {
       "en": "^(?:GHS hazard classification|Label elements|GHS pictograms|Signal word|Hazard statements|Precautionary statements|Prevention|Response|Storage|Disposal|Physical and chemical hazards|Health hazards|Environmental hazards)[:：]",
       "zh": "^(?:GHS危险性类别|标签要素|象形图|警告词|危害性说明|防范说明|预防措施|事故响应|安全储存|安全存储|废弃处置|物理化学危险|健康危害|环境危害)[:：]?"
-    }
+    },
+    "enTextCleanupRules": [
+      {
+        "pattern": "\\bLocal\\s+Lymph\\s+Node\\s+Test\\s*\\(LINA\\)",
+        "flags": "gi",
+        "replacement": "Local Lymph Node Assay (LLNA)"
+      },
+      {
+        "pattern": "\\bEC\\s*Directive\\s*2006/121/EG\\b",
+        "flags": "gi",
+        "replacement": "EC Directive 2006/121/EC"
+      },
+      {
+        "pattern": "\\bsafety\\s+technical\\s+instruction\\b",
+        "flags": "gi",
+        "replacement": "Safety Data Sheet (SDS)"
+      },
+      {
+        "pattern": "\\bWear\\s+eye\\s+mask/face\\s+shield\\b",
+        "flags": "gi",
+        "replacement": "Wear protective goggles/face shield"
+      },
+      {
+        "pattern": "\\bsprinkling\\s+water\\s+in\\s+fire\\b",
+        "flags": "gi",
+        "replacement": "use water spray for large fires"
+      },
+      {
+        "pattern": "\\bfire\\s+extinguishing\\s+powder\\b",
+        "flags": "gi",
+        "replacement": "extinguishing powder"
+      },
+      {
+        "pattern": "^anion$",
+        "flags": "i",
+        "replacement": "Anionic"
+      },
+      {
+        "pattern": "\\bPenetration\\s+time\\b",
+        "flags": "gi",
+        "replacement": "breakthrough time"
+      },
+      {
+        "pattern": "\\bnational\\s+or\\s+local\\s+regulations\\s+for\\s+scrapping\\b",
+        "flags": "gi",
+        "replacement": "national or local waste disposal regulations"
+      },
+      {
+        "pattern": "(\\bGB\\/T\\s*16),483-2008\\b",
+        "flags": "g",
+        "replacement": "$1483-2008"
+      }
+    ]
   },
   "unitFormattingRules": {
-    "unitTokens": ["mm", "cm", "m", "min", "h", "s", "mg/kg", "g/kg", "mPa·s", "kPa", "MPa", "ppm", "ppb", "g/cm³", "g/cm3"],
+    "unitTokens": [
+      "mm",
+      "cm",
+      "m",
+      "min",
+      "h",
+      "s",
+      "mg/kg",
+      "g/kg",
+      "mPa·s",
+      "kPa",
+      "MPa",
+      "ppm",
+      "ppb",
+      "g/cm³",
+      "g/cm3"
+    ],
     "unitNormalizations": [
-      { "pattern": "(\\d)\\s*mPa\\.\\s*s\\b", "flags": "gi", "replacement": "$1 mPa·s" },
-      { "pattern": "mPa\\.\\s*s\\b", "flags": "gi", "replacement": "mPa·s" }
+      {
+        "pattern": "(\\d)\\s*mPa\\.\\s*s\\b",
+        "flags": "gi",
+        "replacement": "$1 mPa·s"
+      },
+      {
+        "pattern": "mPa\\.\\s*s\\b",
+        "flags": "gi",
+        "replacement": "mPa·s"
+      },
+      {
+        "pattern": "°\\s+C\\b",
+        "flags": "g",
+        "replacement": "°C"
+      },
+      {
+        "pattern": "g\\/cm3\\b",
+        "flags": "gi",
+        "replacement": "g/cm³"
+      },
+      {
+        "pattern": "\\(\\s*e\\.\\s+g\\.\\s*,?",
+        "flags": "gi",
+        "replacement": "(e.g.,"
+      }
     ]
   },
   "emptyValueMarkers": [
-    "无", "无数据", "无资料", "无数据资料", "无可用资料", "无可用数据", "无适用资料",
-    "未测定", "未测试", "不适用", "无意义", "暂无", "暂无数据", "未分类", "未被分类",
-    "N/A", "NA", "None", "No data", "No data available", "Not applicable", "Not determined", "Not classified"
+    "无",
+    "无数据",
+    "无资料",
+    "无数据资料",
+    "无可用资料",
+    "无可用数据",
+    "无适用资料",
+    "未测定",
+    "未测试",
+    "不适用",
+    "无意义",
+    "暂无",
+    "暂无数据",
+    "未分类",
+    "未被分类",
+    "N/A",
+    "NA",
+    "None",
+    "No data",
+    "No data available",
+    "Not applicable",
+    "Not determined",
+    "Not classified"
   ],
   "termPatternRules": [
     {
@@ -1225,16 +1728,72 @@
     }
   ],
   "parentChildConceptRules": {
-    "noColonExactLabels": ["亚急性，亚慢性和延迟毒性"],
+    "noColonExactLabels": [
+      "亚急性，亚慢性和延迟毒性"
+    ],
     "parentPrefixesPattern": "^(急性毒性|生殖毒性|STOT\\s*评估)"
   },
-  "defaultComponentTableHeadersEn": ["Chemical name", "CAS NO.", "Concentration % (w/w)"],
+  "defaultComponentTableHeadersEn": [
+    "Chemical name",
+    "CAS NO.",
+    "Concentration % (w/w)"
+  ],
   "hazardClassificationRules": {
     "nonHazardousPattern": "不属于危险[品物]|非危险[品物]|不属于危害|未分类为危险|Not classified as hazardous",
     "nonDangerousTransportPattern": "非危险",
-    "signalWordMap": { "危险": "Danger", "警告": "Warning" },
+    "signalWordMap": {
+      "危险": "Danger",
+      "警告": "Warning"
+    },
     "shippingFallbackNonDangerousEn": "Not classified as dangerous goods",
     "shippingFallbackDangerousEn": "Dangerous goods"
   },
-  "prosePeriodClosingSections": [4, 5, 6, 7, 10, 12, 13]
+  "prosePeriodClosingSections": [
+    4,
+    5,
+    6,
+    7,
+    10,
+    12,
+    13
+  ],
+  "governanceGuards": {
+    "unbackedRulingClaimPattern": "(?<![请待需让由未禁止])(?:(?:按|遵照|根据)?用户(?:已|确实|明确|口头|书面)?裁定|已(?:获|经)用户裁定|user\\s+(?:has\\s+)?(?:ruled|confirmed\\s+(?:the\\s+)?ruling|approved\\s+override))",
+    "maxOutlineDepth": 6,
+    "outlineContainerVAlign": "top"
+  },
+  "advisoryPolicies": [
+    {
+      "id": "adv_decree_344",
+      "sectionHint": "15",
+      "pattern": "(?:Decree\\s*(?:No\\.?\\s*)?344|国务院令\\s*第?\\s*344\\s*号)",
+      "flags": "i",
+      "code": "REPEALED_REGULATION_ADVISORY",
+      "message": "源文件引用已废止法规《危险化学品安全管理条例》（国务院令344号，2011年已由591号令替代）；受 INV-ZERO-EXOGENOUS 保护暂保留原值，请用户在交付或改版前裁定是否修订。"
+    },
+    {
+      "id": "adv_gb_20576",
+      "sectionHint": "15",
+      "pattern": "GB\\s*20576(?:\\s*[-~至]\\s*GB\\s*20598)?",
+      "flags": "i",
+      "code": "REPEALED_REGULATION_ADVISORY",
+      "message": "源文件引用已废止标准 GB 20576-20598（已由 GB 30000.2-29 替代）；受 INV-ZERO-EXOGENOUS 保护暂保留原值，请用户裁定。"
+    },
+    {
+      "id": "adv_gb_16483_2008",
+      "sectionHint": "15",
+      "pattern": "GB\\/?T\\s*16,?483-2008",
+      "flags": "i",
+      "code": "HISTORICAL_REGULATION_ADVISORY",
+      "message": "源文件引用历史版式标号 GB/T 16483-2008（含逗号/历史年份）；请核查与 INV-S15-01 要求的一致性。"
+    },
+    {
+      "id": "adv_gb_13690_2009",
+      "sectionHint": "15",
+      "pattern": "GB\\s*13690-2009",
+      "flags": "i",
+      "code": "HISTORICAL_REGULATION_ADVISORY",
+      "message": "源文件引用 GB 13690-2009；请核查最新现行版一致性并向用户显式提示。"
+    }
+  ]
 }

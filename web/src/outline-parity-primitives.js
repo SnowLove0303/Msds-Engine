@@ -1,0 +1,259 @@
+/**
+ * Pure L2 Outline Parity, Provenance & Advisory Primitives (outline-parity-primitives.js)
+ * Zero business, locale, template, or product literals; all patterns flow via L1 parameters.
+ */
+
+import { normalizeRoleKey } from './topology-classification-schema.js';
+
+function compileStrictRegex(pattern, flags = 'i', fieldName = 'regex') {
+  if (!pattern) return null;
+  if (pattern instanceof RegExp) return pattern;
+  try {
+    return new RegExp(String(pattern), flags);
+  } catch (err) {
+    throw new Error(`[OUTLINE_PRIMITIVES_CONFIG_ERROR] Invalid L1 regex in ${fieldName}: ${err?.message || err}`);
+  }
+}
+
+function normalizeHeadingStem(text = '') {
+  return String(text || '')
+    .replace(/^\s*\d+(?:\.\d+)*(?:[.\s\t]+|(?=[A-Za-z\u4e00-\u9fff]))/u, '')
+    .replace(/[：:。.!?,，\s\u3000]+$/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Stitch soft-wrapped prose continuation fragments inside outline blocks.
+ * Never merges across numbered headings, configured header/start boundaries, or parenthetical blocks.
+ */
+export function stitchSoftWrappedOutlineLines(lines = [], options = {}) {
+  const list = Array.isArray(lines) ? lines : [];
+  const nextLineStartRe = options instanceof RegExp
+    ? options
+    : compileStrictRegex(options?.nextLineStartPattern, 'i', 'nextLineStartPattern');
+  const continuationStartRe = !(options instanceof RegExp)
+    ? compileStrictRegex(options?.continuationStartPattern, '', 'continuationStartPattern')
+    : null;
+  const headingLineRe = !(options instanceof RegExp)
+    ? compileStrictRegex(options?.headingLinePattern, 'i', 'headingLinePattern')
+    : null;
+  const isHeadingFn = !(options instanceof RegExp) && typeof options?.isHeadingFn === 'function'
+    ? options.isHeadingFn
+    : null;
+
+  const out = [];
+  const sentenceEndRe = /[。.!?:：;；]$/u;
+  const commaOrHyphenWrapRe = /[,，、\-–—]$/u;
+  const numberedHeadingRe = /^(?:[1-9]\d*(?:\.\d+)+(?:[\s.\t]+(?=[A-Z\u4e00-\u9fff])|(?=\s*[\u4e00-\u9fff])|[\s\t]+(?=\d+\.))|[1-9]\d*\.(?:[\s\t]+(?=[A-Z\u4e00-\u9fff])|(?=\s*[\u4e00-\u9fff])))/;
+  const codeOrBulletStartRe = /^(?:[1-9]\d*(?:\.\d+)+\s+[A-Z\u4e00-\u9fff]|[A-Z]{1,4}\d{2,4}\b|[•●▪\-*]\s|\(\d+\)\s)/u;
+
+  for (let i = 0; i < list.length; i++) {
+    const curr = String(list[i] ?? '').trim();
+    if (!curr) {
+      out.push(curr);
+      continue;
+    }
+    const prevIdx = out.length - 1;
+    const prev = prevIdx >= 0 ? String(out[prevIdx] || '').trim() : '';
+
+    const prevIsHeading = Boolean(
+      prev
+      && (numberedHeadingRe.test(prev)
+        || (headingLineRe && headingLineRe.test(prev))
+        || (isHeadingFn && isHeadingFn(prev)))
+    );
+    const currMatchesCont = (continuationStartRe ? continuationStartRe.test(curr) : /^[a-z]/u.test(curr))
+      || (commaOrHyphenWrapRe.test(prev) && /^[\u4e00-\u9fffA-Za-z0-9]/u.test(curr));
+
+    const canStitch = Boolean(
+      prev
+      && !prevIsHeading
+      && !sentenceEndRe.test(prev)
+      && !codeOrBulletStartRe.test(curr)
+      && !(nextLineStartRe && nextLineStartRe.test(curr))
+      && currMatchesCont
+    );
+    if (canStitch) {
+      const joinWithSpace = /[A-Za-z0-9,)\]]$/.test(prev) && /^[A-Za-z0-9(]/.test(curr);
+      out[prevIdx] = (joinWithSpace ? `${prev} ${curr}` : `${prev}${curr}`).replace(/\s+/g, ' ').trim();
+    } else {
+      out.push(curr);
+    }
+  }
+  return out;
+}
+
+/**
+ * Remove duplicate unnumbered heading stems appearing directly before the first
+ * matching numbered parent item (exact normalized stem equality only).
+ */
+export function prunePreParentDuplicateStems(lines = [], seqPatternInput = null) {
+  const list = Array.isArray(lines) ? lines : [];
+  const seqRe = compileStrictRegex(
+    seqPatternInput || '^\\s*(\\d+(?:\\.\\d+)+)(?:[\\s.\\t]+|(?=[A-Za-z\\u4e00-\\u9fff]))(.+)$',
+    'u',
+    'seqPattern'
+  );
+  const firstSeqIdx = list.findIndex((l) => seqRe.test(String(l || '').trim()));
+  if (firstSeqIdx <= 0) return list;
+  const firstMatch = String(list[firstSeqIdx] || '').trim().match(seqRe);
+  const rawTitle = firstMatch ? (firstMatch[2] ?? firstMatch[1]) : '';
+  const firstStem = normalizeHeadingStem(rawTitle);
+  if (!firstStem) return list;
+
+  return list.filter((line, idx) => {
+    if (idx >= firstSeqIdx) return true;
+    const stem = normalizeHeadingStem(line);
+    return stem !== firstStem;
+  });
+}
+
+const OUTLINE_PARENT_ROLES = new Set([
+  'SEQUENCED_LABEL',
+  'SEQ_LABEL',
+  'PARENT_LABEL',
+  'PARENT_HEADER',
+  'SECTION_HEADER'
+]);
+
+/**
+ * Validate outline hierarchy so no indented child (VALUE_LINE or SUB_LABEL with lvl>0)
+ * precedes an active parent node. Reuses SSOT normalizeRoleKey.
+ */
+export function hasOrphanIndentedChildBeforeParent(nodes = []) {
+  let hasParent = false;
+  for (const node of (Array.isArray(nodes) ? nodes : [])) {
+    const rawRk = String(node?.roleParamsKey || node?.roleKey || node?.role || '');
+    const upperRaw = rawRk.toUpperCase();
+    const rk = normalizeRoleKey(rawRk);
+    const lvl = Number(node?.hierarchyLevel ?? 0);
+    if (
+      OUTLINE_PARENT_ROLES.has(upperRaw)
+      || OUTLINE_PARENT_ROLES.has(rk)
+      || (rk === 'SUB_LABEL' && lvl === 0)
+    ) {
+      hasParent = true;
+      continue;
+    }
+    if (!hasParent && ((rk === 'VALUE_LINE' || rk === 'SUB_LABEL') && lvl > 0)) {
+      return { orphan: true, node };
+    }
+  }
+  return { orphan: false, node: null };
+}
+
+function extractTopicTokens(s = '') {
+  const matches = String(s || '').match(/[A-Za-z]{2,}\s*[-/]?\s*\d[\w.-]*|\d{3,}/g) || [];
+  return matches.map((tok) => tok.replace(/\s+/g, '').toLowerCase());
+}
+
+/**
+ * Guard submissions against unbacked claims of user rulings without structured userRulings provenance.
+ * Consumes external L1 `claimPattern` strictly; never hardcodes language wordlists or swallows invalid regex.
+ */
+export function findUnbackedUserRulingClaim({
+  notes = [],
+  userRulings = null,
+  claimPattern = null,
+  failClosedOnMissingPattern = false
+} = {}) {
+  if (!claimPattern) {
+    if (failClosedOnMissingPattern) {
+      throw new Error('[OUTLINE_PRIMITIVES_CONFIG_ERROR] unbackedRulingClaimPattern is required when user-ruling guard is enforced.');
+    }
+    return { blocked: false, excerpts: [] };
+  }
+  const re = compileStrictRegex(claimPattern, 'i', 'claimPattern');
+  const noteItems = (Array.isArray(notes) ? notes : []).map((n) => (
+    typeof n === 'object' && n !== null
+      ? { text: String(n.text || '').trim(), section: n.section ?? null, topic: String(n.topic || '').trim() }
+      : { text: String(n || '').trim(), section: null, topic: '' }
+  ));
+
+  const matchedNotes = noteItems.filter((item) => item.text && re.test(item.text));
+  if (matchedNotes.length === 0) return { blocked: false, excerpts: [] };
+
+  const validRulings = Array.isArray(userRulings)
+    ? userRulings.filter((r) => {
+        const hasDecision = Boolean(String(r?.ruling || r?.decision || '').trim());
+        const hasSource = Boolean(String(r?.source || r?.reviewer || '').trim());
+        const hasSec = r?.section !== undefined && r?.section !== null && String(r.section).trim() !== '';
+        const hasTopic = Boolean(String(r?.topic || '').trim());
+        return hasDecision && hasSource && (hasSec || hasTopic);
+      })
+    : [];
+
+  const uncovered = matchedNotes.filter((item) => {
+    if (validRulings.length === 0) return true;
+    const itemSec = item.section !== null && item.section !== undefined && String(item.section).trim() !== ''
+      ? String(item.section).trim()
+      : null;
+    const itemTopicLow = item.topic.toLowerCase();
+    const itemIds = extractTopicTokens(`${item.topic} ${item.text}`);
+
+    return !validRulings.some((r) => {
+      const rSec = r?.section !== undefined && r?.section !== null && String(r.section).trim() !== ''
+        ? String(r.section).trim()
+        : null;
+      const rTopic = String(r?.topic || '').trim().toLowerCase();
+      const rIds = extractTopicTokens(r?.topic || '');
+      const topicMatchesTextOrField = () => {
+        if (!rTopic) return false;
+        const combinedFieldAndText = `${itemTopicLow} ${item.text.toLowerCase()}`;
+        if (combinedFieldAndText.includes(rTopic)) return true;
+        if (itemTopicLow && rTopic.includes(itemTopicLow)) return true;
+        if (itemIds.length > 0 && rIds.length > 0) {
+          return itemIds.some((id) => rIds.some((rid) => rid.includes(id) || id.includes(rid)));
+        }
+        return false;
+      };
+
+      if (itemSec !== null) {
+        if (rSec === null || rSec !== itemSec) return false;
+        return rTopic ? topicMatchesTextOrField() : true;
+      }
+      return Boolean(rSec === null && rTopic && topicMatchesTextOrField());
+    });
+  });
+
+  if (uncovered.length === 0) return { blocked: false, excerpts: [] };
+  return {
+    blocked: true,
+    code: 'AGENT_FABRICATED_USER_RULING_BLOCKED',
+    excerpts: uncovered.map((u) => u.text.slice(0, 120))
+  };
+}
+
+/**
+ * Evaluate L1 advisory pattern rules strictly read-only. Explicit error on invalid L1 regex.
+ */
+export function scanAdvisoryPolicies(text = '', sectionNumber = null, advisoryRules = []) {
+  const src = String(text || '');
+  if (!src || !Array.isArray(advisoryRules) || advisoryRules.length === 0) return [];
+  const findings = [];
+  const seen = new Set();
+  for (const rule of advisoryRules) {
+    if (!rule?.pattern) continue;
+    const hasSec = sectionNumber !== null && sectionNumber !== undefined;
+    if (rule.sectionHint && hasSec && String(rule.sectionHint) !== String(sectionNumber)) continue;
+    if (rule.sectionHint && !hasSec) continue;
+    const re = compileStrictRegex(rule.pattern, rule.flags || 'i', `advisoryRule:${rule.id || rule.code}`);
+    const m = src.match(re);
+    if (m) {
+      const key = `${rule.id || rule.code}::${sectionNumber ?? ''}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      findings.push({
+        severity: 'POLICY_ADVISORY',
+        code: rule.code || 'POLICY_ADVISORY',
+        ruleId: rule.id || null,
+        sectionNumber,
+        matched: m[0],
+        message: String(rule.message || '').replace(/\{match\}/g, m[0])
+      });
+    }
+  }
+  return findings;
+}

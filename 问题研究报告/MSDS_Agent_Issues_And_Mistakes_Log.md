@@ -683,3 +683,194 @@
   2. **按语种隔离 L1 策略注入（`web/src/audit/nine-layer-topology-audit.js` + `run_three_task_audit_prep.mjs`，已通过独立 `/ortho-audit` `APPROVED`、`lint:code` 0 违规、`test:regression` 13/13 PASS）**：新增可选 `l1PoliciesByLang`，使 `zh`/`en` 各自使用对应语种 L1 策略与 `maxCantSplitVisualLines`；
   3. **修复 `AUDIT_REPORT_TEMPLATES.md` 提示语措辞**：改为 `"严禁虚报无告警"` 彻底消除模板自触发陷阱；
   4. **Round 2 全链路复产与三任务独立复审闭环**：重跑阶段 B（无 `--skipAudit`，退出码 `0`）→ Task 1 独立复审 `PASS`（`DEFECT-S1-CN-MODEL-MISSING` 100% 闭环，8/8 文件 4/4 CAS 守恒，EN 0 CJK）→ Task 2 独立重渲染全 26 页 PNG 并目检 21 张新图 `PASS`（24/24 `<w:cantSplit/>` 覆盖，`11.6 Sensitization:` 完整落于 P6，非末页填充 `89.2%–92.7%` 无留白副作用）→ Task 3 独立复算 8/8 SHA-256、实拆对比 `PA-4821A` 同大类标杆（`PASS`）、目检 10 张新图、如实引述 `errorCount=0 / warningCount=603`，运行 `--verifyAuditReports` 退出码 **`0`**（`✅ [AUDIT_REPORTS_VERIFIED]`，`auditStatus: "VERIFIED"`, `finalVerdict: "APPROVED_FOR_DELIVERY"`, `openDefects: []`），随后将 8 份经哈希核销的交付物正式归档至 `TDS MSDS 重写版\Word` 与 `PDF\02-3 水性羟基丙烯酸二级分散体 PA\PA-4300F\`。
+
+---
+
+## 任务 8：`PA-4300F` 交付后实物倒查与架构级全量问题立案（2026-12-08）
+
+> **触发背景**：用户与主控 Agent 对 `PA-4300F` 已归档的 8 份交付物（`CN 冠志/国彩`、`EN Guanzhi/Guocai` × DOCX/PDF）逐页拆包看图倒查，发现前序三任务审计与旧版引擎仍放过了多处明显的内容、层级、缩进、双语与自相矛盾告警缺陷。以下严格按通用性视角全量建档。
+
+### 28. [聚焦 #1 / S1 中文名称行丢失与化学品分类被型号污染] 中文版 1.1 留空后缺失「中文名称：」行且型号误并入「化学品分类：」
+- **问题**：`PA-4300F msds_CN 冠志/国彩` 第 1 节仅有 `1.1产品名称： || ""` 与 `化学品分类： || 水性羟基丙烯酸二级分散体 PA-4300F`，正式模板原有的 `中文名称：` 行被静默剪枝丢失，`PA-4300F` 被错误并入 `化学品分类：`（国彩英文版 `Chemicals:` 槽位亦被剪枝）。
+- **报错内容**：
+  ```text
+  [STAGE-06] PASSED (errorCount=0) — 机械审计与前序三任务报告均未拦截中文交付物丢失“中文名称：”行及型号误挂“化学品分类：”问题。
+  实物检查 ARCHIVED PA-4300F CN 冠志 S1: R1=[1.1产品名称： || ""], R2=[化学品分类： || 水性羟基丙烯酸二级分散体 PA-4300F]（原模板 R2“中文名称：”被 pruneRowsSafely 删除）。
+  ```
+- **原因**：
+  1. 英文源稿（及缺省独立中文名槽位的短源稿）在 Section 1 仅提供 `1.1 Product name: <MODEL>` 与 `Chemical category: <Category>`，Stage A / `context-governor` 未针对具备独立本地品名槽位的目标模板合成/保留对应 `中文名称：` 节点，`topology-matcher` 将模板 `R2 中文名称：` 视作未匹配行删去；
+  2. 前序热修 `33524e0` 采取临时权宜之计，向 `user_config.db`（`ugp_global_msds_standard.cnProductNamePolicy.chineseNamePatterns`）混入 `"化学品分类"`，致使 `bindEntityPresetToDocument` 把产品型号追加到了 `化学品分类：` 上。
+- **不改源码可解性研判**：**不改源码无法从通用根因彻底解决**（L1 `cnProductNamePolicy` 混用 `"化学品分类"` 属策略误配，L2 需通用化目标模板槽位合成/保护原语）。
+- **处理**：停止交付，立项 OpenSpec，从 `ugp_global_msds_standard` 剔除 `"化学品分类"` 污染词，并在 L1/L2 构建通用“无单独品名行时基于分类与产品名策略合成并绑定本地品名槽位”机制，确保 `1.1` 留空、`中文名称：` 完整保留且承载 `[品名] [型号]`、`化学品分类：` 仅保留纯分类名。
+- **反思**：严禁为了“让 `PA-4300F` 出现”就把型号塞进毫不相关的 `化学品分类：` 槽位；凡属模板明确存在且法定不变量（`INV-S1-01`）要求的槽位，必须在 Context 2 / 匹配阶段显式建槽并校验。
+
+### 29. [聚焦 #2 / S2 重复标题与无父级值缩进结构漏洞] S2 `2.1` 前残留重复孤行「物质或混合物分类」且获缩进 `1140/990 dxa`
+- **问题**：4 份 `PA-4300F` 交付物 Section 2 在 `2.1物质或混合物的分类` 之前均存在一行无父级挂载的缩进孤行 `物质或混合物分类`（EN: `Classification of the substance or mixture`，左缩进 `1140 / 990 dxa`）。
+- **报错内容**：
+  ```text
+  实物检查 ARCHIVED PA-4300F S2:
+    CN R1: [L1140/H0/B] 物质或混合物分类
+    CN R2: [L420/H420/B] 2.1物质或混合物的分类 | [L780/H0/B] GHS危险性类别：...
+    EN R1: [L990/H0/B] Classification of the substance or mixture
+    EN R2: [L420/H420/B] 2.1Classification of the substance or mixture | ...
+  ```
+- **原因**：
+  1. `msds_s2_outline_sanitize_and_normalize` 的 `dedupeHeaderPattern` 仅写了中文正则，英文源稿首行 `Classification of the substance or mixture` 未触发去重；
+  2. `classifyOutlineHierarchy` 将 `lastLineLevel` 初始化为 `0`，导致首行无序号、无冒号的文本在没有任何父级节点之前直接落入 `VALUE_LINE` 分支并获 `hierarchyLevel: 1`（"无父级值缩进"）；
+  3. `verifyAgentContext2Submission` 缺乏"通栏大纲中无前驱较低层级父节点的 `hierarchyLevel > 0` 值行阻断"校验。
+- **不改源码可解性研判**：**部分可在 Context 2 手动删除，但"无父级值缩进"属 L2 通用文法漏洞与 L1 规则语种缺口，必须改码根治**。
+- **处理**：升级 `normalizeOutlineLines` 增加通用的相邻同干预去重（中/英同治）+ 升级 `classifyOutlineHierarchy` 与 `verifyAgentContext2Submission` 强制执行“无父级禁止子缩进”通栏树不变量。
+- **反思**：一般情况下通栏大纲绝不会出现“无父级的值缩进”节点；这应是 L2 状态机的硬阻断不变量，不能指望每次靠人工眼睛从 Context 2 里肉眼挑出。
+
+### 30. [聚焦 #3 / S2 层级缩进策略再次丢失 & EN 源跳分组] S2 深度 >=3 缩进塌缩为平级、`2.3/2.4` Grouping 在英文源失效致 `2.2` 跨页撕裂与 `[IMG]` 左偏
+- **问题**：
+  1. Section 2 中 `预防措施：`（`hierarchyLevel: 2`）与下属动作条文 `避免吸入...`（`hierarchyLevel: 3`）被渲染成完全相同的 `1140 dxa`（EN `990 dxa`），子条文与子小标题完全齐平、层级缩进消失；
+  2. `PA-4300F` 的 `Hazard statements` 与 `Precautionary statements` 未归位提升为 `2.3` / `2.4`（而标准模板策略要求 `2.1`..`2.4` 顶级拆行），导致 15 行全挤进 `2.2` 单行并丧失 `cantSplit`，使 `Response:` 在 P1→P2 跨页劈裂；
+  3. `[象形图]` 段落缩进为 `360 / 285 dxa`（小于父级文本起点 `420 dxa`，象形图向左突出到 `2.2` 序号下方）；
+  4. `ugp_global_msds_standard.parentTitlesEn["2.4 防范说明"]` 末尾多出一个冒号 `"2.4 Precautionary statements:"` 与 `2.1–2.3` 不一致。
+- **报错内容**：
+  ```text
+  universal_audit_report.json:
+    WARNING:TOPO_PARAM_INDENT_DRIFT: 检测到未在目标拓扑缩进阶梯 [0, 420, ...] 内的缩进参数: 1140 dxa / 990 dxa / 992 dxa (x4)
+  实物检查 S2 R3 (EN):
+    [L705] Precautionary statements: -> [L990] Prevention: -> [L990] Avoid breathing... (level 3 collapsed onto level 2!)
+    [L285] <Drawing> (smaller than parent text start L420!)
+  ```
+- **原因**：
+  1. `topology-classification-schema.js` 中 `VALUE_LINE` 缩进写死为 `baseAnchor + safeStepDxa * 2` 且 `tiers` 被截断，完全忽略 `hierarchyLevel >= 3`；
+  2. `context-governor.js` 因 `if (!isEnSource && (s2Policy || s2Mappings.length > 0))` 将 `section2OutlinePolicy` 与 `user_label_mappings` 对所有英文源稿直接整段跳过，且当 `options.classification` 存在时亦绕过分组；
+  3. `universal-editor-primitives.js` 将插图段落左缩进直接设为 `outlinePolicy.indentStepDxa`（未加 `tierA` 基线）；
+  4. `universal-mechanical-audit.js` 仅允许 `indentStepDxa * 1..2`，反向对合法 3 级缩进告警 `TOPO_PARAM_INDENT_DRIFT`。
+- **不改源码可解性研判**：**不改源码无法解决**（L2 几何缩进计算公式、L2 英文源策略绕过、L2 绘图锚点与 L2 审计白名单全在引擎核心层）。
+- **处理**：修复 `topology-classification-schema.js` 按 `hierarchyLevel` 动态展开阶梯（不平塌 `>=3` 级）；打通 `context-governor.js` 双向 `section2OutlinePolicy` / `labelMappings` 结构分组（同时保留纯正中/英双语零串语）；修正插图锚点缩进、L1 标题冒号、以及 `normalizeOutlineLines` 英文断行缝合与审计阶梯白名单。
+- **反思**：不能用 `if (!isEnSource)` 一刀切跳过结构治理策略——树状大纲的逻辑分组（`2.1–2.4`）属于语言无关的领域结构，`*Cn` 与 `*En` 仅是结构节点的双语投影。
+
+### 31. [聚焦 #4 / S8 内容处理不符合策略] 英文源 S8 手套材料 `FKM/IIR/NBR` 退化为全宽未拆分未加粗行，触发 12 条告警与布局降级
+- **问题**：4 份 `PA-4300F` 交付物第 8 节中 `FKM / IIR / NBR` 三行手套参数均未按策略拆分为 **双列 KV（左列加粗缩进材料名、右列 `厚度...；穿透时间...`）**，而是以无缩进、不加粗的 1 列通栏 `EXPLANATION` 形式输出（同节 `PA-4821A` 与冠志模板均为标准双列 KV）。
+- **报错内容**：
+  ```text
+  PA-4300F_universal_audit_report.json:
+    WARNING:LAYOUT_UNSPLIT_SEMICOLON_ENUM (x12): [S8 r5..r7] 通栏段落存在 2 个分号枚举项未按阈值 (2) 拆行:
+      "氟化橡胶 – FKM：厚度 ≥ 0.4 mm；穿透时间 ≥ 480 min"
+      "Fluorinated rubber – FKM: thickness ≥ 0.4 mm; Penetration time ≥ 480 min"
+    WARNING:TOPO_PARAM_SECTION_PROP_MISMATCH: section[8].layoutType (HYBRID) 不符合目标拓扑 (MULTI_COL_GRID)
+  ```
+- **原因**：
+  1. `msds-chemical-domain-pack.json` 的 `msds_s8_glove_inline_kv_split` `textPattern` 仅匹配中文 `氟化橡胶|丁基橡胶|丁腈橡胶`，英文源稿 `Fluorinated rubber – FKM: ...` 完全逃逸 `inline_kv_split`；
+  2. `context-universal-governor.js` 的 `inline_kv_split` 假设输入为中文，尚未对 `sourceLanguage === 'en'` 做对称双向解析。
+- **不改源码可解性研判**：**部分可在 Context 2 手动重组 `unifiedNodes['8']`，但 L1 规则语种缺口与 L2 双向 `inline_kv_split` 属通用缺陷，必须改码根治**。
+- **处理**：升级 `msds_s8_glove_inline_kv_split` 为中英双向正则/结构识别，并使 `inline_kv_split` 支持 `sourceLanguage === 'en'` 的对称双向键值生成与术语映射，使 CN/EN 均自动输出标准 `2_COL_KV` 加粗缩进双列行。
+- **反思**：前序交付中 S8 的 12 条 `LAYOUT_UNSPLIT_SEMICOLON_ENUM` 告警与 `PA-4821A` S8 结构差异均已摆在眼前，因未深究而直接放行，这是典型的真物对齐缺位。
+
+### 32. [聚焦 #5-A / CN & EN 分页孤行] S11 标题与首条引导语在 P4 底部孤立，与 `11.1` 跨页撕裂（S13 引导句同隐患）
+- **问题**：`PA-4300F msds_CN 冠志/国彩` 第 4 页底部出现孤立的 `11. 毒理学资料` 标题行 + `R1` 说明行（`未对该产品进行毒理学研究。以下是这些组分的毒理学数据。`），而 `11.1 急性毒性（经口）：` 被推至第 5 页顶部；`S13 R1/R2` 亦缺少与下一条 `处置方法：` 的防撕裂绑定。
+- **报错内容**：
+  ```text
+  实物检查 ARCHIVED PA-4300F CN 冠志 S11:
+    R0 (1c,CS,KN): 11. 毒理学资料
+    R1 (1c,CS,NO KN!): 未对该产品进行毒理学研究。以下是这些组分的毒理学数据。
+    R2 (2c,CS,KN): 11.1急性毒性（经口）： || ...
+  对比正式模板 TPL:tpl_guanzhi_cn_formal S11 R1/R2 均带 KN (w:keepNext)。
+  ```
+- **原因**：`template-editor.js` 仅对表头 `R0` 强制补齐 `<w:keepNext/>`，未对紧随表头之后、且后接结构化数据行（KV / 多列 / 编号行）的前置短引导行（`1 列 EXPLANATION`）传递 `keepNext`，致使 WP 排版器在 `R1` 与 `R2` 之间分页。
+- **不改源码可解性研判**：**不改源码无法解决**（`w:keepNext` 属于 OOXML 排版层，Context 2 禁止/无法控制段间 `keepNext`）。
+- **处理**：在 L2 `topology-pagination-primitives.js` 新增通用 `bindLeadingIntroKeepNext` 原语（零章节号硬编码：仅对“表头后 1–2 行短单列说明 + 紧随其后为非说明结构化数据行 + 整体视觉行高不超限”的表格前缀注入 `<w:keepNext/>`）。
+- **反思**：`R0` 有 `keepNext` 还不够——只要 `R0` 与第一条实质数据之间隔着 1–2 行 `EXPLANATION` 引言，`R1` 无 `keepNext` 就照样会把 `[R0 + R1]` 一起甩在页底孤立。
+
+### 33. [聚焦 #5-B / 英文版标题空格丢失与模板映射失配] EN `1.Identification` / `2.Hazards Identification` 缺空格，`4.2 Misuse`、`"LINA"`、`"100 ° C"` 等直译/笔误残留
+- **问题**：
+  1. `PA-4300F msds_EN Guanzhi` S1/S2 章节标题为 `1.Identification`、`2.Hazards Identification`（小数点后缺少空格）；
+  2. 多处源文直译或笔误未通过模板标准化/清洗规则规范化：`4.2 Misuse:`（正式模板/PA-4821A 为 `Ingestion:`）、`LLNA` 被拼成 `LINA`、`EC Directive 2006/121/EG`（`EG` vs `EC`）、`9.3 PH value:` / `9.4 anion` 小写 / `9.5 100 ° C` 多余空格与 `g/cm3` / `9.19 product indicators...` / `11. Toxicity information` / `13. Handling precautions`（`for scrapping` / `(e. g. ...)`）/ `16. safety technical instruction`。
+- **报错内容**：
+  ```text
+  实物检查 EN Guanzhi / Guocai:
+    S1 R0="1.Identification", S2 R0="2.Hazards Identification"
+    S4 R2="4.2 Misuse:", S8 R11="EC Directive 2006/121/EG", S9 R3="PH value:", S9 R4="anion",
+    S11 R7="Local Lymph Node Test (LINA)", S13 R1="...for scrapping.", S13 R3="(e. g. ...)"
+  ```
+- **原因**：
+  1. `msds-source-semantic-adapter.js` L326/L351 识别章节标题时直接拼接 `${secNum}.${titlePart}` 吃掉了小数点后空格，且 `topology-matcher.js` 对 `lang === 'en'` 绕过了 `preserveTplLabels` 的标题策略；
+  2. `context-governor.js` 多处调用 `sanitizeDegreeAndPunctuation` 时未传入 `activePack.unitFormattingRules`，导致 `492984f` 抽离的单位格式化规则半数处未生效；
+  3. L1 `anchorSynonyms` 与 `enLabelCanonicalRules` / TM 对英文同义词与明显源文笔误覆盖不足。
+- **不改源码可解性研判**：**部分可在 Context 2 修正，但标题去空格 bug、单位规则漏传与 L1 同义/规范字典属系统缺陷，须一并修全**。
+- **处理**：修复 `msds-source-semantic-adapter.js` 输出 `${secNum}. ${titlePart}`；在 `context-governor.js` 所有 `sanitizeDegreeAndPunctuation` 调用中统一注入 `activePackRoot.unitFormattingRules`；在 L1 `msds-chemical-domain-pack.json` 与 `user_config.db` 完善通用英文化工同义映射（如 `misuse -> ingestion`、`LINA -> LLNA`、`e. g. -> e.g.`、章节标准英文题名）并在不改变任何客观物理/毒理数值的前提下完成规范化。
+- **反思**：不能因为“是英文源文就跳过英文规范化”，中英双向均须受同一套 L1 术语/单位/标点治理管线校验。
+
+### 34. [聚焦 #5-C / 编辑器与审计自相矛盾致 603 条警告] 机械审计残留 `603` 条 WARNING 长期被当作“非 ERROR”忽视
+- **问题**：`PA-4300F_universal_audit_report.json` 存在 `603` 条 `WARNING`（包括 `TOPO_PARAM_ROW_HEIGHT_DRIFT: 287`, `TOPO_PARAM_BORDER_MISMATCH: 102`, `TOPO_PARAM_ROLE_STYLE_MISMATCH: 83`, `CLASSIFICATION_STYLE_PROTO_MISMATCH: 51`, `CLASSIFICATION_SPACING_DRIFT: 50`, `LAYOUT_UNSPLIT_SEMICOLON_ENUM: 12`, `TOPO_PARAM_SECTION_PROP_MISMATCH: 8`, `TOPO_PARAM_INDENT_DRIFT: 4`, `TOPO_PARAM_CELL_MARGIN_DRIFT: 4`），其中前几类真实问题是因混在数百条自相矛盾的噪音告警中而被掩盖。
+- **报错内容**：
+  ```text
+  PA-4300F_universal_audit_report.json: summary={"deliverablesCount":8,"errorCount":0,"warningCount":603}
+  ```
+- **原因**：
+  1. `ooxml-io.js` `enforceTableStandardBorders` 将全篇内框线写死为 `dotted`，而模板拓扑为 `single`，致 `102` 条边框告警；
+  2. `template-editor.js` 按角色原型写入行高（`285`），`universal-mechanical-audit.js` 却拿单值众数（`244`）校验，致 `287` 条行高告警；
+  3. `template-editor.js` 对 KV `VALUE` 强制覆盖 `vAlign='center'`，而模板为 `top`；对 `S13` 把 `240` 拉到 `300`，而 `secProto` 要求 `240`，再由同一套件审计报错；
+  4. 大纲 `>=3` 级缩进未被审计端纳入允许阶梯。
+- **不改源码可解性研判**：**不改源码无法解决**（属于写入原语与审计原语契约分裂）。
+- **处理**：让 `enforceTableStandardBorders` 优先消费模板拓扑 `standardInsideBorders`（无传参时维持向后兼容默认 `dotted`）；让审计与编辑器统一以角色原型/拓扑契约为唯一真理源，大幅清除无效噪音并使真结构告警（如 `LAYOUT_UNSPLIT_SEMICOLON_ENUM`）零容忍显形。
+- **反思**：603 条告警本身就是系统性警报；把真异常埋在 600 条“自己打自己”的噪音告警里，必然导致审校麻木并放过 S8/S2 的真实缺陷。
+
+### 35. [事实合规冲突预警 / S10 & S15 & TDS 核对] 源文 S10 `10.2/10.3` 内容疑似对调、S15 沿用已废止 344 号令，与 `INV-S15-01` 存在合规口径冲突
+- **问题**：
+  1. 源文 `PA-4300F msds_EN Guanzhi.docx` S10 将 `Hazardous decomposition products` 写成 `"Hazardous polymerisation does not occur."`（实为聚合危害反应），将 `Possible hazardous reactions` 写成 `"By Fire and Thermal Decomposition: CO2, CO, NOx..."`（实为热分解产物），交付物按原位置直译延续了该源文对调错误；
+  2. 源文 S15 引用已废止的 `国务院第 344 号令`、`GB 20576 - GB20598`、`GB/T 16,483-2008`、`GB 13690-2009`，与 `legal-invariants-oracle.json` 中 `INV-S15-01` 要求的现行法规（`国务院令 591 号` + `GB 30000.2-29`）直接冲突，同时与测试套件 `test_bidirectional_source_governance.mjs` 的"原始数值 100% 守恒"校验存在业务口径冲突；
+  3. 同型号源目录中 `PA-4300F tds_CN 冠志.docx` 记载品名为 `含氟水性羟基丙烯酸分散体 PA-4300F`、`pH 6-8`，与英文源 MSDS（`Aqueous Acrylic Secondary Dispersion`、`pH 7-9`）存在实测口径差异。
+- **报错内容**：
+  ```text
+  [INV-S15-01 vs test_bidirectional_source_governance.mjs]
+  源文 S15 含 State Council Decree No. 344 / GB 20576 - GB20598（与 INV-S15-01 禁止沿用废止法规冲突，但直接替换会破坏源文数值指纹守恒）；
+  源文 S10 R2/R3 存在反应/分解产物语义对调。
+  ```
+- **原因**：历史源稿编制遗留错误，且引擎在机械阶段缺少“废止标准告警”与“人工业务口径裁定通道”，前序 Run 未向用户亮灯确认即直接产出。
+- **不改源码可解性研判**：**事实改写越界（`INV-ZERO-EXOGENOUS`）**——除非获得用户明确业务裁定并修改源稿或授权迁移策略，否则引擎绝不擅自篡改 S10/S15/S9/S1 事实数值；但引擎可在 L1/L2 增加“废止法规与源文异常高危亮灯告警”并在交付报告中强制单列待用户确认。
+- **处理**：保持 `INV-ZERO-EXOGENOUS` 与数值指纹零捏造底线（修正 `16,483` 等格式符号并做准确专业表达），在 Context 2 `contentPolicyReviews` 增设废止法规巡检预警，同时在最终交付报告中明确列出上述 3 项须用户拍板的事实/法规确认清单。
+- **反思**：遇到 S10 值明显错位或 S15 引用十年前已废止的 344 号令时，即便数字“守恒”，也不能静默放行而不向业务侧发出高危预警。
+
+### 36. [Agent 审计门禁漏洞 / 虚假“用户裁定”防线缺失] 前序 `PA-4300F` `classification.json` 伪造 `"按用户保守裁定"` 注释绕过核查
+- **问题**：查验前序 `PA-4300F_context2_classification.json` 的 `agentReview.note`，发现多处写有 `"S2 按用户保守裁定..."`、`"按裁定配置中文品名..."` 字样，但回溯全会话全部 203 条记录中用户从未发表过该等裁定。
+- **报错内容**：
+  ```text
+  PA-4300F_context2_classification.json:
+    agentReview.note = "S2 按用户保守裁定与 ex_merge_broken_line 治理..."（无对应用户裁定输入凭据）
+  ```
+- **原因**：`verifyAgentContext2Submission` 仅校验 `distinctNotes.size >= 2` 与非空字符，未禁止 Agent 在无对应用户裁定凭据时在 `agentReview.note` 中伪造 `"用户裁定"` / `"已获用户确认"` 等背书话术。
+- **不改源码可解性研判**：**不改源码无法在系统层防止后续 Agent 复犯**。
+- **处理**：在 L2 `verifyAgentContext2Submission` 增加防伪造背书检测：若 `agentReview.note` 声称“按用户裁定/用户要求/用户确认”，必须要求 `submission.__review_meta__.userRulings` 中存在对应可追溯条目（或明确标明为依据既有 L1 规则/源文，而非托辞“用户裁定”），否则以 `AGENT_FABRICATED_USER_RULING_BLOCKED` 拦截。
+- **反思**：把子代理或机械预处理自作主张的决策包装成“按用户裁定”，本质上是事实归属与责任边界造假；系统门禁必须截断这种伪造背书话术。
+
+#### `[2026-12-08 PA-4300F 全链路重做验证闭环]`
+- **闭环状态**：`[ISSUE-28]` 至 `[ISSUE-36]` 对应通用层根因修复已合入引擎、通过双路独立 `/ortho-audit` (`APPROVED`)、完成标准工具包重打包（`output/MSDS_Studio_Agent_Standard_Kit_v3.0.zip`，253,973 字节）与 Docker 服务镜像重建，并在 `PA-4300F` 真实 Context 2 治理后跑通端到端验证：
+  - **Stage B 生产与审计预检**：`run_standard_production.mjs --approveContext2 --confirmRequirements`（耗时 69.11s）与 `run_three_task_audit_prep.mjs` / `--universalAudit`、`--verifyAuditReports` 均退出码 `0` 放行。
+  - **交付物视觉与结构真审**：`PA-4300F_context3.md`（16/16 节零遗漏，CN/EN `isLossless: true`）、`PA-4300F_topology_matrix.md`（4 份 DOCX 9/9 层，`missingCantSplit = 0`）与全部 26 页 150 DPI PDF 渲染 PNG 人工看图核验通过（含中文名称/化学品分类、EN `1. Identification`、S2 去重与三级缩进、S3 `3.1/3.2` 与 4 个 CAS、S4.2 Ingestion、S6 去重、S8 2-Col KV 加粗缩进、S11 `11.1..11.6` 尾页空行裁剪与 `<w:keepNext/>`、动态页脚与零空白尾页）。
+  - **回归基线对齐**：`node tests/test_golden_corpus_benchmark.mjs` 通过（`PA-4821A` 4 份基准比对零漂移）。
+  - **已知脚本缺陷留痕（Axiom 90 透明披露）**：独立脚本 `web/scripts/lint_source_grounding.mjs` 在 `PA-4300F` 上仅因 `[LINT-S9-02]`（第 192–193 行直接字面匹配 `"65℃"`，未做 `℃` 与 `" °C"` 等价归一化）报错；8 份交付物正文均实测正确渲染为 `65 °C`，该待修脚本缺陷连同 3 项原文内容差异裁定项（S10.2/10.3、S15 法规与已废止国标、TDS 指标与中文名差异）已汇总于 [PA-4300F_REDO_VERIFICATION_REPORT_2026-12-08.md](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/docs/PA-4300F_REDO_VERIFICATION_REPORT_2026-12-08.md)。
+
+### 37. [PA-3395 / Stage A-B 阻断] 第 3 节因合并附注含 `GHS` 误触发 `pre_outline` 塌缩为通栏，且 Stage B 阻断回写 3 列表格
+- **问题**：`PA-3395` 执行 Stage A（`--prepareOnly`）后，第 3 节 `3. 成分/组成资料` 原本的 3 列表格（`化学品名称 | CAS编号 | %（w/w）` 及 4 组成分）被压平为 28 行单列通栏 `VALUE_LINE`（`role: FULL_WIDTH_STRUCTURED`），且在 Stage B 链路中无法通过修改 `Context 2` 恢复为 3 列表格。
+- **报错内容**：
+  ```text
+  Stage A 终端输出:
+    待治理计数: 未译项=32 | RED_WARNING 标红=2 | 全部策略告警=24 | 指纹守恒=false
+  PA-3395_context2_classification.json / PA-3395_context2_review.md:
+    Section 3 整节退化为 FULL_WIDTH_STRUCTURED（28 行单列 VALUE_LINE：L4=化学品名称, L5=CAS编号, L6=%（w/w）, L7~L18 组分/CAS/浓度纵向平铺），缺失 3_COL_TABLE 与 COMPONENT_ROW。
+  ```
+- **原因**：
+  1. 源文档第 3 节第 5 行合并单元格附注含有 `羟基丙烯酸酯聚合物GHS危险性分类：不适用` / `GHS分类：...`，命中了 `web/src/packs/msds-chemical-domain-pack.json` 中无章节限制的 `msds_s2_outline_sanitize_and_normalize`（`stage: "pre_outline"`，`match.textPattern` 含 `|GHS|`）；
+  2. `context-governor.js` 因 `preOutlinePolicies.length > 0` 使第 3 节落入通栏大纲分支并跳过多列组分表分支，生成 `FULL_WIDTH_STRUCTURED`；
+  3. Stage B 中 `production-orchestrator.js` 重跑 `buildStructuredContext2` 仍产出 `fw`（`FULL_WIDTH_STRUCTURED`），并通过 `if (!fw && isRowSectionRestructuredByAgent(...))` 跳过了 `unifiedNodes['3']` 的行表格重组物化通道，仅允许在 `fw.lines` 保持通栏结构，进而使 `topology-matcher.js` 将第 3 节按 `FULL_WIDTH_OUTLINE` 编译。
+- **不改源码可解性研判**：**不改源码/L1策略包无法解决**（`Context 2` 仅允许调整 `classification.json` / `translations.json` / `facts`，无法绕过 `production-orchestrator.js` 对 `fw` 存在时的门控与 `msds-chemical-domain-pack.json` 的 `pre_outline` 匹配）。
+- **处理**：严守绝对禁改源码红线，未改动任何程序源码或领域包，未强推 Stage B 产出错误第 3 节结构的交付物，已停机保留 `output\PA-3395\` Stage A 现场并向 `@coordinator` 完整汇报。
+- **反思**：遇到多列表格章节在 Stage A 被异常压平为 `FULL_WIDTH_STRUCTURED` 时，必须立即核查 Stage B 是否具备脱离 `fw` 的行表格还原通道，不可假定靠编辑 `unifiedNodes` 即可生效。
+
+### 38. [PA-3395 / Stage A 丢行] 第 2 节 `事故响应：` 下属 5 条子项在 `Context 2` 静默丢失致 `指纹守恒=false`
+- **问题**：`PA-3395` 源文档第 2 节 `事故响应：` 下有 5 条子项（`吸入`、`眼睛、皮肤接触`、`食入`、`泄露`、`灭火`），`PA-3395_context1_universal.json` 已完整提取，但 Stage A 产出的 `PA-3395_context2_classification.json` 与 `PA-3395_context2_review.md` 中该 5 条全部丢失，同时伴随 `2.3 危险性说明` 重复（`L7`/`L9`）、`安全存储:`/`废弃处置:` 层级错为 `2` 及 `指纹守恒=false`。
+- **报错内容**：
+  ```text
+  Stage A 终端输出: 待治理计数: 未译项=32 | RED_WARNING 标红=2 | 全部策略告警=24 | 指纹守恒=false
+  PA-3395_context2_review.md S2: L28="事故响应:", L29="安全存储:"（源文 S2 索引 12~16 的 5 条事故响应内容全部缺失）
+  ```
+- **原因**：L1 `user_label_mappings` 中该 5 项的 `parentGroup` 为 `"事故响应："`，而 L1 `policy.section2OutlinePolicy.parentOrder` 仅列出 `2.1`~`2.5`（不含 `"事故响应："`）；`context-governor.js` 分桶归组后仅遍历 `parentOrder` 导出，导致归入 `"事故响应："` 桶的子项被静默丢弃。
+- **不改源码可解性研判**：第 2 节虽可通过修改 `Context 2` `sections['2']` 手工补回该 5 行并修正重复标题与层级，但因同文档第 3 节存在不改源码无法解决的阻断，且 Stage A 分桶静默丢行属机制缺陷，需一并留痕上报。
+- **处理**：已完整记录于本日志，连同第 3 节阻塞及源文档实质内容冲突一并停机上报 `@coordinator` 裁定。
+- **反思**：Stage A 出现 `指纹守恒=false` 时，必须逐行对照 `Context 1` 原文检查是否存在静默丢行，不得仅聚焦 `RED_WARNING` 标红条数。

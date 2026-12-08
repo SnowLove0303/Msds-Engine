@@ -33,7 +33,8 @@ export function stableHexDigest(input = '') {
 export function computeL1GuidanceManifest({
   classificationExamples = [],
   labelMappings = [],
-  governancePolicy = null
+  governancePolicy = null,
+  governanceGuards = null
 } = {}) {
   const examples = Array.isArray(classificationExamples) ? classificationExamples : [];
   const mappings = Array.isArray(labelMappings) ? labelMappings : [];
@@ -48,6 +49,8 @@ export function computeL1GuidanceManifest({
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
+  const resolvedGuards = governanceGuards || governancePolicy?.governanceGuards || null;
+
   const canonicalPayload = JSON.stringify({
     examples: examplesIndex.map((item) => {
       const raw = examples.find((e) => String(e?.id || '').trim() === item.id);
@@ -59,14 +62,17 @@ export function computeL1GuidanceManifest({
     labelMappingsCount: mappings.length,
     policyKeys: governancePolicy && typeof governancePolicy === 'object'
       ? Object.keys(governancePolicy).sort()
-      : []
+      : [],
+    ...(resolvedGuards?.unbackedRulingClaimPattern ? { unbackedRulingClaimPattern: resolvedGuards.unbackedRulingClaimPattern } : {})
   });
 
   return {
     digest: stableHexDigest(canonicalPayload),
     examplesCount: examplesIndex.length,
     labelMappingsCount: mappings.length,
-    examplesIndex
+    examplesIndex,
+    ...(resolvedGuards?.unbackedRulingClaimPattern ? { unbackedRulingClaimPattern: resolvedGuards.unbackedRulingClaimPattern } : {}),
+    ...(resolvedGuards?.maxOutlineDepth !== undefined ? { maxOutlineDepth: Number(resolvedGuards.maxOutlineDepth) } : {})
   };
 }
 

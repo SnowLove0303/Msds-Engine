@@ -10,6 +10,13 @@
 import { verifySentenceCountFidelity } from './sentence-translator.js';
 import { normalizeRoleKey } from './topology-classification-schema.js';
 import { verifyL1GuidanceReceipt } from './agent-handshake-protocol.js';
+import {
+  stitchSoftWrappedOutlineLines,
+  prunePreParentDuplicateStems,
+  hasOrphanIndentedChildBeforeParent,
+  findUnbackedUserRulingClaim,
+  scanAdvisoryPolicies
+} from './outline-parity-primitives.js';
 
 export function cloneFactImmutable(fact) {
   if (!fact || typeof fact !== 'object') {
@@ -24,7 +31,7 @@ function buildUnitSpacingRegex(unitTokens = null) {
   const list = Array.isArray(unitTokens) && unitTokens.length > 0 ? unitTokens : DEFAULT_PHYSICAL_UNIT_TOKENS;
   if (list.length === 0) return null;
   const escaped = list.map((u) => String(u).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-  return new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(${escaped})\\b\\.?`, 'gi');
+  return new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(${escaped})(?![A-Za-z0-9_])`, 'gi');
 }
 
 function applyUnitNormalizations(text, unitNormalizations = null) {
@@ -752,7 +759,8 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
       const seqM = cur.match(/^(\d+(?:\.\d+)+)[\s\t]*(.+)$/);
       const nextKv = parseKv(list[i + 1]);
       if (seqM && nextKv && nextKv.value && normLbl(seqM[2]) === normLbl(nextKv.label)) {
-        step1.push(`${seqM[1]}\t${nextKv.label}${nextKv.colon}${nextKv.value}`);
+        const sep = nextKv.colon === ':' ? ': ' : nextKv.colon;
+        step1.push(`${seqM[1]}\t${nextKv.label}${sep}${nextKv.value}`);
         i++;
         continue;
       }
@@ -765,14 +773,16 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
   for (let i = 0; i < step1.length; i++) {
     const cur = step1[i];
     const curKv = !isSeqHeader(cur) ? parseKv(cur) : null;
-    if (foldSingle && curKv && !curKv.value && i + 1 < step1.length) {
+    const preserveHangRe = policy?.preserveHangingLabelPattern ? new RegExp(policy.preserveHangingLabelPattern, 'i') : null;
+    if (foldSingle && curKv && !curKv.value && !(preserveHangRe && preserveHangRe.test(cur)) && i + 1 < step1.length) {
       const nxt = step1[i + 1];
       const nxtIsPlainVal = !isSeqHeader(nxt) && !parseKv(nxt);
       const afterNxt = i + 2 < step1.length ? step1[i + 2] : '';
       const afterIsPlainVal = Boolean(afterNxt && !isSeqHeader(afterNxt) && !parseKv(afterNxt));
       const hasMultiEnum = splitThreshold >= 2 && nxt.split(/[；;]/).map(x => x.trim()).filter(Boolean).length >= splitThreshold;
       if (nxtIsPlainVal && !afterIsPlainVal && !hasMultiEnum && nxt.length <= maxFoldChars) {
-        step2.push(`${curKv.label}${curKv.colon}${nxt}`);
+        const sep = curKv.colon === ':' ? ': ' : curKv.colon;
+        step2.push(`${curKv.label}${sep}${nxt}`);
         i++;
         continue;
       }
@@ -852,6 +862,7 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
   const overrides = (options?.roleOverrides && typeof options.roleOverrides === 'object') ? options.roleOverrides : {};
   const list = Array.isArray(lines) ? lines : [];
   const hasSequencedParents = list.some((raw) => /^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(String(raw || '').trim()));
+  let hasSeenActiveParent = false;
   let currentGroupLevel = 0;
   let lastWasHangingGroup = false;
   let lastWasValueLine = false;
@@ -862,6 +873,8 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
     const line = String(rawLine || '').trim();
     const override = overrides[line] || null;
     if (override) {
+      const ovRoleNorm = normalizeRoleKey(override.roleParamsKey || override.outlineRole || '');
+      if (ovRoleNorm !== 'EXPLANATION') hasSeenActiveParent = true;
       if (override.hierarchyLevel === 0) {
         currentGroupLevel = 0;
         lastWasHangingGroup = false;
@@ -882,6 +895,7 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
 
     // 1. 序号父标题信号 (如 "2.1 物质或混合物的分类" / "2.2 标签要素：无")
     if (/^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(line)) {
+      hasSeenActiveParent = true;
       currentGroupLevel = 0;
       lastWasHangingGroup = false;
       lastWasValueLine = false;
@@ -904,6 +918,7 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
     const kv = line.match(/^([^：:]{1,45}?)([：:])\s*(.*)$/);
     const isRealColon = !isCodedStatement && kv && !/[。；！？!?]/.test(kv[1]) && !/^(?:https?|ftp)$/i.test(kv[1].trim()) && !/^\d{1,2}$/.test(kv[1].trim());
     if (isRealColon) {
+      hasSeenActiveParent = true;
       const val = (kv[3] || '').trim();
       if (!val) {
         // 悬空分组题头：无序号源文下首个悬空组为 level 0 (PARENT_LABEL)，嵌套组为 level 1；有序号源文下首个悬空组为 level 1 (SUB_LABEL)，嵌套组为 level 2
@@ -954,7 +969,21 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
       };
     }
 
-    // 3. 无冒号纯值行：挂在当前父标题/悬空组/上行 KV 的下一级
+    // 3. 无冒号纯值行：未见过任何有效父级前严禁产生孤立子级缩进，统一归为 level 0 EXPLANATION
+    if (!hasSeenActiveParent) {
+      lastWasHangingGroup = false;
+      lastWasValueLine = false;
+      lastLineLevel = 0;
+      return {
+        lineIndex: idx + 1,
+        text: line,
+        hierarchyLevel: 0,
+        outlineRole: 'EXPLANATION',
+        roleParamsKey: 'EXPLANATION',
+        boldLabel: false,
+        boldValue: false
+      };
+    }
     const valLevel = lastWasHangingGroup
       ? currentGroupLevel + 1
       : (lastLineLevel === 0 ? 1 : (currentGroupLevel > 0 ? currentGroupLevel + 1 : Math.max(hasSequencedParents ? 2 : 1, lastLineLevel)));
@@ -1254,7 +1283,7 @@ export function detectCompoundRegisteredLabels(text, labelMappings = [], section
  * 1. 检测任意节内的数字序列断层（如 X.1 后直接跳到 X.3）
  * 2. 检测在最后一个编号子节之后孤立追加的未归位条目
  */
-export function detectUniversalSectionAnomalies(lines = [], sectionNumber = null) {
+export function detectUniversalSectionAnomalies(lines = [], sectionNumber = null, options = {}) {
   const arr = Array.isArray(lines) ? lines.map((l) => String(l || '').trim()).filter(Boolean) : [];
   const anomalies = [];
   if (arr.length === 0) return anomalies;
@@ -1284,6 +1313,34 @@ export function detectUniversalSectionAnomalies(lines = [], sectionNumber = null
         });
       }
     }
+  }
+  if (Array.isArray(options?.classifiedNodes)) {
+    const orphanRes = hasOrphanIndentedChildBeforeParent(options.classifiedNodes);
+    if (orphanRes.orphan) {
+      anomalies.push({
+        sectionNumber,
+        severity: 'RED_WARNING',
+        issue: 'ORPHAN_INDENTED_CHILD_WITHOUT_PARENT',
+        text: String(orphanRes.node?.text || ''),
+        reason: '检测到无前置父级节点却带有子级缩进的孤立条目，禁止直接渲染为子级缩进',
+        resolvedByAgent: false
+      });
+    }
+  }
+  const advisories = scanAdvisoryPolicies(
+    arr.join('\n'),
+    sectionNumber,
+    options?.advisoryPolicies || []
+  );
+  for (const adv of advisories) {
+    anomalies.push({
+      sectionNumber: sectionNumber ?? adv.sectionNumber,
+      severity: 'WARNING',
+      issue: adv.code || 'POLICY_ADVISORY',
+      text: adv.matched,
+      reason: adv.message,
+      resolvedByAgent: false
+    });
   }
   return anomalies;
 }
@@ -1524,7 +1581,9 @@ export const STRUCTURAL_RED_WARNING_ISSUES = Object.freeze(new Set([
 export function verifyAgentContext2Submission({
   classificationSubmission = null,
   context2MdText = null,
-  confirmedParams = null
+  confirmedParams = null,
+  governanceGuards = null,
+  enforceUserRulingGuard = false
 } = {}) {
   let submission = classificationSubmission;
   let submissionMode = 'FORMAL_CONTEXT2_JSON';
@@ -1606,11 +1665,12 @@ export function verifyAgentContext2Submission({
           });
         }
         const lvl = Number(item?.hierarchyLevel ?? 0);
-        if (!Number.isFinite(lvl) || lvl < 0 || lvl > 5) {
+        const maxAllowedLvl = Number(governanceGuards?.maxOutlineDepth ?? meta?.l1GuidanceManifest?.maxOutlineDepth ?? 6);
+        if (!Number.isFinite(lvl) || lvl < 0 || lvl > maxAllowedLvl) {
           hierarchyErrors.push({
             location: `${groupName}.section[${secKey}][${idx}]`,
             hierarchyLevel: item?.hierarchyLevel,
-            message: 'hierarchyLevel 超出合法范围 [0..5]'
+            message: `hierarchyLevel 超出合法范围 [0..${maxAllowedLvl}]`
           });
         }
         if (item?.hasSplitParts && item?.labelText && item?.valueText) {
@@ -1641,6 +1701,65 @@ export function verifyAgentContext2Submission({
 
   inspectMap(submission.sections, 'sections');
   inspectMap(submission.unifiedNodes, 'unifiedNodes');
+
+  for (const [groupName, nodeMap] of [['sections', submission.sections], ['unifiedNodes', submission.unifiedNodes]]) {
+    if (!nodeMap || typeof nodeMap !== 'object') continue;
+    for (const [secKey, arr] of Object.entries(nodeMap)) {
+      if (!Array.isArray(arr)) continue;
+      const hasOutlineNode = arr.some((it) => {
+        const rawRk = String(it?.roleParamsKey || it?.role || '');
+        const rk = normalizeRoleKey(rawRk);
+        return rk === 'VALUE_LINE'
+          || rk === 'SEQUENCED_LABEL'
+          || (rk === 'SUB_LABEL' && Number(it?.hierarchyLevel ?? 0) >= 2)
+          || Boolean(it?.outlineRole)
+          || it?.placement?.gridType === 'full_width'
+          || it?.gridType === 'full_width';
+      });
+      if (!hasOutlineNode) continue;
+      const orphanRes = hasOrphanIndentedChildBeforeParent(arr);
+      if (orphanRes.orphan) {
+        hierarchyErrors.push({
+          location: `${groupName}.section[${secKey}]`,
+          message: `无父级节点禁止子级值缩进 (${String(orphanRes.node?.textCn || orphanRes.node?.text || '').slice(0, 60)})`
+        });
+      }
+    }
+  }
+
+  const collectedNotes = [
+    { text: submission.__review_meta__?.reviewerNote, section: null, topic: '' },
+    { text: submission.reviewerNote, section: null, topic: '' },
+    ...((Array.isArray(submission.sections) ? [] : Object.entries(submission.sections || {})).flatMap(([secK, items]) =>
+      (Array.isArray(items) ? items : []).map((it) => ({ text: it?.agentReview?.note, section: secK, topic: '' }))
+    )),
+    ...((Array.isArray(submission.unifiedNodes) ? [] : Object.entries(submission.unifiedNodes || {})).flatMap(([secK, items]) =>
+      (Array.isArray(items) ? items : []).map((it) => ({ text: it?.agentReview?.note, section: secK, topic: '' }))
+    )),
+    ...((Array.isArray(submission.contentPolicyReviews) ? submission.contentPolicyReviews : []).flatMap((r) => [
+      { text: r?.reason, section: r?.sectionNumber ?? null, topic: r?.topic || r?.issue || '' },
+      { text: r?.resolution, section: r?.sectionNumber ?? null, topic: r?.topic || r?.issue || '' },
+      { text: r?.agentNote, section: r?.sectionNumber ?? null, topic: r?.topic || r?.issue || '' },
+      { text: r?.resolutionRationale, section: r?.sectionNumber ?? null, topic: r?.topic || r?.issue || '' },
+      { text: r?.structuralAuditResolution, section: r?.sectionNumber ?? null, topic: r?.topic || r?.issue || '' }
+    ]))
+  ];
+  const claimPat = governanceGuards?.unbackedRulingClaimPattern
+    || submission.__review_meta__?.l1GuidanceManifest?.unbackedRulingClaimPattern
+    || meta?.governanceGuards?.unbackedRulingClaimPattern
+    || null;
+  const fabricatedClaim = findUnbackedUserRulingClaim({
+    notes: collectedNotes,
+    userRulings: submission.userRulings || submission.__review_meta__?.userRulings || null,
+    claimPattern: claimPat,
+    failClosedOnMissingPattern: Boolean(enforceUserRulingGuard)
+  });
+  if (fabricatedClaim.blocked) {
+    errors.push({
+      code: fabricatedClaim.code,
+      message: `检测到缺乏 userRulings 结构化凭据的伪造用户裁定声明: ${fabricatedClaim.excerpts.join('; ')}`
+    });
+  }
 
   if (unconfirmedItems.length > 0) {
     errors.push({
@@ -1817,7 +1936,7 @@ export const UNIVERSAL_OPERATORS = Object.freeze({
       return out;
     };
 
-    const lines = [];
+    let lines = [];
     for (const rawLine of rawLines) {
       const l = normalize(rawLine);
       let splitApplied = false;
@@ -1833,6 +1952,14 @@ export const UNIVERSAL_OPERATORS = Object.freeze({
         }
       }
       if (!splitApplied) lines.push(l);
+    }
+
+    if (params.unwrapSoftWraps && context.unwrapMultiLineValues !== false) {
+      lines = stitchSoftWrappedOutlineLines(lines, {
+        nextLineStartPattern: params.nextLineStartPattern,
+        continuationStartPattern: params.continuationStartPattern,
+        headingLinePattern: params.headingLinePattern
+      });
     }
 
     if (params.unwrapCommaContinuations && context.unwrapMultiLineValues !== false) {
@@ -1863,14 +1990,18 @@ export const UNIVERSAL_OPERATORS = Object.freeze({
       }
     }
 
-    if (params.parentUpgrade?.presentSeqPattern && params.parentUpgrade?.bareParentPattern) {
-      const seqRe = new RegExp(params.parentUpgrade.presentSeqPattern, 'i');
-      const bareRe = new RegExp(params.parentUpgrade.bareParentPattern, 'i');
+    const upgradeSpecs = Array.isArray(params.parentUpgrades)
+      ? params.parentUpgrades
+      : (params.parentUpgrade ? [params.parentUpgrade] : []);
+    for (const up of upgradeSpecs) {
+      if (!up?.presentSeqPattern || !up?.bareParentPattern) continue;
+      const seqRe = new RegExp(up.presentSeqPattern, 'i');
+      const bareRe = new RegExp(up.bareParentPattern, 'i');
       const hasSeq = lines.some((l) => seqRe.test(l));
       if (!hasSeq) {
         for (let i = 0; i < lines.length; i++) {
           if (bareRe.test(lines[i])) {
-            lines[i] = params.parentUpgrade.upgradedTitle;
+            lines[i] = up.upgradedTitle;
             break;
           }
         }
@@ -1886,16 +2017,19 @@ export const UNIVERSAL_OPERATORS = Object.freeze({
       const seen = new Set();
       const deduped = [];
       for (const l of lines) {
-        const key = l.replace(/[：:\s]/g, '');
-        if (dedupeRe.test(key)) {
+        const normTxt = l.replace(/[：:\s]+$/g, '').trim();
+        const key = l.replace(/[：:\s]/g, '').toLowerCase();
+        if (dedupeRe.test(normTxt) || dedupeRe.test(key)) {
           if (seen.has(key)) continue;
           seen.add(key);
         }
         deduped.push(l);
       }
-      return { action: 'UPDATED', lines: deduped };
+      lines = prunePreParentDuplicateStems(deduped, params.seqPattern || null);
+      return { action: 'UPDATED', lines };
     }
 
+    lines = prunePreParentDuplicateStems(lines, params.seqPattern || null);
     return { action: 'UPDATED', lines };
   },
 
@@ -1954,40 +2088,102 @@ export const UNIVERSAL_OPERATORS = Object.freeze({
   },
 
   inline_kv_split(unit, params = {}, effectiveTopology = null, context = {}) {
-    const pat = params.splitPattern ? new RegExp(params.splitPattern) : null;
+    const pat = params.splitPattern ? new RegExp(params.splitPattern, params.splitFlags || 'i') : null;
     if (!pat) return { action: 'NOOP' };
     const m = String(unit.text || '').match(pat);
     if (!m) return { action: 'NOOP' };
 
-    const sanitize = typeof context.sanitizeFn === 'function' ? context.sanitizeFn : ((s) => s);
-    const translate = typeof context.translateFn === 'function' ? context.translateFn : ((s) => s);
-    const resolveEn = typeof context.resolveEnFn === 'function' ? context.resolveEnFn : ((_cn, def) => def);
-
-    const lblCn = m[1].replace(/:$/, '：');
-    const valCn = sanitize(m[2]);
-    let defaultLblEn = lblCn;
-    for (const rep of (params.labelReplacements || [])) {
-      defaultLblEn = defaultLblEn.replace(new RegExp(rep.pattern, rep.flags || ''), rep.replacement ?? '');
+    const unitOpts = context.unitFmtOpts || {};
+    const sanitize = typeof context.sanitizeFn === 'function' ? ((s) => context.sanitizeFn(s, unitOpts)) : ((s) => s);
+    const srcLang = String(context?.sourceLanguage || '').toLowerCase();
+    if (!srcLang) {
+      return { action: 'NOOP' };
     }
-    const defaultValEn = sanitize(translate(valCn));
     const indentDxa = Number(effectiveTopology?.typographyProfile?.docMultiColTabDxa || 0);
-    return {
-      action: 'REPLACED_WITH_ITEMS',
-      items: [{
-        rowIndex: unit.rowIndex,
-        role: 'SUB_LABEL',
-        seq: null,
-        labelCn: lblCn,
-        cleanKey: lblCn.replace(/[：:]$/, ''),
-        valueCn: valCn,
-        labelEn: resolveEn(lblCn, defaultLblEn, `R${unit.rowIndex}:L`),
-        valueEn: resolveEn(valCn, defaultValEn, `R${unit.rowIndex}:V`),
-        boldLabel: true,
-        boldValue: false,
-        indentDxa,
-        placement: { gridType: '2_COL_KV', colSpan: 1, targetCols: { label: 0, value: 1 } }
-      }]
+    const colons = params.colonByChannel || {};
+    const outputAliases = params.channelOutputAliases || {};
+
+    // 1. Normalize source channel cleanly without altering source semantics
+    let lblSrc = String(m[1] || '').trim();
+    if (colons[srcLang]) lblSrc = lblSrc.replace(/[：:]$/, '') + colons[srcLang];
+    for (const rep of (params.labelNormalizers?.[srcLang] || [])) {
+      if (!rep?.pattern || rep.replacement === undefined) continue;
+      lblSrc = lblSrc.replace(new RegExp(rep.pattern, rep.flags || ''), rep.replacement);
+    }
+    let valSrcRaw = String(m[2] || '').trim();
+    for (const rep of (params.valueNormalizers?.[srcLang] || [])) {
+      if (!rep?.pattern || rep.replacement === undefined) continue;
+      valSrcRaw = valSrcRaw.replace(new RegExp(rep.pattern, rep.flags || 'gi'), rep.replacement);
+    }
+    const valSrc = sanitize(valSrcRaw) || valSrcRaw;
+
+    // 2. Project target channels symmetrically (zero hardcoded locale literals)
+    const translateCh = typeof context.translateChannelFn === 'function'
+      ? context.translateChannelFn
+      : ((tgtLang, txt, hint) => {
+          if (typeof context.resolveCnFn === 'function' && (outputAliases[tgtLang] || []).includes('Cn')) {
+            return context.resolveCnFn(txt, '', hint);
+          }
+          if (typeof context.resolveEnFn === 'function') {
+            return context.resolveEnFn(txt, context.translateFn ? context.translateFn(txt) : txt, hint);
+          }
+          return txt;
+        });
+
+    const outItem = {
+      rowIndex: unit.rowIndex,
+      role: 'SUB_LABEL',
+      seq: null,
+      boldLabel: true,
+      boldValue: false,
+      indentDxa,
+      placement: { gridType: '2_COL_KV', colSpan: 1, targetCols: { label: 0, value: 1 } }
     };
+
+    const setChannel = (ch, lbl, val) => {
+      const cap = ch.charAt(0).toUpperCase() + ch.slice(1).toLowerCase();
+      outItem[`label${cap}`] = lbl;
+      outItem[`value${cap}`] = val;
+      for (const alias of (Array.isArray(outputAliases[ch]) ? outputAliases[ch] : [])) {
+        if (!alias) continue;
+        outItem[`label${alias}`] = lbl;
+        outItem[`value${alias}`] = val;
+      }
+    };
+
+    setChannel(srcLang, lblSrc, valSrc);
+    const channelMap = params.labelMaps?.[srcLang] || {};
+    const explicitTargets = Array.isArray(params.targetChannelsBySource?.[srcLang])
+      ? params.targetChannelsBySource[srcLang]
+      : null;
+    const contextTarget = context?.targetLanguage && String(context.targetLanguage).toLowerCase() !== srcLang
+      ? [String(context.targetLanguage).toLowerCase()]
+      : [];
+    const targetChannels = Object.keys(channelMap).length > 0
+      ? Object.keys(channelMap)
+      : (explicitTargets || contextTarget);
+
+    for (const tgtCh of targetChannels) {
+      if (tgtCh === srcLang) continue;
+      const mappedLbl = channelMap[tgtCh]?.[lblSrc]
+        || (colons[srcLang] ? channelMap[tgtCh]?.[lblSrc.replace(/[：:]$/, '') + colons[srcLang]] : null)
+        || null;
+      let defaultLbl = mappedLbl || lblSrc;
+      const lblRepls = params.labelReplacementsByChannel?.[srcLang]?.[tgtCh] || [];
+      if (!mappedLbl && Array.isArray(lblRepls) && lblRepls.length > 0) {
+        for (const rep of lblRepls) {
+          defaultLbl = defaultLbl.replace(new RegExp(rep.pattern, rep.flags || ''), rep.replacement ?? '');
+        }
+      }
+      const tgtLbl = mappedLbl || translateCh(tgtCh, lblSrc, `R${unit.rowIndex}:L`, defaultLbl !== lblSrc ? defaultLbl : '');
+      const rawTgtVal = translateCh(tgtCh, valSrc, `R${unit.rowIndex}:V`, '');
+      const tgtVal = sanitize(rawTgtVal);
+      setChannel(tgtCh, tgtLbl, tgtVal);
+    }
+
+    const cnCleanSource = outItem.labelCn || lblSrc;
+    outItem.cleanKey = String(cnCleanSource).replace(/[：:]$/, '');
+    return { action: 'REPLACED_WITH_ITEMS', items: [outItem] };
   },
 
   reorder_and_merge_groups(unit, params = {}, effectiveTopology = null, context = {}) {

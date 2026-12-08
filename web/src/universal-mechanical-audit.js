@@ -21,7 +21,9 @@ import {
   normalizeRoleKey,
   resolveUnifiedRoleParam,
   buildEffectiveTopology,
-  resolveDocumentMultiColTabStopDxa
+  resolveDocumentMultiColTabStopDxa,
+  resolvePhysicalRowRoleKey,
+  resolveOutlineAllowedIndents
 } from './topology-classification-schema.js';
 
 function createAuditCollector(toleranceConfig = {}) {
@@ -473,13 +475,26 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
     }
 
     const stdInside = targetTopology.geometryProfile?.standardInsideBorders || null;
+    const isExplicitBorderlessTarget = Boolean(
+      (tSec.borders?.insideH?.val === 'none' && tSec.borders?.insideV?.val === 'none')
+      || (
+        (tSec.layoutType === 'FULL_WIDTH_OUTLINE' || tSec.capabilities?.isFullWidthOutline)
+        && tSec.borders?.insideH?.val !== 'dotted'
+        && tSec.borders?.insideH?.val !== 'single'
+      )
+    );
     const effectiveBorders = tSec.borders ? { ...tSec.borders } : null;
-    if (effectiveBorders && stdInside) {
-      if (effectiveBorders.insideH && oSec.borders?.insideH?.val === stdInside.insideH) {
-        effectiveBorders.insideH = { ...effectiveBorders.insideH, val: stdInside.insideH };
-      }
-      if (effectiveBorders.insideV && oSec.borders?.insideV?.val === stdInside.insideV) {
-        effectiveBorders.insideV = { ...effectiveBorders.insideV, val: stdInside.insideV };
+    if (effectiveBorders) {
+      if (isExplicitBorderlessTarget) {
+        if (effectiveBorders.insideH) effectiveBorders.insideH = { ...effectiveBorders.insideH, val: 'none', sz: null };
+        if (effectiveBorders.insideV) effectiveBorders.insideV = { ...effectiveBorders.insideV, val: 'none', sz: null };
+      } else if (stdInside) {
+        if (effectiveBorders.insideH && stdInside.insideH) {
+          effectiveBorders.insideH = { ...effectiveBorders.insideH, val: stdInside.insideH };
+        }
+        if (effectiveBorders.insideV && stdInside.insideV) {
+          effectiveBorders.insideV = { ...effectiveBorders.insideV, val: stdInside.insideV };
+        }
       }
     }
     compareNestedStyleMap(c, oSec.borders, effectiveBorders, {
@@ -521,23 +536,19 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
 
     if (Array.isArray(tSec.outlineLevels) && tSec.outlineLevels.length > 0 && Array.isArray(oSec.outlineLevels) && oSec.outlineLevels.length > 0) {
       const tol = c.getTolerance('indentDxa');
-      const allowedIndents = new Set([0, ...tSec.outlineLevels.map((l) => Number(l.indentLeft || 0))]);
       const mergedTypo = targetTopology.typographyProfile || {};
-      for (const v of mergedTypo.indentTiersDxa || []) {
-        if (Number.isFinite(Number(v))) allowedIndents.add(Number(v));
-      }
-      if (Number.isFinite(Number(mergedTypo.tabStops?.tierA))) allowedIndents.add(Number(mergedTypo.tabStops.tierA));
-      if (Number.isFinite(Number(mergedTypo.tabStops?.tierB))) allowedIndents.add(Number(mergedTypo.tabStops.tierB));
-      const stepDxa = Number(mergedTypo.outlineAlignmentPolicy?.indentStepDxa || 0);
-      if (stepDxa > 0) {
-        allowedIndents.add(stepDxa);
-        allowedIndents.add(stepDxa * 2);
-        if (Number.isFinite(Number(mergedTypo.tabStops?.tierA))) {
-          allowedIndents.add(Number(mergedTypo.tabStops.tierA) + stepDxa);
-          allowedIndents.add(Number(mergedTypo.tabStops.tierA) + stepDxa * 2);
-        }
-      }
-      const allowedList = Array.from(allowedIndents).sort((a, b) => a - b);
+      const allowedList = resolveOutlineAllowedIndents({
+        sections: [oSec],
+        typographyProfile: mergedTypo,
+        effectiveOutlinePolicy: targetTopology.effectiveOutlinePolicy || null,
+        initialIndents: [
+          0,
+          ...tSec.outlineLevels.map((l) => Number(l.indentLeft || 0)),
+          ...(mergedTypo.indentTiersDxa || []),
+          mergedTypo.tabStops?.tierA,
+          mergedTypo.tabStops?.tierB
+        ]
+      });
       for (const oLvl of oSec.outlineLevels) {
         const matched = allowedList.some((exp) => Math.abs(exp - Number(oLvl.indentLeft || 0)) <= tol);
         c.record(matched, {
@@ -583,20 +594,31 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
   const tTiers = Array.isArray(tTypo.indentTiersDxa) && tTypo.indentTiersDxa.length > 0
     ? tTypo.indentTiersDxa
     : (tTypo.outlineAlignmentPolicy?.indentTiersDxa || []);
+  const outlineOutSecs = outSections.filter((sec) =>
+    sec.layoutType === 'FULL_WIDTH_OUTLINE'
+    || sec.capabilities?.isFullWidthOutline
+    || (Array.isArray(sec.outlineLevels) && sec.outlineLevels.length > 0)
+  );
+  const allowedTierList = resolveOutlineAllowedIndents({
+    sections: outlineOutSecs,
+    typographyProfile: tTypo,
+    effectiveOutlinePolicy: targetTopology.effectiveOutlinePolicy || null,
+    initialIndents: tTiers
+  });
   const oTiers = Array.isArray(oTypo.indentTiersDxa) && oTypo.indentTiersDxa.length > 0
     ? oTypo.indentTiersDxa
     : (oTypo.tiers || []);
-  if (tTiers.length > 0 && oTiers.length > 0) {
+  if (allowedTierList.length > 0 && oTiers.length > 0) {
     const tierTol = c.getTolerance('indentDxa');
     for (const tier of oTiers) {
-      const allowed = tTiers.some((x) => Math.abs(Number(x) - Number(tier)) <= tierTol);
+      const allowed = allowedTierList.some((x) => Math.abs(Number(x) - Number(tier)) <= tierTol);
       c.record(allowed, {
         param: 'typographyProfile.indentTiersDxa',
-        expected: tTiers.join(','),
+        expected: allowedTierList.join(','),
         actual: tier,
         ruleId: 'TOPO_PARAM_INDENT_DRIFT',
         severity: 'WARNING',
-        message: `检测到未在目标拓扑缩进阶梯 [${tTiers.join(', ')}] 内的缩进参数: ${tier} dxa`
+        message: `检测到未在目标拓扑缩进阶梯 [${allowedTierList.join(', ')}] 内的缩进参数: ${tier} dxa`
       });
     }
   }
@@ -811,7 +833,11 @@ export function auditContentClassificationConformance({
       if (secProto) {
         const controlledProto = {};
         if (secProto.lineRule !== undefined) controlledProto.lineRule = secProto.lineRule;
-        if (secProto.vAlign !== undefined) controlledProto.vAlign = secProto.vAlign;
+        const expectedOutlineVAlign = mergedTopology.effectiveOutlinePolicy?.outlineContainerVAlign
+          || mergedTopology.outlineAlignmentPolicy?.outlineContainerVAlign
+          || 'top';
+        const effectiveVAlign = isOutlineSec ? expectedOutlineVAlign : secProto.vAlign;
+        if (effectiveVAlign !== undefined) controlledProto.vAlign = effectiveVAlign;
         if (Object.keys(controlledProto).length > 0) {
           c.compareObjectFields(actualProto, controlledProto, {
             prefix: `${prefix}.styleProto`,
@@ -910,6 +936,18 @@ export function auditContentClassificationConformance({
               hasSequencedParent: hasSeqParentInCell
             });
           }
+          const expectedOutlineVAlign = mergedTopology.effectiveOutlinePolicy?.outlineContainerVAlign
+            || mergedTopology.outlineAlignmentPolicy?.outlineContainerVAlign
+            || 'top';
+          if (cell.styleProto?.vAlign !== undefined && cell.styleProto?.vAlign !== null) {
+            c.checkEqual(cell.styleProto.vAlign, expectedOutlineVAlign, {
+              param: `classification[S${sNum}.r${row.rowIndex}.c${cell.cellIndex ?? 0}:OUTLINE_CONTAINER].styleProto.vAlign`,
+              ruleId: 'CLASSIFICATION_STYLE_PROTO_MISMATCH',
+              severity: 'WARNING',
+              sectionNumber: sNum,
+              message: `[S${sNum} r${row.rowIndex}] 通栏大纲容器垂直对齐 (${cell.styleProto.vAlign}) 偏离规定 (${expectedOutlineVAlign})`
+            });
+          }
           continue;
         }
 
@@ -968,7 +1006,6 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
   const expectedRowHeightDxa = Number(
     effectiveTopology?.geometryProfile?.standardRowHeightDxa
     || effectiveTopology?.stylePrototypes?.VALUE?.rowHeightDxa
-    || effectiveTopology?.stylePrototypes?.EXPLANATION?.rowHeightDxa
     || 0
   );
   const expectedCellMargins = effectiveTopology?.geometryProfile?.standardCellMargins
@@ -1033,6 +1070,9 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
       )
     );
     const secExpectedSubLabelIndent = isPureFullWidthUnsequenced ? 0 : expectedSubLabelIndent;
+    const firstMultiColRowIdx = (oSec.rows || []).findIndex((r, idx) =>
+      idx > 0 && (r.cells || []).length >= 3 && (r.cells || []).filter((cl) => getCellText(cl).length > 0).length >= 2
+    );
     for (const row of oSec.rows || []) {
       checkedRows++;
       const cells = row.cells || [];
@@ -1152,16 +1192,44 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
         }
       }
 
-      // 4. 统一单行最小行高校验 & 2列单行短文本无效固定行高膨胀
+      // 4. 按物理行角色精确校验最小行高（禁止跨角色池化放水，如 KV 行误用 EXPLANATION 大行高）
       const rowH = Number(cells[0]?.styleProto?.rowHeightDxa || cells[1]?.styleProto?.rowHeightDxa || 0);
       const hRule = cells[0]?.styleProto?.hRule || cells[1]?.styleProto?.hRule || null;
-      if (expectedRowHeightDxa > 0 && (rowH !== expectedRowHeightDxa || hRule !== 'atLeast')) {
+      const rowC0Trim = getCellText(cells[0]);
+      const isRowMultiColHeader = (firstMultiColRowIdx > 0 && rIdx === firstMultiColRowIdx && cells.length >= 3);
+      const isRowMultiColData = (cells.length >= 3 && !isRowMultiColHeader && !/^\d+\.\d+/.test(rowC0Trim));
+      const rowRoleKey = resolvePhysicalRowRoleKey({
+        cells,
+        isMultiColHeader: isRowMultiColHeader,
+        isMultiColData: isRowMultiColData,
+        firstCellText: rowC0Trim
+      });
+      const expectedRoleHeight = Number(
+        tplSec?.stylePrototypes?.[rowRoleKey]?.rowHeightDxa
+        || effectiveTopology?.stylePrototypes?.[rowRoleKey]?.rowHeightDxa
+        || (rowRoleKey === 'CHILD_LABEL'
+          ? (tplSec?.stylePrototypes?.SUB_LABEL?.rowHeightDxa
+            || effectiveTopology?.stylePrototypes?.SUB_LABEL?.rowHeightDxa
+            || tplSec?.stylePrototypes?.VALUE?.rowHeightDxa
+            || effectiveTopology?.stylePrototypes?.VALUE?.rowHeightDxa)
+          : 0)
+        || (rowRoleKey === 'SEQUENCED_LABEL'
+          ? (tplSec?.stylePrototypes?.VALUE?.rowHeightDxa || effectiveTopology?.stylePrototypes?.VALUE?.rowHeightDxa)
+          : 0)
+        || expectedRowHeightDxa
+        || 0
+      );
+      const docRoleHeight = Number(effectiveTopology?.stylePrototypes?.[rowRoleKey]?.rowHeightDxa || 0);
+      const validHeights = new Set(
+        [expectedRoleHeight, docRoleHeight].filter((h) => Number.isFinite(h) && h > 0)
+      );
+      if (validHeights.size > 0 && (!validHeights.has(rowH) || hRule !== 'atLeast')) {
         checks.push({ param: `layout[S${sNum}.r${rIdx}].standardRowHeight`, ok: false });
         findings.push({
           ruleId: 'TOPO_PARAM_ROW_HEIGHT_DRIFT',
           severity: 'WARNING',
           sectionNumber: sNum,
-          message: `[S${sNum} r${rIdx}] 表体行高 (${rowH || 'none'} dxa, hRule=${hRule || 'none'}) 偏离标准单行最小行高 (${expectedRowHeightDxa} dxa, hRule=atLeast)`
+          message: `[S${sNum} r${rIdx}] 角色 ${rowRoleKey} 行高 (${rowH || 'none'} dxa, hRule=${hRule || 'none'}) 偏离规定最小行高 (${Array.from(validHeights).join('/')} dxa, hRule=atLeast)`
         });
       }
       if (cells.length === 1) {

@@ -3197,8 +3197,11 @@ export function enforceTableStandardBorders(record, options = {}) {
   const doc = tblNode.ownerDocument;
   if (!doc) return;
 
-  const isBorderlessInnerCols = Boolean(options?.borderlessInnerCols) ||
-    /^(?:2\.\s*|危险性概述|Hazards? Identification)/i.test(record.rows?.[0]?.cells?.[0]?.text || '');
+  const isBorderlessInnerCols = Boolean(options?.borderlessInnerCols);
+  const stdInside = options?.standardInsideBorders || null;
+  const insideHVal = isBorderlessInnerCols ? 'none' : (stdInside?.insideH || 'dotted');
+  const insideVVal = isBorderlessInnerCols ? 'none' : (stdInside?.insideV || 'dotted');
+  const insideSz = (v, fallbackSz = '4') => (v === 'none' || v === 'nil' ? '0' : String(fallbackSz || '4'));
 
   // 1. 设置表格级 tblBorders
   let tblPr = firstChild(tblNode, 'tblPr');
@@ -3213,21 +3216,14 @@ export function enforceTableStandardBorders(record, options = {}) {
   } else {
     while (tblBorders.firstChild) tblBorders.removeChild(tblBorders.firstChild);
   }
-  // 外框实线 single 4，无内框线模式时内部横竖为 none
-  const borderDefs = isBorderlessInnerCols ? [
+  // 外框实线 single 4，内部横竖按模板 standardInsideBorders 严格对齐 (none/dotted/single)
+  const borderDefs = [
     { name: 'top', val: 'single', sz: '4' },
     { name: 'left', val: 'single', sz: '4' },
     { name: 'bottom', val: 'single', sz: '4' },
     { name: 'right', val: 'single', sz: '4' },
-    { name: 'insideH', val: 'none', sz: '0' },
-    { name: 'insideV', val: 'none', sz: '0' }
-  ] : [
-    { name: 'top', val: 'single', sz: '4' },
-    { name: 'left', val: 'single', sz: '4' },
-    { name: 'bottom', val: 'single', sz: '4' },
-    { name: 'right', val: 'single', sz: '4' },
-    { name: 'insideH', val: 'dotted', sz: '4' },
-    { name: 'insideV', val: 'dotted', sz: '4' }
+    { name: 'insideH', val: insideHVal, sz: insideSz(insideHVal, stdInside?.insideHSz ?? stdInside?.sz) },
+    { name: 'insideV', val: insideVVal, sz: insideSz(insideVVal, stdInside?.insideVSz ?? stdInside?.sz) }
   ];
   for (const b of borderDefs) {
     const el = doc.createElementNS(W_NS, `w:${b.name}`);
@@ -3248,7 +3244,7 @@ export function enforceTableStandardBorders(record, options = {}) {
     const isLastRow = (rIdx === numRows - 1);
 
     // 无内框线模式：如果行级存在 tblPrEx 覆盖边框，清除其 tblBorders
-    if (isBorderlessInnerCols) {
+    if (insideHVal === 'none' || insideVVal === 'none' || insideHVal === 'nil' || insideVVal === 'nil') {
       const tblPrEx = firstChild(trNode, 'tblPrEx');
       if (tblPrEx) {
         const b = firstChild(tblPrEx, 'tblBorders');
@@ -3275,51 +3271,35 @@ export function enforceTableStandardBorders(record, options = {}) {
         while (tcBorders.firstChild) tcBorders.removeChild(tcBorders.firstChild);
       }
 
-      let topVal = 'dotted';
-      let bottomVal = 'dotted';
-      if (isBorderlessInnerCols) {
-        if (isTitleRow) {
-          topVal = 'single';
-          bottomVal = 'single';
-        } else if (isFirstDataRow) {
-          topVal = 'single';
-          bottomVal = isLastRow ? 'single' : 'none';
-        } else if (isLastRow) {
-          topVal = 'none';
-          bottomVal = 'single';
-        } else {
-          topVal = 'none';
-          bottomVal = 'none';
-        }
-      } else {
-        if (isTitleRow) {
-          topVal = 'single';
-          bottomVal = 'single';
-        } else if (isFirstDataRow) {
-          topVal = 'single';
-          bottomVal = isLastRow ? 'single' : 'dotted';
-        } else if (isLastRow) {
-          topVal = 'dotted';
-          bottomVal = 'single';
-        }
+      let topVal = insideHVal;
+      let bottomVal = insideHVal;
+      if (isTitleRow) {
+        topVal = 'single';
+        bottomVal = 'single';
+      } else if (isFirstDataRow) {
+        topVal = 'single';
+        bottomVal = isLastRow ? 'single' : insideHVal;
+      } else if (isLastRow) {
+        topVal = insideHVal;
+        bottomVal = 'single';
       }
 
       const isLeft = (cIdx === 0);
       const isRight = (cIdx === numCells - 1);
-      const leftVal = isLeft ? 'single' : (isBorderlessInnerCols ? 'none' : 'dotted');
-      const rightVal = isRight ? 'single' : (isBorderlessInnerCols ? 'none' : 'dotted');
+      const leftVal = isLeft ? 'single' : insideVVal;
+      const rightVal = isRight ? 'single' : insideVVal;
 
       const cellBorders = [
-        { name: 'top', val: topVal },
-        { name: 'bottom', val: bottomVal },
-        { name: 'left', val: leftVal },
-        { name: 'right', val: rightVal }
+        { name: 'top', val: topVal, sz: isTitleRow || isFirstDataRow ? '4' : (stdInside?.insideHSz ?? stdInside?.sz) },
+        { name: 'bottom', val: bottomVal, sz: isTitleRow || isLastRow ? '4' : (stdInside?.insideHSz ?? stdInside?.sz) },
+        { name: 'left', val: leftVal, sz: isLeft ? '4' : (stdInside?.insideVSz ?? stdInside?.sz) },
+        { name: 'right', val: rightVal, sz: isRight ? '4' : (stdInside?.insideVSz ?? stdInside?.sz) }
       ];
 
       for (const cb of cellBorders) {
         const el = doc.createElementNS(W_NS, `w:${cb.name}`);
         el.setAttributeNS(W_NS, 'w:val', cb.val);
-        el.setAttributeNS(W_NS, 'w:sz', cb.val === 'none' ? '0' : '4');
+        el.setAttributeNS(W_NS, 'w:sz', insideSz(cb.val, cb.sz));
         el.setAttributeNS(W_NS, 'w:space', '0');
         el.setAttributeNS(W_NS, 'w:color', 'auto');
         tcBorders.appendChild(el);

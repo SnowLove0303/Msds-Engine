@@ -1168,13 +1168,13 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     }
     gs.setAttributeNS(W_NS, 'w:val', String(gridSpanVal));
   }
-  // 通栏多段大纲格统一顶对齐 (vAlign="top")，避免垂直居中阻碍 Word/WPS 跨页流转
+  // 通栏多段大纲格统一垂直对齐（消费 L1 outlineContainerVAlign，默认 top）
   let vAlignEl = Array.from(tcPr.childNodes).find((n) => n.localName === 'vAlign');
   if (!vAlignEl) {
     vAlignEl = doc.createElementNS(W_NS, 'w:vAlign');
     tcPr.appendChild(vAlignEl);
   }
-  vAlignEl.setAttributeNS(W_NS, 'w:val', 'top');
+  vAlignEl.setAttributeNS(W_NS, 'w:val', String(outlinePolicy.outlineContainerVAlign || 'top'));
   // 拆行后的无缝通栏大纲：隐藏块间横线，保留外框连续视觉
   const seamlessPos = options.seamlessOutlinePosition || null;
   if (seamlessPos === 'first' || seamlessPos === 'middle' || seamlessPos === 'last') {
@@ -1309,12 +1309,23 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     if (pItem && typeof pItem === 'object' && pItem.isDrawing) {
       const pNode = doc.createElementNS(W_NS, 'w:p');
       const pPr = doc.createElementNS(W_NS, 'w:pPr');
-      const jc = doc.createElementNS(W_NS, 'w:jc');
-      jc.setAttributeNS(W_NS, 'w:val', fullWidthAlign === 'inherit' ? 'left' : fullWidthAlign);
-      pPr.appendChild(jc);
-      if (options.drawingIndentDxa || outlinePolicy?.indentStepDxa) {
+      const drawRole = resolveUnifiedRoleParam(roleSource, 'SUB_LABEL', {
+        gridType: 'full_width',
+        isOutline: true,
+        hasSequencedParent,
+        hierarchyLevel: 1,
+        tierAOverride: options.docSeqTabStopDxa || options.parentTabDxa || null
+      });
+      const drawAlign = drawRole.align || ((fullWidthAlign && fullWidthAlign !== 'inherit') ? fullWidthAlign : null);
+      if (drawAlign && drawAlign !== 'inherit') {
+        const jc = doc.createElementNS(W_NS, 'w:jc');
+        jc.setAttributeNS(W_NS, 'w:val', drawAlign);
+        pPr.appendChild(jc);
+      }
+      const resolvedDrawLeft = options.drawingIndentDxa ?? drawRole.indentDxa ?? 0;
+      if (Number.isFinite(Number(resolvedDrawLeft)) && Number(resolvedDrawLeft) > 0) {
         const ind = doc.createElementNS(W_NS, 'w:ind');
-        ind.setAttributeNS(W_NS, 'w:left', String(options.drawingIndentDxa || Number(outlinePolicy?.indentStepDxa || 0)));
+        ind.setAttributeNS(W_NS, 'w:left', String(resolvedDrawLeft));
         pPr.appendChild(ind);
       }
       pNode.appendChild(pPr);

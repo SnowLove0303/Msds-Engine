@@ -2,6 +2,7 @@
 import { resolveDocumentMultiColTabStopDxa } from './topology-classification-schema.js';
 import { collectContext2Diagnostics, formatDiagnosticsSummary } from './error-diagnostics.js';
 import { splitOutlineLinesIntoTopLevelBlocks } from './topology-pagination-primitives.js';
+import { synthesizeMissingLocalSlot } from './local-slot-synthesizer.js';
 /**
  * MSDS-Studio 拓扑匹配编译器 (topology-matcher.js)
  *
@@ -226,7 +227,15 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     const c2Sec = workingCtx2.sections?.[s] || workingCtx2.sections?.[String(s)] || { items: [] };
     const tplRows = tplSec.rows || [];
     const secHeaderItem = (c2Sec.items || []).find(i => i.role === 'SECTION_HEADER');
-    const c2Items = (c2Sec.items || []).filter(i => i.role !== 'SECTION_HEADER' && i.role !== 'MIGRATED_TO_S2');
+    const rawBodyItems = (c2Sec.items || []).filter(i => i.role !== 'SECTION_HEADER' && i.role !== 'MIGRATED_TO_S2');
+    const c2Items = synthesizeMissingLocalSlot(rawBodyItems, tplSec, {
+      policy: options?.userPolicy?.localSlotPolicy
+        || options?.userGovernance?.policy?.localSlotPolicy
+        || options?.userPolicy?.cnProductNamePolicy
+        || options?.userGovernance?.policy?.cnProductNamePolicy
+        || null,
+      entityPreset: options?.entityPreset || null
+    });
 
     let secInserts = 0;
     let secDeletes = 0;
@@ -461,9 +470,10 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     const tplGridHdrRow = tplMultiRows.find(r => r.isHeader) || tplMultiRows[0] || null;
     const gridAnchorIdx = tplGridHdrRow ? tplGridHdrRow.rowIndex : -1;
     const hasOelAnchor = gridData.length > 0 && gridAnchorIdx > 0;
+    const forceBeforeMultiSet = new Set();
     if (hasOelAnchor) {
       regularItems.forEach((it) => {
-        if (it.placement?.beforeMultiGrid) it._forceInsertBeforeMulti = true;
+        if (it.placement?.beforeMultiGrid) forceBeforeMultiSet.add(it);
       });
     }
 
@@ -543,7 +553,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     const enforceMonotonicOrder = c2Sec?.preserveSourceOrder !== false;
     let lastPassARowIdx = 0;
     for (const item of effectiveRegularItems) {
-      if (item.role === 'FULL_WIDTH_STRUCTURED' || (item._forceInsertBeforeMulti && hasOelAnchor)) continue;
+      if (item.role === 'FULL_WIDTH_STRUCTURED' || (forceBeforeMultiSet.has(item) && hasOelAnchor)) continue;
       const itemAnchor = normA(item.cleanKey || item.labelCn);
       const itemAnchorEn = normA(item.labelEn);
       const isMergedItem = item.placement?.gridType === '1_COL_MERGED' || item.role === 'EXPLANATION';
@@ -602,8 +612,8 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
         continue;
       }
 
-      if (item._forceInsertBeforeMulti && hasOelAnchor) {
-        unmatchedRegular.push({ item, insertAfterRowIndex: s8OelAnchorIdx - 1 });
+      if (forceBeforeMultiSet.has(item) && hasOelAnchor) {
+        unmatchedRegular.push({ item, insertAfterRowIndex: gridAnchorIdx - 1 });
         continue;
       }
 

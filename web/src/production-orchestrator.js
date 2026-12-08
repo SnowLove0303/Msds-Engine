@@ -7,7 +7,7 @@ import { recognizeSourceDocx } from './msds-source-semantic-adapter.js';
 import { recognizeDocumentUniversal, serializeUniversalToMarkdown, verifyContext1Markdown } from './recognition-engine.js';
 import { recognizeTemplateTopology } from './template-topology-recognizer.js';
 import { buildUnifiedClassificationNode, buildEffectiveTopology } from './topology-classification-schema.js';
-import { governContext, buildStructuredContext2, serializeContext2ToMarkdown } from './context-governor.js';
+import { governContext, buildStructuredContext2, serializeContext2ToMarkdown, loadDomainPack } from './context-governor.js';
 import {
   buildMechanicalClassificationProposal,
   verifyAgentContext2Submission,
@@ -231,6 +231,8 @@ export async function fetchAvailableUserPresets({ apiBase = null } = {}) {
             targetTemplate: p.targetTemplate || null,
             isDefault: Boolean(p.isDefault),
             enabled: p.enabled !== false,
+            fieldOverrides: p.fieldOverrides || {},
+            headerFooter: p.headerFooter || {},
             source: 'api'
           }));
         }
@@ -248,6 +250,8 @@ export async function fetchAvailableUserPresets({ apiBase = null } = {}) {
     targetTemplate: p.targetTemplate || p.targetTemplateId || null,
     isDefault: Boolean(p.isDefault),
     enabled: p.enabled !== false,
+    fieldOverrides: p.fieldOverrides || {},
+    headerFooter: p.headerFooter || {},
     source: 'user_config_db'
   }));
 }
@@ -769,9 +773,12 @@ async function _produceStandardDeliverablesCore({
       || (hasClsFile ? JSON.parse(fs.readFileSync(resolvedClsJsonPath, 'utf8')) : null);
 
     if (requireContext2AgentSubmission || hasCtx2Md || rawSub) {
+      const activePackForVerify = loadDomainPack();
       context2Verification = verifyAgentContext2Submission({
         classificationSubmission: rawSub,
-        context2MdText: hasCtx2Md ? fs.readFileSync(resolvedCtx2MdPath, 'utf8') : null
+        context2MdText: hasCtx2Md ? fs.readFileSync(resolvedCtx2MdPath, 'utf8') : null,
+        governanceGuards: activePackForVerify?.governanceGuards || null,
+        enforceUserRulingGuard: true
       });
       const ctx2VerifyPath = path.join(effectiveTargetDir, `${effectiveModel}_context2_verification.json`);
       fs.writeFileSync(ctx2VerifyPath, JSON.stringify({
@@ -1276,10 +1283,12 @@ async function _produceStandardDeliverablesCore({
     }
     const hasMechanicalConflicts = allPolicyReviews.length > 0
       || Object.values(unifiedNodes).flat().some((n) => (n?.mechanicalProposal?.conflictFlags || []).length > 0);
+    const activeGuardsForManifest = loadDomainPack()?.governanceGuards || null;
     const l1GuidanceManifest = computeL1GuidanceManifest({
       classificationExamples: l1Examples,
       labelMappings: userGovernance?.labelMappings || [],
-      governancePolicy: userGovernance?.policy || userGovernance?.governancePolicy || null
+      governancePolicy: userGovernance?.policy || userGovernance?.governancePolicy || null,
+      governanceGuards: activeGuardsForManifest
     });
     const redWarningCount = allPolicyReviews.filter((r) => r && r.severity === 'RED_WARNING').length;
     fs.writeFileSync(classificationJsonPath, JSON.stringify({
@@ -1443,8 +1452,11 @@ async function _produceStandardDeliverablesCore({
           continue;
         }
         const effectiveDocPolicy = langGov?.policy || ctx2Structured?.userGovernance?.policy || {};
+        const effectiveEntityPreset = (!isNonePreset && matchedPreset && (!matchedPreset.fieldOverrides || Object.keys(matchedPreset.fieldOverrides).length === 0) && _l1ConfigProvider?.getUserPresetById)
+          ? (_l1ConfigProvider.getUserPresetById(matchedPreset.id) || matchedPreset)
+          : matchedPreset;
         const compiled = compileTopologyOps(ctx2Structured, schema, {
-          ...(isNonePreset ? {} : { presetKey: matchedPreset.id }),
+          ...(isNonePreset ? {} : { presetKey: effectiveEntityPreset.id, entityPreset: effectiveEntityPreset }),
           effectiveTopology,
           userPolicy: effectiveDocPolicy
         });
