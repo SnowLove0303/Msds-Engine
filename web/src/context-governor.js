@@ -1012,7 +1012,12 @@ export function buildStructuredContext2(context1, options = {}) {
         const reclassStrategy = options?.reclassificationStrategy || userGov?.policy?.contentReclassification || null;
         const reclassifiedS2 = applyContentReclassificationStrategy(s2Lines, reclassStrategy, { isEnglish: isEnSource });
         const labelMappedS2 = applyLabelMappingsAndParentRestore(reclassifiedS2, userGov?.labelMappings || [], '2', { sourceLanguage });
-        const outlinePolicy = options?.outlinePolicy || userGov?.policy?.outlineAlignment || {};
+        const outlinePolicy = {
+          ...(options?.outlinePolicy || userGov?.policy?.outlineAlignment || {}),
+          emptyValueMarkers: Array.isArray(l1Policy?.emptyValueMarkers) && l1Policy.emptyValueMarkers.length > 0
+            ? l1Policy.emptyValueMarkers
+            : (activePackRoot.emptyValueMarkers || [])
+        };
         effectiveS2Lines = normalizeOutlineLines(labelMappedS2, outlinePolicy)
           .map((l) => applyGovernancePolicyToText(l, userGov?.policy));
 
@@ -1200,9 +1205,22 @@ export function buildStructuredContext2(context1, options = {}) {
             };
             for (const pTitle of s2Policy.parentOrder) emitBucket(pTitle);
             for (const extraBucketKey of buckets.keys()) emitBucket(extraBucketKey);
+            const exactParentKeys = new Set();
+            for (const bk of buckets.keys()) {
+              const cnBare = stripInlineHeadingValue(bk);
+              const enTitle = parentTitlesEnMap[bk] ? stripInlineHeadingValue(parentTitlesEnMap[bk]) : '';
+              for (const cand of [cnBare, enTitle]) {
+                const k = String(cand || '').replace(/[：:\s]/g, '').toLowerCase();
+                if (k) exactParentKeys.add(k);
+              }
+            }
             const groupNormPolicy = {
               ...(outlinePolicy || {}),
               foldRedundantChildLabel: false,
+              promotedParentPredicate: (line) => {
+                const k = String(stripInlineHeadingValue(line)).replace(/[：:\s]/g, '').toLowerCase();
+                return Boolean(k && exactParentKeys.has(k));
+              },
               preserveHangingLabelPattern: s2Mappings
                 .filter((m) => m.parentGroup && m.targetRole === 'SUB_LABEL' && Number(m.hierarchyLevel) === 1)
                 .flatMap((m) => [m.sourceLabel, ...(Array.isArray(m.aliases) ? m.aliases : [])])

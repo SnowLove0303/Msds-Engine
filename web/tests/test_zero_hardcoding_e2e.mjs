@@ -8,7 +8,7 @@ import { recognizeTemplateTopology, buildTemplateProfile } from '../src/template
 import { compileTopologyOps } from '../src/topology-matcher.js';
 import { createWorkSession, saveSession, applyAdaptiveRuler, writeCellValueToSession, applyRoleStylePrototype } from '../src/template-editor.js';
 import { applyGlobalTypographyProjection } from '../src/universal-editor-primitives.js';
-import { auditSourceContextCoverage, auditDocxFilesWithTopology } from '../src/universal-mechanical-audit.js';
+import { auditSourceContextCoverage, auditDocxFilesWithTopology, auditTopologyParameterConformance } from '../src/universal-mechanical-audit.js';
 import { SYSTEM_VISION_CORE } from '../src/system-vision.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
@@ -213,6 +213,62 @@ try {
     assert.equal(richBp.sections[0].rows[0].tblHeader, true);
     assert.equal(richBp.sections[0].slots[1].styleProto.hasMixedRuns, true);
     console.log('✅ PASS: 全维度 9 层级深度拓扑参数（theme/basedOn/settings/numbering/drawing/vMerge/tabs/混排Run）全部精确提取');
+  }
+  // 8. 异构多行单列表 vs 通栏大纲 & Word/WPS 单元格级 tcBorders 虚线解析端到端测试 ([ISSUE-44])
+  {
+    const tcZip = new JSZip();
+    const borderTblRow = (cellsXml) => `<w:tr>${cellsXml}</w:tr>`;
+    const cellWithBorder = (txt, w, top, bottom, left, right) => {
+      const bXml = [
+        top ? `<w:top w:val="${top}" w:sz="4" w:space="0" w:color="auto"/>` : '',
+        bottom ? `<w:bottom w:val="${bottom}" w:sz="4" w:space="0" w:color="auto"/>` : '',
+        left ? `<w:left w:val="${left}" w:sz="4" w:space="0" w:color="auto"/>` : '',
+        right ? `<w:right w:val="${right}" w:sz="4" w:space="0" w:color="auto"/>` : ''
+      ].join('');
+      return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/><w:tcBorders>${bXml}</w:tcBorders></w:tcPr><w:p><w:r><w:t>${txt}</w:t></w:r></w:p></w:tc>`;
+    };
+    const cellBordersTbl = (rows) => `<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4"/><w:left w:val="single" w:sz="4"/><w:bottom w:val="single" w:sz="4"/><w:right w:val="single" w:sz="4"/><w:insideH w:val="none" w:sz="0"/><w:insideV w:val="none" w:sz="0"/></w:tblBorders></w:tblPr>${rows.join('')}</w:tbl>`;
+
+    // T1: 2-col KV table whose dotted grid lives ONLY in tcBorders (tblBorders insideH/V = none)
+    const tblKv = cellBordersTbl([
+      borderTblRow(`<w:tc><w:tcPr><w:gridSpan w:val="2"/><w:tcW w:w="9000" w:type="dxa"/><w:tcBorders><w:bottom w:val="single" w:sz="4"/></w:tcBorders></w:tcPr><w:p><w:r><w:t>1. General</w:t></w:r></w:p></w:tc>`),
+      borderTblRow(cellWithBorder('1.1 Key:', 3000, 'single', 'dotted', null, 'dotted') + cellWithBorder('Val', 6000, 'single', 'dotted', 'dotted', null)),
+      borderTblRow(cellWithBorder('1.2 Next:', 3000, 'dotted', 'single', null, 'dotted') + cellWithBorder('Val2', 6000, 'dotted', 'single', 'dotted', null))
+    ]);
+    // T2: 1-col borderless outline (1 body row, no cell inner borders)
+    const tblOutline = cellBordersTbl([
+      borderTblRow(cellWithBorder('2. Outline', 9000, 'single', 'single', 'single', 'single')),
+      borderTblRow(cellWithBorder('2.1 Item', 9000, 'single', 'single', 'single', 'single'))
+    ]);
+    // T3: 1-col multi-row checklist table whose horizontal dotted borders live in tcBorders only
+    const tblChecklist = cellBordersTbl([
+      borderTblRow(cellWithBorder('3. Checklist', 9000, 'single', 'single', 'single', 'single')),
+      borderTblRow(cellWithBorder('Intro', 9000, 'single', 'dotted', null, null)),
+      borderTblRow(cellWithBorder('Item A', 9000, 'dotted', 'dotted', null, null)),
+      borderTblRow(cellWithBorder('Item B', 9000, 'dotted', 'single', null, null))
+    ]);
+    tcZip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${tblKv}${tblOutline}${tblChecklist}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>`);
+    const tcTplPath = path.join(tmpDir, 'cell_borders_3sec.docx');
+    fs.writeFileSync(tcTplPath, await tcZip.generateAsync({ type: 'nodebuffer' }));
+
+    const tcBp = await recognizeTemplateTopology(tcTplPath, { templateKey: 'CELL_BORDERS_3SEC' });
+    const tcProf = buildTemplateProfile(tcBp);
+    assert.deepEqual(tcProf.geometryProfile.standardInsideBorders, { insideH: 'dotted', insideV: 'dotted' }, 'Must elect dotted/dotted from cell tcBorders');
+    assert.equal(tcProf.sections[1].layoutType, 'FULL_WIDTH_OUTLINE', 'Borderless 1-col outline remains FULL_WIDTH_OUTLINE');
+    assert.equal(tcProf.sections[2].layoutType, 'FULL_WIDTH_EXPLANATION', 'Bordered 1-col checklist classifies as FULL_WIDTH_EXPLANATION');
+    assert.equal(tcProf.sections[2].borders.insideH.val, 'dotted', '1-col checklist resolves insideH=dotted');
+
+    const tcSession = await createWorkSession({ templateKey: tcTplPath, workingDir: tmpDir, modelCode: 'CHK-1' });
+    const tcOutPath = path.join(tmpDir, 'chk_out.docx');
+    await saveSession(tcSession, tcOutPath);
+    const tcOutBp = await recognizeTemplateTopology(tcOutPath, { templateKey: 'CHK_OUT' });
+    assert.equal(tcOutBp.sections[0].borders.insideH.val, 'dotted', '2-col KV table preserves dotted grid after saveSession');
+    assert.equal(tcOutBp.sections[1].borders.insideH.val, 'none', 'Borderless outline keeps insideH=none');
+    assert.equal(tcOutBp.sections[2].borders.insideH.val, 'dotted', 'Bordered 1-col checklist preserves horizontal dotted dividers after saveSession');
+    const tcOutAudit = auditTopologyParameterConformance(tcOutBp, tcProf);
+    assert.equal(tcOutAudit.findings.some((f) => f.ruleId === 'TOPO_PARAM_BORDER_MISMATCH'), false, 'Saved output matches template borders without mismatch');
+    console.log('✅ PASS: 单元格级 tcBorders 虚线解析、单列多行有框表区隔与 saveSession 保真端到端通过 ([ISSUE-44])');
   }
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

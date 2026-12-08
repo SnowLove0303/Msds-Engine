@@ -1697,6 +1697,8 @@
   },
   "emptyValueMarkers": [
     "无",
+    "无具体说明",
+    "无补充说明",
     "无数据",
     "无资料",
     "无数据资料",
@@ -1716,6 +1718,8 @@
     "None",
     "No data",
     "No data available",
+    "No specific instructions",
+    "No further details",
     "Not applicable",
     "Not determined",
     "Not classified"

@@ -87,3 +87,29 @@
    - Section 1 原标题 `v1.物料及供应商标识`；
    - Section 2.1 `GHS危险性类别: 无` 与 Section 2.2 `警告词: 警告` 并存，且成盐助剂注释原文错别字 `"依然液体3 H226"` 按原貌保留（EN 规范译为 `Flammable liquid 3 H226`）；
    - Section 3 仅列 `丙二醇丁醚 (5131-66-8)`，而 Section 11 毒理数据同时列有 `丙二醇丁醚` 与 `二乙二醇丁醚`。
+
+---
+
+## 6. `[ISSUE-43]` & `[ISSUE-44]` 增补修复、全量 8 份交付物重产实测与归档覆盖（2026-12-08）
+
+针对用户核查 `PA-3395` PDF 提出的两项版面与拓扑规则诉求（**`[ISSUE-43]`** 提拔为父级序号标题 `2.2 标签要素` 时抑制冗余独立 `"无"`/`"None"`；**`[ISSUE-44]`** 恢复 Section 15 水平分隔虚线内框），完成 OpenSpec `2026-12-08-parent-empty-prune-and-s15-cell-borders` 通用级闭环并全量重产归档 **8 份** `PA-3395` MSDS 交付物：
+
+1. **L1/L2 通用根治与 `/ortho-audit`**：
+   - **`[ISSUE-43]`**：在 `web/src/packs/msds-chemical-domain-pack.json` 增补 `"无具体说明"` / `"无补充说明"` / `"No specific instructions"` / `"No further details"`，于 `web/src/outline-parity-primitives.js` 新增深度感知纯原语 `prunePromotedParentEmptyValues` 与 `parseOutlineKv`，仅在父级标题下确有实质子项时条件抑制空占位值，叶级 `GHS危险性类别: 无` / `危险象形标记: 无` / `健康危害: 无` 完整保留。
+   - **`[ISSUE-44]`**：新增纯 L2 模块 `web/src/topology-border-primitives.js`（纳管 `lint_code_invariants.mjs` `PURE_MODULES`），完成 ECMA-376 单元格接缝 `tcBorders` 众数级联解析（`ooxml_tc_effective_v2`）、区分有内分割线多行单列表（`FULL_WIDTH_EXPLANATION`）与无内框通栏（`FULL_WIDTH_OUTLINE`），并移除 `template-editor.js` `morphToFullWidth` 的单列 `'outer_only'` 启发式猜测，打通 `writeFullWidthSection` / `morphToFullWidth` / `saveSession` 与 `auditTopologyParameterConformance` 共用 `resolveRuntimeTableBorderPolicy` / `resolveFullWidthRowBorderOptions`。
+   - **独立验证与容器同步**：独立 `pro` 模型 `/ortho-audit` 复审给出 **`APPROVED`**；`npm run test:regression --prefix web`（含 `PASS [16..17g]`）与 `node web/tests/test_zero_hardcoding_e2e.mjs`（7/7）全绿退出码 `0`；刷新 `user_config.db` 4 模板（`topology_temp_cache = 0`）；重打包 `output/MSDS_Studio_Agent_Standard_Kit_v3.0.zip`（`253,973 B`，SHA-256 `f66fd72662cbea17cb6147adddddae1582eb161fc1c48c3f711346cf40ce3ff3`）；重建 Docker 并通过 `GET /api/version`（HTTP `200`）。
+
+2. **PA-3395 全套 8 份交付物重产实测与 100% 归档一致核销**：
+   - Stage B（`run_standard_production.mjs --approveContext2`，无 `--skipAudit`）耗时 `60.66s` 退出码 `0`；`PA-3395_universal_audit_report.json` 实测 `deliverablesCount = 8`、`errorCount = 0`、`warningCount = 229`（较前批减少 71 项，全 4 份 `s15Borders = []`）；`PA-3395_context3.md` CN `237` 段 (`104.14%`, `16/16 lossless`) / EN `238` 段 (`105.13%`, `16/16 lossless`)；`lint_source_grounding.mjs` 冠志与国彩均 `0` 违规；全 4 DOCX × 16 表 OOXML 与 150 DPI PDF PNG 实图确认 `2.2 标签要素` 无独立 `"无"`/`"None"`、全 4 份 Section 15 水平虚线与国彩 `T01..T15` 虚线网格完整呈现、`T02`/`T16` 保持无内框；`--verifyAuditReports` 返回 `0`（`VERIFIED`）。
+   - 全 8 份新交付物已覆盖写入归档目录（Word 目录共 13 文件、PDF 目录共 8 文件，其中 **13 份既有 `*tds*` 文件 SHA-256 实测 100% 未动**）：
+
+| 序号 | 文件名 | 格式 | 字节数 | 页数 / 正文填充率 (`pageFills`) | SHA-256 | 归档一致性 |
+| :---: | :--- | :---: | :---: | :--- | :--- | :---: |
+| 1 | `PA-3395 msds_CN 冠志.docx` | DOCX | 31,604 | — (`16/16` 表，S15 水平虚线) | `101722071f0ce142489433645424cebccc14e6933eba9d8d750bf5edc8305bd0` | ✅ 已归档核销 |
+| 2 | `PA-3395 msds_CN 冠志.pdf` | PDF | 237,463 | `7` 页 `[0.793, 0.882, 0.811, 0.880, 0.809, 0.757, 0.880]` | `0c733e16c1205b95380024dc5cd5b3c054f4217615a2f42b7d4743796ec0c341` | ✅ 已归档核销 |
+| 3 | `PA-3395 msds_CN 国彩.docx` | DOCX | 31,809 | — (`16/16` 表，全表 + S15 虚线恢复) | `33177cb52b947c7df47ffa753d5fd998436175fb1bfae49282b63fa86edb9d14` | ✅ 已归档核销 |
+| 4 | `PA-3395 msds_CN 国彩.pdf` | PDF | 237,512 | `7` 页 `[0.889, 0.835, 0.855, 0.859, 0.714, 0.757, 0.880]` | `80ebec373ca0cbeecff685ae24313ccf5c997126914a779dc463af751ad48693` | ✅ 已归档核销 |
+| 5 | `PA-3395 msds_EN Guanzhi.docx` | DOCX | 29,992 | — (`16/16` 表，S15 水平虚线) | `2fdb129bfb3688833bc67351a79f34fd8a5b91004d7466b6e657da87f6e55373` | ✅ 已归档核销 |
+| 6 | `PA-3395 msds_EN Guanzhi.pdf` | PDF | 136,337 | `8` 页 `[0.839, 0.877, 0.874, 0.880, 0.765, 0.801, 0.877, 0.503]` | `0ef7d832237dfa17c87ad8dce4b9c5cd5f256568d788e11938c1af0d9351a439` | ✅ 已归档核销 |
+| 7 | `PA-3395 msds_EN Guocai.docx` | DOCX | 31,282 | — (`16/16` 表，全表 + S15 虚线恢复) | `f199f6f35aceceb71e3153ffd0db007e4a3d3a2e6b04412df6222cb7ed67d241` | ✅ 已归档核销 |
+| 8 | `PA-3395 msds_EN Guocai.pdf` | PDF | 134,808 | `8` 页 `[0.839, 0.881, 0.879, 0.880, 0.765, 0.801, 0.877, 0.503]` | `9688da7d68eb128fc09bdf2a2e4a97b701d419d43bd9ebc1ce764e8cd111a10a` | ✅ 已归档核销 |

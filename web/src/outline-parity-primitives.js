@@ -257,3 +257,96 @@ export function scanAdvisoryPolicies(text = '', sectionNumber = null, advisoryRu
   }
   return findings;
 }
+
+/**
+ * Shared SSOT key:value outline boundary parser (reused by normalization, pruning, and classifier).
+ */
+export function parseOutlineKv(line = '', { maxLabelChars = 45 } = {}) {
+  const m = String(line || '').match(new RegExp(`^([^：:]{1,${Number(maxLabelChars) || 45}}?)([：:])\\s*(.*)$`));
+  if (!m) return null;
+  if (/[。；！？!?]/.test(m[1]) || /^(?:https?|ftp)$/i.test(m[1].trim()) || /^\d{1,2}$/.test(m[1].trim())) return null;
+  return { label: m[1].trim(), colon: m[2], value: (m[3] || '').trim() };
+}
+
+/**
+ * Conditionally prune redundant empty placeholder values from promoted parent outline
+ * headings (inline "Parent: None" or immediate orphan child "None") strictly when
+ * substantive child lines exist inside the same parent scope. Never strips leaf KV rows
+ * or childless parents. Consumes external L1 emptyValueMarkers (zero hardcoded literals).
+ */
+export function prunePromotedParentEmptyValues(lines = [], options = {}) {
+  const list = Array.isArray(lines) ? lines.map((l) => String(l ?? '').trim()).filter(Boolean) : [];
+  if (list.length === 0) return [];
+  const rawMarkers = Array.isArray(options?.emptyValueMarkers) ? options.emptyValueMarkers : [];
+  if (rawMarkers.length === 0) return list;
+
+  const normEmpty = (s) => String(s || '').trim().replace(/[。．.\s]+$/u, '').trim().toLowerCase();
+  const emptySet = new Set(rawMarkers.map(normEmpty).filter(Boolean));
+  if (emptySet.size === 0) return list;
+
+  const seqRe = compileStrictRegex(
+    options?.seqPattern || '^\\s*(\\d+(?:\\.\\d+)+)(?:[\\s.\\t]+|(?=[A-Za-z\\u4e00-\\u9fff]))(.+)$',
+    'u',
+    'seqPattern'
+  );
+  const customIsParent = typeof options?.isParentPredicate === 'function' ? options.isParentPredicate : null;
+  const extractSeqDepth = (line) => {
+    const m = String(line || '').match(seqRe);
+    return m ? m[1].split('.').filter(Boolean).length : 0;
+  };
+  const isParentLine = (line, idx) => (
+    seqRe.test(line) || Boolean(customIsParent && customIsParent(line, idx, list))
+  );
+  const isScopeBoundary = (candidateLine, idx, parentDepth) => {
+    if (!isParentLine(candidateLine, idx)) return false;
+    const candDepth = extractSeqDepth(candidateLine);
+    if (parentDepth > 0 && candDepth > parentDepth) {
+      return false;
+    }
+    return true;
+  };
+  const isSubstantiveChildLine = (line) => {
+    if (!line) return false;
+    if (seqRe.test(line) || parseOutlineKv(line)) return true;
+    return !emptySet.has(normEmpty(line));
+  };
+
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const cur = list[i];
+    if (!isParentLine(cur, i)) {
+      out.push(cur);
+      continue;
+    }
+
+    const parentDepth = extractSeqDepth(cur);
+    let scopeEnd = i + 1;
+    while (scopeEnd < list.length && !isScopeBoundary(list[scopeEnd], scopeEnd, parentDepth)) {
+      scopeEnd++;
+    }
+    const children = list.slice(i + 1, scopeEnd);
+    if (!children.some(isSubstantiveChildLine)) {
+      out.push(cur);
+      continue;
+    }
+
+    const parentKv = parseOutlineKv(cur);
+    if (parentKv && parentKv.value && emptySet.has(normEmpty(parentKv.value))) {
+      out.push(parentDepth > 0 ? parentKv.label : `${parentKv.label}${parentKv.colon}`);
+    } else {
+      out.push(cur);
+    }
+
+    let skippingLeadingOrphans = true;
+    for (const ch of children) {
+      const chKv = parseOutlineKv(ch);
+      if (skippingLeadingOrphans && !chKv && !seqRe.test(ch) && emptySet.has(normEmpty(ch))) {
+        continue;
+      }
+      skippingLeadingOrphans = false;
+      out.push(ch);
+    }
+    i = scopeEnd - 1;
+  }
+  return out;
+}

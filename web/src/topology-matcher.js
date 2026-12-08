@@ -772,7 +772,8 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
             options: {
               bold: Boolean((item.boldLabel && !(item.valueCn || item.valueEn)) || isSeqRole),
               boldSubheaders: Boolean(item.boldLabel && (item.valueCn || item.valueEn) && !isSeqRole),
-              indentDxa: item.indentDxa || 0
+              indentDxa: item.indentDxa || 0,
+              ...(item.role === 'FULL_WIDTH_STRUCTURED' ? { isFullWidthOutline: true } : {})
             }
           });
           secMerges++;

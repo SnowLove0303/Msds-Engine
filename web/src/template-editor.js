@@ -64,6 +64,7 @@ import {
 import { buildEffectiveTopology, resolveUnifiedRoleParam } from './topology-classification-schema.js';
 import { shouldApplyRowCantSplit, bindLeadingIntroKeepNext } from './topology-pagination-primitives.js';
 import { recognizeTemplateTopology, buildTemplateProfile, TOPOLOGY_SCHEMA_VERSION } from './template-topology-recognizer.js';
+import { BORDER_RESOLUTION_TAG, resolveRuntimeTableBorderPolicy, resolveFullWidthRowBorderOptions } from './topology-border-primitives.js';
 import { defaultTopologySlot } from './topology-plugin-slot.js';
 
 export function resolveDefaultTemplate(language = 'zh', customTemplatesDir = null) {
@@ -651,11 +652,16 @@ export async function createWorkSession(templateKeyOrOptions = null, workingDir 
     if (!topologyBundle && resolvedBuf) {
       const tplSha256 = crypto.createHash('sha256').update(resolvedBuf).digest('hex');
       const userTopo = resolved.userRec?.topology;
-      if (userTopo && userTopo.schemaVersion === TOPOLOGY_SCHEMA_VERSION && resolved.userRec?.sha256 === tplSha256) {
+      if (
+        userTopo
+        && userTopo.schemaVersion === TOPOLOGY_SCHEMA_VERSION
+        && userTopo.geometryProfile?.borderResolution === BORDER_RESOLUTION_TAG
+        && resolved.userRec?.sha256 === tplSha256
+      ) {
         topologyBundle = userTopo;
       } else {
         const cached = _l1ConfigProvider?.getValidTempTopologyCache?.({ templateSha256: tplSha256, schemaVersion: TOPOLOGY_SCHEMA_VERSION });
-        if (cached?.topology) {
+        if (cached?.topology && cached.topology.geometryProfile?.borderResolution === BORDER_RESOLUTION_TAG) {
           topologyBundle = cached.topology;
         } else {
           const bp = await recognizeTemplateTopology(resolvedBuf, { templateKey: tplInfo.key });
@@ -885,6 +891,8 @@ export async function restoreSectionInSession(session, { sectionNumber }) {
   const { buf, fileName } = resolveTemplateSource(session.templatePath || session.templateKey);
   const baselineEngine = await loadDocx(buf, fileName);
   restoreSectionToTemplate(session.engine, baselineEngine, sectionNumber);
+  const restoredRecord = (session.engine.records || []).find((r) => r.sectionNumber === sectionNumber);
+  if (restoredRecord) delete restoredRecord._runtimeOutlineRendered;
   session.modifiedSections.delete(sectionNumber);
   return { success: true, sectionNumber };
 }
@@ -1090,6 +1098,16 @@ export function writeFullWidthSection(session, { sectionNumber, content, options
       ...options
     });
   } else {
+    const tplSec = (session.topology?.sections || []).find((s) => Number(s.sectionNumber) === Number(sectionNumber));
+    const borderOpts = resolveFullWidthRowBorderOptions({
+      tplSec,
+      bodyRows: (record.rows || []).slice(1),
+      rowIndex: 1,
+      totalRows: record.rows?.length || 1,
+      hasRuntimeOutline: Boolean(record._runtimeOutlineRendered),
+      isExplicitOutlineOp: Boolean(options?.isFullWidthOutline || options?.seamlessOutlinePosition),
+      standardInsideBorders: session.topology?.geometryProfile?.standardInsideBorders || null
+    });
     renderFullWidthRow(record, 1, effectiveContent, {
       isEnglish: session.isEnglish,
       targetEngine: session.engine,
@@ -1097,10 +1115,14 @@ export function writeFullWidthSection(session, { sectionNumber, content, options
         indentTiersDxa: session.topology?.typographyProfile?.indentTiersDxa || null,
         ...(options.outlinePolicy || {})
       },
+      ...borderOpts,
       ...options
     });
   }
 
+  if (options?.isFullWidthOutline || options?.seamlessOutlinePosition) {
+    record._runtimeOutlineRendered = true;
+  }
   session.modifiedSections.add(sectionNumber);
   return { success: true, sectionNumber };
 }
@@ -1230,23 +1252,19 @@ export async function saveSession(session, outputPath) {
     if (record.kind === 'table') {
       const tplSec = (session.topology?.sections || []).find((s) => Number(s.sectionNumber) === Number(record.sectionNumber));
       const bodyRows = (record.rows || []).slice(1);
-      const isTplBorderlessOutline = Boolean(
-        tplSec?.borders?.insideH?.val === 'none'
-        && tplSec?.borders?.insideV?.val === 'none'
-        && (tplSec?.layoutType === 'FULL_WIDTH_OUTLINE' || tplSec?.capabilities?.isFullWidthOutline || bodyRows.every((r) => (r.cells || []).length === 1))
+      const hasSemanticOutline = Boolean(
+        record._runtimeOutlineRendered
+        || (session.context2?.sections?.[record.sectionNumber]?.items || []).some((it) => it?.role === 'FULL_WIDTH_STRUCTURED')
       );
-      const hasExplicitInnerBorders = tplSec?.borders?.insideH?.val === 'dotted' || tplSec?.borders?.insideH?.val === 'single';
-      const isSingleOutlineBlock = !hasExplicitInnerBorders
-        && bodyRows.length === 1
-        && (bodyRows[0]?.cells || []).length === 1
-        && (
-          bodyRows[0]?.cells?.[0]?.paragraphs?.length
-          ?? bodyRows[0]?.cells?.[0]?.node?.getElementsByTagNameNS?.(W_NS, 'p')?.length
-          ?? 0
-        ) >= 2;
+      const { borderlessInnerCols, sectionInsideBorders } = resolveRuntimeTableBorderPolicy({
+        tplSec,
+        bodyRows,
+        hasSemanticOutline,
+        standardInsideBorders: stdInsideBorders
+      });
       enforceTableStandardBorders(record, {
-        standardInsideBorders: stdInsideBorders,
-        borderlessInnerCols: isTplBorderlessOutline || isSingleOutlineBlock
+        standardInsideBorders: sectionInsideBorders,
+        borderlessInnerCols
       });
     }
   }
@@ -1426,13 +1444,26 @@ export function morphToFullWidth(session, secNum, rowIdx, content = '', options 
       ...options
     });
   } else {
+    const tplSec = (session.topology?.sections || []).find((s) => Number(s.sectionNumber) === Number(secNum));
+    const borderOpts = resolveFullWidthRowBorderOptions({
+      tplSec,
+      bodyRows: (record.rows || []).slice(1),
+      rowIndex: rowIdx,
+      totalRows: record.rows?.length || 1,
+      hasRuntimeOutline: Boolean(record._runtimeOutlineRendered),
+      isExplicitOutlineOp: Boolean(options?.isFullWidthOutline || options?.seamlessOutlinePosition),
+      standardInsideBorders: session.topology?.geometryProfile?.standardInsideBorders || null
+    });
     renderFullWidthRow(record, rowIdx, effectiveContent, {
       isEnglish: session.isEnglish,
-      borderMode: record.rows?.slice(1).every(r => (r.cells || []).length === 1) ? 'outer_only' : 'all',
+      ...borderOpts,
       ...options
     });
   }
 
+  if (options?.isFullWidthOutline || options?.seamlessOutlinePosition) {
+    record._runtimeOutlineRendered = true;
+  }
   session.modifiedSections.add(secNum);
   return { success: true, sectionNumber: secNum, rowIndex: rowIdx };
 }

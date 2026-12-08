@@ -13,6 +13,8 @@ import { verifyL1GuidanceReceipt } from './agent-handshake-protocol.js';
 import {
   stitchSoftWrappedOutlineLines,
   prunePreParentDuplicateStems,
+  prunePromotedParentEmptyValues,
+  parseOutlineKv,
   hasOrphanIndentedChildBeforeParent,
   findUnbackedUserRulingClaim,
   scanAdvisoryPolicies
@@ -744,12 +746,7 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
 
   const normLbl = (s) => String(s || '').replace(/[：:\s]/g, '').toLowerCase();
   const isSeqHeader = (s) => /^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(s);
-  const parseKv = (s) => {
-    const m = s.match(/^([^：:]{1,45}?)([：:])\s*(.*)$/);
-    if (!m) return null;
-    if (/[。；！？!?]/.test(m[1]) || /^(?:https?|ftp)$/i.test(m[1].trim()) || /^\d{1,2}$/.test(m[1].trim())) return null;
-    return { label: m[1].trim(), colon: m[2], value: (m[3] || '').trim() };
-  };
+  const parseKv = (s) => parseOutlineKv(s);
 
   // Pass 1: 父子同名标签折叠
   let step1 = [];
@@ -838,7 +835,15 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
     if (!Number.isFinite(lineCapacityChars) || lineCapacityChars <= 0) return false;
     return visualWidth(fullLine) > lineCapacityChars;
   };
-  if (!unwrapMultiLine) return step3;
+  if (!unwrapMultiLine) {
+    return Array.isArray(policy?.emptyValueMarkers) && policy.emptyValueMarkers.length > 0
+      ? prunePromotedParentEmptyValues(step3, {
+          emptyValueMarkers: policy.emptyValueMarkers,
+          seqPattern: policy.seqPattern,
+          isParentPredicate: policy.promotedParentPredicate
+        })
+      : step3;
+  }
 
   const step4 = [];
   for (const cur of step3) {
@@ -850,7 +855,13 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
       step4.push(cur);
     }
   }
-  return step4;
+  return Array.isArray(policy?.emptyValueMarkers) && policy.emptyValueMarkers.length > 0
+    ? prunePromotedParentEmptyValues(step4, {
+        emptyValueMarkers: policy.emptyValueMarkers,
+        seqPattern: policy.seqPattern,
+        isParentPredicate: policy.promotedParentPredicate
+      })
+    : step4;
 }
 
 /**
@@ -913,13 +924,12 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
       };
     }
 
-    // 2. 有效冒号边界信号 (冒号前 <= 45 字符且不含句末标点、非时间/URL、非标准 P/H/EUH 编码陈述句)
+    // 2. 有效冒号边界信号 (使用共享 parseOutlineKv 保持全链路严格对齐，跳过编码陈述句)
     const isCodedStatement = /^(?:P|H|EUH)\d{3}(?:\s*\+\s*(?:P|H|EUH)\d{3})*(?=\s|[\u4e00-\u9fffA-Za-z])/i.test(line);
-    const kv = line.match(/^([^：:]{1,45}?)([：:])\s*(.*)$/);
-    const isRealColon = !isCodedStatement && kv && !/[。；！？!?]/.test(kv[1]) && !/^(?:https?|ftp)$/i.test(kv[1].trim()) && !/^\d{1,2}$/.test(kv[1].trim());
-    if (isRealColon) {
+    const kvObj = isCodedStatement ? null : parseOutlineKv(line);
+    if (kvObj) {
       hasSeenActiveParent = true;
-      const val = (kv[3] || '').trim();
+      const val = kvObj.value;
       if (!val) {
         // 悬空分组题头：无序号源文下首个悬空组为 level 0 (PARENT_LABEL)，嵌套组为 level 1；有序号源文下首个悬空组为 level 1 (SUB_LABEL)，嵌套组为 level 2
         const maxGroup = hasSequencedParents ? 2 : 1;

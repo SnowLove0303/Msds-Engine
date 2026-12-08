@@ -18,6 +18,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { DOMParser } from '@xmldom/xmldom';
+import {
+  resolveEffectiveTableInsideBorders,
+  classifySingleColTableStructure,
+  BORDER_RESOLUTION_TAG
+} from './topology-border-primitives.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1134,6 +1139,7 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
     const tblWNode = tblPr?.getElementsByTagNameNS(W_NS, 'tblW')?.[0];
     const tblIndNode = tblPr?.getElementsByTagNameNS(W_NS, 'tblInd')?.[0];
     const tblStyleId = getAttr(tblPr?.getElementsByTagNameNS(W_NS, 'tblStyle')?.[0], 'val');
+    const styleTblBorders = tblStyleId ? (docDefaults?.tableStylesMap?.[tblStyleId]?.tblBorders || null) : null;
     const borderConfig = readBordersBlock(tblPr?.getElementsByTagNameNS(W_NS, 'tblBorders')?.[0]);
     const cellMargins = readMarginsBlock(tblPr?.getElementsByTagNameNS(W_NS, 'tblCellMar')?.[0]);
     const tableLayout = getAttr(tblPr?.getElementsByTagNameNS(W_NS, 'tblLayout')?.[0], 'type');
@@ -1222,13 +1228,22 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
     }
 
     const bodyRows = group.hasExternalTitle ? rowsTopology : rowsTopology.slice(1);
+    const effectiveBorderConfig = resolveEffectiveTableInsideBorders(borderConfig, rowsTopology, {
+      hasExternalTitle: group.hasExternalTitle,
+      styleTblBorders
+    });
     const hasMultiCol = bodyRows.some(r => r.cellsCount >= 3);
     const hasTwoCol = bodyRows.some(r => r.cellsCount === 2);
     const hasFullWidth = bodyRows.some(r => r.cellsCount === 1);
 
     let layoutType = 'KV_TWO_COL';
+    let singleColClass = null;
     if (bodyRows.length > 0 && bodyRows.every(r => r.cellsCount === 1)) {
-      layoutType = 'FULL_WIDTH_OUTLINE';
+      singleColClass = classifySingleColTableStructure({
+        bodyRows,
+        effectiveBorders: effectiveBorderConfig
+      });
+      layoutType = singleColClass.layoutType;
     } else if (hasMultiCol) {
       layoutType = 'MULTI_COL_GRID';
     } else if (hasTwoCol && hasFullWidth) {
@@ -1282,7 +1297,8 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
         isFullWidthOutline: layoutType === 'FULL_WIDTH_OUTLINE',
         hasMultiColGrid: hasMultiCol,
         hasTwoColKv: hasTwoCol,
-        hasFullWidthRows: hasFullWidth
+        hasFullWidthRows: hasFullWidth,
+        ...(singleColClass?.hasExplicitInnerRowBorders ? { hasExplicitInnerRowBorders: true } : {})
       },
       rowsCount: trNodes.length,
       tableLayout,
@@ -1291,7 +1307,7 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
       tableIndentDxa,
       tableStyleId: tblStyleId || null,
       columnWidths: tableGridWidths.length > 0 ? tableGridWidths : (bodyRows[0]?.cells.map(c => c.widthTwips).filter(Boolean) || []),
-      borders: borderConfig,
+      borders: effectiveBorderConfig,
       cellMargins,
       vMergeGroups,
       mediaSlots,
@@ -1411,6 +1427,7 @@ export async function recognizeTemplateTopology(templateSource, options = {}) {
     docDefaults,
     pageFormat,
     geometryProfile: {
+      borderResolution: BORDER_RESOLUTION_TAG,
       standardTableWidthDxa: electedTableWidthDxa,
       standardTwoColGridDxa: electedTwoColGridDxa,
       standardRowHeightDxa: electedRowHeightDxa,
@@ -1449,7 +1466,9 @@ export function buildTemplateProfile(blueprint) {
     sectionsCount: blueprint.sectionsCount,
     docDefaults: blueprint.docDefaults || null,
     pageFormat: blueprint.pageFormat,
-    geometryProfile: blueprint.geometryProfile || null,
+    geometryProfile: blueprint.geometryProfile
+      ? { borderResolution: BORDER_RESOLUTION_TAG, ...blueprint.geometryProfile }
+      : null,
     typographyProfile: blueprint.typographyProfile || null,
     stylePrototypes: blueprint.stylePrototypes || {},
     headerFooterTopology: blueprint.headerFooterTopology || blueprint.footerTopology || null,

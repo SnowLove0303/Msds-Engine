@@ -70,6 +70,7 @@ const brandRegex = brandLiterals.length > 0
 const PURE_MODULES = [
   'recognition-engine.js',
   'template-topology-recognizer.js',
+  'topology-border-primitives.js',
   'topology-plugin-slot.js',
   'local-slot-synthesizer.js',
   'outline-parity-primitives.js',
@@ -189,6 +190,7 @@ if (fs.existsSync(WEB_ROOT_DIR)) {
 const PURIFIED_L2_CORE = [
   'ooxml-io.js',
   'template-topology-recognizer.js',
+  'topology-border-primitives.js',
   'topology-classification-schema.js',
   'topology-plugin-slot.js',
   'local-slot-synthesizer.js',

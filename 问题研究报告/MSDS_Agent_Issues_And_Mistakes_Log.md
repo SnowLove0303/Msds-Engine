@@ -912,3 +912,17 @@
 - **构建、验证与 PA-3395 解锁归档**：
   - `npm run test:regression --prefix web` 退出码 `0`（全套端到端、多域盲换及 14 个单元测试全绿）；`npm run kit:pack` 生成 `253,973 B`（SHA-256 `c135e95e...`）；`docker compose up -d --build` 健康检查 `GET /api/version` 返回 `HTTP 200`；`test_golden_corpus_benchmark.mjs` 返回 `0`。
   - `PA-3395`（8 份交付物、4 DOCX 9/9 完备、`lint_source_grounding` 双预设 `0` 违规、OOXML `\t3.1\t`/`\t3.2\t` 与 S14.4 EN `+50 °C`/`-5 °C` 实测齐备、30 张 150 DPI PDF PNG 逐页目检通过）运行 `--verifyAuditReports` 退出码 `0`（`auditStatus: "VERIFIED"`），并已无损归档至 `TDS MSDS 重写版/{Word,PDF}/02-3 水性羟基丙烯酸二级分散体 PA/PA-3395/`（既有 `*tds*` 文件 100% 原样保留）；全量结论详见 [PA-3395_REDO_VERIFICATION_REPORT_2026-12-08.md](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/docs/PA-3395_REDO_VERIFICATION_REPORT_2026-12-08.md)。
+
+### 43. [PA-3395 视觉瑕疵复审 / ISSUE-43] 被提拔为带子项父级序号标签后仍残留孤立空占位值 `"无"` / `"None"`
+- **问题**：用户人工审阅 `PA-3395` PDF 后指出第 2 节 `2.2 标签要素` 下方存在一个孤立缩进的 `"无"`（EN 版为 `"None"`），紧随其后是子项 `危险象形标记: 无` 与 `警告词: 警告`。
+- **原因**：源文该行原始写为 `"标签要素：无"`；经 L1 映射提拔为父级序号标签 `2.2 标签要素` 后，后续 `emitBucket` 与 `normalizeOutlineLines` 未依据外部 L1 `emptyValueMarkers`（含 `无` / `无具体说明` / `None` 等）判断其下方是否已挂载实质子项，直接输出并拆出一条孤立 `VALUE_LINE: "无"`，既与下方 `警告词: 警告` 矛盾又破坏版面整洁。
+- **不改源码可解性研判**：原则上属 L2 通用大纲父子去重原语缺失与 L1 空占位词表缺词；若仅手工删改单文档 `Context 2` 行则后续同类多段源文仍会复发。
+- **处理**：通过 `Ps-openspec` 门禁 1–2，扩充 L1 `emptyValueMarkers`（增补 `无具体说明` / `无补充说明` / `No specific instructions` / `No further details`）并在 L2 `outline-parity-primitives.js` 实现纯通用 `prunePromotedParentEmptyValues`，**仅当**父级标签在其所属范围内确有实质子项时自动抑制冗余空占位值（无子项父标签及叶子键值保留 `"无"` 不变）。
+
+### 44. [PA-3395 视觉瑕疵复审 / ISSUE-44] 模板单元格级 `tcBorders` 虚线未被识别且单列多行有框表误归为 `FULL_WIDTH_OUTLINE`，致 S15（及国彩全表）丢失内框线
+- **问题**：用户核查 `PA-3395` PDF 指出 Section 15 缺少水平内框线且从拓扑层不应属无内框通栏；进一步全量 OOXML 排查发现：`PA-3395 msds_CN 冠志` 的 Section 15 水平虚线丢失，且 `PA-3395 msds_CN 国彩` 与 `EN Guocai` 因为国彩正式母版把虚线保存在单元格 `<w:tcBorders>`（而 `<w:tblBorders insideH="none" insideV="none">`），导致 `T01..T15` 全部被写入 `none/none` 丢失内网格！
+- **原因**：
+  1. `template-topology-recognizer.js` 仅读取表级 `tblPr/tblBorders`（忽视 Word/WPS 保存于正文内部单元格接缝的 `tcBorders` 虚线），致使 `PEA-4139_MSDS_{CN,EN}_国彩.docx` 被错误选举出 `standardInsideBorders = { insideH: 'none', insideV: 'none' }` 并写入 `user_config.db -> user_templates.topology_json`；
+  2. `template-topology-recognizer.js` 将所有 `bodyRows.every(r => r.cellsCount === 1)` 一刀切标记为 `FULL_WIDTH_OUTLINE`，下游 `template-editor.js` (`morphToFullWidth` 与 `saveSession`) 又依据单列启发式向 DOM 写入 `borderMode: 'outer_only'`（即 `top="none"/bottom="none"`），覆盖了单元格原有水平虚线。
+- **不改源码可解性研判**：属 L2 OOXML 拓扑识别、边框执行与数据库缓存校验缺陷，无法在不改源码与刷新模板缓存的情况下通用解决。
+- **处理**：通过 `Ps-openspec` 门禁 1–2，抽离独立纯通用 L2 模块 `topology-border-primitives.js`（OOXML 单元格接缝有效内框解析、`FULL_WIDTH_EXPLANATION` 有内框单列多行区分、`resolveRuntimeTableBorderPolicy` & `resolveFullWidthRowBorderOptions` 打通 Writer–Auditor SSOT 对齐、清理 `morphToFullWidth` 单列 `'outer_only'` 启发式及自动失效旧版未解析边框缓存），经独立 `pro` `/ortho-audit` `APPROVED`、全量回归与 E2E 全绿，刷新 `user_config.db`、重打包 Kit v3.0 与重建 Docker（HTTP `200`）后完成 `PA-3395` 全套 8 份交付物重产、`--verifyAuditReports`（`VERIFIED`）及归档覆盖（13 份 `*tds*` 逐字节未动）。

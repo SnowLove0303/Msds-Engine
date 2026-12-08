@@ -1,0 +1,19 @@
+# Proposal: Promoted Parent Empty Placeholder Pruning & OOXML Cell-Level Border Resolution
+
+## Why
+1. **`[ISSUE-43]` Promoted Parent Label Retains Redundant Empty Placeholder Child**: When a source key-value item whose value is an empty placeholder (e.g., `标签要素：无` or `"无具体说明"` / `"None"`) is promoted to a parent outline heading (`2.2 标签要素` / `2.2 Label elements`) owning substantive child items (`危险象形标记: 无`, `警告词: 警告`), the pipeline currently emits an orphan indented `"无"` / `"None"` child directly underneath the parent heading, creating self-contradiction and visual noise.
+2. **`[ISSUE-44]` Section 15 Missing Horizontal Inner Borders & Guocai All-Table Inner Border Loss**: Microsoft Word / WPS stores inner dotted gridlines in `正式模板_MSDS_CN_冠志(1).docx`, `PEA-4139_MSDS_CN_国彩.docx`, and `PEA-4139_MSDS_EN_国彩.docx` at cell level (`<w:tcBorders>`) while leaving `<w:tblBorders><w:insideH w:val="none"/><w:insideV w:val="none"/>`. The topology recognizer only inspects table-level `<w:tblBorders>` and unconditionally classifies any single-column multi-row table as `FULL_WIDTH_OUTLINE`. Downstream `saveSession` then passes `borderlessInnerCols: true` (and Guocai's cached `standardInsideBorders` elects `none:none`), wiping Section 15 horizontal dotted dividers on `CN 冠志`, `CN 国彩`, and `EN 国彩` (as well as wiping Tables 1–15 inside borders on Guocai deliverables).
+
+## What Changes
+- **`[ISSUE-43]`**
+  - Enrich L1 `emptyValueMarkers` in `web/src/packs/msds-chemical-domain-pack.json` with `"无具体说明"`, `"无补充说明"`, `"No specific instructions"`, `"No further details"`.
+  - Add pure L2 primitive `prunePromotedParentEmptyValues` in `web/src/outline-parity-primitives.js` (parameterized strictly by external L1 `emptyValueMarkers`) and invoke it cleanly from `normalizeOutlineLines` / `emitBucket` so an empty placeholder value on a promoted parent label is suppressed **only when** the parent owns at least one substantive child in the same parent scope (childless parents retain their value).
+- **`[ISSUE-44]`**
+  - Extract a new cohesive L2 primitive module `web/src/topology-border-primitives.js` providing OOXML effective cell-seam border resolution (`resolveEffectiveTableInsideBorders`) and bordered single-column table taxonomy (`classifySingleColTableStructure`).
+  - Wire `template-topology-recognizer.js`, `template-editor.js`, and `universal-mechanical-audit.js` cleanly to these primitives so cell-level `dotted` body borders are preserved into `borders.insideH/insideV` and `standardInsideBorders`, bordered single-column multi-row tables classify as `FULL_WIDTH_EXPLANATION` (retaining horizontal dotted dividers while borderless single/multi-block outline tables remain `FULL_WIDTH_OUTLINE`), and stale cached SQLite `topology_json` lacking effective border resolution auto-refreshes from `docx_blob`.
+  - Register `topology-border-primitives.js` in `web/scripts/lint_code_invariants.mjs` (`PURE_MODULES`), refresh `web/data/user_config.db` cached template topologies, add orthogonal & negative FP/FN regression tests, sync logs/docs, rebuild Kit v3.0 & Docker, and re-produce + verify + archive all 8 `PA-3395` MSDS deliverables (`4 CN + 4 EN`, 13 `*tds*` untouched).
+
+## Impact
+- **Affected L1**: `web/src/packs/msds-chemical-domain-pack.json`, `web/data/user_config.db` (`user_templates.topology_json`).
+- **Affected L2**: `web/src/outline-parity-primitives.js`, `web/src/topology-border-primitives.js` (new cohesive module), minimal delegation glue in `web/src/context-universal-governor.js`, `web/src/context-governor.js`, `web/src/template-topology-recognizer.js`, `web/src/template-editor.js`, `web/src/universal-mechanical-audit.js`, `web/scripts/lint_code_invariants.mjs`.
+- **Verification**: `npm run test:regression --prefix web`, `openspec validate --all --strict`, `/ortho-audit` independent review, `PA-3395` full 8-file Stage A/B + `--verifyAuditReports` + 150 DPI PNG inspection + Golden Benchmark `PA-4821A` parity.

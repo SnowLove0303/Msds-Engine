@@ -17,6 +17,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { verifyFactFingerprints, auditExogenousInjection, countStructuredKvColonBoundaries } from './context-universal-governor.js';
 import { recognizeTemplateTopology } from './template-topology-recognizer.js';
+import { resolveRuntimeTableBorderPolicy } from './topology-border-primitives.js';
 import {
   normalizeRoleKey,
   resolveUnifiedRoleParam,
@@ -475,25 +476,34 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
     }
 
     const stdInside = targetTopology.geometryProfile?.standardInsideBorders || null;
-    const isExplicitBorderlessTarget = Boolean(
-      (tSec.borders?.insideH?.val === 'none' && tSec.borders?.insideV?.val === 'none')
-      || (
-        (tSec.layoutType === 'FULL_WIDTH_OUTLINE' || tSec.capabilities?.isFullWidthOutline)
-        && tSec.borders?.insideH?.val !== 'dotted'
-        && tSec.borders?.insideH?.val !== 'single'
-      )
-    );
+    const {
+      borderlessInnerCols: isExplicitBorderlessTarget,
+      sectionInsideBorders: effectiveInside
+    } = resolveRuntimeTableBorderPolicy({
+      tplSec: tSec,
+      bodyRows: [],
+      hasSemanticOutline: false,
+      standardInsideBorders: stdInside
+    });
     const effectiveBorders = tSec.borders ? { ...tSec.borders } : null;
     if (effectiveBorders) {
       if (isExplicitBorderlessTarget) {
         if (effectiveBorders.insideH) effectiveBorders.insideH = { ...effectiveBorders.insideH, val: 'none', sz: null };
         if (effectiveBorders.insideV) effectiveBorders.insideV = { ...effectiveBorders.insideV, val: 'none', sz: null };
-      } else if (stdInside) {
-        if (effectiveBorders.insideH && stdInside.insideH) {
-          effectiveBorders.insideH = { ...effectiveBorders.insideH, val: stdInside.insideH };
+      } else if (effectiveInside) {
+        if (effectiveBorders.insideH && effectiveInside.insideH) {
+          effectiveBorders.insideH = {
+            ...effectiveBorders.insideH,
+            val: effectiveInside.insideH,
+            sz: effectiveBorders.insideH.sz ?? effectiveInside.insideHSz ?? 4
+          };
         }
-        if (effectiveBorders.insideV && stdInside.insideV) {
-          effectiveBorders.insideV = { ...effectiveBorders.insideV, val: stdInside.insideV };
+        if (effectiveBorders.insideV && effectiveInside.insideV) {
+          effectiveBorders.insideV = {
+            ...effectiveBorders.insideV,
+            val: effectiveInside.insideV,
+            sz: effectiveBorders.insideV.sz ?? effectiveInside.insideVSz ?? 4
+          };
         }
       }
     }

@@ -1,5 +1,14 @@
 # MSDS Engine 变更与演进日志 (CHANGELOG)
 
+## [2026-12-08 ISSUE-43/44 父级空占位值条件抑制、OOXML 单元格边框级联解析与 PA-3395 全量重产]
+1. **父级序号标签冗余空占位值条件抑制（`[ISSUE-43]`, `web/src/packs/msds-chemical-domain-pack.json`, `web/src/outline-parity-primitives.js`, `web/src/context-universal-governor.js`, `web/src/context-governor.js`）**：
+   - 在 L1 `emptyValueMarkers` 补充 `"无具体说明"`、`"无补充说明"`、`"No specific instructions"`、`"No further details"`；在 L2 新增纯通用深度感知原语 `prunePromotedParentEmptyValues` 与 `parseOutlineKv`，**仅当**父级序号/分组标题在其作用域内挂载了实质子项时抑制冗余空占位值（无子项父标签与叶级子键 `"无"`/`"None"` 完整保留）。
+2. **OOXML 单元格 `tcBorders` 级联解析与 Writer–Auditor 单一真理源对齐（`[ISSUE-44]`, `web/src/topology-border-primitives.js`, `web/src/template-topology-recognizer.js`, `web/src/template-editor.js`, `web/src/topology-matcher.js`, `web/src/universal-mechanical-audit.js`, `web/scripts/lint_code_invariants.mjs`）**：
+   - 新增零硬编码纯 L2 模块 `topology-border-primitives.js`（`BORDER_RESOLUTION_TAG = 'ooxml_tc_effective_v2'`），按 ECMA-376 `tableStyle -> tblBorders -> tcBorders` 众数级联解析内框线（兼容显式 `'none'`/`'nil'` 抑制），将带水平内分割线的多行单列表识别为 `FULL_WIDTH_EXPLANATION`（区分于 `FULL_WIDTH_OUTLINE` 无内框通栏与 `1x1` 单格容器），并自动失效旧版缓存。
+   - 移除 `template-editor.js` `morphToFullWidth` 的单列全表 `'outer_only'` 启发式猜测，统一 `writeFullWidthSection`、`morphToFullWidth`、`saveSession` 与 `auditTopologyParameterConformance` 共用 `resolveRuntimeTableBorderPolicy` / `resolveFullWidthRowBorderOptions`（支持异构混合 `single`/`dotted` 横纵内框且恢复国彩全部表 1–15 虚线网格与全部 4 模板 Section 15 水平虚线）。
+3. **独立 `/ortho-audit`、回归与 PA-3395 全套 8 份交付物验收归档**：
+   - 新增 `test_universal_outline_s1_s8_parity.mjs` `PASS [16]`–`[17]` (`17a`–`17g`) 与 `test_zero_hardcoding_e2e.mjs` 端到端测试；经独立 `pro` `/ortho-audit` 出具 **`APPROVED`**，`npm run test:regression --prefix web` 与 `test_zero_hardcoding_e2e.mjs` 全绿，刷新 `user_config.db`，重打 `Kit v3.0`（SHA-256 `f66fd72662cbea17`），重建 Docker（`HTTP 200`）并全量重产、三任务审计解锁（`VERIFIED`）、150 DPI PNG 实图确认后覆盖归档 `PA-3395` 全部 8 份 MSDS 交付物（13 份 `*tds*` 逐字节未动）。
+
 ## [2026-12-08 L1 分散体术语升级、OpenSpec 全仓清零与 PA-3395 EN 覆盖发布]
 1. **L1 词库分散体产品名与聚合物成分隔离 (`web/src/packs/msds-chemical-domain-pack.json`, `web/src/translation-memory.json`)**：
    - 在 `.chemicalDict` 与 TM 补充 `"羟基丙烯酸分散体": "Hydroxy acrylic dispersion"` 及水性分散体词条，并将分散体专属正则置于通用 `"羟基.*丙烯酸"` 之前，对齐黄金标杆 `PA-4821A`，同时完整保留 Section 3 聚合物成分 `"羟基丙烯酸酯聚合物"` → `"Hydroxy acrylic polymer"`；新增 `test_universal_outline_s1_s8_parity.mjs` `PASS [15]` 单测并全绿通过 `npm run test:regression --prefix web`。

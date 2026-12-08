@@ -25,8 +25,17 @@ import {
   classifyOutlineHierarchy,
   verifyAgentContext2Submission,
   discoverMatchingPolicies,
+  normalizeOutlineLines,
   UNIVERSAL_OPERATORS
 } from '../src/context-universal-governor.js';
+import { prunePromotedParentEmptyValues } from '../src/outline-parity-primitives.js';
+import {
+  resolveEffectiveTableInsideBorders,
+  classifySingleColTableStructure,
+  isTableExplicitlyBorderless
+} from '../src/topology-border-primitives.js';
+import { recognizeTemplateTopology, buildTemplateProfile } from '../src/template-topology-recognizer.js';
+import { createWorkSession, saveSession, morphToFullWidth, registerL1ConfigProvider } from '../src/template-editor.js';
 import { shouldAllowRowRestructureOverride } from '../src/context2-row-restructure.js';
 import {
   normalizeUnitGroundingStr,
@@ -1257,6 +1266,195 @@ console.log('=== [TEST] Universal Outline, S1 Synthesis, S8 KV Split & Audit Par
   assert.equal(translateChemicalTerm('羟基丙烯酸酯聚合物'), 'Hydroxy acrylic polymer');
   assert.equal(translateChemicalTerm('环氧改性丙烯酸聚合物'), 'Epoxy modified acrylic polymer');
   console.log('PASS [15]: L1 Dispersion vs Polymer Constituent Translation Separation');
+}
+
+// 16. Promoted Parent Empty Placeholder Conditional Suppression ([ISSUE-43]: Positive + Blind EN + FP/FN Probes)
+{
+  const pack = JSON.parse(fs.readFileSync(new URL('../src/packs/msds-chemical-domain-pack.json', import.meta.url), 'utf8'));
+  const markers = pack.emptyValueMarkers;
+  assert.ok(markers.includes('无具体说明'), 'L1 pack must include 无具体说明');
+  assert.ok(markers.includes('No specific instructions'), 'L1 pack must include No specific instructions');
+
+  // 16a: Child-owning promoted parent suppresses inline & orphan placeholder, preserves leaf KV "无"
+  const preSplitCn = ['2.1 物质分类', 'GHS危险性类别: 无', '2.2 标签要素', '无', '危险象形标记: 无', '警告词: 警告'];
+  const prunedSplit = prunePromotedParentEmptyValues(preSplitCn, { emptyValueMarkers: markers });
+  assert.deepEqual(prunedSplit, ['2.1 物质分类', 'GHS危险性类别: 无', '2.2 标签要素', '危险象形标记: 无', '警告词: 警告']);
+
+  // 16b: Non-S2 heterogeneous EN inline placeholder + child
+  const inlineEn = normalizeOutlineLines(
+    ['4.2 Ingestion: No specific instructions', 'Immediate action: Do not induce vomiting.', 'Health hazards: None'],
+    { emptyValueMarkers: markers }
+  );
+  assert.deepEqual(inlineEn, ['4.2 Ingestion', 'Immediate action: Do not induce vomiting.', 'Health hazards: None']);
+
+  // 16c: FP Guard — childless parent MUST retain its value; leaf KV and substantive summary MUST stay intact
+  const childlessAndSubstantive = prunePromotedParentEmptyValues(
+    ['2.2 标签要素：GHS07', '警告词: 警告', '2.5 其他危险：无', '2.6 附加条款', '无'],
+    { emptyValueMarkers: markers }
+  );
+  assert.deepEqual(
+    childlessAndSubstantive,
+    ['2.2 标签要素：GHS07', '警告词: 警告', '2.5 其他危险：无', '2.6 附加条款', '无'],
+    'Childless parents and substantive inline values MUST NOT be stripped'
+  );
+
+  // 16d (Probe A3): Deeper child sequence 2.2.1 belongs to 2.2 scope -> must still strip redundant placeholder on 2.2
+  const nestedSubSeq = prunePromotedParentEmptyValues(
+    ['2.2 标签要素：无', '2.2.1 象形图: GHS07'],
+    { emptyValueMarkers: markers }
+  );
+  assert.deepEqual(nestedSubSeq, ['2.2 标签要素', '2.2.1 象形图: GHS07']);
+
+  // 16e (Probe A4): Unsequenced promoted parent preserves colon so classifyOutlineHierarchy keeps GROUP_HEADER/PARENT_LABEL & indents children
+  const unseqPruned = prunePromotedParentEmptyValues(
+    ['Label elements: None', 'Signal word: Warning'],
+    { emptyValueMarkers: markers, isParentPredicate: (l) => /^Label elements\b/i.test(l) }
+  );
+  assert.deepEqual(unseqPruned, ['Label elements:', 'Signal word: Warning']);
+  const unseqCls = classifyOutlineHierarchy(unseqPruned);
+  assert.equal(unseqCls[0].roleParamsKey, 'PARENT_LABEL');
+  assert.equal(unseqCls[0].boldLabel, true);
+  assert.equal(unseqCls[1].hierarchyLevel, 1);
+  console.log('PASS [16]: Promoted Parent Empty Placeholder Conditional Pruning & Probes A1-A4 ([ISSUE-43])');
+}
+
+// 17. OOXML Cell-Seam Border Cascade, Modal Suppression & Writer-Auditor Parity ([ISSUE-44])
+{
+  // 17a: tblBorders none + cell dotted body seams => effective dotted + FULL_WIDTH_EXPLANATION
+  const borderedSingleCol = resolveEffectiveTableInsideBorders(
+    { top: { val: 'single', sz: 4 }, bottom: { val: 'single', sz: 4 }, insideH: { val: 'none', sz: null }, insideV: { val: 'none', sz: null } },
+    [
+      { rowIndex: 0, cells: [{ styleProto: { tcBorders: { bottom: { val: 'single', sz: 4 } } } }] },
+      { rowIndex: 1, cells: [{ styleProto: { tcBorders: { top: { val: 'single', sz: 4 }, bottom: { val: 'dotted', sz: 4 } } } }] },
+      { rowIndex: 2, cells: [{ styleProto: { tcBorders: { top: { val: 'dotted', sz: 4 }, bottom: { val: 'dotted', sz: 4 } } } }] },
+      { rowIndex: 3, cells: [{ styleProto: { tcBorders: { top: { val: 'dotted', sz: 4 }, bottom: { val: 'single', sz: 4 } } } }] }
+    ],
+    { hasExternalTitle: false }
+  );
+  assert.equal(borderedSingleCol.insideH.val, 'dotted', 'Body cell dotted seam must promote into insideH');
+  assert.equal(borderedSingleCol.insideV.val, 'none', '1-col table has no interior vertical seams');
+  const cls15Like = classifySingleColTableStructure({
+    bodyRows: [{ cellsCount: 1 }, { cellsCount: 1 }, { cellsCount: 1 }],
+    effectiveBorders: borderedSingleCol
+  });
+  assert.equal(cls15Like.layoutType, 'FULL_WIDTH_EXPLANATION');
+  assert.equal(cls15Like.isFullWidthOutline, false);
+  assert.equal(cls15Like.hasExplicitInnerRowBorders, true);
+
+  // 17b (Probe B1 & B2): Explicit tcBorders none overrides tblBorders/styleTblBorders dotted; majority none beats 1 dirty dotted seam
+  const suppressedByCellNone = resolveEffectiveTableInsideBorders(
+    { insideH: { val: 'dotted', sz: 4 }, insideV: { val: 'dotted', sz: 4 } },
+    [
+      { rowIndex: 0, cells: [{ styleProto: { tcBorders: { bottom: { val: 'single', sz: 4 } } } }] },
+      { rowIndex: 1, cells: [{ styleProto: { tcBorders: { top: { val: 'single', sz: 4 }, bottom: { val: 'none', sz: 0 } } } }] },
+      { rowIndex: 2, cells: [{ styleProto: { tcBorders: { top: { val: 'none', sz: 0 }, bottom: { val: 'single', sz: 4 } } } }] }
+    ],
+    { styleTblBorders: { insideH: { val: 'dotted', sz: 4 } } }
+  );
+  assert.equal(suppressedByCellNone.insideH.val, 'none', 'Explicit cell none must override tblBorders & styleTblBorders');
+
+  const majorityRows = [{ rowIndex: 0, cells: [{ styleProto: { tcBorders: { bottom: { val: 'single', sz: 4 } } } }] }];
+  for (let r = 1; r <= 19; r++) {
+    const seamVal = r === 5 ? 'dotted' : 'none';
+    majorityRows.push({ rowIndex: r, cells: [{ styleProto: { tcBorders: { top: { val: seamVal }, bottom: { val: r === 19 ? 'single' : 'none' } } } }] });
+  }
+  const modalNone = resolveEffectiveTableInsideBorders(null, majorityRows);
+  assert.equal(modalNone.insideH.val, 'none', 'Majority explicit none (19 vs 1) must defeat single dirty dotted seam');
+
+  // 17c (Probe B5 & B6): Runtime isOutlineContext wins over hasExplicitInnerRowBorders; 1x1 zero-seam null-tplSec is borderless
+  assert.equal(
+    isTableExplicitlyBorderless({
+      tplSec: { layoutType: 'FULL_WIDTH_EXPLANATION', capabilities: { hasExplicitInnerRowBorders: true }, borders: { insideH: { val: 'dotted', sz: 4 } } },
+      bodyRows: [{ cells: [{ text: '2.1 A' }] }, { cells: [{ text: '2.2 B' }] }],
+      isOutlineContext: true
+    }),
+    true,
+    'Runtime outline decomposition must win over legacy template row borders'
+  );
+  assert.equal(
+    isTableExplicitlyBorderless({
+      tplSec: null,
+      bodyRows: [{ cells: [{ paragraphs: [{ text: 'Single cell single para' }] }] }]
+    }),
+    true,
+    '1x1 body table physically has zero interior seams regardless of paragraph count'
+  );
+  assert.equal(
+    isTableExplicitlyBorderless({
+      tplSec: { layoutType: 'FULL_WIDTH_EXPLANATION', capabilities: { hasExplicitInnerRowBorders: true }, borders: { insideH: { val: 'dotted', sz: 4 } } },
+      bodyRows: [{ cells: [{ text: 'Rule 1' }] }, { cells: [{ text: 'Rule 2' }] }],
+      isOutlineContext: false
+    }),
+    false,
+    'Bordered multi-row single-col section must NOT be treated as borderless'
+  );
+
+  // 17d (Probe B3/B4 real custom template S16 parity): pu202c S16 (1x1 with legacy tblBorders dotted) must have zero border mismatch
+  const pu202cPath = path.resolve(process.cwd(), 'public/templates/custom/pu202c_en_gc_PU-202C_EN_Guocai.docx');
+  if (fs.existsSync(pu202cPath)) {
+    const tmpPuDir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-pu202c-s16-'));
+    try {
+      registerL1ConfigProvider({
+        getValidTempTopologyCache: () => null,
+        saveTempTopologyCache: () => {}
+      });
+      const puProf = buildTemplateProfile(await recognizeTemplateTopology(pu202cPath, { templateKey: 'PU202C_TEST' }));
+      const puSess = await createWorkSession({ templateKey: pu202cPath, workingDir: tmpPuDir, modelCode: 'PU202C-T', topologyBundle: puProf });
+      // 17e: Calling morphToFullWidth row-by-row on bordered multi-row 1-col Section 15 (FULL_WIDTH_EXPLANATION) must preserve horizontal dotted row dividers
+      const s15Rec = puSess.engine.records.find((r) => r.sectionNumber === 15);
+      if (s15Rec && s15Rec.rows.length >= 3) {
+        for (let r = 1; r < s15Rec.rows.length; r++) {
+          await morphToFullWidth(puSess, 15, r, `Clause line ${r}`);
+        }
+      }
+      const puOut = path.join(tmpPuDir, 'pu202c_out.docx');
+      await saveSession(puSess, puOut);
+      const outBp = await recognizeTemplateTopology(puOut, { templateKey: 'PU202C_OUT' });
+      const puAudit = auditTopologyParameterConformance(outBp, puProf);
+      const s16BorderWarnings = puAudit.findings.filter((f) => f.sectionNumber === 16 && f.ruleId === 'TOPO_PARAM_BORDER_MISMATCH');
+      assert.equal(s16BorderWarnings.length, 0, `Expected 0 S16 border mismatches on pu202c, got: ${JSON.stringify(s16BorderWarnings)}`);
+      const outS15 = outBp.sections.find((s) => s.sectionNumber === 15);
+      assert.equal(outS15?.borders?.insideH?.val, 'dotted', `Expected S15 insideH=dotted after morphToFullWidth + saveSession, got: ${JSON.stringify(outS15?.borders)}`);
+      assert.equal(outS15?.layoutType, 'FULL_WIDTH_EXPLANATION', 'Expected S15 to remain FULL_WIDTH_EXPLANATION after morphToFullWidth');
+
+      // 17f: Counter-probe — explicit isFullWidthOutline morphToFullWidth MUST still suppress interior seams
+      const s2OutSess = await createWorkSession({ templateKey: pu202cPath, workingDir: tmpPuDir, modelCode: 'PU202C-O', topologyBundle: puProf });
+      await morphToFullWidth(s2OutSess, 15, 1, 'Outline A', { isFullWidthOutline: true });
+      await morphToFullWidth(s2OutSess, 15, 2, 'Outline B', { isFullWidthOutline: true });
+      const puOutOutline = path.join(tmpPuDir, 'pu202c_outline.docx');
+      await saveSession(s2OutSess, puOutOutline);
+      const outOutlineBp = await recognizeTemplateTopology(puOutOutline, { templateKey: 'PU202C_OUTLINE' });
+      const outOutlineS15 = outOutlineBp.sections.find((s) => s.sectionNumber === 15);
+      assert.equal(outOutlineS15?.borders?.insideH?.val, 'none', 'Explicit isFullWidthOutline morph MUST suppress interior row borders');
+
+      // 17g: Heterogeneous mixed-border Writer-Auditor parity (global dotted + S15 single horizontal dividers)
+      const mixedProf = structuredClone(puProf);
+      mixedProf.geometryProfile.standardInsideBorders = { insideH: 'dotted', insideV: 'dotted' };
+      const mixedS15 = mixedProf.sections.find((s) => s.sectionNumber === 15);
+      mixedS15.borders = {
+        ...mixedS15.borders,
+        insideH: { val: 'single', sz: 4, color: 'auto' }
+      };
+      mixedS15.capabilities = { ...(mixedS15.capabilities || {}), hasExplicitInnerRowBorders: true };
+      const mixedSess = await createWorkSession({ templateKey: pu202cPath, workingDir: tmpPuDir, modelCode: 'PU202C-MIX', topologyBundle: mixedProf });
+      const mixedRec15 = mixedSess.engine.records.find((r) => r.sectionNumber === 15);
+      for (let r = 1; r < (mixedRec15?.rows?.length || 0); r++) {
+        await morphToFullWidth(mixedSess, 15, r, `Mixed single border clause ${r}`);
+      }
+      const mixedOut = path.join(tmpPuDir, 'pu202c_mixed_single.docx');
+      await saveSession(mixedSess, mixedOut);
+      const mixedOutBp = await recognizeTemplateTopology(mixedOut, { templateKey: 'PU202C_MIX_OUT' });
+      const mixedOutS15 = mixedOutBp.sections.find((s) => s.sectionNumber === 15);
+      assert.equal(mixedOutS15?.borders?.insideH?.val, 'single', 'Mixed single-bordered 1-col section MUST keep insideH=single despite global dotted stdInsideBorders');
+      const mixedAudit = auditTopologyParameterConformance(mixedOutBp, mixedProf);
+      const mixedS15Mismatches = mixedAudit.findings.filter((f) => f.sectionNumber === 15 && f.ruleId === 'TOPO_PARAM_BORDER_MISMATCH');
+      assert.equal(mixedS15Mismatches.length, 0, `Expected 0 S15 border mismatches in mixed single/dotted template, got: ${JSON.stringify(mixedS15Mismatches)}`);
+    } finally {
+      registerL1ConfigProvider(null);
+      fs.rmSync(tmpPuDir, { recursive: true, force: true });
+    }
+  }
+  console.log('PASS [17]: OOXML Cell-Seam Border Cascade, morphToFullWidth Parity & pu202c S15/S16 Tests ([ISSUE-44])');
 }
 
 console.log('ALL UNIVERSAL PARITY TESTS PASSED!');
