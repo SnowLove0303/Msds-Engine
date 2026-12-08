@@ -1,8 +1,7 @@
 # msds-font-weight-fidelity Specification
 
 ## Purpose
-TBD - created by archiving change msds-fix-illegal-bolding. Update Purpose after archive.
-
+Preserve genuine source/template bold run semantics without leaking bold formatting into regular value cells, while strictly protecting structural bold labels and sequence headers across all sections.
 ## Requirements
 
 ### Requirement: Source Run Bold Fidelity

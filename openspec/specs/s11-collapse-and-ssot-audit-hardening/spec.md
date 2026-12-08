@@ -1,8 +1,7 @@
 # s11-collapse-and-ssot-audit-hardening Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-07-s11-collapse-and-ssot-audit-hardening. Update Purpose after archive.
-
+Preserve interleaved table order and prevent global `EXPLANATION` collapse, forbid spurious template subsection numbering with synchronized `SECTION_HEADER` translations, enforce typography/header locks, and harden three-task audit lock non-empty and cross-language symmetry gates.
 ## Requirements
 
 ### Requirement: 保持交错表格顺序与防 `EXPLANATION` 全局坍塌 (`[ISSUE-01]`, `[ISSUE-02]`)

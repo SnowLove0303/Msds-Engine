@@ -1,8 +1,7 @@
 # workflow-five-puzzles Specification
 
 ## Purpose
-TBD - created by archiving change msds-universal-mcp-workflow-five-puzzles. Update Purpose after archive.
-
+Codify transaction lifecycle state management and self-healing recovery, actionable gap diagnostics across stages, and strict constitutional anti-special-case engineering invariants.
 ## Requirements
 
 ### Requirement: 事务生命周期与自动自愈规范

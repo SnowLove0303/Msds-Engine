@@ -1,8 +1,7 @@
 # source-recognition-governance Specification
 
 ## Purpose
-TBD - created by archiving change optimize-msds-source-recognition. Update Purpose after archive.
-
+Lock down single-entrypoint source recognition, Context 1 semantic column schemas, multi-feature traversal anti-misclassification logic, and high-readability hierarchical layout representation.
 ## Requirements
 
 ### Requirement: REQ-1 识别流程固化与单一入口契约

@@ -1,8 +1,7 @@
 # enrich-pa4780-sec2-sec11-pu-paradigm Specification
 
 ## Purpose
-TBD - created by archiving change enrich-pa4780-sec2-sec11-pu-paradigm. Update Purpose after archive.
-
+Specify full-dimension hazard disclosure expansion for Section 2 and canonical structured toxicology table projection (Paradigm 2) for Section 11 on polyurethane resin MSDS deliverables.
 ## Requirements
 
 ### Requirement: Section 2 危害性概述全维扩充

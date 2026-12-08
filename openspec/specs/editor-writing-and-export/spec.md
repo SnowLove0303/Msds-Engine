@@ -1,8 +1,7 @@
 # editor-writing-and-export Specification
 
 ## Purpose
-TBD - created by archiving change write-context2-to-editor-and-export-eight-deliverables. Update Purpose after archive.
-
+Govern Context 2 ingestion and editor session writing, export of the complete eight-deliverable CN/EN Word and PDF matrix, canonical output directory placement, and transparent gap/defect forensic reporting.
 ## Requirements
 
 ### Requirement: REQ-ED-01 Context 2 Ingestion and Editor Session Writing

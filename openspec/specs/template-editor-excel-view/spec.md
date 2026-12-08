@@ -1,8 +1,7 @@
 # template-editor-excel-view Specification
 
 ## Purpose
-TBD - created by archiving change template-editor-excel-ui. Update Purpose after archive.
-
+Specify unified Excel-like grid rendering in the template editor supporting in-place inline cell editing alongside non-intrusive row insertion and deletion operations.
 ## Requirements
 
 ### Requirement: Unified Layout and Excel-like Table Rendering in Editor

@@ -35,6 +35,9 @@
     "丙烯酸共聚物乳液": "Acrylic copolymer emulsion",
     "丙烯酸共聚物": "Acrylic copolymer",
     "羟基丙烯酸": "Hydroxy acrylic polymer",
+    "羟基丙烯酸分散体": "Hydroxy acrylic dispersion",
+    "水性羟基丙烯酸分散体": "Waterborne hydroxy acrylic dispersion",
+    "水性羟基丙烯酸二级分散体": "Waterborne hydroxy acrylic secondary dispersion",
     "羟基丙烯酸树脂": "Hydroxy acrylic resin",
     "水性羟基丙烯酸乳液": "Waterborne hydroxy acrylic emulsion",
     "水性羟基丙烯酸树脂": "Waterborne hydroxy acrylic resin",
@@ -619,6 +622,16 @@
       "pattern": "微黄.*透明",
       "flags": "i",
       "replacement": "Light yellow transparent liquid"
+    },
+    {
+      "pattern": "水性.*羟基.*丙烯酸.*(?:二级)?分散体",
+      "flags": "i",
+      "replacement": "Waterborne hydroxy acrylic dispersion"
+    },
+    {
+      "pattern": "羟基.*丙烯酸.*分散体",
+      "flags": "i",
+      "replacement": "Hydroxy acrylic dispersion"
     },
     {
       "pattern": "水性.*羟基.*丙烯酸",

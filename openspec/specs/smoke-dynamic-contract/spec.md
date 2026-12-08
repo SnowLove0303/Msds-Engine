@@ -1,8 +1,7 @@
 # smoke-dynamic-contract Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-01-refactor-smoke-dynamic-profile. Update Purpose after archive.
-
+Decouple smoke test font-size assertions from hardcoded constants so typographic checks derive expected point sizes dynamically from the active template profile.
 ## Requirements
 
 ### Requirement: 冒烟测试字号断言由动态 Template Profile 驱动 [ISSUE-01]

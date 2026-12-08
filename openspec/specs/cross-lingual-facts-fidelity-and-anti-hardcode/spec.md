@@ -1,8 +1,7 @@
 # cross-lingual-facts-fidelity-and-anti-hardcode Specification
 
 ## Purpose
-TBD - created by archiving change cross-lingual-facts-fidelity-and-anti-hardcode. Update Purpose after archive.
-
+Enforce cross-lingual factual conservation and anti-hardcoding invariants, self-healing of English template label defects with bilingual structural isomorphism, and adversarial cross-language gate audits.
 ## Requirements
 
 ### Requirement: 跨语言事实守恒与反硬编码规范

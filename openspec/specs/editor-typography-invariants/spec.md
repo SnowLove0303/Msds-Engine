@@ -1,8 +1,7 @@
 # editor-typography-invariants Specification
 
 ## Purpose
-TBD - created by archiving change global-editor-topology-typography-governance. Update Purpose after archive.
-
+Define low-level OOXML design token contracts across headers, footers, 16 section titles, sequence hanging indents, bold structural labels, regular-weight values, and decoupled composite full-width outlines.
 ## Requirements
 
 ### Requirement: REQ-TOPO-01 页眉与页脚设计令牌契约 (Header & Footer Typography Contract)

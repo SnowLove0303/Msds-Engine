@@ -1,8 +1,7 @@
 # comprehensive-audit Specification
 
 ## Purpose
-TBD - created by archiving change comprehensive-audit-and-dynamic-template-topology-engine. Update Purpose after archive.
-
+Mandate full-scope forensic auditing across deliverable headers, footers, and all 16 MSDS sections to guarantee complete structural, typographic, and factual integrity prior to delivery.
 ## Requirements
 
 ### Requirement: REQ-AUDIT-01 Full-Scope Forensic Audit of Headers, Footers, and 16 Sections

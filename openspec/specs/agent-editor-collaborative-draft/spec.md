@@ -1,8 +1,7 @@
 # agent-editor-collaborative-draft Specification
 
 ## Purpose
-TBD - created by archiving change agent-editor-collaborative-draft. Update Purpose after archive.
-
+Define the server-side collaborative draft lifecycle API, strict UI freeze with zero CSS/DOM mutation, domain engine and invariant lock enforcement, and human-in-the-loop final approval and export flow.
 ## Requirements
 
 ### Requirement: Server-Side Collaborative Draft Lifecycle API

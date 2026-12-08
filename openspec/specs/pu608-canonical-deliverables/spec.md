@@ -1,8 +1,7 @@
 # pu608-canonical-deliverables Specification
 
 ## Purpose
-TBD - created by archiving change pu608-canonical-deliverables. Update Purpose after archive.
-
+Define lossless factual inheritance from source documents, English localization compliance with zero CJK leakage, clean archive layout rules, and standard eight-format delivery verification.
 ## Requirements
 
 ### Requirement: 事实保全与无损继承规范

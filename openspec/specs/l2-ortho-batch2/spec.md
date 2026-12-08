@@ -1,8 +1,7 @@
 # l2-ortho-batch2 Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-01-l2-ortho-batch2-deep-purification. Update Purpose after archive.
-
+Enforce zero model/section/business-lexicon literals in low-level OOXML renderers and decouple source semantic adapters and editors via dynamic section collection traversal and IoC dependency injection.
 ## Requirements
 
 ### Requirement: 底层 OOXML 渲染器零样本型号、零章节号与零业务词表 [REQ-01, REQ-04]

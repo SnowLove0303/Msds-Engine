@@ -1,8 +1,7 @@
 # s11-content-and-typography Specification
 
 ## Purpose
-TBD - created by archiving change s11-zero-loss-and-anti-stuttering. Update Purpose after archive.
-
+Enforce zero redundant label prefix duplication in value cells (G-33), lossless preservation of all source toxicological endpoints (G-34), and local formatting conventions for Section 11 blocks.
 ## Requirements
 
 ### Requirement: G-33 值格零标签前缀叠词公理

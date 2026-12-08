@@ -1,8 +1,7 @@
 # context2-pipeline-fusion Specification
 
 ## Purpose
-TBD - created by archiving change context2-matching-engine-and-agent-refinement. Update Purpose after archive.
-
+Specify deep fusion of pipeline capabilities into the matching engine, template topology structural pre-filtering, Agent global and local specification refinement, and Context 2 data asset admission gates.
 ## Requirements
 
 ### Requirement: Pipeline 职能彻底融入匹配引擎架构契约

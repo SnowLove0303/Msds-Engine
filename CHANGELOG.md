@@ -1,5 +1,13 @@
 # MSDS Engine 变更与演进日志 (CHANGELOG)
 
+## [2026-12-08 L1 分散体术语升级、OpenSpec 全仓清零与 PA-3395 EN 覆盖发布]
+1. **L1 词库分散体产品名与聚合物成分隔离 (`web/src/packs/msds-chemical-domain-pack.json`, `web/src/translation-memory.json`)**：
+   - 在 `.chemicalDict` 与 TM 补充 `"羟基丙烯酸分散体": "Hydroxy acrylic dispersion"` 及水性分散体词条，并将分散体专属正则置于通用 `"羟基.*丙烯酸"` 之前，对齐黄金标杆 `PA-4821A`，同时完整保留 Section 3 聚合物成分 `"羟基丙烯酸酯聚合物"` → `"Hydroxy acrylic polymer"`；新增 `test_universal_outline_s1_s8_parity.mjs` `PASS [15]` 单测并全绿通过 `npm run test:regression --prefix web`。
+2. **OpenSpec 全仓 `--strict` 清零（100% PASS）**：
+   - 补全所有主规范 `## Purpose` 摘要并按 `skip_specs: true`（保留原 `notes/`）及 `## ADDED Requirements` + `#### Scenario:` 双轨整治并归档历史待决条目，使 `npx openspec validate --all --strict` 达成 0 失败、0 警告。
+3. **PA-3395 英文版 4 份交付物重产验证与归档覆盖**：
+   - 重打包 Kit v3.0 与重建 Docker（HTTP `200`）后重新运行 `PA-3395` Stage A/B、双向 Grounding Lint、16 页 EN PNG 目检及 `--verifyAuditReports` 解锁，仅覆盖归档 4 份英文 `PA-3395 msds_EN *.{docx,pdf}`（原有 4 份中文交付物与 13 份 `*tds*` 共 17 个文件 SHA-256 保持未动）。
+
 ## [2026-12-08 PA-3395 生产闭环、S3 序号/S2 对账与通用 Oracle 语境匹配引擎升级 (ISSUE-37~42)]
 1. **通用 Oracle 语境匹配与 Anti-FP 门禁重构 (`[ISSUE-42]`, `web/src/audit/oracle-matcher.js`, `web/src/audit/legal-invariants-oracle.json`, `web/scripts/lint_audit_false_positives.mjs`, `web/scripts/run_master_msds_audit.mjs`)**：
    - 新增零业务字面量 L2 SSOT 匹配器 `oracle-matcher.js` 并在 L1 Oracle JSON（`v1.3.0`）引入 `lintPolicy` 与结构化共现规则 `forbiddenAccusationRules`；将 `INV-CAS-EC1848-01` 从孤立裸字符串升级为实体共现 + 缺陷语境规则，彻底消除合法 `5131-66-8`（丙二醇丁醚）在 `PA-3395` 等正常审计报告中的误杀。

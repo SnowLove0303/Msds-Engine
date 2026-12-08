@@ -1,8 +1,7 @@
 # recognition-precision Specification
 
 ## Purpose
-TBD - created by archiving change enhance-msds-recognition-precision. Update Purpose after archive.
-
+Specify fuzzy section-header recognition and dirty prefix cleansing, multi-line/multi-tier paragraph parsing inside table cells, anti-pseudo-label heuristics on narrative continuation lines, and accurate classification of introductory statements.
 ## Requirements
 
 ### Requirement: REQ-ANN-1 章节大标题容差识别与前缀清洗契约

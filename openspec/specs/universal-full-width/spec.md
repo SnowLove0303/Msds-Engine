@@ -1,8 +1,7 @@
 # universal-full-width Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-01-universal-full-width-outline-and-l1-alignment. Update Purpose after archive.
-
+Standardize multi-tier indentation and semicolon enum splitting in full-width outlines, preserve run bold state across rich-text subscript/superscript splitting, and enforce L1 user mappings for custom labels alongside L3 audit checks.
 ## Requirements
 
 ### Requirement: 通栏多层级缩进与分号枚举通用拆行 [ISSUE-01, ISSUE-03]

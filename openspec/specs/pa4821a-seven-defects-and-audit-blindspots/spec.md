@@ -1,8 +1,7 @@
 # pa4821a-seven-defects-and-audit-blindspots Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-07-pa4821a-seven-defects-and-audit-blindspots. Update Purpose after archive.
-
+Govern multi-row parallel line splitting and leading newline fidelity in multi-column grids, monotonic ordering without swallowing explanations or stripping active labels, dirty header sanitization, `w:keepNext` binding, and XML/SSOT audit blindspot closure.
 ## Requirements
 
 ### Requirement: 多列数据网格并行多行通用拆行与首列换行保真 (`[FIX-01]`)

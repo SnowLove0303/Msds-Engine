@@ -1,8 +1,7 @@
 # ssot-final-tab-and-role-sync Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-07-ssot-final-tab-and-role-sync. Update Purpose after archive.
-
+Mandate a single source of truth synchronizing sequence tab stop widths and split-paragraph role alignment between the OOXML rendering writer and the mechanical verification auditor.
 ## Requirements
 
 ### Requirement: Single Source of Truth for Sequence Tab Stops and Split-Paragraph Role Alignment

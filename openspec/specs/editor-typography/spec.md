@@ -1,8 +1,7 @@
 # editor-typography Specification
 
 ## Purpose
-TBD - created by archiving change editor-level-typography-and-section8-invariants. Update Purpose after archive.
-
+Establish global editor typography contracts covering bilingual sequence/label tab stops, Section 8 headers and PPE indents, source anti-tamper locks, header/footer inheritance, design tokens, and multi-column vs outline indentation tiers.
 ## Requirements
 
 ### Requirement: 英文版带序号标签与未编号标签制表位对齐 (REQ-01)

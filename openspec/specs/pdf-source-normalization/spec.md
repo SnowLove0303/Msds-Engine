@@ -1,8 +1,7 @@
 # pdf-source-normalization Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-03-universal-pdf-source-normalization. Update Purpose after archive.
-
+Establish a universal pipeline for extracting, reconstructing, and normalizing PDF MSDS source documents into structured DOCX/Context 1 representations aligned with native Word source pipelines.
 ## Requirements
 
 ### Requirement: Universal PDF to DOCX Source Normalization

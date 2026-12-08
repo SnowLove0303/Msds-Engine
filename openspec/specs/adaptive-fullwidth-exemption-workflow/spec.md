@@ -1,8 +1,7 @@
 # adaptive-fullwidth-exemption-workflow Specification
 
 ## Purpose
-TBD - created by archiving change adaptive-fullwidth-exemption-workflow. Update Purpose after archive.
-
+Specify the adaptive full-width Section 2 composite assembly workflow, Section 11 three-tier liability isolation topology, four-dimensional deep audit suite, and Web UI/editor zero-mutation invariants.
 ## Requirements
 
 ### Requirement: Four Specific Modification Targets & Architectural Roles

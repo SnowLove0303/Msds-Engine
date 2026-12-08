@@ -1,8 +1,7 @@
 # repo-sync Specification
 
 ## Purpose
-TBD - created by archiving change 2026-11-18-complete-msds-engine-repo-sync-and-push. Update Purpose after archive.
-
+Define comprehensive asset and workflow synchronization invariants covering source inclusion, build cache/deliverable exclusion filters, structured Git staging and conventional commits, and bidirectional remote push verification.
 ## Requirements
 
 ### Requirement: SPEC-SYNC-01 Comprehensive Asset and Workflow Ingestion

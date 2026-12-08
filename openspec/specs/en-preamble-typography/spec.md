@@ -1,8 +1,7 @@
 # en-preamble-typography Specification
 
 ## Purpose
-TBD - created by archiving change en-preamble-95pt-normalization. Update Purpose after archive.
-
+Enforce uniform 9.5pt body typography across English table explanatory preamble paragraphs (G-35), specifically standardizing Section 11 English introductory lines without stray bolding or font drift.
 ## Requirements
 
 ### Requirement: G-35 英文表格说明行均一正文字号公理

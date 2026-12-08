@@ -1,8 +1,7 @@
 # os8970-viscosity-update-and-eight-deliverables Specification
 
 ## Purpose
-TBD - created by archiving change os8970-viscosity-update-and-eight-deliverables. Update Purpose after archive.
-
+Specify viscosity specification reconciliation and source-grounded regeneration across all eight OS-8970 CN/EN Word and PDF deliverables with full master and bilayer audit passage.
 ## Requirements
 
 ### Requirement: OS-8970 Viscosity Specification and Deliverables

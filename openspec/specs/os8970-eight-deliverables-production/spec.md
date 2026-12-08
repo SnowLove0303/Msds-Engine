@@ -1,8 +1,7 @@
 # os8970-eight-deliverables-production Specification
 
 ## Purpose
-TBD - created by archiving change os8970-eight-deliverables-production. Update Purpose after archive.
-
+Define chemical fact source grounding, eight-deliverable CN/EN generation, non-hazardous Section 2 topology, trade-secret formulation fidelity, Section 9/14 consistency, and dual-audit acceptance for OS-8970.
 ## Requirements
 
 ### Requirement: OS-8970 Chemical Fact Ingestion and Source Grounding

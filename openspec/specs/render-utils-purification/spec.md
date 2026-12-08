@@ -1,8 +1,7 @@
 # render-utils-purification Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-01-fix-render-utils-dangling-issec15. Update Purpose after archive.
-
+Remove residual hardcoded section numbers from `renderParagraph` in L2 OOXML rendering utilities, ensuring paragraph styling relies strictly on explicit semantic roles and layout parameters.
 ## Requirements
 
 ### Requirement: renderParagraph 纯结构分支无残留章节引用 [ISSUE-01]

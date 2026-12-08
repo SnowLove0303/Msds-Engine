@@ -1,8 +1,7 @@
 # upfront-audit-planning Specification
 
 ## Purpose
-TBD - created by archiving change msds-engine-standardized-recognition-editor-mcp. Update Purpose after archive.
-
+Require explicit generation and binding of audit verification objectives prior to editing (Audit-Driven by Design) so structural invariants are validated continuously during execution.
 ## Requirements
 
 ### Requirement: 审计目标编辑前置确立 (Audit-Driven by Design)

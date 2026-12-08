@@ -1,8 +1,7 @@
 # template-editor-channels Specification
 
 ## Purpose
-TBD - created by archiving change msds-engine-standardized-recognition-editor-mcp. Update Purpose after archive.
-
+Provide automatic template layout self-discovery alongside standardized editing API channels preserving underlying document styling and tabular constraints.
 ## Requirements
 
 ### Requirement: 模板格式自感知与标准操作通道

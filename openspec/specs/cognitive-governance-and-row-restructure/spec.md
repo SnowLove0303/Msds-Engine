@@ -1,8 +1,7 @@
 # cognitive-governance-and-row-restructure Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-07-agent-cognitive-governance-s2-s11. Update Purpose after archive.
-
+Define L1-driven generic compound sibling label and multi-KV structural detection, punctuation-invariant structural skeleton digest anti-bypass verification, and the universal row-section Agent restructure channel.
 ## Requirements
 
 ### Requirement: Generic L1-Driven Compound Sibling Label & Multi-KV Structural Detection

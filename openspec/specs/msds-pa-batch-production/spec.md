@@ -1,8 +1,7 @@
 # msds-pa-batch-production Specification
 
 ## Purpose
-TBD - created by archiving change 2026-11-16-pa-batch-02-2-hydroxy-acrylic-emulsion-production. Update Purpose after archive.
-
+Specify source discovery and exclusive extraction across the 13 PA-series models, universal pipeline batch overwrite with typographic geometry locks, and forensic master auditing of all 104 deliverables.
 ## Requirements
 
 ### Requirement: 13 型号源文档发现与排他性提取 (REQ-01)

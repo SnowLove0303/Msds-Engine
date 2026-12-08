@@ -1,8 +1,7 @@
 # hpu-batch-recognition Specification
 
 ## Purpose
-TBD - created by archiving change hpu-batch-source-recognition-swarm. Update Purpose after archive.
-
+Govern batch HPU source discovery and exclusive extraction locks, Swarm concurrent scheduling with isolated task boundaries, standardized eight-deliverable formatting, and reverse mechanical audit blocking gates.
 ## Requirements
 
 ### Requirement: 目标源文件锁定与排他契约

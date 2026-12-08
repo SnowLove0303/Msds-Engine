@@ -1,8 +1,7 @@
 # page-and-footer-topology Specification
 
 ## Purpose
-TBD - created by archiving change 2026-11-16-universal-page-and-footer-topology-recognition-and-unification. Update Purpose after archive.
-
+Require universal recognition of template page metrics and multi-slot header/footer topologies, plus automated cleanup and unification of deliverable footers against the active preset and company metadata.
 ## Requirements
 
 ### Requirement: Universal Page Formatting Recognition

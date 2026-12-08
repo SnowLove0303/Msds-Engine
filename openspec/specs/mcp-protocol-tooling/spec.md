@@ -1,8 +1,7 @@
 # mcp-protocol-tooling Specification
 
 ## Purpose
-TBD - created by archiving change msds-engine-standardized-recognition-editor-mcp. Update Purpose after archive.
-
+Specify publication and contract behavior of the native MCP server exposing standardized tools for MSDS recognition, Context 2 governance, template matching, export, and auditing.
 ## Requirements
 
 ### Requirement: 原生 MCP 服务与 6 大标准工具发布

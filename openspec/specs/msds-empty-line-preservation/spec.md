@@ -1,8 +1,7 @@
 # msds-empty-line-preservation Specification
 
 ## Purpose
-TBD - created by archiving change msds-section11-empty-lines. Update Purpose after archive.
-
+Mandate explicit preservation of intentional blank spacer lines within multi-paragraph cells (e.g., Section 11 substance toxicology blocks) while distinctly pruning genuinely empty structural table rows.
 ## Requirements
 
 ### Requirement: Paragraph Spacing Preservation in Multi-Paragraph Cells

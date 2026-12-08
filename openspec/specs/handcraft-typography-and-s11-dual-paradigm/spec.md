@@ -1,8 +1,7 @@
 # handcraft-typography-and-s11-dual-paradigm Specification
 
 ## Purpose
-TBD - created by archiving change handcraft-typography-and-s11-dual-paradigm. Update Purpose after archive.
-
+Enforce artisanal Section 2 multi-tier outline indentation hierarchy, dynamic routing between dual Section 11 toxicology paradigms, regular-weight value protection in the bold state machine, and Section 13 alignment.
 ## Requirements
 
 ### Requirement: Section 2 Multi-Tier Indentation Hierarchy

@@ -1,8 +1,7 @@
 # msds-studio-workflow Specification
 
 ## Purpose
-TBD - created by archiving change streamline-agent-msds-studio-production-workflow. Update Purpose after archive.
-
+Codify the canonical seven-stage MSDS Studio workflow spanning physical source locking, zero-loss Context 1 recognition, Context 2 governance, universal editor primitives, dual-scope auditing, and archive delivery.
 ## Requirements
 
 ### Requirement: REQ-STAGE-01 阶段 1: 物理源文件发现与锁定 (Source Discovery)

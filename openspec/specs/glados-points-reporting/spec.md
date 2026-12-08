@@ -1,8 +1,7 @@
 # glados-points-reporting Specification
 
 ## Purpose
-支持在 GLaDOS 自动签到流程中提取并展示本次获得积分与账号已有总积分。
-
+支持在 GLaDOS 自动签到流程中从账本精确提取本次获得积分与账户总积分、执行格式化终端输出并兼容历史账本格式的向后兼容与回退处理。
 ## Requirements
 
 ### Requirement: Points Extraction from Checkin Ledger

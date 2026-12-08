@@ -1,8 +1,7 @@
 # pu303a-standardization Specification
 
 ## Purpose
-TBD - created by archiving change pu303a-system-mcp-api-standardization. Update Purpose after archive.
-
+Mandate exclusive routing through the system-controlled production pipeline, Section 2 full-width single-cell outline topology, original source retention, and complete eight-deliverable archival for PU-303A.
 ## Requirements
 
 ### Requirement: Exclusive System Controlled Pipeline Routing

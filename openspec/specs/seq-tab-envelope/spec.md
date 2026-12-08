@@ -1,8 +1,7 @@
 # seq-tab-envelope Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-04-fix-seq-tab-envelope. Update Purpose after archive.
-
+Specify exact OOXML calculation of bold numeric prefix width envelopes to size sequence hanging indents and tab stops cleanly across varying number widths without wrapping or collision.
 ## Requirements
 
 ### Requirement: Bold Numeric Envelope Calculation for Sequence Tab Stops

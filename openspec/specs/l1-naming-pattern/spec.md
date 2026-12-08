@@ -1,8 +1,7 @@
 # l1-naming-pattern Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-04-l1-naming-pattern-and-lang-code. Update Purpose after archive.
-
+Require default deliverable naming patterns and language code label mappings to reside in L1 configuration (`user_naming_patterns` and `company_presets`), eliminating hardcoded product or language formatting in L2 generators.
 ## Requirements
 
 ### Requirement: L1-Driven Default Naming Pattern and Language Label Mapping

@@ -1,8 +1,7 @@
 # msds-workflow-entry Specification
 
 ## Purpose
-TBD - created by archiving change msds-workflow-entry-substrate-and-onboarding. Update Purpose after archive.
-
+Define accuracy boundaries for Context 1 recognition and classification, the mandatory ordered three-step workflow kickoff sequence, persistent execution handoff, and Context 2 factual payload transfer.
 ## Requirements
 
 ### Requirement: Context 1 识别提取与分类准确性边界契约

@@ -1,8 +1,7 @@
 # footer-revision-date-clip-fix Specification
 
 ## Purpose
-TBD - created by archiving change footer-revision-date-clip-fix. Update Purpose after archive.
-
+Require pruning redundant left indentation on right-aligned footer revision date paragraphs so rendered dates remain flush with page borders and never clip in LibreOffice or Word PDF exports.
 ## Requirements
 
 ### Requirement: Footer Revision Date Indent Pruning

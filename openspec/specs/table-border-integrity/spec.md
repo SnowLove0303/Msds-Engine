@@ -1,8 +1,7 @@
 # table-border-integrity Specification
 
 ## Purpose
-TBD - created by archiving change table-border-rendering-fix. Update Purpose after archive.
-
+Guarantee complete table border coverage across multi-row spanning cells and eliminate fragile CSS/OOXML sibling selectors and unintended inline zero-border overrides.
 ## Requirements
 
 ### Requirement: Full Border Coverage for Multi-Row Spanning Tables

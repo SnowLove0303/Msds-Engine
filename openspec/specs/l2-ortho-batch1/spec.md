@@ -1,8 +1,7 @@
 # l2-ortho-batch1 Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-01-l2-ortho-batch1-ioc-and-config. Update Purpose after archive.
-
+Ensure L2 entity preset binding is driven solely by L1 `slotMatchers` without silent error swallowing, and eliminate brand or template hardcoding from audit planners and MCP entrypoints.
 ## Requirements
 
 ### Requirement: 实体预设绑定由 L1 slotMatchers 驱动且无静默吞错 [REQ-01, REQ-02]

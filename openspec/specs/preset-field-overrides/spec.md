@@ -1,8 +1,7 @@
 # preset-field-overrides Specification
 
 ## Purpose
-TBD - created by archiving change 2026-12-01-preset-field-overrides-fallback-fix. Update Purpose after archive.
-
+Ensure nested `fieldOverrides` and `headerFooter` structures inside company presets are uniformly merged and non-empty override values strictly take precedence without silent partial loss.
 ## Requirements
 
 ### Requirement: 兼容嵌套 fieldOverrides/headerFooter 与非空强制覆盖 [ISSUE-01]

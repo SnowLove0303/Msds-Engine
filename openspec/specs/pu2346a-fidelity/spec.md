@@ -1,8 +1,7 @@
 # pu2346a-fidelity Specification
 
 ## Purpose
-TBD - created by archiving change pu2346a-section2-multiline-and-factual-fidelity. Update Purpose after archive.
-
+Enforce Section 2 multi-line restructuring, bilingual punctuation uniformity, Section 8 empty hand-protection cleanup, Section 14 dangerous-goods fact fidelity, Section 11/6.1 data recovery, TDS neutralizer locking, and independent subagent verification.
 ## Requirements
 
 ### Requirement: Section 2 多行表格重构与防撕裂属性解除 (REQ-01)

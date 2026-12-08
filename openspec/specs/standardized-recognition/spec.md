@@ -1,8 +1,7 @@
 # standardized-recognition Specification
 
 ## Purpose
-TBD - created by archiving change msds-engine-standardized-recognition-editor-mcp. Update Purpose after archive.
-
+Define arbitrary DOCX unpacking and lossless structural recognition converting tables, merged cells, nested text formatting, and section hierarchies into canonical Context 1 representations.
 ## Requirements
 
 ### Requirement: 任意源 DOCX 全量结构化识别解包

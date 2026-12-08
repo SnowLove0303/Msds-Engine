@@ -1,8 +1,7 @@
 # dynamic-template-topology Specification
 
 ## Purpose
-TBD - created by archiving change comprehensive-audit-and-dynamic-template-topology-engine. Update Purpose after archive.
-
+Define a decoupled template topology recognizer and topology-driven adaptive matching engine for writing structured MSDS content onto arbitrary template layouts without hardcoded offsets.
 ## Requirements
 
 ### Requirement: REQ-TOPO-02 Decoupled Template Topology Recognizer

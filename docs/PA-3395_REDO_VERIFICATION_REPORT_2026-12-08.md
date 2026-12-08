@@ -1,7 +1,7 @@
 # PA-3395 全链路重做、通用引擎闭环与归档验证报告（2026-12-08）
 
-> **状态**：`APPROVED_FOR_DELIVERY` & `ARCHIVE_SHA256_AND_TDS_PRESERVED_OK`  
-> **基准分支 / 快照**：`msds-engine-v3.0` (`HEAD = 4d848ecd7909add4da0b30f6e9ce54532379ba77` 增量闭环提交前验证)  
+> **状态**：`APPROVED_FOR_DELIVERY` & `ARCHIVE_EN_ONLY_VERIFIED_OK`  
+> **基准分支 / 快照**：`msds-engine-v3.0`（`dc4472d` 合流后追加 L1 分散体术语升级 + OpenSpec 全仓清零 + `PA-3395` EN 重产覆盖闭环）  
 > **源文档**：[PA-3395 msds_CN 冠志.docx](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/算法训练材料/源文件材料/02-3%20水性羟基丙烯酸二级分散体%20PA/PA-3395/PA-3395%20msds_CN%20冠志.docx)（31,444 B，无 `PA-3395 msds_EN` 原稿；“保持原文原貌”基线 + 已确认 `[OBSERVATION-A]`/`[OBSERVATION-C]` 微调）
 
 ---
@@ -29,8 +29,24 @@
 | :--- | :--- | :--- |
 | **全量回归与代码门禁** | `npm run test:regression --prefix web` | **Exit `0`**（`lint:code` 0 违规、`lint:audit --self-test` 11/11 通过、`test:smoke`、全套端到端及单元测试 + `test_audit_oracle_matching.mjs` 全绿） |
 | **Golden 基线对齐** | `node web/tests/test_golden_corpus_benchmark.mjs` | **Exit `0`**（`4 benchmark records verified, 4 formal templates untouched`） |
-| **标准工具包打包** | `npm run kit:pack` → `output/MSDS_Studio_Agent_Standard_Kit_v3.0.zip` | `16` 文件 / `253,973` B / SHA-256 `c135e95e8880ef1a508099a4535338fc560c0af4cc5baafc079205499f80472d` |
+| **标准工具包打包** | `npm run kit:pack` → `output/MSDS_Studio_Agent_Standard_Kit_v3.0.zip` | `16` 文件 / `253,973` B / SHA-256 `e2391fa1490973dad2c0a6fb3df3bf7495b0767e06153692db756442570f2240` |
 | **Docker 容器重建健康** | `docker compose up -d --build` → `GET http://127.0.0.1:5173/api/version` | **HTTP `200`** (`{"version":"5.0.0","name":"msds-engine","status":"ok"}`) |
+
+---
+
+## 5. L1 术语库升级、OpenSpec 全仓 100% 严格通过与英文版重产覆盖（2026-12-08 增量闭环）
+
+1. **L1 词库与正则顺序升级（`2026-12-08-tm-dispersion-and-openspec-strict-cleanup`，L2 源码 0 改动）**：
+   - 在 `web/src/packs/msds-chemical-domain-pack.json`（`.chemicalDict` & 前置 `.regexTermRules`）与 `web/src/translation-memory.json` 新增 `"羟基丙烯酸分散体": "Hydroxy acrylic dispersion"` 及水性分散体词条，对齐黄金标杆 `PA-4821A`（同时严格保持 Section 3 原料组分 `"羟基丙烯酸酯聚合物"` → `"Hydroxy acrylic polymer"`）；在 `web/tests/test_universal_outline_s1_s8_parity.mjs` 新增 `PASS [15]` 单元测试并全绿。
+2. **OpenSpec 全仓库 `--strict` 清零**：
+   - 依据既有需求正文补齐 **55 份**主规范 + 本轮新增/归档规范的 `## Purpose` 摘要；将 **10 项**单品生产与过程笔记变更保留迁移至 `notes/` 并声明 `skip_specs: true`（已完成项归档），将 **25 项**能力变更规范化为 `## ADDED Requirements` + `#### Scenario:` 并归档已完成项。最终全仓 `npx openspec validate --all --strict` 达到 **`0` 失败、`0` 警告**。
+3. **PA-3395 英文版 4 份交付物重产验证与定点归档覆盖**：
+   - 复用更新后 L1 词库重跑 Stage A/B（`62.05s`, Exit `0`, `errorCount = 0`, `4/4 DOCX 9/9`, `lint_source_grounding` 双预设 `0` 违规，OOXML 实测 S1 EN 为 `Hydroxy acrylic dispersion`、S3 为 `Hydroxy acrylic polymer` 与 `\t3.1\t`/`\t3.2\t`，全部 16 页 EN 150 DPI PDF PNG 实图目检通过）并通过 `--verifyAuditReports`（`auditStatus: "VERIFIED"`）。
+   - 依用户裁定**仅覆盖归档目录下 4 份英文交付物**（原有 4 份中文交付物与全部 13 份 `*tds*` 文件 共 17 个文件保持 SHA-256 完全未动）：
+     - `PA-3395 msds_EN Guanzhi.docx` (`30,002 B` / SHA-256 `35136e04e31a5994b93f3cee94d632bc23ac113ceb7887a9c7456ae0ec16a107`)
+     - `PA-3395 msds_EN Guanzhi.pdf` (`136,340 B` / `8` 页，正文填充 `[0.963, 0.983, 0.980, 0.988, 0.836, 0.883, 0.983, 0.491]` / SHA-256 `410af0fcd79de3f2b89e60146b1bf0ab44bccabba2ec4914cdb0cfc2c7956e32`)
+     - `PA-3395 msds_EN Guocai.docx` (`30,679 B` / SHA-256 `b97cc82e5e1637262830f850b765832dd175961b4f3e66a83bd57d2a0bfaf853`)
+     - `PA-3395 msds_EN Guocai.pdf` (`133,822 B` / `8` 页，正文填充 `[0.956, 0.986, 0.977, 0.977, 0.822, 0.880, 0.977, 0.486]` / SHA-256 `51605bf16bd31c65941c3bfac45a62de1d5ef074ca796db63b44c2a3379ae971`)
 
 ---
 

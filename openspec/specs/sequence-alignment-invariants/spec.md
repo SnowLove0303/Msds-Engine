@@ -1,8 +1,7 @@
 # sequence-alignment-invariants Specification
 
 ## Purpose
-TBD - created by archiving change adaptive-dynamic-sequence-alignment-governance. Update Purpose after archive.
-
+Establish adaptive dynamic geometry rulers (`REQ-DYNAMIC-ALIGN-01`) aligning sequence numbers, tab stops, and indented label continuations proportionally across diverse template fonts and table grids.
 ## Requirements
 
 ### Requirement: REQ-DYNAMIC-ALIGN-01 自适应序号对齐几何标尺

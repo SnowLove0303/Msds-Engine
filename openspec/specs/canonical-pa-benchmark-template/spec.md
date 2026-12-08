@@ -1,8 +1,7 @@
 # canonical-pa-benchmark-template Specification
 
 ## Purpose
-TBD - created by archiving change canonical-pa-benchmark-template. Update Purpose after archive.
-
+Establish canonical PA-series benchmark specifications covering ingredient-driven Section 2 pictograms and H/P rules, Section 11 measured toxicology tables, and multi-entity template registration and derivation.
 ## Requirements
 
 ### Requirement: REQ-01 基于成分构建典型 Section 2 象形图与 H/P 规范

@@ -1,8 +1,7 @@
 # glados-automation Specification
 
 ## Purpose
-提供 GLaDOS 自动签到本地环境部署、凭据安全管理、日常运行执行以及状态检测汇报能力。
-
+提供 GLaDOS 自动签到本地环境部署、Python 运行依赖配置、凭据隔离存储、日常自动执行及状态检测汇报能力（覆盖本地部署、依赖安装、安全凭据隔离及运行验证全部合约）。
 ## Requirements
 
 ### Requirement: Local Deployment Repository Setup

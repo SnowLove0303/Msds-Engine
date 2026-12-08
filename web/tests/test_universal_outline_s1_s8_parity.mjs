@@ -42,7 +42,7 @@ import {
   findUnbackedUserRulingClaim,
   scanAdvisoryPolicies
 } from '../src/outline-parity-primitives.js';
-import { governContext, buildStructuredContext2, sanitizeDegreeAndPunctuation } from '../src/context-governor.js';
+import { governContext, buildStructuredContext2, sanitizeDegreeAndPunctuation, translateChemicalTerm } from '../src/context-governor.js';
 import { resolveUserGovernanceContext } from '../src/user-config-db.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
@@ -1247,6 +1247,16 @@ console.log('=== [TEST] Universal Outline, S1 Synthesis, S8 KV Split & Audit Par
   );
 
   console.log('PASS [14]: Symmetrical S2 Grounding Parity & Schema/PreGrid Sequence Preservation');
+}
+
+// 15. L1 Dispersion Product Name vs Acrylic Polymer Constituent Translation Separation
+{
+  assert.equal(translateChemicalTerm('羟基丙烯酸分散体'), 'Hydroxy acrylic dispersion');
+  assert.equal(translateChemicalTerm('水性羟基丙烯酸分散体'), 'Waterborne hydroxy acrylic dispersion');
+  assert.equal(translateChemicalTerm('改性羟基丙烯酸分散体'), 'Hydroxy acrylic dispersion');
+  assert.equal(translateChemicalTerm('羟基丙烯酸酯聚合物'), 'Hydroxy acrylic polymer');
+  assert.equal(translateChemicalTerm('环氧改性丙烯酸聚合物'), 'Epoxy modified acrylic polymer');
+  console.log('PASS [15]: L1 Dispersion vs Polymer Constituent Translation Separation');
 }
 
 console.log('ALL UNIVERSAL PARITY TESTS PASSED!');

@@ -1,8 +1,7 @@
 # mcp-full-channels Specification
 
 ## Purpose
-TBD - created by archiving change msds-mcp-channels-and-skill-optimization-graph. Update Purpose after archive.
-
+Define full-coverage MCP inspection channels for DOCX recognition alongside universal geometry, paragraph indentation, and rich-text editor manipulation channels.
 ## Requirements
 
 ### Requirement: Full Recognition MCP Channels
