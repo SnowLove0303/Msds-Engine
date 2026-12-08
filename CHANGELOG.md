@@ -1,5 +1,15 @@
 # MSDS Engine 变更与演进日志 (CHANGELOG)
 
+## [2026-12-08 ISSUE-46 EffectiveTopology 审计基准投影与 9 层拓扑参数审计 SSOT 对齐]
+1. **识别器头部 ASCII 字体对称提取 (`web/src/template-topology-recognizer.js`)**：
+   - 在 `extractTypographyProfileFromPrototypes` 补齐 `headerAsciiFontFamily` 提取（镜像 `asciiFontFamily`/`seqAsciiFontFamily` 回退链），消除 EN 策略覆写字体时的 `(MISSING) != Arial` 误报。
+2. **纯通用 L2 审计基准投影原语 (`web/src/topology-audit-primitives.js`, `web/src/universal-mechanical-audit.js`, `web/src/audit/nine-layer-topology-audit.js`, `web/src/production-orchestrator.js`)**：
+   - 新增独立高内聚纯模块 `topology-audit-primitives.js` 并纳入 `web/scripts/lint_code_invariants.mjs`（`PURE_MODULES` & `PURIFIED_L2_CORE`）；写入链路（`template-editor.js`, `ooxml-io.js`, `universal-editor-primitives.js`, `context-governor.js`, `topology-matcher.js`）及 `user_config.db` 严格保持 **0 改动（零产出回归）**。
+   - 实现只读不可变 `projectAuditTargetTopology` / `projectAuditRolePrototypes`（投影 L1 策略字阶与 `SECTION_HEADER`/`TABLE_HEADER`/`DATA_ROW`/2 列 KV、`szCs`、非粗体 `bCs` 及 `VALUE` 主导模态行距，保留 `EXPLANATION.vAlign`），`resolveAuditSectionExpectation`（依据上游 Context 2 与模板能力子集边界对齐 `layoutType`，保持 `HYBRID` 与 `saveSession` 1:1 边框策略、外框 `single` 与 `none-sz` 对称，严禁自指回声），以及 `auditContentClassificationConformance` 中 `<w:p>`/`<w:tcPr>` `vAlign` 作用域隔离与多列组标题尾随空占位格对齐豁免。
+3. **验证、独立 `/ortho-audit` 与全链同步归档**：
+   - 新增 `web/tests/test_effective_topology_audit_ssot.mjs`（正向 parity、Electronics BOM & HR Roster 非 MSDS 盲测、`saveSession` 零回归与 `Probe A0/B1/B2/C1/C2/D` 双向对抗探针），已并入 `npm run test:regression --prefix web` 全部全绿通过；独立 `pro` `/ortho-audit` 复审出具 **`APPROVED`**。
+   - 在完全不动既有已归档 `PA-3395` DOCX/PDF 文件的前提下，全套 4 份 `PA-3395` 交付物审计 `ERROR = 0`，非阻断 `WARNING` 由 `229` 条降至 `6` 条（`EN Guanzhi 17 -> 0`、`EN Guocai 97 -> 1`、`CN 冠志 54 -> 2`、`CN 国彩 61 -> 3`，仅诚实保留 XML 实际存在之 `S7.r2.c1` `375/atLeast` 与国彩 `S3.r2.c0` 缺 `vAlign`）。
+
 ## [2026-12-08 ISSUE-45 L1 策略驱动 EN 无匹配子标识折叠（1.1 Model + 品名合入与 PA-3395 EN 定向重产）]
 1. **L1 策略配置与多作用域规则合并 (`web/src/user-config-db.js`, `web/data/user_config.db`)**：
    - 在 `ugp_lang_en_standard`（`scope_type='language', scope_id='en'`）通过 `initUserConfigSchema`（严格仅在 `=== undefined` 时回填，不覆盖用户修改）配置声明式 `unmatchedChildFoldRules`（`fold_local_name_into_product_name`，定义父子锚点正则、可替换编码正则、空占位模式、`"child_then_parent"` 组合顺序、包含去重及长品名保真策略）；并在 `resolveUserGovernanceContext` 实现按规则 `id` 覆写与 `[]` 显式清空语义。

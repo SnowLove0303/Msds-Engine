@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { recognizeTemplateTopology } from '../template-topology-recognizer.js';
 import { buildEffectiveTopology, resolveUnifiedRoleParam } from '../topology-classification-schema.js';
+import { projectAuditTargetTopology } from '../topology-audit-primitives.js';
 import { estimateTopologyRowVisualLines } from '../topology-pagination-primitives.js';
 import { discoverDeliverablesInDir } from './four-layer-content-audit.js';
 
@@ -135,8 +136,8 @@ export async function buildNineLayerTopologyAudit({
     : (docxTopologies.find((d) => !EN_DELIVERABLE_NAME_RE.test(d.file))?.topo || tplTopo || docxTopologies[0]?.topo || null);
   const policyEn = l1PoliciesByLang?.en || l1Policy || {};
   const policyZh = l1PoliciesByLang?.zh || l1Policy || {};
-  const effectiveTopologyEn = buildEffectiveTopology(refBaseTopoEn, policyEn);
-  const effectiveTopologyZh = buildEffectiveTopology(refBaseTopoZh, policyZh);
+  const effectiveTopologyEn = projectAuditTargetTopology(buildEffectiveTopology(refBaseTopoEn, policyEn), policyEn);
+  const effectiveTopologyZh = projectAuditTargetTopology(buildEffectiveTopology(refBaseTopoZh, policyZh), policyZh);
   const effectiveTopology = effectiveTopologyZh || effectiveTopologyEn;
   const provenance = effectiveTopology?.effectiveOutlinePolicy?.provenance || {};
 

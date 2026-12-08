@@ -637,6 +637,7 @@ export function extractTypographyProfileFromPrototypes(stylePrototypes, indentVa
     valueFontSize: refProto?.sz || docDefaults?.sz || null,
     labelFontSize: stylePrototypes?.CHILD_LABEL?.sz || refProto?.sz || docDefaults?.sz || null,
     headerFontFamily: hdrProto?.font || docDefaults?.font || null,
+    headerAsciiFontFamily: hdrProto?.asciiFont || hdrProto?.font || docDefaults?.asciiFont || docDefaults?.font || null,
     headerFontSize: hdrProto?.sz || docDefaults?.sz || null,
     seqFontFamily: seqStats?.seqStyle?.font || stylePrototypes?.SEQUENCED_LABEL?.font || stylePrototypes?.CHILD_LABEL?.font || docDefaults?.font || null,
     seqAsciiFontFamily: seqStats?.seqStyle?.asciiFont || stylePrototypes?.SEQUENCED_LABEL?.asciiFont || docDefaults?.asciiFont || null,

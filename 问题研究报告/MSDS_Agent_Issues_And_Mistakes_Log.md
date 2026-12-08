@@ -932,3 +932,12 @@
 - **原因**：`ugp_lang_en_standard` 已配置 `foldEmptySeqParentWithUnmatchedChild: true`，但 `topology-matcher.js` 原仅在 `1.1` 父值严格为空（`!String(curTexts.value || '').trim()`）时触发折叠；当源文档（如 `PA-3395`、`PA-4821A`）的 `1.1 产品名称：` 已填入纯产品型号 `"PA-3395"` 时，父值非空判定失败，导致紧随其后的 `中文名称：羟基丙烯酸分散体`（`Product Chinese name: Hydroxy acrylic dispersion`）无法匹配 EN 模板并被 `unmatchedRegular` 插入为多余的第 2 行（10 行）。
 - **不改源码可解性研判**：原则上属 L1 策略扩展与 L2 通用折叠机制协同缺陷；若仅在单个文档的 `Context 2` 中人工删除或改写 `1.1`/`中文名称` 行，会导致共用同一 Context 2 资产的 CN 交付物丢失独立 `中文名称：` 槽位（违反 `INV-S1-01`），也无法在后续含型号的同构文档中通用复用。
 - **处理**：通过 `Ps-openspec` 门禁 1–2（方案 B：经 L1 用户策略层声明式驱动），新增高内聚纯通用 L2 原语模块 `web/src/unmatched-child-folding.js`（`foldUnmatchedChildItems`）并在 `user_governance_policies`（`ugp_lang_en_standard`）配置声明式 `unmatchedChildFoldRules`（识别可替换编码型父值、空占位拒并、同串型号去重、长品名保真与目标模板显式子槽位自动让行），验证全量回归、独立 `pro` `/ortho-audit`、Kit/Docker 同步及 `PA-3395` EN 4 份交付物重产归档（CN 4 份、`*tds*` 13 份及 `PA-4821A` 历史基线保持不变）。
+
+### 46. [PA-3395 拓扑+策略一致性机械审计噪音治理 / ISSUE-46] 审计误比对未投影 `RawTopology` 与 `<w:p>`/`vAlign` 越界导致 229 条 `WARNING` 噪音
+- **问题**：用户要求执行全量拓扑+策略一致性审计后进一步详细排查 `WARNING` 噪音根因，并要求在**绝对不引出产出相关问题且保证通用性**的前提下治理对齐。
+- **原因**：
+  1. `template-topology-recognizer.js` 漏提取 `headerAsciiFontFamily`，与 `buildEffectiveTopology` 注入项不对称；
+  2. `auditTopologyParameterConformance` 与 `auditContentClassificationConformance` 直接对照未同步 L1 `fontFamily`/`fontSize` 与 `enforceTableStandardBorders`/规范化排版规则的 `stylePrototypes` 与局部 `secProto`，且对动态大纲与退化空子表误传静态 `layoutType` 与 `hasSemanticOutline=false`；
+  3. 内容审计将单元格 `<w:tcPr>` 属性 `vAlign` 错检至多段大纲 `<w:p>` 段落节点并覆盖 `SECTION_HEADER`，同时对多列组小节标题行（`[3.2 成分：, "", ""]`）的空占位尾格错报左对齐 `WARNING`。
+- **不改产出写入代码研判**：`template-editor.js` 运行时直接消费 `session.topology.stylePrototypes`；严禁修改写入路径及 `PA-3395` 已定稿 DOCX/PDF，必须在审计投影层解耦修复（`Class D` 通用审计基线重构）。
+- **处理**：通过 `Ps-openspec` 门禁 1–2，抽离纯 L2 模块 `web/src/topology-audit-primitives.js`（纳入 `lint_code_invariants.mjs` 静态门禁），在冻结全套写入模块与 `user_config.db`（`git diff == 0`）下修复识别对称性与审计投影/作用域错配（保持 `HYBRID` 边框一致、禁自指回声、`szCs` 与非粗体 `bCs` 严格校验、诚实保留 `S7.r2.c1` `375/atLeast` 与国彩 `S3.r2.c0` `vAlign` 6 条真实 XML 轻微差异）；经独立 `pro` `/ortho-audit` 出具 **`APPROVED`**、全套回归/E2E/跨领域（BOM & HR Roster）及 `Probe A0–D` 对抗测试全绿、`Kit v3.0` 重打包与 `Docker` 重建（`HTTP 200`）完成闭环，使 `PA-3395` 全套审计噪音由 `229 -> 6`（`ERROR = 0`，`EN Guanzhi = 0`）。

@@ -405,7 +405,12 @@ export async function runUniversalDeliverableAudit({
         for (const f of docConflictAudit.findings) failures.push(`${f.ruleId}:${f.message}`);
       }
     }
-    const paramAudit = docTargetTopology ? auditTopologyParameterConformance(topo, docTargetTopology) : { ok: true, findings: [] };
+    const paramAudit = docTargetTopology
+      ? auditTopologyParameterConformance(topo, docTargetTopology, {
+          ctx2Structured: ctx2Structured || context2,
+          userPolicy: docUserPolicy
+        })
+      : { ok: true, findings: [] };
     const classAudit = docTargetTopology
       ? auditContentClassificationConformance({
           outputTopology: topo,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { runEffectiveTopologyAuditSsotTests } from './test_effective_topology_audit_ssot.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
@@ -1617,5 +1618,7 @@ console.log('=== [TEST] Universal Outline, S1 Synthesis, S8 KV Split & Audit Par
 
   console.log('✅ PASS [18]: L1 unmatchedChildFoldRules EN 子标识折叠（模型合入/去重/占位拒并/CN让行/EXPLANATION防吞/多域覆盖）全面通过');
 }
+
+await runEffectiveTopologyAuditSsotTests();
 
 console.log('ALL UNIVERSAL PARITY TESTS PASSED!');

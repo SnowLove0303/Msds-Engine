@@ -17,7 +17,14 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { verifyFactFingerprints, auditExogenousInjection, countStructuredKvColonBoundaries } from './context-universal-governor.js';
 import { recognizeTemplateTopology } from './template-topology-recognizer.js';
-import { resolveRuntimeTableBorderPolicy } from './topology-border-primitives.js';
+import {
+  projectAuditRolePrototypes,
+  sanitizeAuditRolePrototypes,
+  projectAuditTargetTopology,
+  resolveAuditSectionExpectation,
+  resolveEffectiveContentRoleExpectation,
+  isEmptyGroupPlaceholderCell
+} from './topology-audit-primitives.js';
 import {
   normalizeRoleKey,
   resolveUnifiedRoleParam,
@@ -275,7 +282,7 @@ export function auditSourceContextCoverage({ sourcePath = null, context1 = null,
 /**
  * 3. 拓扑全量 9 维参数一致性审计（0 魔数容差、0 硬编码字段清单，全部由目标拓扑与策略驱动）
  */
-export function auditTopologyParameterConformance(outputTopology, targetTopology, { toleranceConfig = null } = {}) {
+export function auditTopologyParameterConformance(outputTopology, targetTopology, { toleranceConfig = null, ctx2Structured = null, userPolicy = null } = {}) {
   if (!outputTopology || !targetTopology) {
     return {
       ok: Boolean(outputTopology),
@@ -284,12 +291,13 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
     };
   }
 
-  const effectiveTols = toleranceConfig || targetTopology.auditTolerances || {};
+  const auditTarget = projectAuditTargetTopology(targetTopology, userPolicy);
+  const effectiveTols = toleranceConfig || auditTarget.auditTolerances || userPolicy?.auditTolerances || {};
   const c = createAuditCollector(effectiveTols);
 
   // D1: docDefaults 继承基准（动态遍历所有标量属性）
-  if (targetTopology.docDefaults && outputTopology.docDefaults) {
-    c.compareObjectFields(outputTopology.docDefaults, targetTopology.docDefaults, {
+  if (auditTarget.docDefaults && outputTopology.docDefaults) {
+    c.compareObjectFields(outputTopology.docDefaults, auditTarget.docDefaults, {
       prefix: 'docDefaults',
       ruleId: 'TOPO_PARAM_DOC_DEFAULT_MISMATCH',
       severity: 'WARNING',
@@ -444,10 +452,18 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
       });
     }
 
-    // 动态遍历节级其余标量布局/样式字段（排除已单独核验的几何/统计字段）
+    // 动态遍历节级其余标量布局/样式字段（消费 Context2 与模板能力子集适配后的期望布局，零静态盲对比）
     const handledSecKeys = new Set(['sectionNumber', 'sectionKey', 'sectionTitle', 'tableIndex', 'rowsCount', 'tableWidth', 'tableWidthDxa', 'columnCount', 'found']);
+    const { expectedLayoutType, expectedBorders } = resolveAuditSectionExpectation({
+      targetSec: tSec,
+      outputSec: oSec,
+      targetTopology: auditTarget,
+      ctx2Structured
+    });
     const secScalars = Object.fromEntries(
-      Object.entries(tSec).filter(([k, v]) => !handledSecKeys.has(k) && v !== null && v !== undefined && typeof v !== 'object')
+      Object.entries(tSec)
+        .filter(([k, v]) => !handledSecKeys.has(k) && v !== null && v !== undefined && typeof v !== 'object')
+        .map(([k, v]) => (k === 'layoutType' && expectedLayoutType ? [k, expectedLayoutType] : [k, v]))
     );
     c.compareObjectFields(oSec, secScalars, {
       prefix: `section[${sNum}]`,
@@ -457,8 +473,8 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
       sectionNumber: sNum
     });
 
-    const stdTwoCol = Array.isArray(targetTopology.geometryProfile?.standardTwoColGridDxa) && targetTopology.geometryProfile.standardTwoColGridDxa.length === 2
-      ? targetTopology.geometryProfile.standardTwoColGridDxa
+    const stdTwoCol = Array.isArray(auditTarget.geometryProfile?.standardTwoColGridDxa) && auditTarget.geometryProfile.standardTwoColGridDxa.length === 2
+      ? auditTarget.geometryProfile.standardTwoColGridDxa
       : null;
     const refColWidths = (Array.isArray(oSec.columnWidths) && oSec.columnWidths.length === 2 && stdTwoCol)
       ? stdTwoCol
@@ -475,39 +491,7 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
       }
     }
 
-    const stdInside = targetTopology.geometryProfile?.standardInsideBorders || null;
-    const {
-      borderlessInnerCols: isExplicitBorderlessTarget,
-      sectionInsideBorders: effectiveInside
-    } = resolveRuntimeTableBorderPolicy({
-      tplSec: tSec,
-      bodyRows: [],
-      hasSemanticOutline: false,
-      standardInsideBorders: stdInside
-    });
-    const effectiveBorders = tSec.borders ? { ...tSec.borders } : null;
-    if (effectiveBorders) {
-      if (isExplicitBorderlessTarget) {
-        if (effectiveBorders.insideH) effectiveBorders.insideH = { ...effectiveBorders.insideH, val: 'none', sz: null };
-        if (effectiveBorders.insideV) effectiveBorders.insideV = { ...effectiveBorders.insideV, val: 'none', sz: null };
-      } else if (effectiveInside) {
-        if (effectiveBorders.insideH && effectiveInside.insideH) {
-          effectiveBorders.insideH = {
-            ...effectiveBorders.insideH,
-            val: effectiveInside.insideH,
-            sz: effectiveBorders.insideH.sz ?? effectiveInside.insideHSz ?? 4
-          };
-        }
-        if (effectiveBorders.insideV && effectiveInside.insideV) {
-          effectiveBorders.insideV = {
-            ...effectiveBorders.insideV,
-            val: effectiveInside.insideV,
-            sz: effectiveBorders.insideV.sz ?? effectiveInside.insideVSz ?? 4
-          };
-        }
-      }
-    }
-    compareNestedStyleMap(c, oSec.borders, effectiveBorders, {
+    compareNestedStyleMap(c, oSec.borders, expectedBorders, {
       prefix: `section[${sNum}].borders`,
       ruleId: 'TOPO_PARAM_BORDER_MISMATCH',
       severity: 'WARNING',
@@ -546,11 +530,11 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
 
     if (Array.isArray(tSec.outlineLevels) && tSec.outlineLevels.length > 0 && Array.isArray(oSec.outlineLevels) && oSec.outlineLevels.length > 0) {
       const tol = c.getTolerance('indentDxa');
-      const mergedTypo = targetTopology.typographyProfile || {};
+      const mergedTypo = auditTarget.typographyProfile || {};
       const allowedList = resolveOutlineAllowedIndents({
         sections: [oSec],
         typographyProfile: mergedTypo,
-        effectiveOutlinePolicy: targetTopology.effectiveOutlinePolicy || null,
+        effectiveOutlinePolicy: auditTarget.effectiveOutlinePolicy || null,
         initialIndents: [
           0,
           ...tSec.outlineLevels.map((l) => Number(l.indentLeft || 0)),
@@ -574,8 +558,8 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
     }
   }
 
-  // D8: typographyProfile + stylePrototypes
-  const tTypo = targetTopology.typographyProfile || {};
+  // D8: typographyProfile + stylePrototypes (read strictly from auditTarget so L1 policy overrides unify cleanly)
+  const tTypo = auditTarget.typographyProfile || {};
   const oTypo = outputTopology.typographyProfile || {};
 
   const expectedPrimaryFont = tTypo.fontFamily || (Array.isArray(tTypo.fontFamilies) ? tTypo.fontFamilies[0] : null);
@@ -612,7 +596,7 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
   const allowedTierList = resolveOutlineAllowedIndents({
     sections: outlineOutSecs,
     typographyProfile: tTypo,
-    effectiveOutlinePolicy: targetTopology.effectiveOutlinePolicy || null,
+    effectiveOutlinePolicy: auditTarget.effectiveOutlinePolicy || null,
     initialIndents: tTiers
   });
   const oTiers = Array.isArray(oTypo.indentTiersDxa) && oTypo.indentTiersDxa.length > 0
@@ -633,17 +617,7 @@ export function auditTopologyParameterConformance(outputTopology, targetTopology
     }
   }
 
-  const sanitizeRolePrototypes = (protos) => {
-    if (!protos || typeof protos !== 'object') return protos;
-    const out = {};
-    for (const [rk, p] of Object.entries(protos)) {
-      if (!p || typeof p !== 'object') continue;
-      const { cantSplit, widthTwips, shadingFill, ...rest } = p;
-      out[rk] = rest;
-    }
-    return out;
-  };
-  compareNestedStyleMap(c, sanitizeRolePrototypes(outputTopology.stylePrototypes), sanitizeRolePrototypes(targetTopology.stylePrototypes), {
+  compareNestedStyleMap(c, sanitizeAuditRolePrototypes(outputTopology.stylePrototypes), sanitizeAuditRolePrototypes(auditTarget.stylePrototypes), {
     prefix: 'stylePrototypes',
     ruleId: 'TOPO_PARAM_ROLE_STYLE_MISMATCH',
     severity: 'WARNING'
@@ -689,6 +663,7 @@ export function auditContentClassificationConformance({
   const mergedTopology = userPolicy
     ? buildEffectiveTopology(effectiveTopology, userPolicy)
     : effectiveTopology;
+  const projectedRolePrototypes = projectAuditRolePrototypes(mergedTopology, userPolicy);
   const effectiveTols = toleranceConfig || mergedTopology.auditTolerances || userPolicy?.auditTolerances || {};
   const c = createAuditCollector(effectiveTols);
   let checkedNodes = 0;
@@ -702,7 +677,7 @@ export function auditContentClassificationConformance({
     seqFontSize: docRoleProfile?.seqFontSize || docRoleProfile?.labelFontSize
   });
 
-  const verifyNodeAgainstRoleParam = ({ sectionNumber, rowIndex, cellIndex, roleKey, actualProto, actualGridType, textSnippet, hierarchyLevel, isOutlineSec = false, hasSequencedParent = true, isPureFullWidthUnsequenced = false }) => {
+  const verifyNodeAgainstRoleParam = ({ sectionNumber, rowIndex, cellIndex, roleKey, actualProto, actualGridType, textSnippet, hierarchyLevel, isOutlineSec = false, hasSequencedParent = true, isPureFullWidthUnsequenced = false, skipCellVAlign = false, isEmptyPlaceholderCell = false }) => {
     const roleProfileSource = mergedTopology.typographyProfile || mergedTopology.typography || mergedTopology;
     const effectiveLevel = (roleKey === 'SEQUENCED_LABEL' && !isOutlineSec && (hierarchyLevel === undefined || hierarchyLevel === null || Number(hierarchyLevel) === 0))
       ? 1
@@ -714,9 +689,17 @@ export function auditContentClassificationConformance({
       isPureFullWidthUnsequenced,
       tierAOverride: (isOutlineSec && docMultiColTabDxa > 0) ? docMultiColTabDxa : null
     });
-    const secProto = mergedTopology.sections?.find((s) => Number(s.sectionNumber) === Number(sectionNumber))?.stylePrototypes?.[roleKey]
-      || mergedTopology.stylePrototypes?.[roleKey]
-      || null;
+    const {
+      effectiveProto,
+      expectedLineSpacing,
+      expectedLineRule,
+      expectedVAlign,
+      expectedOutlineVAlign
+    } = resolveEffectiveContentRoleExpectation({
+      roleKey,
+      projectedRolePrototypes,
+      mergedTopology
+    });
 
     checkedNodes++;
     const prefix = `classification[S${sectionNumber}.r${rowIndex}.c${cellIndex}:${roleKey}]`;
@@ -821,7 +804,7 @@ export function auditContentClassificationConformance({
           message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的加粗状态 (${Boolean(actualProto.bold)}) 不符合统一规定 (${Boolean(expectedParam.expectedBold)})`
         });
       }
-      if (expectedParam.align && actualProto.align) {
+      if (expectedParam.align && actualProto.align && !isEmptyPlaceholderCell) {
         c.checkEqual(actualProto.align, expectedParam.align, {
           param: `${prefix}.align`,
           ruleId: 'CLASSIFICATION_ALIGN_MISMATCH',
@@ -830,7 +813,7 @@ export function auditContentClassificationConformance({
           message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 分类角色 ${roleKey} 的对齐方式 (${actualProto.align}) 不符合统一规定 (${expectedParam.align})`
         });
       }
-      const expectedSpacing = Number(secProto?.lineSpacing || mergedTopology.docDefaults?.lineSpacing || 0);
+      const expectedSpacing = expectedLineSpacing;
       if (expectedSpacing > 0 && actualProto.lineSpacing !== undefined && actualProto.lineSpacing !== null) {
         c.checkNum(actualProto.lineSpacing, expectedSpacing, 'lineSpacing', {
           param: `${prefix}.lineSpacing`,
@@ -840,14 +823,14 @@ export function auditContentClassificationConformance({
           message: `[S${sectionNumber} r${rowIndex} "${textSnippet}"] 段落行距 (${actualProto.lineSpacing}) 偏离统一规定 (${expectedSpacing})`
         });
       }
-      if (secProto) {
+      if (effectiveProto) {
         const controlledProto = {};
-        if (secProto.lineRule !== undefined) controlledProto.lineRule = secProto.lineRule;
-        const expectedOutlineVAlign = mergedTopology.effectiveOutlinePolicy?.outlineContainerVAlign
-          || mergedTopology.outlineAlignmentPolicy?.outlineContainerVAlign
-          || 'top';
-        const effectiveVAlign = isOutlineSec ? expectedOutlineVAlign : secProto.vAlign;
-        if (effectiveVAlign !== undefined) controlledProto.vAlign = effectiveVAlign;
+        if (expectedLineRule !== undefined && expectedLineRule !== null) controlledProto.lineRule = expectedLineRule;
+        if (!skipCellVAlign) {
+          const isBannerRow = Number(rowIndex) === 0 || actualGridType === 'header';
+          const effectiveVAlign = (isOutlineSec && !isBannerRow) ? expectedOutlineVAlign : expectedVAlign;
+          if (effectiveVAlign !== undefined && effectiveVAlign !== null) controlledProto.vAlign = effectiveVAlign;
+        }
         if (Object.keys(controlledProto).length > 0) {
           c.compareObjectFields(actualProto, controlledProto, {
             prefix: `${prefix}.styleProto`,
@@ -943,7 +926,8 @@ export function auditContentClassificationConformance({
               textSnippet: pText.slice(0, 24),
               hierarchyLevel: effectiveNodeLevel,
               isOutlineSec: true,
-              hasSequencedParent: hasSeqParentInCell
+              hasSequencedParent: hasSeqParentInCell,
+              skipCellVAlign: true
             });
           }
           const expectedOutlineVAlign = mergedTopology.effectiveOutlinePolicy?.outlineContainerVAlign
@@ -983,7 +967,8 @@ export function auditContentClassificationConformance({
           textSnippet: String(cell.text || '').slice(0, 24),
           hierarchyLevel: matchedNode?.hierarchyLevel,
           isOutlineSec,
-          isPureFullWidthUnsequenced
+          isPureFullWidthUnsequenced,
+          isEmptyPlaceholderCell: isEmptyGroupPlaceholderCell(row, cell)
         });
       }
     }
@@ -1614,7 +1599,10 @@ export async function auditDocxFilesWithTopology({
     const buf = fs.readFileSync(docxPath);
     const topo = await recognizeTemplateTopology(buf, { templateName: path.basename(docxPath) });
     const paramAudit = effectiveTopology
-      ? auditTopologyParameterConformance(topo, effectiveTopology)
+      ? auditTopologyParameterConformance(topo, effectiveTopology, {
+          ctx2Structured: ctx2Structured || context2,
+          userPolicy: effectivePolicy
+        })
       : { ok: Boolean(topo.completenessCheck?.ok), checks: [], findings: [] };
     const classificationAudit = effectiveTopology
       ? auditContentClassificationConformance({
