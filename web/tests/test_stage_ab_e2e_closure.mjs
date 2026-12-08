@@ -433,4 +433,122 @@ if (fs.existsSync(sampleSource)) {
   }
 }
 
+// 6. Sequenced multi-col pre-grid items + MIGRATED_TO_S2 isolation across Stage A->B restructure guard & materializer (ISSUE-41)
+{
+  const bomExisting = [
+    { rowIndex: 0, role: 'SECTION_HEADER', textCn: '5. 物料清单', textEn: '5. Bill of Materials' },
+    { rowIndex: 1, role: 'SEQ_LABEL', seq: '5.1', cleanKey: '装配类型', labelCn: '装配类型：', valueCn: '组件', labelEn: 'Assembly type:', valueEn: 'Assembly', placement: { gridType: '2_COL_KV' } },
+    { rowIndex: 2, role: 'SEQ_LABEL', seq: '5.2', cleanKey: '明细', labelCn: '明细：', valueCn: '', labelEn: '5.2 Details', valueEn: '', placement: { gridType: '2_COL_KV' } },
+    { rowIndex: 3, role: 'TABLE_HEADER', cellsCn: ['部件', '编码', '占比'], cellsEn: ['Part', 'Code', 'Share'], placement: { gridType: '3_COL_TABLE' } },
+    { rowIndex: 4, role: 'MULTI_COL_DATA', cellsCn: ['基板', '7732-18-5', '>50%'], cellsEn: ['Substrate', '7732-18-5', '>50%'], placement: { gridType: '3_COL_TABLE' } },
+    { rowIndex: 5, role: 'MIGRATED_TO_S2', bold: false, textCn: '已迁移合规备注：无有害释放' }
+  ];
+
+  const bomCleanNodes = [
+    { sectionNumber: 5, rowIndex: 0, lineIndex: null, gridType: 'header', roleParamsKey: 'SECTION_HEADER', textCn: '5. 物料清单', textEn: '5. Bill of Materials' },
+    { sectionNumber: 5, rowIndex: 1, lineIndex: null, gridType: 'kv', roleParamsKey: 'SEQUENCED_LABEL', seq: '5.1', labelText: '装配类型：', valueText: '组件', labelEn: 'Assembly type:', valueEn: 'Assembly', textCn: '装配类型： 组件' },
+    { sectionNumber: 5, rowIndex: 2, lineIndex: null, gridType: 'kv', roleParamsKey: 'SEQUENCED_LABEL', seq: '5.2', labelText: '明细：', labelEn: '5.2 Details', textCn: '明细：' },
+    { sectionNumber: 5, rowIndex: 3, lineIndex: null, gridType: 'multi_col', roleParamsKey: 'TABLE_HEADER', cellsCn: ['部件', '编码', '占比'], cellsEn: ['Part', 'Code', 'Share'] },
+    { sectionNumber: 5, rowIndex: 4, lineIndex: null, gridType: 'multi_col', roleParamsKey: 'DATA_ROW', cellsCn: ['基板', '7732-18-5', '>50%'], cellsEn: ['Substrate', '7732-18-5', '>50%'] },
+    { sectionNumber: 5, rowIndex: 5, lineIndex: null, gridType: 'migrated', roleParamsKey: 'MIGRATED_TO_S2', textCn: '已迁移合规备注：无有害释放' }
+  ];
+
+  assert.equal(
+    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: bomExisting, unifiedNodes: bomCleanNodes }),
+    false,
+    'Clean Stage A submission carrying MIGRATED_TO_S2 must NOT falsely trigger restructure'
+  );
+
+  // Legacy pre-fix submission (downgraded VALUE_LINE + missing seq on untouched migrated row) must ALSO stay false
+  const legacyDowngradedNodes = bomCleanNodes.map((n) => {
+    const copy = { ...n };
+    delete copy.seq;
+    if (copy.rowIndex === 5) {
+      copy.gridType = 'full_width';
+      copy.roleParamsKey = 'VALUE_LINE';
+    }
+    return copy;
+  });
+  assert.equal(
+    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: bomExisting, unifiedNodes: legacyDowngradedNodes }),
+    false,
+    'Legacy downgraded VALUE_LINE migrated note at matching rowIndex must NOT trigger false restructure'
+  );
+
+  // Even if section IS explicitly restructured, materialized output must recover seq 5.1/5.2 and keep MIGRATED_TO_S2 isolated
+  const rebuiltBom = materializeRestructuredRowItems({
+    existingItems: bomExisting,
+    submittedNodes: legacyDowngradedNodes,
+    sourceLanguage: 'zh',
+    targetLang: 'en'
+  });
+  const item51 = rebuiltBom.find((i) => i.cleanKey === '装配类型');
+  const item52 = rebuiltBom.find((i) => i.cleanKey === '明细');
+  const itemMig = rebuiltBom.find((i) => i.role === 'MIGRATED_TO_S2');
+  assert.equal(item51?.seq, '5.1', 'Materializer must recover 5.1 seq from matchedExisting');
+  assert.equal(item52?.seq, '5.2', 'Materializer must recover 5.2 seq from matchedExisting');
+  assert.equal(Boolean(itemMig), true, 'Materializer must keep MIGRATED_TO_S2 row excluded from active grid');
+
+  // Negative probe: genuinely adding a non-migrated row MUST trigger restructure
+  const genuinelyEdited = [
+    ...bomCleanNodes,
+    { sectionNumber: 5, rowIndex: 6, lineIndex: null, gridType: 'kv', roleParamsKey: 'SUB_LABEL', labelText: '新增备注：', valueText: '测试', restructuredByAgent: true }
+  ];
+  assert.equal(
+    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: bomExisting, unifiedNodes: genuinelyEdited }),
+    true,
+    'Adding a new body row MUST trigger restructure'
+  );
+
+  // 6e: Adversarial seq guards — new distinct field without .cleanKey on existing item must NOT inherit stale 5.1; EN reorder keeps 5.2 and EN text; depth-3 seq preserved
+  const noCleanKeyExisting = [
+    { rowIndex: 0, role: 'SECTION_HEADER', textCn: '5. Spec' },
+    { rowIndex: 1, role: 'SEQ_LABEL', seq: '5.1', labelCn: '5.1 装配类型：', labelEn: '5.1 Assembly type:', valueCn: '组件' },
+    { rowIndex: 2, role: 'SEQ_LABEL', seq: '5.2', labelCn: '5.2 明细：', labelEn: '5.2 Details:', valueCn: '' },
+    { rowIndex: 3, role: 'MIGRATED_TO_S2', bold: false, textCn: '' }
+  ];
+  const adversarialNodes = [
+    { rowIndex: 0, roleParamsKey: 'SECTION_HEADER', textCn: '5. Spec' },
+    { rowIndex: 1, roleParamsKey: 'SEQUENCED_LABEL', labelCn: '全新独立字段：', valueCn: '测试', labelEn: 'Brand new field:', valueEn: 'Test' },
+    { rowIndex: 1, roleParamsKey: 'SEQUENCED_LABEL', labelEn: '5.2 Details:', valueEn: '' },
+    { rowIndex: 2, roleParamsKey: 'SEQUENCED_LABEL', labelCn: '5.2.1 子规格：', valueCn: 'A', labelEn: '5.2.1 Sub-spec:', valueEn: 'A' },
+    { rowIndex: 3, roleParamsKey: 'VALUE_LINE', textCn: '' }
+  ];
+  assert.equal(
+    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: noCleanKeyExisting, unifiedNodes: [adversarialNodes[0], adversarialNodes[4]] }),
+    true,
+    'Empty-textCn existing MIGRATED_TO_S2 must NOT match empty-textCn non-migrated node'
+  );
+  const rebuiltAdv = materializeRestructuredRowItems({
+    existingItems: noCleanKeyExisting,
+    submittedNodes: adversarialNodes,
+    sourceLanguage: 'zh',
+    targetLang: 'en'
+  });
+  assert.equal(rebuiltAdv[1].seq, null, 'Distinct unnumbered field on same rowIndex without .cleanKey must NOT steal stale 5.1');
+  assert.equal(rebuiltAdv[2].seq, '5.2', 'EN-only swapped node must retain 5.2 instead of inheriting row 1 5.1');
+  assert.equal(rebuiltAdv[2].textEn, '5.2 Details:', 'EN-only swapped node must retain non-empty textEn');
+  assert.equal(rebuiltAdv[3].seq, '5.2.1', 'Three-level sequence 5.2.1 must NOT be truncated');
+
+  // 6f: Agent explicitly converting a MIGRATED_TO_S2 row into EXPLANATION (identical textCn, no restructuredByAgent flag) MUST be honored
+  const restoredAsExplanationNodes = bomCleanNodes.map((n) =>
+    n.rowIndex === 5 ? { ...n, roleParamsKey: 'EXPLANATION', gridType: 'full_width' } : n
+  );
+  assert.equal(
+    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: bomExisting, unifiedNodes: restoredAsExplanationNodes }),
+    true,
+    'Changing MIGRATED_TO_S2 role to EXPLANATION must trigger restructure detection'
+  );
+  const rebuiltRestoredExp = materializeRestructuredRowItems({
+    existingItems: bomExisting,
+    submittedNodes: restoredAsExplanationNodes,
+    sourceLanguage: 'zh',
+    targetLang: 'en'
+  });
+  const expMigRow = rebuiltRestoredExp.find((i) => String(i.textCn || '').includes('无有害释放'));
+  assert.equal(expMigRow?.role, 'EXPLANATION', 'Explicit role change from MIGRATED_TO_S2 to EXPLANATION must NOT be reverted');
+
+  console.log('  [PASS] Case 6: Stage A->B seq preservation & MIGRATED_TO_S2 isolation (clean + legacy + negative + adversarial)');
+}
+
 console.log('✅ ALL Stage A->B Contract Closure & E2E Tests PASSED!');

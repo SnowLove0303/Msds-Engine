@@ -1,5 +1,16 @@
 # MSDS Engine 变更与演进日志 (CHANGELOG)
 
+## [2026-12-08 PA-3395 生产闭环、S3 序号/S2 对账与通用 Oracle 语境匹配引擎升级 (ISSUE-37~42)]
+1. **通用 Oracle 语境匹配与 Anti-FP 门禁重构 (`[ISSUE-42]`, `web/src/audit/oracle-matcher.js`, `web/src/audit/legal-invariants-oracle.json`, `web/scripts/lint_audit_false_positives.mjs`, `web/scripts/run_master_msds_audit.mjs`)**：
+   - 新增零业务字面量 L2 SSOT 匹配器 `oracle-matcher.js` 并在 L1 Oracle JSON（`v1.3.0`）引入 `lintPolicy` 与结构化共现规则 `forbiddenAccusationRules`；将 `INV-CAS-EC1848-01` 从孤立裸字符串升级为实体共现 + 缺陷语境规则，彻底消除合法 `5131-66-8`（丙二醇丁醚）在 `PA-3395` 等正常审计报告中的误杀。
+   - 支持无条件 `forbiddenAccusations` 穿透伪 `PASS` 表格行、动态否定前缀回溯（屏蔽 `108-01-0 `/`v2.0 ` 数值后缀欺骗）、连字符 ASCII 词边界（`ISO-9001` / `5131-66-8`）及 Fail-Closed Schema 前置校验；扩展 `lint_code_invariants.mjs` 纳管 `web/src/audit/*.js` 并将 `run_master_msds_audit.mjs` Section 3 实体一致性改为逐项原子断言；新增多域盲换回归测试 `web/tests/test_audit_oracle_matching.mjs`。
+2. **S3 序号跨迁移保全与 S2 双向源头对账 (`[ISSUE-40]`, `[ISSUE-41]`)**：
+   - 在 `topology-classification-schema.js` 注册 `MIGRATED_TO_S2`，贯通 `production-orchestrator.js`、`context2-row-restructure.js` 与 `topology-matcher.js` 保全 `3.1`/`3.2` 制表位序号（中英文同构）；抽离 `lint_source_grounding.mjs` `auditNonHazS2SourceGrounding` 对称核销非危品 H/EUH 与产品级分类声明。
+3. **网格-大纲作用域隔离、行重排门控解耦与单位等价值对齐 (`[ISSUE-37]`~`[ISSUE-39]`)**：
+   - 将 `msds_s2_outline_sanitize_and_normalize` 限定于 Section 2（防 S3 附注含 `GHS` 塌缩为通栏），抽离 `shouldAllowRowRestructureOverride` 并在 `emitBucket` 与 `lint_source_grounding.mjs` 完成去重与 `℃`/`°C` 等价符号归一化。
+4. **全链路验证与 PA-3395 归档交付**：
+   - 三项改动均通过独立 `pro` 模型 `/ortho-audit` `APPROVED`；`npm run test:regression --prefix web`（含 `lint:code`、`lint:audit --self-test` 及 70 份历史报告 0 误杀扫描）、`kit:pack`、`docker compose up -d --build`（HTTP `200`）与 `test_golden_corpus_benchmark.mjs` 全绿；`PA-3395` 8 份交付物（4 DOCX + 4 PDF 共 30 页 PNG 实图目检、S3 `3.1`/`3.2`、S14.4 `+50 °C`/`-5 °C`）通过 `--verifyAuditReports` 解锁并完成 SHA-256 归档（`*tds*` 文件完好保留）。
+
 ## [2026-11-26 架构三大升级、HPU 全系列 6 型号全绿验收与仓库整洁化]
 1. **单拓扑 IR + Template Auto-Profiler 模板自发现 (`web/src/template-editor.js`, `web/src/topology-matcher.js`, `web/src/staged-mechanical-audit.js`)**：
    - 新增 `detectTemplateProfile`，从任意 `.docx` 模板自动统计众数表宽（`5000..15000 dxa`）、两栏众数网格与各角色字阶；渲染与机械审计共用同一份 `TemplateProfile`；实测 `9000 dxa` 模拟换模板 16/16 全表自适应。

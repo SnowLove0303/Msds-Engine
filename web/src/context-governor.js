@@ -616,7 +616,7 @@ export function refineContext2WithSpecifications(blueprint, options = {}) {
       ];
       const matchedSlotPolicies = discoverMatchingPolicies(
         'slot_refine',
-        { label, slotKey: slot.slotKey },
+        { label, slotKey: slot.slotKey, sectionNumber: Number(sec.sectionNumber) },
         activeSlotPolicies,
         { isNonHazardous }
       );
@@ -860,9 +860,17 @@ export function buildStructuredContext2(context1, options = {}) {
         }
       }
     }
+    const bodyRows = rows.filter((r) => r.rowIndex !== 0);
+    const maxBodyCellCount = bodyRows.reduce((mx, r) => Math.max(mx, (r.cells || []).length), 0);
+    const hasMultiCol = maxBodyCellCount >= 3;
     const preOutlinePolicies = discoverMatchingPolicies(
       'pre_outline',
-      { text: `${rawSec.title || ''}\n${allRawLinesForSection.join('\n')}` },
+      {
+        text: `${rawSec.title || ''}\n${allRawLinesForSection.join('\n')}`,
+        sectionNumber: Number(s),
+        cellCount: maxBodyCellCount,
+        hasMultiCol
+      },
       activeL1Policies
     );
 
@@ -1081,9 +1089,12 @@ export function buildStructuredContext2(context1, options = {}) {
                   ? (parentTitlesEnMap[hit.targetLabel] || resolveEn(hit.targetLabel, lineStr))
                   : hit.targetLabel;
                 const hasColonTarget = /[：:]$/.test(localizedTarget);
-                const joinedLine = kvBody && hasColonTarget
-                  ? `${localizedTarget} ${kvBody}`
-                  : (kvBody ? `${localizedTarget} ${kvBody}` : localizedTarget);
+                const colonSep = isEnSource ? ': ' : '：';
+                const joinedLine = kvBody
+                  ? (hasColonTarget
+                      ? `${localizedTarget} ${kvBody}`
+                      : `${localizedTarget}${colonSep}${kvBody}`)
+                  : localizedTarget;
                 transformed.push({ text: joinedLine.trim(), group: hit.targetLabel, isParent: true });
                 continue;
               }
@@ -1138,6 +1149,12 @@ export function buildStructuredContext2(context1, options = {}) {
               if (!buckets.has(topGroup)) buckets.set(topGroup, []);
               buckets.get(topGroup).push({ ...entry, topGroup, subGroup });
             }
+            const stripInlineHeadingValue = (txt) => String(txt || '').replace(/[：:].*$/, '').trim();
+            const hasInlineValueOnHeading = (txt) => {
+              const kv = String(txt || '').match(/^[^：:]{1,45}?[：:]\s*(.+)$/);
+              return Boolean(kv && kv[1].trim());
+            };
+            const headingStemMatchesBucket = (pt, candidate) => parentMatchesText(pt, stripInlineHeadingValue(candidate));
             const groupedLines = [];
             const emittedBuckets = new Set();
             const emitBucket = (bKey) => {
@@ -1145,13 +1162,27 @@ export function buildStructuredContext2(context1, options = {}) {
               const itemsInGroup = buckets.get(bKey);
               if (!itemsInGroup || itemsInGroup.length === 0) return;
               emittedBuckets.add(bKey);
-              const hasParentLine = itemsInGroup.some((e) => e.isParent && !e.subGroup);
-              if (!hasParentLine) {
-                groupedLines.push(isEnSource ? (parentTitlesEnMap[bKey] || resolveEn(bKey, bKey)) : bKey);
+              const standaloneTopParents = itemsInGroup.filter(
+                (e) => !e.subGroup && headingStemMatchesBucket(bKey, e.text) && !hasInlineValueOnHeading(e.text)
+              );
+              const hasInlineValuedTopParent = itemsInGroup.some(
+                (e) => !e.subGroup && e.isParent && headingStemMatchesBucket(bKey, e.text) && hasInlineValueOnHeading(e.text)
+              );
+              if (!hasInlineValuedTopParent) {
+                const topHeadingText = standaloneTopParents[0]?.text
+                  || (isEnSource ? (parentTitlesEnMap[bKey] || resolveEn(bKey, bKey)) : bKey);
+                groupedLines.push(topHeadingText);
               }
               const emittedSubGroups = new Set();
+              let emittedInlineValuedParent = false;
               for (const e of itemsInGroup) {
-                if (!e.isParent && parentMatchesText(bKey, e.text)) continue;
+                if (!e.subGroup && headingStemMatchesBucket(bKey, e.text)) {
+                  if (!hasInlineValueOnHeading(e.text)) continue;
+                  if (e.isParent) {
+                    if (emittedInlineValuedParent) continue;
+                    emittedInlineValuedParent = true;
+                  }
+                }
                 if (e.subGroup) {
                   const subNorm = normKey(e.subGroup);
                   if (!emittedSubGroups.has(subNorm)) {
@@ -1259,7 +1290,7 @@ export function buildStructuredContext2(context1, options = {}) {
         lines: cnAnnotated
       });
       editorOps.push({ op: 'renderFullWidthRow', sectionNumber: s, isOutlineSection: true });
-    } else if (rows.slice(1).some((r) => (r.cells || []).length >= 3) && !(activePackRoot.toxicologyParadigmRules?.endpointPattern && allRawLinesForSection.some((l) => new RegExp(activePackRoot.toxicologyParadigmRules.endpointPattern, 'i').test(l))) && !discoverMatchingPolicies('row_transform', { cellCount: 1, text: allRawLinesForSection.join('\n') }, activeL1Policies).length && !rows.slice(1).some((r) => {
+    } else if (rows.slice(1).some((r) => (r.cells || []).length >= 3) && !(activePackRoot.toxicologyParadigmRules?.endpointPattern && allRawLinesForSection.some((l) => new RegExp(activePackRoot.toxicologyParadigmRules.endpointPattern, 'i').test(l))) && !discoverMatchingPolicies('row_transform', { cellCount: 1, hasMultiCol: false, sectionNumber: Number(s), text: allRawLinesForSection.join('\n') }, activeL1Policies).length && !rows.slice(1).some((r) => {
       const rCells = (r.cells || []).map((c) => (c.text || '').trim());
       if (rCells.length < 3) return false;
       const rJoined = rCells.join(' ');
@@ -1286,7 +1317,7 @@ export function buildStructuredContext2(context1, options = {}) {
           });
           continue;
         }
-        const rowFilterPolicies = discoverMatchingPolicies('row_filter', { text: full }, activeL1Policies);
+        const rowFilterPolicies = discoverMatchingPolicies('row_filter', { text: full, sectionNumber: Number(s), cellCount: (r.cells || []).length }, activeL1Policies);
         const migratedPol = rowFilterPolicies.find((p) => UNIVERSAL_OPERATORS[p.op]?.({ text: full }, p.params)?.action === 'MIGRATE');
         if (migratedPol) {
           const migRes = UNIVERSAL_OPERATORS[migratedPol.op]({ text: full }, migratedPol.params);
@@ -1708,7 +1739,7 @@ export function buildStructuredContext2(context1, options = {}) {
         if (cellCount === 1) {
           const rowTransformPolicies = discoverMatchingPolicies(
             'row_transform',
-            { cellCount, text: c0, rowIndex: r.rowIndex },
+            { cellCount, hasMultiCol: false, sectionNumber: Number(s), text: c0, rowIndex: r.rowIndex },
             activeL1Policies
           );
           let transformed = false;
@@ -1895,7 +1926,7 @@ export function buildStructuredContext2(context1, options = {}) {
             );
             const kvEnrichPolicies = discoverMatchingPolicies(
               'kv_enrich',
-              { cleanKey: seqInfo.cleanKey, value: cleanValCn },
+              { cleanKey: seqInfo.cleanKey, value: cleanValCn, sectionNumber: Number(s), cellCount },
               activeL1Policies,
               { policyFlags: { appendModelToProductName: shouldAppendModel }, modelCode }
             );
@@ -1944,7 +1975,7 @@ export function buildStructuredContext2(context1, options = {}) {
           }
         }
       }
-      const postSectionPolicies = discoverMatchingPolicies('post_section_items', { items }, activeL1Policies);
+      const postSectionPolicies = discoverMatchingPolicies('post_section_items', { items, sectionNumber: Number(s) }, activeL1Policies);
       for (const pol of postSectionPolicies) {
         const res = UNIVERSAL_OPERATORS[pol.op]?.(
           { items },

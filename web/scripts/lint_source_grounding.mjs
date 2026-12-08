@@ -23,6 +23,167 @@ import path from 'path';
 import { loadDocx } from '../src/legacy/docx-engine.js';
 import { recognizeSourceDocx } from '../src/msds-source-semantic-adapter.js';
 
+/**
+ * 归一化等价物理量纲与温标符号（如 ℃ <-> °C、mPa·s <-> mPa.s、³ <-> 3），保留纯数字精度校验。
+ */
+export function normalizeUnitGroundingStr(text) {
+  return String(text || '')
+    .replace(/\s+/g, '')
+    .replace(/℃|°\s*C/g, '°C')
+    .replace(/mPa·s/gi, 'mPa.s')
+    .replace(/³|cm³/g, (m) => (m === '³' ? '3' : 'cm3'));
+}
+
+export function extractGhsHazardCodes(text) {
+  const set = new Set();
+  const pattern = /\b(?:H[2-4]\d{2}|EUH\d{3})(?:[A-Z0-9]*(?:\+(?:H[2-4]\d{2}|EUH\d{3})[A-Z0-9]*)*)\b/gi;
+  for (const raw of (String(text || '').toUpperCase().match(pattern) || [])) {
+    for (const part of raw.split('+')) {
+      if (/^(?:H[2-4]\d{2}|EUH\d{3})[A-Z0-9]*$/.test(part)) {
+        set.add(part);
+      }
+    }
+  }
+  return set;
+}
+
+function isNegativeEnClassVal(val) {
+  const v = String(val || '').trim();
+  if (!v || /\bCategory\s*[1-4][A-C]?\b/i.test(v)) return false;
+  return /^(?:none|n\/a|not\s*applicable\b|not\s*classified\b|non-?hazardous\b|not\s+(?:a\s+)?hazardous\b|no\s+(?:hazard|classification|data)\b|—|-)/i.test(v);
+}
+
+function isNegativeCnClassVal(val) {
+  const v = String(val || '').trim();
+  if (!v || /类别\s*[1-4]/.test(v)) return false;
+  return /^(?:根据\s*GHS\s*(?:分类\s*)?)?(?:无|暂无|不适用|未(?:被)?分类|未满足分类标准|非危险(?:品|化学品|物质|混合物)?|不属于危险?(?:品|化学品|物质|混合物|物)?|没有危害|—|-)/i.test(v);
+}
+
+function resolveDanglingNextLineVal(lines, startIdx, stopBoundaryRe) {
+  for (let j = startIdx + 1; j < lines.length; j++) {
+    const candidate = String(lines[j] || '').trim();
+    if (!candidate) continue;
+    if (stopBoundaryRe.test(candidate)) return '';
+    return candidate;
+  }
+  return '';
+}
+
+export function auditNonHazS2SourceGrounding({ srcS2S3Text = '', cnS2Text = '', enS2Text = '' } = {}) {
+  const findings = [];
+  const srcAllowedHCodes = extractGhsHazardCodes(srcS2S3Text);
+  const enHCodes = Array.from(extractGhsHazardCodes(enS2Text));
+  const extraEnHCodes = enHCodes.filter((code) => !srcAllowedHCodes.has(code));
+  if (extraEnHCodes.length > 0) {
+    findings.push({
+      ruleId: 'LINT-S2-01',
+      section: 2,
+      message: '源文档为非危品，产出英文严禁残留源文档未授权的危化品 H 声明！',
+      expected: srcAllowedHCodes.size > 0 ? Array.from(srcAllowedHCodes).join(', ') : '无 H 声明与分类',
+      actual: `检出非源生 H 声明: ${extraEnHCodes.join(', ')}`
+    });
+  }
+
+  const cnHCodes = Array.from(extractGhsHazardCodes(cnS2Text));
+  const extraCnHCodes = cnHCodes.filter((code) => !srcAllowedHCodes.has(code));
+  if (extraCnHCodes.length > 0) {
+    findings.push({
+      ruleId: 'LINT-S2-02',
+      section: 2,
+      message: '源文档为非危品，产出中文严禁捏造源文档未含有的 H 声明！',
+      expected: srcAllowedHCodes.size > 0 ? Array.from(srcAllowedHCodes).join(', ') : '无 H 声明与分类',
+      actual: `检出非源生 H 声明: ${extraCnHCodes.join(', ')}`
+    });
+  }
+
+  const srcCatCount = (String(srcS2S3Text || '').match(/(?:类别|\bCategory)\s*[1-4][A-C]?/gi) || []).length;
+  const maxAllowedComponentCategories = Math.max(srcCatCount, srcAllowedHCodes.size);
+
+  const enLines = String(enS2Text || '').split(/\r?\n/);
+  const enStopBoundaryRe = /^(?:2\.\d+(?:\s|$)|(?:GHS\s*)?(?:hazard\s*)?(?:pictograms?|classification|category)|Signal\s*word|Hazard\s*statements?|Precautionary|Prevention|Response|Storage|Disposal|Please\s+note\b)/i;
+  const enExplicitProdRe = /^\s*(?:2\.1(?:\s+Classification(?:\s+of\s+the\s+substance(?:\s+or\s+mixture)?)?)?|Product\s+(?:GHS\s*)?(?:hazard\s*)?(?:category|classification)|GHS\s*(?:hazard\s*)?category|Hazard\s*category|GHS\s*hazard\s*classification)\s*:\s*(.*)$/i;
+  const enGenericClassRe = /^\s*GHS\s*classification\s*:\s*(.+)$/i;
+  let badEnProdCat = null;
+  for (let i = 0; i < enLines.length; i++) {
+    const line = enLines[i];
+    const prodM = line.match(enExplicitProdRe);
+    if (prodM) {
+      const inlineVal = (prodM[1] || '').trim();
+      const effVal = inlineVal || resolveDanglingNextLineVal(enLines, i, enStopBoundaryRe);
+      if (effVal && !isNegativeEnClassVal(effVal)) {
+        badEnProdCat = inlineVal ? line.trim() : `${line.trim()} ${effVal}`;
+        break;
+      }
+      continue;
+    }
+    const genM = line.match(enGenericClassRe);
+    if (genM) {
+      const inlineVal = (genM[1] || '').trim();
+      const lineHCodes = extractGhsHazardCodes(inlineVal);
+      const isAuthorizedCompInline = lineHCodes.size > 0 && Array.from(lineHCodes).every((c) => srcAllowedHCodes.has(c));
+      if (!isAuthorizedCompInline && !isNegativeEnClassVal(inlineVal)) {
+        badEnProdCat = line.trim();
+        break;
+      }
+    }
+  }
+  const enCatMatches = String(enS2Text || '').match(/\bCategory\s*[1-4][A-C]?\b/gi) || [];
+  if ((badEnProdCat || enCatMatches.length > maxAllowedComponentCategories) && !findings.some((f) => f.ruleId === 'LINT-S2-01')) {
+    findings.push({
+      ruleId: 'LINT-S2-01',
+      section: 2,
+      message: '源文档为非危品，产出英文严禁残留危化品分类或超出源声明的 Category 等级！',
+      expected: maxAllowedComponentCategories > 0
+        ? `产品级非危险，组分 Category <= ${maxAllowedComponentCategories}`
+        : '产品级非危险分类 (None / Not applicable / Not classified)',
+      actual: badEnProdCat || `检出 ${enCatMatches.length} 处 Category (源基准上限 ${maxAllowedComponentCategories})`
+    });
+  }
+
+  const cnLines = String(cnS2Text || '').split(/\r?\n/);
+  const cnStopBoundaryRe = /^(?:2\.\d+(?:\s|$)|(?:GHS\s*)?(?:危险象形|警告词|信号词|危险性?类别|危险性?分类)|危害性?说明|防范说明|预防措施|事故响应|安全储[存藏]|废弃处置|请注意以下物质)/i;
+  const cnExplicitProdRe = /^\s*(?:2\.1(?:\s*物质或混合物的?分类)?|产品\s*(?:GHS\s*)?危险性?(?:类别|分类)|GHS\s*危险性?(?:类别|分类)|危险性?类别)\s*[：:]\s*(.*)$/i;
+  const cnGenericClassRe = /^\s*GHS\s*分类\s*[：:]\s*(.+)$/i;
+  let badCnProdCat = null;
+  for (let i = 0; i < cnLines.length; i++) {
+    const line = cnLines[i];
+    const prodM = line.match(cnExplicitProdRe);
+    if (prodM) {
+      const inlineVal = (prodM[1] || '').trim();
+      const effVal = inlineVal || resolveDanglingNextLineVal(cnLines, i, cnStopBoundaryRe);
+      if (effVal && !isNegativeCnClassVal(effVal)) {
+        badCnProdCat = inlineVal ? line.trim() : `${line.trim()} ${effVal}`;
+        break;
+      }
+      continue;
+    }
+    const genM = line.match(cnGenericClassRe);
+    if (genM) {
+      const inlineVal = (genM[1] || '').trim();
+      const lineHCodes = extractGhsHazardCodes(inlineVal);
+      const isAuthorizedCompInline = lineHCodes.size > 0 && Array.from(lineHCodes).every((c) => srcAllowedHCodes.has(c));
+      if (!isAuthorizedCompInline && !isNegativeCnClassVal(inlineVal)) {
+        badCnProdCat = line.trim();
+        break;
+      }
+    }
+  }
+  const cnCatMatches = String(cnS2Text || '').match(/类别\s*[1-4][A-C]?/gi) || [];
+  if ((badCnProdCat || cnCatMatches.length > maxAllowedComponentCategories) && !findings.some((f) => f.ruleId === 'LINT-S2-02')) {
+    findings.push({
+      ruleId: 'LINT-S2-02',
+      section: 2,
+      message: '源文档明确为非危险品，产出中文严禁捏造或超出源声明的危险性类别！',
+      expected: maxAllowedComponentCategories > 0
+        ? `产品级无危险，组分危险类别 <= ${maxAllowedComponentCategories}`
+        : '非危险品分类',
+      actual: badCnProdCat || `检出 ${cnCatMatches.length} 处类别 1-4 (源基准上限 ${maxAllowedComponentCategories})`
+    });
+  }
+
+  return findings;
+}
+
 export async function lintSourceGrounding(sourceDocxPath, cnDocxPath, enDocxPath) {
   console.log('========================================================================');
   console.log('  MSDS 交付物事实指纹源头对账 Lint (Source Grounding Fidelity Lint)');
@@ -53,9 +214,15 @@ export async function lintSourceGrounding(sourceDocxPath, cnDocxPath, enDocxPath
   }
 
   // --- 1. 提取源文档事实指纹 (Extract Source Ground Truth) ---
+  const srcS2 = srcDoc.records.find(r => r.sectionNumber === 2);
+  const srcS3 = srcDoc.records.find(r => r.sectionNumber === 3);
   const srcS8 = srcDoc.records.find(r => r.sectionNumber === 8);
   const srcS9 = srcDoc.records.find(r => r.sectionNumber === 9);
   const srcS15 = srcDoc.records.find(r => r.sectionNumber === 15);
+  const srcS2S3Text = [srcS2, srcS3]
+    .filter(Boolean)
+    .map(rec => rec.rows.map(r => r.cells.map(c => c.text || '').join(' ')).join('\n'))
+    .join('\n');
 
   const srcS8Text = srcS8 ? srcS8.rows.map(r => r.cells.map(c => c.text || '').join(' ')).join('\n') : '';
 
@@ -132,20 +299,9 @@ export async function lintSourceGrounding(sourceDocxPath, cnDocxPath, enDocxPath
   const enS2Text = enS2 ? enS2.rows.map(r => r.cells.map(c => c.text || '').join(' ')).join('\n') : '';
 
   if (srcIsNonHaz) {
-    const enS2WithoutNotes = enS2Text
-      .replace(/Please note the following substance[\s\S]*?(?=GHS pictograms|Signal word|2\.\d|$)/i, '')
-      .replace(/bonded as salt[\s\S]*?(?=GHS pictograms|Signal word|2\.\d|$)/i, '')
-      .replace(/neutralizing agent[\s\S]*?(?=GHS pictograms|Signal word|2\.\d|$)/i, '')
-      .replace(/Hydroxy acrylic polymer GHS classification:\s*Not applicable;?/gi, '');
-    if (/H412|H315|H332|H317|Category\s*\d/i.test(enS2WithoutNotes)) {
-      recordViolation('LINT-S2-01', 2, '源文档为非危品，产出英文严禁残留危化品分类或 H 声明！', '无 H 声明与分类', '检出 H 声明或 Category 残留');
-    }
-    const cnS2WithoutNotes = cnS2Text
-      .replace(/请注意以下物质[\s\S]*?(?=危险象形标记|警告词|信号词|2\.\d|$)/i, '')
-      .replace(/已键合为盐[\s\S]*?(?=危险象形标记|警告词|信号词|2\.\d|$)/i, '')
-      .replace(/中和剂[\s\S]*?(?=危险象形标记|警告词|信号词|2\.\d|$)/i, '');
-    if (/(?:危险性类别|GHS分类)[：:\s]*(?!无|不适用|不属于危险)/i.test(cnS2WithoutNotes) && /类别\s*[1-4]/i.test(cnS2WithoutNotes)) {
-      recordViolation('LINT-S2-02', 2, '源文档明确为非危险品，产出中文严禁捏造危险性类别！', '非危险品分类', '检出具体危险性类别');
+    const s2Findings = auditNonHazS2SourceGrounding({ srcS2S3Text, cnS2Text, enS2Text });
+    for (const f of s2Findings) {
+      recordViolation(f.ruleId, f.section, f.message, f.expected, f.actual);
     }
   }
 
@@ -184,13 +340,14 @@ export async function lintSourceGrounding(sourceDocxPath, cnDocxPath, enDocxPath
     }
 
     // 关键物理数值对账 (闪点、密度、粘度、固含量等)
+    const normCnS9Text = normalizeUnitGroundingStr(cnS9Text);
     for (const prop of srcFacts.physicalProperties || []) {
       const val = prop.value || '';
-      // 提取核心数字模式（如 63℃, 1.06g/cm3, 50±2%, 5000-20000）
-      const numMatch = val.match(/(\d+(?:\.\d+)?(?:\s*[±\-~]\s*\d+(?:\.\d+)?)?(?:℃|%|g\/cm3|mPa\.s)?)/);
+      // 提取核心数字模式（如 63℃, 65 °C, 1.06g/cm3, 50±2%, 5000-20000）
+      const numMatch = val.match(/(\d+(?:\.\d+)?(?:\s*[±\-~]\s*\d+(?:\.\d+)?)?\s*(?:℃|°\s*C|%|g\/cm[3³]|mPa[·.]s)?)/);
       if (numMatch && numMatch[1] && numMatch[1].length > 1 && !/^[0-9]$/.test(numMatch[1])) {
-        const targetToken = numMatch[1].replace(/\s+/g, '');
-        if (!cnS9Text.replace(/\s+/g, '').includes(targetToken)) {
+        const targetToken = normalizeUnitGroundingStr(numMatch[1]);
+        if (!normCnS9Text.includes(targetToken)) {
           recordViolation('LINT-S9-02', 9, `Section 9 关键理化指标数值 "${prop.label}: ${val}" 在产出中文中未检测到对账数值！`, targetToken, '产出中文数值不一致');
         }
       }

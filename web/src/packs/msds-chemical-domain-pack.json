@@ -1004,6 +1004,9 @@
       "stage": "pre_outline",
       "priority": 10,
       "match": {
+        "excludeMultiCol": true,
+        "maxCellCount": 2,
+        "allowedSections": [2],
         "textPattern": "危险性概述|物质或混合物的?分类|GHS|危害性说明|防范说明|宇防护服|P403\\+\\.P233|废物外理厂|Classification of the substance or mixture|GHS\\s*hazard|Label\\s*elements|Hazard\\s*statements?|Precautionary\\s*statements?"
       },
       "op": "text_replace_and_split",

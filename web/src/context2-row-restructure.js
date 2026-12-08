@@ -117,6 +117,91 @@ function resolveBilingualField({
   return { cn: rawCn, en: finalEn };
 }
 
+function hasStructuredBodyRowPayload(n) {
+  if (!n || (n.roleParamsKey || n.role) === 'SECTION_HEADER') return false;
+  return Array.isArray(n.cellsCn)
+    || Array.isArray(n.cellsEn)
+    || n.labelCn !== undefined
+    || n.valueCn !== undefined
+    || n.labelText !== undefined
+    || n.valueText !== undefined
+    || n.gridType !== undefined
+    || Boolean(n.placement?.gridType);
+}
+
+function normCompactText(str) {
+  return String(str ?? '').replace(/\s+/g, '');
+}
+
+const MULTI_SEQ_PREFIX_RE = /^(\d+(?:\.\d+)+)(?!\d)/;
+
+function deriveNormalizedLabelKey(text) {
+  return String(text ?? '')
+    .trim()
+    .replace(/^\d+(?:\.\d+)+[\s\t]*/, '')
+    .replace(/[：:\s]/g, '')
+    .toLowerCase();
+}
+
+function isLegacyOrExplicitMigratedNode(node, migratedExistingByRowIdx) {
+  if (!node || typeof node !== 'object') return false;
+  const rKey = node.roleParamsKey || node.role;
+  if (rKey === 'MIGRATED_TO_S2') return true;
+  if (node.restructuredByAgent === true) return false;
+  if (rKey && rKey !== 'VALUE_LINE' && rKey !== 'PLAIN_TEXT') return false;
+  const ex = (node.rowIndex !== undefined && node.rowIndex !== null)
+    ? migratedExistingByRowIdx.get(String(node.rowIndex))
+    : null;
+  const exText = normCompactText(ex?.textCn);
+  return Boolean(ex && exText && normCompactText(node.textCn) === exText);
+}
+
+function resolveMaterializedSeq({ node, matchedExisting, existingItems, rawRole, rawLabelCn, rawTextCn, cleanKey }) {
+  if (node.seq === null) return null;
+  if (node.seq !== undefined && String(node.seq).trim() !== '') {
+    return String(node.seq).trim();
+  }
+  const rawLabelEn = String(node.labelEn ?? node.textEn ?? '').trim();
+  const cnSeqMatch = (rawLabelCn || rawTextCn).match(MULTI_SEQ_PREFIX_RE);
+  if (cnSeqMatch) return cnSeqMatch[1];
+  if (!rawLabelCn && rawLabelEn) {
+    const enSeqMatch = rawLabelEn.match(MULTI_SEQ_PREFIX_RE);
+    if (enSeqMatch) return enSeqMatch[1];
+  }
+  const isSeqRole = rawRole === 'SEQUENCED_LABEL' || rawRole === 'SEQ_LABEL';
+  if (!isSeqRole) return null;
+
+  const nodeKeyCn = deriveNormalizedLabelKey(cleanKey || rawLabelCn || rawTextCn);
+  const nodeKeyEn = deriveNormalizedLabelKey(node.labelEn ?? node.textEn ?? '');
+  const matchedKeyCn = matchedExisting
+    ? deriveNormalizedLabelKey(matchedExisting.cleanKey || matchedExisting.labelCn || matchedExisting.textCn)
+    : '';
+  const matchedKeyEn = matchedExisting
+    ? deriveNormalizedLabelKey(matchedExisting.labelEn || matchedExisting.textEn)
+    : '';
+
+  if (matchedExisting?.seq) {
+    if (nodeKeyCn && matchedKeyCn && nodeKeyCn === matchedKeyCn) {
+      return matchedExisting.seq;
+    }
+    if (!nodeKeyCn && nodeKeyEn && matchedKeyEn && nodeKeyEn === matchedKeyEn) {
+      return matchedExisting.seq;
+    }
+  }
+  if (nodeKeyCn) {
+    const uniqueCnMatches = existingItems.filter(
+      (e) => e && e.seq && deriveNormalizedLabelKey(e.cleanKey || e.labelCn || e.textCn) === nodeKeyCn
+    );
+    if (uniqueCnMatches.length === 1) return uniqueCnMatches[0].seq;
+  } else if (nodeKeyEn) {
+    const uniqueEnMatches = existingItems.filter(
+      (e) => e && e.seq && deriveNormalizedLabelKey(e.labelEn || e.textEn) === nodeKeyEn
+    );
+    if (uniqueEnMatches.length === 1) return uniqueEnMatches[0].seq;
+  }
+  return null;
+}
+
 /**
  * 判断非通栏章节是否由 Agent 执行了行级结构重组（而非仅确认角色/缩进）
  */
@@ -136,8 +221,16 @@ export function isRowSectionRestructuredByAgent({
   const nonFwNodes = unifiedNodes.filter((n) => n && n.lineIndex == null);
   if (nonFwNodes.length === 0) return false;
 
+  const migratedExistingByRowIdx = new Map();
+  for (const ex of existingItems) {
+    if (ex?.role === 'MIGRATED_TO_S2' && ex.rowIndex !== undefined && ex.rowIndex !== null) {
+      migratedExistingByRowIdx.set(String(ex.rowIndex), ex);
+    }
+  }
   const existingBodyCount = existingItems.filter((i) => i && i.role !== 'SECTION_HEADER' && i.role !== 'MIGRATED_TO_S2').length;
-  const submittedBodyCount = nonFwNodes.filter((n) => (n.roleParamsKey || n.role) !== 'SECTION_HEADER').length;
+  const submittedBodyCount = nonFwNodes.filter(
+    (n) => (n.roleParamsKey || n.role) !== 'SECTION_HEADER' && !isLegacyOrExplicitMigratedNode(n, migratedExistingByRowIdx)
+  ).length;
   if (submittedBodyCount > 0 && submittedBodyCount !== existingBodyCount) return true;
 
   const hasCjkInList = (arr) => (arr || []).some((x) => hasCjk(x));
@@ -164,14 +257,46 @@ export function isRowSectionRestructuredByAgent({
     return true;
   }
 
-  if (nonFwNodes.some((n) =>
-    n.labelCn !== undefined
-    || n.valueCn !== undefined
-    || Boolean(n.placement?.gridType)
-  )) {
+  if (nonFwNodes.some((n) => (
+    (n.roleParamsKey || n.role) !== 'SECTION_HEADER'
+    && (n.labelCn !== undefined || n.valueCn !== undefined || Boolean(n.placement?.gridType))
+  ))) {
     return true;
   }
   return false;
+}
+
+/**
+ * 判断是否允许 Agent 提交的 unifiedNodes 行表格结构覆盖（含替换机械误归类的 FULL_WIDTH_STRUCTURED）
+ * 仅当提交未携带逐行 full_width 节点且存在显式行级重组意图（标志或行表格体节点）时返回 true。
+ */
+export function shouldAllowRowRestructureOverride({
+  hasFullWidthItem = false,
+  fwSubNodes = [],
+  sectionKey,
+  existingItems = [],
+  unifiedNodes = [],
+  activeSubmission = null
+} = {}) {
+  if (hasFullWidthItem && Array.isArray(fwSubNodes) && fwSubNodes.length > 0) return false;
+  const rowRestructured = isRowSectionRestructuredByAgent({
+    sectionKey,
+    existingItems,
+    unifiedNodes,
+    activeSubmission
+  });
+  if (!hasFullWidthItem) return rowRestructured;
+
+  const nonFwNodes = (Array.isArray(unifiedNodes) ? unifiedNodes : []).filter((n) => n && n.lineIndex == null);
+  const hasBodyRow = nonFwNodes.some(hasStructuredBodyRowPayload);
+  if (!rowRestructured && !hasBodyRow) return false;
+
+  const explicitList = Array.isArray(activeSubmission?.restructuredSections)
+    ? activeSubmission.restructuredSections.map((x) => String(x))
+    : [];
+  const hasExplicitFlag = explicitList.includes(String(sectionKey))
+    || nonFwNodes.some((n) => n?.restructuredByAgent === true);
+  return hasExplicitFlag || hasBodyRow;
 }
 
 /**
@@ -188,9 +313,13 @@ export function materializeRestructuredRowItems({
 } = {}) {
   const existingHeader = existingItems.find((i) => i?.role === 'SECTION_HEADER') || null;
   const existingByRowIdx = new Map();
+  const migratedExistingByRowIdx = new Map();
   for (const ex of existingItems) {
     if (ex && ex.rowIndex !== undefined && ex.rowIndex !== null) {
       existingByRowIdx.set(String(ex.rowIndex), ex);
+      if (ex.role === 'MIGRATED_TO_S2') {
+        migratedExistingByRowIdx.set(String(ex.rowIndex), ex);
+      }
     }
   }
   const trOpts = { runtimeTranslations, userTmMap, targetLang };
@@ -278,24 +407,54 @@ export function materializeRestructuredRowItems({
       continue;
     }
 
+    if (isLegacyOrExplicitMigratedNode(node, migratedExistingByRowIdx)) {
+      const matchedMig = (node.rowIndex !== undefined && node.rowIndex !== null)
+        ? migratedExistingByRowIdx.get(String(node.rowIndex)) || null
+        : null;
+      result.push({
+        ...(matchedMig || {}),
+        rowIndex: node.rowIndex ?? matchedMig?.rowIndex ?? nextRowIdx++,
+        role: 'MIGRATED_TO_S2',
+        bold: false,
+        textCn: String(node.textCn ?? matchedMig?.textCn ?? '')
+      });
+      continue;
+    }
+
     const rawLabelCn = String(node.labelCn ?? node.labelText ?? '').trim();
     const rawValueCn = String(node.valueCn ?? node.valueText ?? '').trim();
+    const rawLabelEn = String(node.labelEn ?? '').trim();
+    const rawValueEn = String(node.valueEn ?? '').trim();
     const rawTextCn = String(node.textCn ?? (rawLabelCn && rawValueCn ? `${rawLabelCn} ${rawValueCn}` : (rawLabelCn || rawValueCn))).trim();
     const explicitGrid = node.placement?.gridType || node.gridType || '';
     const isExplicitTwoCol = explicitGrid === '2_COL_KV' || explicitGrid === 'kv';
     const isExplicitMerged = explicitGrid === '1_COL_MERGED' || explicitGrid === 'full_width';
     const isTwoCol = isExplicitTwoCol
-      || (!isExplicitMerged && !MERGED_ONLY_ROLES.has(rawRole) && !MERGED_ONLY_ROLES.has(role) && Boolean(rawLabelCn) && (node.valueCn !== undefined || node.valueText !== undefined));
+      || (!isExplicitMerged && !MERGED_ONLY_ROLES.has(rawRole) && !MERGED_ONLY_ROLES.has(role) && Boolean(rawLabelCn || rawLabelEn) && (node.valueCn !== undefined || node.valueText !== undefined || node.valueEn !== undefined));
 
-    const seqMatch = (rawLabelCn || rawTextCn).match(/^(\d+\.\d+)(?!\d)/);
-    const seq = node.seq !== undefined ? node.seq : (seqMatch ? seqMatch[1] : null);
     const cleanKey = (rawLabelCn || rawTextCn)
-      .replace(/^\d+\.\d+[\s\t]*/, '')
+      .replace(/^\d+(?:\.\d+)+[\s\t]*/, '')
       .replace(/[：:\s]/g, '');
 
-    const matchedExisting = (node.rowIndex !== undefined && node.rowIndex !== null)
+    const rawMatchedExisting = (node.rowIndex !== undefined && node.rowIndex !== null)
       ? existingByRowIdx.get(String(node.rowIndex)) || null
       : null;
+    const nodeKeyNorm = deriveNormalizedLabelKey(cleanKey || rawLabelCn || rawTextCn || rawLabelEn || node.textEn);
+    const exKeyNorm = rawMatchedExisting
+      ? deriveNormalizedLabelKey(rawMatchedExisting.cleanKey || rawMatchedExisting.labelCn || rawMatchedExisting.textCn || rawMatchedExisting.labelEn || rawMatchedExisting.textEn)
+      : '';
+    const matchedExisting = (rawMatchedExisting && (!nodeKeyNorm || !exKeyNorm || nodeKeyNorm === exKeyNorm))
+      ? rawMatchedExisting
+      : null;
+    const seq = resolveMaterializedSeq({
+      node,
+      matchedExisting: rawMatchedExisting,
+      existingItems,
+      rawRole,
+      rawLabelCn,
+      rawTextCn,
+      cleanKey
+    });
     if (isTwoCol) {
       const lblPair = resolveBilingualField({
         cnCandidate: rawLabelCn,
@@ -329,9 +488,10 @@ export function materializeRestructuredRowItems({
         placement: { gridType: '2_COL_KV', colSpan: 1, targetCols: { label: 0, value: 1 } }
       });
     } else {
+      const mergedEnFallback = [rawLabelEn, rawValueEn].filter(Boolean).join(' ') || undefined;
       const txtPair = resolveBilingualField({
         cnCandidate: rawTextCn,
-        enCandidate: node.textEn,
+        enCandidate: node.textEn ?? mergedEnFallback,
         isEnSource,
         trOpts,
         reverseZhMap

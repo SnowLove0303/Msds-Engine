@@ -18,6 +18,7 @@ import { verifySentenceCountFidelity } from '../src/sentence-translator.js';
 import { auditTranslationDualDisplay } from './audit_translation_dual_display.mjs';
 import { lintSourceGrounding } from './lint_source_grounding.mjs';
 import { recognizeSourceDocx } from '../src/msds-source-semantic-adapter.js';
+import { findMatchingOracleInvariant } from '../src/audit/oracle-matcher.js';
 import {
   validateCasChecksum,
   verifyChemicalCasCoherence,
@@ -145,17 +146,8 @@ export async function runMasterMsdsAudit(options = {}) {
 
     // 触发失败，立即过审 Oracle 白名单，核验是否命中已知反直觉合法规范
     const combinedText = `${dimension} ${contract} ${actualObserved} ${forbiddenKeywords.join(' ')}`;
-    let matchedInvariant = null;
-
-    for (const inv of LEGAL_ORACLE.invariants || []) {
-      for (const phrase of inv.forbiddenAccusations || []) {
-        if (combinedText.includes(phrase)) {
-          matchedInvariant = inv;
-          break;
-        }
-      }
-      if (matchedInvariant) break;
-    }
+    const oracleMatch = findMatchingOracleInvariant(combinedText, LEGAL_ORACLE, { isFailedAssertion: true });
+    const matchedInvariant = oracleMatch ? oracleMatch.invariant : null;
 
     if (matchedInvariant) {
       whitelistPassCount++;
@@ -841,19 +833,29 @@ export async function runMasterMsdsAudit(options = {}) {
     );
 
     // 2. Section 3 CAS 编号与化学品名称实体一致性硬门禁 (INV-CAS-NAME-COHERENCE)
-    const allCoherent = cnCasAudit.details.every(d => d.coherent) && enCasAudit.details.every(d => d.coherent);
-    const incoherentKeywords = [...cnCasAudit.details, ...enCasAudit.details].filter(d => !d.coherent).map(d => `${d.name} ${d.cas}`);
-    assert(
-      allCoherent,
-      '环3',
-      'Section 3 CAS 编号与化学品名称实体一致性硬门禁 (INV-CAS-NAME-COHERENCE)',
-      'Section 3 所列化学品中英文名称与对应 CAS 编号必须指向同一实体，严禁张冠李戴错配',
-      allCoherent
-        ? '化学品中英文名称与 CAS 编号实体一致性验证全部通过'
-        : `发现名称与 CAS 错配: ${[...cnCasAudit.details, ...enCasAudit.details].filter(d => !d.coherent).map(d => d.message).join('; ')}`,
-      'Section 3 Chemical Entity Coherence',
-      incoherentKeywords
-    );
+    const incoherentItems = [...cnCasAudit.details, ...enCasAudit.details].filter(d => !d.coherent);
+    if (incoherentItems.length === 0) {
+      assert(
+        true,
+        '环3',
+        'Section 3 CAS 编号与化学品名称实体一致性硬门禁 (INV-CAS-NAME-COHERENCE)',
+        'Section 3 所列化学品中英文名称与对应 CAS 编号必须指向同一实体，严禁张冠李戴错配',
+        '化学品中英文名称与 CAS 编号实体一致性验证全部通过',
+        'Section 3 Chemical Entity Coherence'
+      );
+    } else {
+      for (const item of incoherentItems) {
+        assert(
+          false,
+          '环3',
+          'Section 3 CAS 编号与化学品名称实体一致性硬门禁 (INV-CAS-NAME-COHERENCE)',
+          'Section 3 所列化学品中英文名称与对应 CAS 编号必须指向同一实体，严禁张冠李戴错配',
+          `发现名称与 CAS 错配 (${item.name} / ${item.cas}): ${item.message}`,
+          'Section 3 Chemical Entity Coherence',
+          [`${item.name} ${item.cas}`]
+        );
+      }
+    }
 
     // 3. Section 3 组分 CAS 编号源文件 1:1 物理对账硬门禁 (INV-CAS-SOURCE-FIDELITY)
     if (effectiveSourcePath && fs.existsSync(effectiveSourcePath)) {

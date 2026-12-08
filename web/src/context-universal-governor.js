@@ -1866,8 +1866,25 @@ export function matchPolicyCondition(match = {}, unit = {}, context = {}) {
   if (!match || typeof match !== 'object') return false;
   if (match.isNonHazardous !== undefined && Boolean(context.isNonHazardous) !== Boolean(match.isNonHazardous)) return false;
   if (match.policyFlag && !context.policyFlags?.[match.policyFlag]) return false;
-  if (match.cellCount !== undefined && Number(unit.cellCount) !== Number(match.cellCount)) return false;
-  if (match.minCellCount !== undefined && Number(unit.cellCount || 0) < Number(match.minCellCount)) return false;
+  const hasValidCellCount = unit.cellCount !== undefined
+    && unit.cellCount !== null
+    && String(unit.cellCount).trim() !== ''
+    && Number.isFinite(Number(unit.cellCount));
+  if (match.excludeMultiCol) {
+    const inferredMultiCol = unit.hasMultiCol === true
+      || (unit.hasMultiCol === undefined && hasValidCellCount && Number(unit.cellCount) >= 3);
+    const missingGeometry = unit.hasMultiCol === undefined && !hasValidCellCount;
+    if (inferredMultiCol || missingGeometry) return false;
+  }
+  if (match.cellCount !== undefined && (!hasValidCellCount || Number(unit.cellCount) !== Number(match.cellCount))) return false;
+  if (match.minCellCount !== undefined && (!hasValidCellCount || Number(unit.cellCount) < Number(match.minCellCount))) return false;
+  if (match.maxCellCount !== undefined && (!hasValidCellCount || Number(unit.cellCount) > Number(match.maxCellCount))) return false;
+  if (Array.isArray(match.allowedSections) && match.allowedSections.length > 0) {
+    const rawSec = unit.sectionNumber;
+    const hasSec = rawSec !== undefined && rawSec !== null && String(rawSec).trim() !== '';
+    const secNum = hasSec ? Number(rawSec) : NaN;
+    if (!Number.isFinite(secNum) || !match.allowedSections.map(Number).includes(secNum)) return false;
+  }
   if (match.sectionRole && unit.sectionRole !== match.sectionRole) return false;
 
   const testRe = (pat, target, flags = 'i') => {

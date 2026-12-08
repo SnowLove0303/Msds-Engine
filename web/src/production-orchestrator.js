@@ -17,7 +17,7 @@ import {
   extractNumericAndCasFingerprints
 } from './context-universal-governor.js';
 import {
-  isRowSectionRestructuredByAgent,
+  shouldAllowRowRestructureOverride,
   materializeRestructuredRowItems,
   refreshValidationAfterRestructure
 } from './context2-row-restructure.js';
@@ -903,19 +903,22 @@ async function _produceStandardDeliverablesCore({
         restructuredSectionKeys.push(s);
       }
 
-      // 通用行表格/混排章节 Agent 结构重组回写通道（支持合并/拆分/双列统一标签重构、单列说明行保留与多行 \n 值格）
+      // 通用行表格/混排章节 Agent 结构重组回写通道（支持合并/拆分/双列统一标签重构与显式覆写误归类通栏）
+      const allowRowOverride = shouldAllowRowRestructureOverride({
+        hasFullWidthItem: Boolean(fw),
+        fwSubNodes,
+        sectionKey: s,
+        existingItems: items,
+        unifiedNodes: unifiedSecNodes,
+        activeSubmission
+      });
       const nonFwCandidates = fw
         ? []
         : [
             ...unifiedSecNodes.filter(n => n && n.lineIndex == null),
             ...subNodes.filter(n => n && n.lineIndex == null)
           ];
-      if (!fw && isRowSectionRestructuredByAgent({
-        sectionKey: s,
-        existingItems: items,
-        unifiedNodes: unifiedSecNodes,
-        activeSubmission
-      })) {
+      if (allowRowOverride) {
         const rebuiltItems = materializeRestructuredRowItems({
           existingItems: items,
           submittedNodes: unifiedSecNodes.filter((n) => n && n.lineIndex == null),
@@ -943,6 +946,14 @@ async function _produceStandardDeliverablesCore({
           if (!matchedSub) continue;
           const subRole = matchedSub.roleParamsKey || matchedSub.role;
           if (!subRole) continue;
+          if (item.role === 'MIGRATED_TO_S2' && (subRole === 'MIGRATED_TO_S2' || (matchedSub.restructuredByAgent !== true && (subRole === 'VALUE_LINE' || subRole === 'PLAIN_TEXT')))) {
+            continue;
+          }
+          if (item.role !== 'MIGRATED_TO_S2' && subRole === 'MIGRATED_TO_S2') {
+            item.role = 'MIGRATED_TO_S2';
+            item.roleParamsKey = 'MIGRATED_TO_S2';
+            continue;
+          }
           if (subRole === 'DATA_ROW' || subRole === 'COMPONENT_ROW' || subRole === 'MULTI_COL_DATA') {
             const rowJoined = (item.cellsCn || []).join(' ');
             item.role = ((item.cellsCn || []).length >= 3 && /\b\d{2,7}-\d{2}-\d\b/.test(rowJoined))
@@ -952,6 +963,11 @@ async function _produceStandardDeliverablesCore({
             item.role = subRole;
           }
           item.roleParamsKey = subRole;
+          if (matchedSub.seq === null) {
+            delete item.seq;
+          } else if (matchedSub.seq !== undefined && String(matchedSub.seq).trim() !== '') {
+            item.seq = String(matchedSub.seq).trim();
+          }
           if (matchedSub.hierarchyLevel !== undefined) item.hierarchyLevel = matchedSub.hierarchyLevel;
           if (matchedSub.boldLabel !== undefined) item.bold = Boolean(matchedSub.boldLabel);
         }
@@ -1010,6 +1026,9 @@ async function _produceStandardDeliverablesCore({
           return [{
             sectionNumber: Number(s),
             rowIndex: item.rowIndex,
+            ...(item.seq !== undefined && item.seq !== null && String(item.seq).trim() !== ''
+              ? { seq: String(item.seq).trim() }
+              : {}),
             textCn: item.textCn || `${item.labelCn || ''}${item.valueCn ? ` ${item.valueCn}` : ''}`.trim() || (item.cellsCn || []).join(' | '),
             ...(item.textEn ? { textEn: item.textEn } : {}),
             ...(item.labelEn ? { labelEn: item.labelEn } : {}),
@@ -1196,11 +1215,16 @@ async function _produceStandardDeliverablesCore({
           && /^\d+\.\d+/.test(String(item.cellsCn[0] || '').trim())
           && item.cellsCn.slice(1).every((c) => !String(c || '').trim());
         const rowRole = isSeqPreGridRow ? 'SEQUENCED_LABEL' : rawRowRole;
+        const seqPreGrid = isSeqPreGridRow ? String(item.cellsCn[0] || '').trim().match(/^(\d+\.\d+)/)?.[1] : null;
+        const resolvedRowSeq = (item.seq !== undefined && item.seq !== null && String(item.seq).trim() !== '')
+          ? String(item.seq).trim()
+          : (seqPreGrid || null);
         const realRowLabel = item.labelCn && item.labelCn.trim() !== '—' ? item.labelCn.trim() : '';
         const realRowVal = item.valueCn && item.valueCn.trim() !== '—' ? item.valueCn.trim() : '';
         const rowNode = buildUnifiedClassificationNode({
           sectionNumber: Number(s),
           rowIndex: item.rowIndex,
+          ...(resolvedRowSeq ? { seq: resolvedRowSeq } : {}),
           textCn: item.textCn || `${item.labelCn || ''}${item.valueCn ? ` ${item.valueCn}` : ''}`.trim() || (item.cellsCn || []).join(' | '),
           roleParamsKey: rowRole,
           hierarchyLevel: item.hierarchyLevel ?? 0,

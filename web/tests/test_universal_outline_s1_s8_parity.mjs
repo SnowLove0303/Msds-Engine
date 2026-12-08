@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import JSZip from 'jszip';
 import { JSDOM } from 'jsdom';
 
 import { synthesizeMissingLocalSlot } from '../src/local-slot-synthesizer.js';
-import { resolveUnifiedRoleParam, resolveDocumentMultiColTabStopDxa } from '../src/topology-classification-schema.js';
+import {
+  resolveUnifiedRoleParam,
+  resolveDocumentMultiColTabStopDxa,
+  buildUnifiedClassificationNode
+} from '../src/topology-classification-schema.js';
 import { computeL1GuidanceManifest } from '../src/agent-handshake-protocol.js';
 import { bindLeadingIntroKeepNext } from '../src/topology-pagination-primitives.js';
 import { enforceTableStandardBorders } from '../src/ooxml-io.js';
@@ -18,8 +24,17 @@ import { detectSectionHeaderInText } from '../src/msds-source-semantic-adapter.j
 import {
   classifyOutlineHierarchy,
   verifyAgentContext2Submission,
+  discoverMatchingPolicies,
   UNIVERSAL_OPERATORS
 } from '../src/context-universal-governor.js';
+import { shouldAllowRowRestructureOverride } from '../src/context2-row-restructure.js';
+import {
+  normalizeUnitGroundingStr,
+  extractGhsHazardCodes,
+  auditNonHazS2SourceGrounding,
+  lintSourceGrounding
+} from '../scripts/lint_source_grounding.mjs';
+import { compileTopologyOps } from '../src/topology-matcher.js';
 import {
   stitchSoftWrappedOutlineLines,
   prunePreParentDuplicateStems,
@@ -675,6 +690,563 @@ console.log('=== [TEST] Universal Outline, S1 Synthesis, S8 KV Split & Audit Par
     '2-col KV row inheriting 900 dxa EXPLANATION height must fail TOPO_PARAM_ROW_HEIGHT_DRIFT'
   );
   console.log('PASS [9]: Anti-rubber-stamp mechanical audit negative verification');
+}
+
+// 10. Structural isolation of pre_outline rules from multi-col grids (ISSUE-37 Part A) — blind domain + MSDS S3 + S2 counter-check
+{
+  const policyRule = {
+    id: 'generic_outline_sanitizer',
+    stage: 'pre_outline',
+    priority: 10,
+    match: {
+      excludeMultiCol: true,
+      maxCellCount: 2,
+      allowedSections: [2],
+      textPattern: 'Precautionary\\s*statements|GHS|Classification'
+    },
+    op: 'text_replace_and_split',
+    params: {}
+  };
+  // Blind orthogonal BOM 3-col table with keyword footnote -> MUST be excluded
+  assert.equal(
+    discoverMatchingPolicies('pre_outline', {
+      text: '5. BOM Spec\nPart\nPrecautionary statements: keep dry',
+      sectionNumber: 5,
+      cellCount: 3,
+      hasMultiCol: true
+    }, [policyRule]).length,
+    0,
+    '3-col Section 5 BOM table with keyword note must NOT match pre_outline rule'
+  );
+  // 3-col Section 2 custom table -> MUST still be excluded by excludeMultiCol + maxCellCount
+  assert.equal(
+    discoverMatchingPolicies('pre_outline', {
+      text: '2. Grid Spec\nGHS',
+      sectionNumber: 2,
+      cellCount: 3,
+      hasMultiCol: true
+    }, [policyRule]).length,
+    0,
+    '3-col Section 2 grid must still be excluded by excludeMultiCol/maxCellCount'
+  );
+  // Genuine single-column Section 2 outline -> MUST match normally
+  assert.equal(
+    discoverMatchingPolicies('pre_outline', {
+      text: '2. Hazards Identification\nGHS classification: None',
+      sectionNumber: 2,
+      cellCount: 1,
+      hasMultiCol: false
+    }, [policyRule]).length,
+    1,
+    'Genuine single-col Section 2 outline MUST match pre_outline rule'
+  );
+
+  // Full buildStructuredContext2 on synthetic S3 with 3-col table + GHS footnote
+  const s3WithGhsNoteC1 = {
+    sourceLanguage: 'zh',
+    fileName: 'synth_s3_ghs.docx',
+    sections: {
+      1: {
+        sectionNumber: 1,
+        title: '1. 标识',
+        rows: [{ rowIndex: 0, cells: [{ text: '1. 标识' }] }, { rowIndex: 1, cells: [{ text: '1.1 产品名称：' }, { text: 'X-900' }] }]
+      },
+      3: {
+        sectionNumber: 3,
+        title: '3. 成分/组成资料',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '3. 成分/组成资料' }] },
+          { rowIndex: 1, cells: [{ text: '3.1 产品类型：' }, { text: '混合物' }] },
+          { rowIndex: 2, cells: [{ text: '化学品名称' }, { text: 'CAS编号' }, { text: '%（w/w）' }] },
+          { rowIndex: 3, cells: [{ text: '丙烯酸聚合物\n水' }, { text: '商业机密\n7732-18-5' }, { text: '>40\n>40' }] },
+          { rowIndex: 4, cells: [{ text: '丙烯酸聚合物GHS危险性分类：不适用\nGHS分类：类别3' }] }
+        ]
+      }
+    },
+    components: [
+      { name: '丙烯酸聚合物', cas: '商业机密', concentration: '>40' },
+      { name: '水', cas: '7732-18-5', concentration: '>40' }
+    ],
+    componentsNotes: ['丙烯酸聚合物GHS危险性分类：不适用\nGHS分类：类别3'],
+    ghs: { isHazardous: false }
+  };
+  const ugZh = resolveUserGovernanceContext({ targetLang: 'en' });
+  const builtS3 = buildStructuredContext2(s3WithGhsNoteC1, {
+    targetLang: 'en',
+    targetLanguages: ['zh', 'en'],
+    userGovernance: ugZh,
+    userPolicy: ugZh.policy
+  });
+  const s3Roles = builtS3.sections['3'].items.map((it) => it.role);
+  assert.ok(!s3Roles.includes('FULL_WIDTH_STRUCTURED'), 'Section 3 multi-col table must NOT collapse into FULL_WIDTH_STRUCTURED');
+  assert.ok(s3Roles.includes('TABLE_HEADER') && s3Roles.includes('COMPONENT_ROW'), 'Section 3 must retain TABLE_HEADER + COMPONENT_ROW');
+  assert.equal(builtS3.sections['3'].items.filter((i) => i.role === 'COMPONENT_ROW').length, 2, 'Parallel multiline rows must split into 2 COMPONENT_ROWs');
+
+  // 10b: Fail-Closed checks on missing cellCount / hasMultiCol / null or empty sectionNumber
+  assert.equal(
+    discoverMatchingPolicies('pre_outline', { text: 'GHS classification', sectionNumber: 2 }, [policyRule]).length,
+    0,
+    'Missing geometry (cellCount & hasMultiCol) must fail closed under excludeMultiCol/maxCellCount'
+  );
+  assert.equal(
+    discoverMatchingPolicies('pre_outline', { text: 'GHS classification', sectionNumber: 2, hasMultiCol: false, cellCount: null }, [policyRule]).length,
+    0,
+    'null cellCount must fail closed under maxCellCount (must not coerce to 0)'
+  );
+  const zeroAllowedRule = { id: 'sec0', stage: 'pre_outline', match: { allowedSections: [0], textPattern: 'foo' }, op: 'text_replace_and_split', params: {} };
+  assert.equal(
+    discoverMatchingPolicies('pre_outline', { text: 'foo', sectionNumber: null }, [zeroAllowedRule]).length,
+    0,
+    'null sectionNumber must NOT match allowedSections: [0]'
+  );
+  assert.equal(
+    discoverMatchingPolicies('pre_outline', { text: 'foo', sectionNumber: '' }, [zeroAllowedRule]).length,
+    0,
+    'empty-string sectionNumber must NOT match allowedSections: [0]'
+  );
+  console.log('PASS [10]: Structural pre_outline isolation, Fail-Closed symmetry & blind multi-col preservation');
+}
+
+// 11. Agent explicit row-restructure override over stale FULL_WIDTH_STRUCTURED (ISSUE-37 Part B)
+{
+  const fwExisting = [
+    { rowIndex: 0, role: 'SECTION_HEADER', textCn: '3. 成分/组成资料' },
+    { rowIndex: 1, role: 'FULL_WIDTH_STRUCTURED', lines: [{ lineIndex: 1, textCn: 'flat' }] }
+  ];
+  // 11a: Positive override when fwSubNodes is empty and explicit restructured multi-col nodes exist
+  assert.equal(
+    shouldAllowRowRestructureOverride({
+      hasFullWidthItem: true,
+      fwSubNodes: [],
+      sectionKey: '3',
+      existingItems: fwExisting,
+      unifiedNodes: [
+        { sectionNumber: 3, rowIndex: 0, lineIndex: null, gridType: 'header', roleParamsKey: 'SECTION_HEADER', textCn: '3. 成分/组成资料' },
+        { sectionNumber: 3, rowIndex: 2, lineIndex: null, gridType: 'multi_col', roleParamsKey: 'COMPONENT_ROW', cellsCn: ['水', '7732-18-5', '50%'], restructuredByAgent: true }
+      ],
+      activeSubmission: { restructuredSections: ['3'] }
+    }),
+    true,
+    'Explicit restructured unifiedNodes with empty fwSubNodes MUST override stale fw'
+  );
+  // 11b: Negative FP guard when section still uses line-by-line fwSubNodes
+  assert.equal(
+    shouldAllowRowRestructureOverride({
+      hasFullWidthItem: true,
+      fwSubNodes: [{ lineIndex: 1, textCn: '2.1 Classification' }],
+      sectionKey: '2',
+      existingItems: fwExisting,
+      unifiedNodes: [
+        { sectionNumber: 2, rowIndex: 0, lineIndex: null, roleParamsKey: 'SECTION_HEADER', textCn: '2. Hazards' },
+        { sectionNumber: 2, rowIndex: 1, lineIndex: 1, gridType: 'full_width', textCn: '2.1 Classification' }
+      ],
+      activeSubmission: {}
+    }),
+    false,
+    'Normal outline section with fwSubNodes must NOT trigger row restructure override'
+  );
+  // 11c: Negative FP guard when Stage A fw unifiedNodes only carries lineIndex != null body nodes
+  assert.equal(
+    shouldAllowRowRestructureOverride({
+      hasFullWidthItem: true,
+      fwSubNodes: [],
+      sectionKey: '2',
+      existingItems: fwExisting,
+      unifiedNodes: [
+        { sectionNumber: 2, rowIndex: 0, lineIndex: null, roleParamsKey: 'SECTION_HEADER', textCn: '2. Hazards' },
+        { sectionNumber: 2, rowIndex: 1, lineIndex: 1, gridType: 'full_width', textCn: '2.1 Classification' }
+      ],
+      activeSubmission: {}
+    }),
+    false,
+    'Untouched line-indexed unifiedNodes must NOT accidentally wipe FULL_WIDTH_STRUCTURED'
+  );
+  // 11d: Positive hasBodyRowPayload with labelText/valueText/gridType even without explicit restructuredSections flag
+  assert.equal(
+    shouldAllowRowRestructureOverride({
+      hasFullWidthItem: true,
+      fwSubNodes: [],
+      sectionKey: '11',
+      existingItems: fwExisting,
+      unifiedNodes: [
+        { sectionNumber: 11, rowIndex: 0, lineIndex: null, gridType: 'header', roleParamsKey: 'SECTION_HEADER', textCn: '11. Toxicity' },
+        { sectionNumber: 11, rowIndex: 1, lineIndex: null, gridType: 'kv', roleParamsKey: 'SEQUENCED_LABEL', labelText: '11.1 Acute toxicity:', valueText: 'LD50 > 2000 mg/kg' }
+      ],
+      activeSubmission: {}
+    }),
+    true,
+    'Body row payload (labelText/valueText/gridType, lineIndex:null) without explicit flag must still authorize override'
+  );
+  console.log('PASS [11]: Explicit Agent row-restructure override & FP negative guards');
+}
+
+// 12. Idempotent single-parent emission in grouped outline buckets (ISSUE-38)
+{
+  const ug = resolveUserGovernanceContext({ targetLang: 'en' });
+  const interleavedS2 = {
+    sourceLanguage: 'zh',
+    fileName: 'interleaved_s2.docx',
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. 危险性概述',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. 危险性概述' }] },
+          {
+            rowIndex: 1,
+            cells: [{
+              text: [
+                'GHS危险性类别: 无',
+                '危害性说明: 无严重危险。',
+                '防范说明:',
+                '预防措施：穿戴手套。',
+                '事故响应：吸入：一旦吸入就医。',
+                '安全存储：阴凉存放。',
+                '物理化学危险：无。',
+                '健康危害：无。'
+              ].join('\n')
+            }]
+          }
+        ]
+      }
+    },
+    ghs: { isHazardous: false }
+  };
+  const built = buildStructuredContext2(interleavedS2, {
+    targetLang: 'en',
+    targetLanguages: ['zh', 'en'],
+    userGovernance: ug,
+    userPolicy: ug.policy
+  });
+  const s2Lines = built.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines || [];
+  const p23Count = s2Lines.filter((l) => /^2\.3\s+危险性说明/.test(l.textCn)).length;
+  const p24Count = s2Lines.filter((l) => /^2\.4\s+防范说明/.test(l.textCn)).length;
+  assert.equal(p23Count, 1, `Expected 2.3 危险性说明 once, got ${p23Count}`);
+  assert.equal(p24Count, 1, `Expected 2.4 防范说明 once, got ${p24Count}`);
+  assert.ok(s2Lines.some((l) => /吸入/.test(l.textCn)), 'Accident response sub-item must remain inside 2.4 bucket');
+
+  // 12b: Inline-valued Chinese parent headings must preserve colon & NEVER duplicate empty heading
+  const zhInlineBuilt = buildStructuredContext2({
+    sourceLanguage: 'zh',
+    fileName: 'zh_inline_parent.docx',
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. 危险性概述',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. 危险性概述' }] },
+          { rowIndex: 1, cells: [{ text: 'GHS危险性类别：根据GHS不属于危险化学品。\n标签要素：无\n其他危险： 无其他已知危害。' }] }
+        ]
+      }
+    },
+    ghs: { isHazardous: false }
+  }, { targetLang: 'en', targetLanguages: ['zh', 'en'], userGovernance: ug, userPolicy: ug.policy });
+  const zhInLines = zhInlineBuilt.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines || [];
+  assert.equal(zhInLines.filter((l) => /^2\.2\b/.test(l.textCn)).length, 1, '2.2 inline-valued heading must appear once');
+  assert.ok(zhInLines.some((l) => l.textCn === '2.2 标签要素：无'), `Expected colon-preserved 2.2 标签要素：无, got ${JSON.stringify(zhInLines.map(x => x.textCn))}`);
+  assert.equal(zhInLines.filter((l) => /^2\.5\b/.test(l.textCn)).length, 1, '2.5 inline-valued heading must appear once');
+  assert.ok(zhInLines.some((l) => /2\.5\s*其他危险：\s*无其他已知危害/.test(l.textCn)), '2.5 must retain inline value cleanly');
+
+  // 12c: Inline-valued English parent headings (2.1 Classification: Non-hazardous) must NOT duplicate empty parent heading
+  const enInlineBuilt = buildStructuredContext2({
+    sourceLanguage: 'en',
+    fileName: 'en_inline_parent.docx',
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. Hazards Identification',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. Hazards Identification' }] },
+          { rowIndex: 1, cells: [{ text: '2.1 Classification of the substance or mixture: Non-hazardous\n2.5 Other hazards: None' }] }
+        ]
+      }
+    },
+    ghs: { isHazardous: false }
+  }, { targetLang: 'en', targetLanguages: ['zh', 'en'], userGovernance: ug, userPolicy: ug.policy });
+  const enInLines = enInlineBuilt.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines || [];
+  assert.equal(enInLines.filter((l) => /^2\.1\b/.test(l.textEn)).length, 1, `EN 2.1 inline heading must appear once, got ${JSON.stringify(enInLines.map(x => x.textEn))}`);
+  assert.equal(enInLines.filter((l) => /^2\.5\b/.test(l.textEn)).length, 1, `EN 2.5 inline heading must appear once, got ${JSON.stringify(enInLines.map(x => x.textEn))}`);
+  console.log('PASS [12]: Idempotent single-parent bucket emission for interleaved & inline-valued outlines');
+}
+
+// 13. Source grounding unit-symbol equivalence & numeric drift check (ISSUE-39)
+{
+  assert.equal(normalizeUnitGroundingStr('65℃'), normalizeUnitGroundingStr('65 °C'));
+  assert.equal(normalizeUnitGroundingStr('50-4000 mPa.s（25℃）'), normalizeUnitGroundingStr('50-4000mPa·s（25 °C）'));
+  assert.equal(normalizeUnitGroundingStr('1.06g/cm3'), normalizeUnitGroundingStr('1.06 g/cm³'));
+  assert.notEqual(normalizeUnitGroundingStr('65℃'), normalizeUnitGroundingStr('70 °C'));
+
+  // 13b: End-to-end temp DOCX verification through lintSourceGrounding
+  const makeMiniDocx = async (sec9FlashVal, isEn = false) => {
+    const zip = new JSZip();
+    zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+    zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+    const s9Hdr = isEn ? '9. Physical and Chemical Properties' : '9. 物理和化学特性';
+    const s9Lbl = isEn ? '9.5 Flash point:' : '9.5 闪点：';
+    zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl><w:tr><w:tc><w:gridSpan w:val="2"/><w:p><w:r><w:t>${s9Hdr}</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>${s9Lbl}</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>${sec9FlashVal}</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>`);
+    return zip.generateAsync({ type: 'nodebuffer' });
+  };
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-lint-s9-'));
+  try {
+    const srcP = path.join(tmpDir, 'src.docx');
+    const cnPassP = path.join(tmpDir, 'cn_pass.docx');
+    const cnFailP = path.join(tmpDir, 'cn_fail.docx');
+    const enP = path.join(tmpDir, 'en.docx');
+    fs.writeFileSync(srcP, await makeMiniDocx('65℃', false));
+    fs.writeFileSync(cnPassP, await makeMiniDocx('65 °C', false));
+    fs.writeFileSync(cnFailP, await makeMiniDocx('70 °C', false));
+    fs.writeFileSync(enP, await makeMiniDocx('65 °C', true));
+    assert.equal(await lintSourceGrounding(srcP, cnPassP, enP), true, '65℃ source vs 65 °C CN DOCX must pass lintSourceGrounding');
+    assert.equal(await lintSourceGrounding(srcP, cnFailP, enP), false, '65℃ source vs 70 °C CN DOCX must FAIL lintSourceGrounding');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+  console.log('PASS [13]: Grounding unit-symbol equivalence & numeric drift sensitivity');
+}
+
+// 14. Symmetrical Non-Haz S2 Grounding (ISSUE-40) & Schema/PreGrid Sequence Preservation (ISSUE-41)
+{
+  // 14a-1 (FP elimination): Non-haz source S3 component note cites < 2.0% and H226/H332/H314
+  const srcWithNote = [
+    '2.1 Classification: Non-hazardous',
+    'Please note component X < 2.0% GHS classification: Flammable 3 H226; Acute tox 4 H332; Skin corr 1B H314'
+  ].join('\n');
+  const enPassNote = [
+    '2.1 Classification of the substance or mixture',
+    'GHS hazard category: None',
+    'Polymer GHS hazard classification: Not applicable',
+    'Please note the following substance: Component X < 2.0%',
+    'GHS Classification:',
+    'Flammable liquid 3 H226',
+    'Acute toxicity 4 H332',
+    'Skin corrosion 1B H314',
+    '2.2 Label elements',
+    'Hazard pictogram: None',
+    'Signal word: Warning'
+  ].join('\n');
+  const cnPassNote = [
+    '2.1 物质或混合物的分类',
+    'GHS危险性类别：无',
+    '请注意以下物质：组分X < 2.0%',
+    'GHS分类：易燃液体3 H226；急性毒性4 H332；皮肤腐蚀1B H314',
+    '2.2 标签要素'
+  ].join('\n');
+  assert.deepEqual(
+    auditNonHazS2SourceGrounding({ srcS2S3Text: srcWithNote, cnS2Text: cnPassNote, enS2Text: enPassNote }),
+    [],
+    'Legitimate S3-inherited component H-codes alongside < 2.0% must NOT trigger LINT-S2-01/02'
+  );
+
+  // 14a-2 (FN closure): Clean source with zero H-codes vs spoofed note containing H412
+  const cleanSrc = '2.1 Classification: Non-hazardous\nGHS hazard category: None';
+  const spoofedEn = '2.1 Classification\nGHS hazard category: None\nPlease note the following substance: H412';
+  const spoofRes = auditNonHazS2SourceGrounding({ srcS2S3Text: cleanSrc, cnS2Text: '2.1 物质分类\nGHS危险性类别：无', enS2Text: spoofedEn });
+  assert.equal(spoofRes.some((f) => f.ruleId === 'LINT-S2-01'), true, 'Spoofed H412 inside note phrasing must fail LINT-S2-01');
+
+  // 14a-3 (FN closure): Partial match {H332} + hallucinated H317 must fail LINT-S2-01
+  const partialSrc = 'Component A: H332';
+  const extraEn = 'GHS hazard category: None\nPlease note: Component A H332; H317 Category 1';
+  const extraRes = auditNonHazS2SourceGrounding({ srcS2S3Text: partialSrc, cnS2Text: 'GHS危险性类别：无\nH332', enS2Text: extraEn });
+  assert.equal(extraRes.some((f) => f.ruleId === 'LINT-S2-01'), true, 'Ungrounded extra H317 must fail LINT-S2-01');
+
+  // 14a-4 (FN closure): Positive product-level GHS hazard category, mixed 2.1, GHS分类：类别 3, & dangling next-line value
+  const prodCatEnRes = auditNonHazS2SourceGrounding({ srcS2S3Text: partialSrc, cnS2Text: 'GHS危险性类别：无', enS2Text: 'GHS hazard category: Category 3\nH332' });
+  assert.equal(prodCatEnRes.some((f) => f.ruleId === 'LINT-S2-01'), true, 'Positive product-level EN category must fail LINT-S2-01');
+  const prodCatCnRes = auditNonHazS2SourceGrounding({ srcS2S3Text: cleanSrc, cnS2Text: 'GHS危险性类别：类别 3', enS2Text: 'GHS hazard category: None' });
+  assert.equal(prodCatCnRes.some((f) => f.ruleId === 'LINT-S2-02'), true, 'Positive CN category must fail LINT-S2-02');
+  const danglingFnRes = auditNonHazS2SourceGrounding({
+    srcS2S3Text: 'Component X: H226, H332',
+    cnS2Text: '2.1 物质或混合物的分类：类别 3\nGHS分类：类别 3',
+    enS2Text: '2.1 Classification of the substance or mixture: Category 3\nGHS hazard category:\nFlammable liquid Category 3\nPlease note: H226, H332'
+  });
+  assert.equal(danglingFnRes.some((f) => f.ruleId === 'LINT-S2-01'), true, 'Mixed 2.1 / dangling GHS hazard category must fail LINT-S2-01');
+  assert.equal(danglingFnRes.some((f) => f.ruleId === 'LINT-S2-02'), true, 'Mixed 2.1 CN / GHS分类：类别 3 must fail LINT-S2-02');
+
+  // 14a-5 (FP elimination): Standard non-hazardous phrasings & composite H-codes (H301+H311+H331)
+  assert.deepEqual(
+    auditNonHazS2SourceGrounding({
+      srcS2S3Text: '2.1 物质或混合物的分类\nGHS危险性类别：根据GHS不属于危险化学品。',
+      cnS2Text: '2.1 物质或混合物的分类\nGHS危险性类别：根据GHS不属于危险化学品。',
+      enS2Text: '2.1 Classification of the substance or mixture\nGHS hazard category: Not classified as a hazardous chemical according to GHS.'
+    }),
+    [],
+    'Standard L1 non-hazardous negative phrases must NOT trigger LINT-S2-01/02'
+  );
+  assert.deepEqual(
+    auditNonHazS2SourceGrounding({
+      srcS2S3Text: 'Component X: H301+H311+H331',
+      cnS2Text: 'GHS危险性类别：未分类\nH301+H311+H331',
+      enS2Text: 'GHS hazard category: Not classified\nComponent X: Oral Category 3; Dermal Category 3; Inhalation Category 3; H301 and H311 and H331'
+    }),
+    [],
+    'Composite H301+H311+H331 must decompose into 3 atomic endpoints without false Category or missing-code alerts'
+  );
+  assert.equal(extractGhsHazardCodes('H226 EUH208 H301+H311 P280').size, 4);
+
+  // 14b (E2E DOCX lintSourceGrounding): Non-haz source + 2.0% + H332 passes end-to-end while H412 leak fails
+  const makeNonHazS2S3Docx = async ({ s2Text, s3Text, isEn = false }) => {
+    const zip = new JSZip();
+    zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+    zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+    const s2H = isEn ? '2. Hazards Identification' : '2. 危险性概述';
+    const s3H = isEn ? '3. Composition/Information on Ingredients' : '3. 成分/组成资料';
+    zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl><w:tr><w:tc><w:p><w:r><w:t>${s2H}</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>${s2Text}</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:tbl><w:tr><w:tc><w:p><w:r><w:t>${s3H}</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>${s3Text}</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>`);
+    return zip.generateAsync({ type: 'nodebuffer' });
+  };
+  const tmpS2Dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-lint-s2-'));
+  try {
+    const srcP = path.join(tmpS2Dir, 'src.docx');
+    const cnP = path.join(tmpS2Dir, 'cn.docx');
+    const enPassP = path.join(tmpS2Dir, 'en_pass.docx');
+    const enFailP = path.join(tmpS2Dir, 'en_fail.docx');
+    fs.writeFileSync(srcP, await makeNonHazS2S3Docx({
+      s2Text: 'GHS危险性类别：无\n警告词：无',
+      s3Text: '请注意以下物质：&lt; 2.0%，急性毒性4 H332'
+    }));
+    fs.writeFileSync(cnP, await makeNonHazS2S3Docx({
+      s2Text: 'GHS危险性类别：无\n请注意以下物质：&lt; 2.0%，急性毒性4 H332',
+      s3Text: '3.1 产品类型：混合物'
+    }));
+    fs.writeFileSync(enPassP, await makeNonHazS2S3Docx({
+      s2Text: '2.1 Classification\nGHS hazard category: None\nPlease note the following substance: &lt; 2.0% Acute toxicity 4 H332\n2.2 Label elements\nSignal word: None',
+      s3Text: '3.1 Product type: Mixture',
+      isEn: true
+    }));
+    fs.writeFileSync(enFailP, await makeNonHazS2S3Docx({
+      s2Text: '2.1 Classification\nGHS hazard category: None\nPlease note: H332; H412 Category 3',
+      s3Text: '3.1 Product type: Mixture',
+      isEn: true
+    }));
+    assert.equal(await lintSourceGrounding(srcP, cnP, enPassP), true, 'End-to-end 2.0% + H332 inherited disclosure must pass');
+    assert.equal(await lintSourceGrounding(srcP, cnP, enFailP), false, 'End-to-end invented H412 must fail');
+  } finally {
+    fs.rmSync(tmpS2Dir, { recursive: true, force: true });
+  }
+
+  // 14c: Schema & preGridHeaderItem seq preservation (orthogonal BOM Section 5)
+  const bomNode = buildUnifiedClassificationNode({
+    sectionNumber: 5,
+    rowIndex: 1,
+    seq: '5.1',
+    roleParamsKey: 'SEQUENCED_LABEL',
+    textCn: 'Scope: Unit A'
+  });
+  assert.equal(bomNode.seq, '5.1', 'buildUnifiedClassificationNode must preserve explicit seq');
+  const migNode = buildUnifiedClassificationNode({
+    sectionNumber: 5,
+    rowIndex: 4,
+    roleParamsKey: 'MIGRATED_TO_S2',
+    textCn: 'Migrated regulatory note'
+  });
+  assert.equal(migNode.roleParamsKey, 'MIGRATED_TO_S2', 'MIGRATED_TO_S2 role must NOT be downgraded to VALUE_LINE');
+  assert.equal(migNode.gridType, 'migrated', 'MIGRATED_TO_S2 must retain gridType migrated');
+
+  const compiledPre = compileTopologyOps({
+    modelCode: 'BOM-PRE',
+    validation: { isValid: true },
+    sections: {
+      5: {
+        sectionNumber: 5,
+        items: [
+          { role: 'SECTION_HEADER', rowIndex: 0, textCn: '5. Bill of Materials', textEn: '5. Bill of Materials' },
+          { role: 'PRE_GRID_SUBHEADER', rowIndex: 1, seq: '5.2', labelCn: 'Parts list:', labelEn: 'Parts list:', valueCn: '', valueEn: '' },
+          { role: 'TABLE_HEADER', rowIndex: 2, cellsCn: ['Part', 'Code', 'Qty'], cellsEn: ['Part', 'Code', 'Qty'] },
+          { role: 'MULTI_COL_DATA', rowIndex: 3, cellsCn: ['Frame', '100-01-1', '1'], cellsEn: ['Frame', '100-01-1', '1'] }
+        ]
+      }
+    }
+  }, {
+    language: 'en',
+    sections: {
+      5: {
+        sectionNumber: 5,
+        rows: [
+          { rowIndex: 0, cellsCount: 1, cells: [{ text: '5. Bill of Materials' }] },
+          { rowIndex: 1, cellsCount: 3, isMultiCol: true, cells: [{ text: '5.2 Parts list:' }, { text: '' }, { text: '' }] },
+          { rowIndex: 2, cellsCount: 3, isMultiCol: true, isHeader: true, cells: [{ text: 'Part' }, { text: 'Code' }, { text: 'Qty' }] },
+          { rowIndex: 3, cellsCount: 3, isMultiCol: true, cells: [{ text: 'X' }, { text: '1' }, { text: '1' }] }
+        ]
+      }
+    }
+  }, { language: 'en' });
+  const preWriteOp = compiledPre.operations.find((op) => op.op === 'writeCell' && op.sectionNumber === 5 && op.rowIndex === 1 && op.cellIndex === 0);
+  assert.equal(preWriteOp?.text, '5.2\tParts list:', `Expected 5.2 prefix on preGridHeaderItem, got: ${preWriteOp?.text}`);
+
+  // 14d (Runtime SEQUENCED_LABEL without r.isHeader & keyword overlap + template without tplPreHdrs)
+  const runtimeSeqPre = compileTopologyOps({
+    modelCode: 'BOM-RUNTIME-SEQ',
+    validation: { isValid: true },
+    sections: {
+      5: {
+        sectionNumber: 5,
+        items: [
+          { role: 'SECTION_HEADER', rowIndex: 0, textCn: '5. BOM', textEn: '5. BOM' },
+          { role: 'SEQUENCED_LABEL', rowIndex: 1, seq: '5.1', cleanKey: 'Scope', labelCn: 'Scope:', labelEn: 'Scope:', valueCn: 'A', valueEn: 'A', placement: { gridType: '2_COL_KV' } },
+          { role: 'SEQUENCED_LABEL', rowIndex: 2, seq: '5.2', cleanKey: 'Parts list', labelCn: 'Parts list:', labelEn: 'Parts list:', valueCn: '', valueEn: '', placement: { gridType: '2_COL_KV' } },
+          { role: 'TABLE_HEADER', rowIndex: 3, cellsCn: ['Parts', 'Code', 'Qty'], cellsEn: ['Parts', 'Code', 'Qty'], placement: { gridType: '3_COL_TABLE' } },
+          { role: 'MULTI_COL_DATA', rowIndex: 4, cellsCn: ['Frame', '100-01-1', '1'], cellsEn: ['Frame', '100-01-1', '1'], placement: { gridType: '3_COL_TABLE' } }
+        ]
+      }
+    }
+  }, {
+    language: 'en',
+    sections: {
+      5: {
+        sectionNumber: 5,
+        rows: [
+          { rowIndex: 0, cellsCount: 1, cells: [{ text: '5. BOM' }] },
+          { rowIndex: 1, cellsCount: 2, cells: [{ text: '5.1 Scope:' }, { text: 'Old' }] },
+          { rowIndex: 2, cellsCount: 3, isMultiCol: true, cells: [{ text: '5.2\tParts list:' }, { text: '' }, { text: '' }] },
+          { rowIndex: 3, cellsCount: 3, isMultiCol: true, cells: [{ text: 'Parts' }, { text: 'Code' }, { text: 'Qty' }] },
+          { rowIndex: 4, cellsCount: 3, isMultiCol: true, cells: [{ text: 'X' }, { text: '1' }, { text: '1' }] }
+        ]
+      }
+    }
+  }, { language: 'en' });
+  const seqPreWrite = runtimeSeqPre.operations.find((op) => op.op === 'writeCell' && op.sectionNumber === 5 && op.rowIndex === 2 && op.cellIndex === 0);
+  assert.equal(seqPreWrite?.text, '5.2\tParts list:', `Expected runtime SEQUENCED_LABEL on template R2 without spurious clone, got: ${seqPreWrite?.text}`);
+  const seqPreClones = runtimeSeqPre.operations.filter((op) => op.op === 'insertRowAfter' && op.sectionNumber === 5);
+  assert.equal(seqPreClones.length, 0, `Expected 0 insertRowAfter ops when template already has R2/R4, got: ${JSON.stringify(seqPreClones)}`);
+  const seqPrePrunes = runtimeSeqPre.operations.flatMap((op) => (op.op === 'pruneSafely' && op.sectionNumber === 5 ? op.rowIndices : []));
+  assert.equal(seqPrePrunes.includes(2), false, `Must NOT prune template R2 preGrid row: ${JSON.stringify(seqPrePrunes)}`);
+
+  // Negative template fallback: template lacks tplPreHdrs -> empty SEQUENCED_LABEL must stay in regularItems and not vanish
+  const noPreHdrTpl = compileTopologyOps({
+    modelCode: 'BOM-NO-PREHDR',
+    validation: { isValid: true },
+    sections: {
+      5: {
+        sectionNumber: 5,
+        items: [
+          { role: 'SECTION_HEADER', rowIndex: 0, textCn: '5. BOM', textEn: '5. BOM' },
+          { role: 'SEQUENCED_LABEL', rowIndex: 1, seq: '5.1', cleanKey: 'Scope', labelCn: 'Scope:', labelEn: 'Scope:', valueCn: 'A', valueEn: 'A', placement: { gridType: '2_COL_KV' } },
+          { role: 'SEQUENCED_LABEL', rowIndex: 2, seq: '5.2', cleanKey: 'Parts list', labelCn: 'Parts list:', labelEn: 'Parts list:', valueCn: '', valueEn: '', placement: { gridType: '2_COL_KV' } },
+          { role: 'TABLE_HEADER', rowIndex: 3, cellsCn: ['Parts', 'Code', 'Qty'], cellsEn: ['Parts', 'Code', 'Qty'], placement: { gridType: '3_COL_TABLE' } },
+          { role: 'MULTI_COL_DATA', rowIndex: 4, cellsCn: ['Frame', '100-01-1', '1'], cellsEn: ['Frame', '100-01-1', '1'], placement: { gridType: '3_COL_TABLE' } }
+        ]
+      }
+    }
+  }, {
+    language: 'en',
+    sections: {
+      5: {
+        sectionNumber: 5,
+        rows: [
+          { rowIndex: 0, cellsCount: 1, cells: [{ text: '5. BOM' }] },
+          { rowIndex: 1, cellsCount: 2, cells: [{ text: '5.1 Scope:' }, { text: 'Old' }] },
+          { rowIndex: 2, cellsCount: 3, isMultiCol: true, cells: [{ text: 'Parts' }, { text: 'Code' }, { text: 'Qty' }] },
+          { rowIndex: 3, cellsCount: 3, isMultiCol: true, cells: [{ text: 'X' }, { text: '1' }, { text: '1' }] }
+        ]
+      }
+    }
+  }, { language: 'en' });
+  assert.equal(
+    noPreHdrTpl.operations.some((op) => op.op === 'writeCell' && op.sectionNumber === 5 && String(op.text || '').includes('Parts list:')),
+    true,
+    'Empty SEQUENCED_LABEL must NOT be dropped when template lacks tplPreHdrs'
+  );
+
+  console.log('PASS [14]: Symmetrical S2 Grounding Parity & Schema/PreGrid Sequence Preservation');
 }
 
 console.log('ALL UNIVERSAL PARITY TESTS PASSED!');

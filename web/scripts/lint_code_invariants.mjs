@@ -82,9 +82,15 @@ const PURE_MODULES = [
   'user-config-db.js'
 ];
 
-// 1 & 2 & 4: 全仓扫描 web/src/*.js
+// 1 & 2 & 4: 全仓扫描 web/src/*.js 及 web/src/audit/*.js
 if (fs.existsSync(SRC_DIR)) {
   const srcFiles = fs.readdirSync(SRC_DIR).filter((f) => f.endsWith('.js'));
+  const auditDir = path.join(SRC_DIR, 'audit');
+  if (fs.existsSync(auditDir)) {
+    for (const af of fs.readdirSync(auditDir).filter((f) => f.endsWith('.js'))) {
+      srcFiles.push(path.join('audit', af));
+    }
+  }
 
   for (const fileName of srcFiles) {
     const fp = path.join(SRC_DIR, fileName);
@@ -201,7 +207,8 @@ const PURIFIED_L2_CORE = [
   'annotation-engine.js',
   'sentence-translator.js',
   'universal-mechanical-audit.js',
-  'pdf-converter.js'
+  'pdf-converter.js',
+  'audit/oracle-matcher.js'
 ];
 for (const l2File of PURIFIED_L2_CORE) {
   const l2Path = path.join(SRC_DIR, l2File);

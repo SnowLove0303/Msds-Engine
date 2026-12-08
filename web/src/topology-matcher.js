@@ -347,20 +347,43 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
         cellsEn: enSplits.length > 0 ? enSplits.map((col) => col[idx] ?? col[0] ?? '') : rowItem.cellsEn
       }));
     });
-    // 查找位于多列数据表格之前的子题头行 (纯结构位置判定：位于首个 TABLE_HEADER / gridData 之前的最近一个 SUB_LABEL / PRE_GRID_SUBHEADER)
+    const tplMultiRows = tplRows.filter(r => r.rowIndex >= 1 && r.cellsCount >= 3);
+    const firstGridHeader = gridHeaders[0];
+    const hdrCells = lang === 'en'
+      ? (firstGridHeader?.cellsEn || firstGridHeader?.cellsCn || [])
+      : (firstGridHeader?.cellsCn || firstGridHeader?.cellsEn || []);
+    const hdrTokens = hdrCells.map(t => String(t || '').trim().toLowerCase()).filter(Boolean);
+    const hasAtLeastTwoNonEmptyCells = (r) =>
+      (r.cells || []).filter(c => String(c.text || '').trim()).length >= 2;
+    const resolvedTplGridHdr = tplMultiRows.find(r => r.isHeader || r.tblHeader)
+      || tplMultiRows.find(r => {
+        if (!hasAtLeastTwoNonEmptyCells(r)) return false;
+        const rowTxt = (r.cells || []).map(c => c.text).join(' ').toLowerCase();
+        return hdrTokens.length > 0 && hdrTokens.some(tok => rowTxt.includes(tok));
+      })
+      || tplMultiRows.find(hasAtLeastTwoNonEmptyCells)
+      || tplMultiRows.find(r => {
+        const rowTxt = (r.cells || []).map(c => c.text).join(' ').toLowerCase();
+        return hdrTokens.length > 0 && hdrTokens.some(tok => rowTxt.includes(tok));
+      })
+      || tplMultiRows[0]
+      || null;
+    const tplPreHdrs = tplMultiRows.filter(r => resolvedTplGridHdr && r.rowIndex < resolvedTplGridHdr.rowIndex);
+
+    // 查找位于多列数据表格之前的子题头行 (纯结构位置判定：仅当模板存在前置多列行时匹配最近无值前置题头)
     const firstGridItemIdx = c2Items.findIndex(i => i.role === 'TABLE_HEADER' || rawGridData.includes(i));
-        const preGridHeaderItem = firstGridItemIdx >= 0
+    const preGridHeaderItem = (firstGridItemIdx >= 0 && tplPreHdrs.length > 0)
       ? c2Items.slice(0, firstGridItemIdx).reverse().find(i =>
           i.role === 'PRE_GRID_SUBHEADER' ||
           ((i.role === 'COMPONENT_ROW' || i.role === 'MULTI_COL_DATA' || i.role === 'DATA_ROW') && !rawGridData.includes(i)) ||
-          i.role === 'SUB_LABEL'
+          i.role === 'SUB_LABEL' ||
+          ((i.role === 'SEQ_LABEL' || i.role === 'SEQUENCED_LABEL') && !String(i.valueCn || i.valueEn || '').trim())
         )
       : null;
-    const regularItems = c2Items.filter(i => 
+    const regularItems = c2Items.filter(i =>
       !['TABLE_HEADER', 'COMPONENT_ROW', 'OEL_ROW', 'MULTI_COL_DATA', 'DATA_ROW'].includes(i.role) && i !== preGridHeaderItem
     );
 
-    const tplMultiRows = tplRows.filter(r => r.rowIndex >= 1 && r.cellsCount >= 3);
     const vMergeChildRowSet = new Set();
     if (gridData.length === 0) {
       for (const r of tplRows) {
@@ -394,18 +417,9 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     const usedTplRows = new Set();
     let reservedPreHdrRow = null;
     if (tplMultiRows.length > 0 || gridData.length > 0) {
-      const firstGridHeader = gridHeaders[0];
-      const hdrCells = lang === 'en'
-        ? (firstGridHeader?.cellsEn || firstGridHeader?.cellsCn || [])
-        : (firstGridHeader?.cellsCn || firstGridHeader?.cellsEn || []);
-      const hdrTokens = hdrCells.map(t => String(t || '').trim().toLowerCase()).filter(Boolean);
-      const tplGridHdr = tplMultiRows.find(r => {
-        const rowTxt = (r.cells || []).map(c => c.text).join(' ').toLowerCase();
-        return r.isHeader || (hdrTokens.length > 0 && hdrTokens.some(tok => rowTxt.includes(tok)));
-      }) || tplMultiRows.find(r => (r.cells || []).filter(c => String(c.text || '').trim()).length >= 2) || tplMultiRows[0] || null;
+      const tplGridHdr = resolvedTplGridHdr;
       const tplGridData = tplMultiRows.filter(r => !tplGridHdr || r.rowIndex > tplGridHdr.rowIndex);
 
-      const tplPreHdrs = tplMultiRows.filter(r => tplGridHdr && r.rowIndex < tplGridHdr.rowIndex);
       for (const tplPreHdr of tplPreHdrs) {
         if (preGridHeaderItem && !reservedPreHdrRow) {
           usedTplRows.add(tplPreHdr.rowIndex);
@@ -467,7 +481,7 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     let lastMatchedRowIdx = 0;
 
     // 若模板含多列表格锚点，将紧邻其前的子题头项标记为前置插入
-    const tplGridHdrRow = tplMultiRows.find(r => r.isHeader) || tplMultiRows[0] || null;
+    const tplGridHdrRow = resolvedTplGridHdr;
     const gridAnchorIdx = tplGridHdrRow ? tplGridHdrRow.rowIndex : -1;
     const hasOelAnchor = gridData.length > 0 && gridAnchorIdx > 0;
     const forceBeforeMultiSet = new Set();
@@ -538,9 +552,12 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
     // 匹配多列表格前的子题头行 (纯结构匹配，零硬编码节号/语言)
     if (preGridHeaderItem && reservedPreHdrRow) {
       const isZhLang = lang === 'zh' || lang === 'cn';
-      const preHdrText = isZhLang
+      const preHdrRaw = isZhLang
         ? (getItemTexts(preGridHeaderItem, lang).text || preGridHeaderItem.cellsCn?.[0] || preGridHeaderItem.labelCn || '')
         : (getItemTexts(preGridHeaderItem, lang).text || preGridHeaderItem.cellsEn?.[0] || preGridHeaderItem.labelEn || '');
+      const preHdrText = (preHdrRaw && preGridHeaderItem.seq && !/^\d+\.\d+/.test(String(preHdrRaw).trim()))
+        ? `${preGridHeaderItem.seq}\t${String(preHdrRaw).trim()}`
+        : preHdrRaw;
       if (preHdrText) {
         pushOp({ op: 'writeCell', sectionNumber: s, rowIndex: reservedPreHdrRow.rowIndex, cellIndex: 0, text: preHdrText, bold: true });
         secWrites++;

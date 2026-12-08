@@ -15,7 +15,8 @@ export const UNIFIED_ROLE_KEYS = Object.freeze([
   'VALUE',
   'VALUE_LINE',
   'DATA_ROW',
-  'EXPLANATION'
+  'EXPLANATION',
+  'MIGRATED_TO_S2'
 ]);
 
 const ROLE_ALIAS_MAP = Object.freeze({
@@ -40,7 +41,8 @@ const ROLE_ALIAS_MAP = Object.freeze({
   EXPLANATION: 'EXPLANATION',
   FULL_WIDTH_STRUCTURED: 'EXPLANATION',
   REGULATION_ITEM: 'EXPLANATION',
-  PLAIN_TEXT: 'VALUE_LINE'
+  PLAIN_TEXT: 'VALUE_LINE',
+  MIGRATED_TO_S2: 'MIGRATED_TO_S2'
 });
 
 const ROLE_GRID_TYPE_MAP = Object.freeze({
@@ -52,7 +54,8 @@ const ROLE_GRID_TYPE_MAP = Object.freeze({
   VALUE: 'kv',
   VALUE_LINE: 'full_width',
   DATA_ROW: 'multi_col',
-  EXPLANATION: 'full_width'
+  EXPLANATION: 'full_width',
+  MIGRATED_TO_S2: 'migrated'
 });
 
 /**
@@ -302,6 +305,9 @@ export function buildUnifiedClassificationNode(rawNode = {}, topologyProfile = n
     sectionNumber: rawNode.sectionNumber ?? null,
     rowIndex: rawNode.rowIndex ?? null,
     lineIndex: rawNode.lineIndex ?? null,
+    ...(rawNode.seq !== undefined && rawNode.seq !== null && String(rawNode.seq).trim() !== ''
+      ? { seq: String(rawNode.seq).trim() }
+      : {}),
     gridType: roleParam.gridType,
     roleParamsKey: roleParam.roleKey,
     hierarchyLevel: roleParam.hierarchyLevel,

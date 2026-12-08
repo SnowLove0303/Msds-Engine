@@ -874,3 +874,41 @@
 - **不改源码可解性研判**：第 2 节虽可通过修改 `Context 2` `sections['2']` 手工补回该 5 行并修正重复标题与层级，但因同文档第 3 节存在不改源码无法解决的阻断，且 Stage A 分桶静默丢行属机制缺陷，需一并留痕上报。
 - **处理**：已完整记录于本日志，连同第 3 节阻塞及源文档实质内容冲突一并停机上报 `@coordinator` 裁定。
 - **反思**：Stage A 出现 `指纹守恒=false` 时，必须逐行对照 `Context 1` 原文检查是否存在静默丢行，不得仅聚焦 `RED_WARNING` 标红条数。
+
+#### `[2026-12-08 10:22 PA-3395 最新版 (4d848ec / Kit v3.0) Stage A 复测与含量核查]`
+- **复测现场与阻塞核验**：使用 `PA-3395 msds_CN 冠志.docx` 在 `4d848ec` + `msds-engine` 重建容器上重跑 Stage A（`--prepareOnly --confirmRequirements --presets=preset_guanzhi_cn,preset_guocai_cn,preset_guanzhi_en,preset_guocai_en --formats=docx,pdf --languages=zh,en`）：
+  1. **第 3 节（`[ISSUE-37]`）仍 100% 复现阻断**：`PA-3395_context2_review.md` 与 `buildStructuredContext2` 实测第 3 节仍被压平为 `FULL_WIDTH_STRUCTURED`（28 行纵向通栏）；核查 `production-orchestrator.js` 第 855/907/913 行确认存在 `if (!fw && isRowSectionRestructuredByAgent(...))` 硬门控，只要 `fw` 非空，Stage B 即完全跳过 `unifiedNodes['3']` 的行表格回写，属于**不改源码/L1策略包无法解决**的硬阻断。
+  2. **第 2 节（`[ISSUE-38]`）局部变化**：`事故响应：` 下 5 条子项（`吸入/眼睛、皮肤接触/食入/泄露/灭火`）在 `4d848ec` 下已恢复入桶；但第 2 节仍存在重复 `2.3 危险性说明` 与 `2.4 防范说明` 标题及 `UNANCHORED_MIGRATED_NOTE` `RED_WARNING`（且第 11 节 TM 译文残留数值指纹缺失导致 `factFingerprintOk: false`）。
+  3. **源文档内容与含量核查补充**：源 MSDS 第 9.18 节 `45±2%` 与第 3 节（聚合物 `＞40`、水 `＞40`、丙二醇丁醚 `5-10`、DMEA `0.5-2`）及当前磁盘 2026/12/7 更新后中文 TDS / 重写版 4 份 TDS（`45±2%`、比例 `46.5:8:1.5`、`8% PNB`）数值一致；但源 MSDS 存在 `v1.`（S1）、`依然液体3`（S3）、`9.15->9.17` 跳号（S9）及**第 11 节写有 `二乙二醇丁醚` 与第 3 节 `丙二醇丁醚` 不一致**，且目录中无 `PA-3395 msds_EN` 原稿。
+- **处理**：严格遵守 `msds-production-sop` 绝对禁改源码红线与 Axiom 90，已停机保留 [output/PA-3395](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PA-3395) 现场，未进入 Stage B 及正式归档，立即向用户汇报。
+
+
+### 39. [PA-3395 / --verifyAuditReports 阻断 / ISSUE-42] `INV-CAS-EC1848-01` 裸字符串 `"5131-66-8"` 与反假报错扫描未区分 PASS 守恒表导致误杀正常内容审计报告
+- **问题**：`PA-3395` 阶段 B 生成 8 份交付物且通过 `PA-3395_universal_audit_report.json`（`errorCount=0`）、冠志/国彩双向 `lint_source_grounding.mjs`（0 违规）、OOXML 物理校验及全部 30 页 PNG 看图目检后，提交三任务审计报告执行 `--verifyAuditReports` 解锁时，`PA-3395_content_audit_report.md` 因原文如实核销成分 `丙二醇丁醚` 的 CAS 号 `5131-66-8`（3 处全部为 `PASS` / 源文披露行，无任何缺陷指控）被反假报错门禁误杀阻断。
+- **报错内容**：
+  ```text
+  🚨 [FATAL ERROR: FALSE POSITIVE DEFECT ACCUSATION DETECTED]
+  检测到待出具报告中包含 3 处将【法定正确规范】误报为【缺陷】的虚假指控！
+  ❌ Line 13: "| 序号 | 交付物文件名 | 格式 | 字节数 | 页数 | CAS 守恒 (`7732-18-5`, `5131-66-8`, `108-01-0`, `商业机密/Trade secret`) | ... | 状态 |"
+     命中禁止指控词: [5131-66-8]
+     违反法定不变量: [INV-CAS-EC1848-01] EC-1848 源文档历史遗留 CAS 与品名对账保全
+  ❌ Line 30: "| 第 3 节 | ... 丙二醇丁醚 `5131-66-8` `5-10` ... | PASS |"
+     命中禁止指控词: [5131-66-8]
+  ❌ Line 66: "2. **S3 与 S11 成分口径不一致**：源文 S3 成分表仅列 `丙二醇丁醚 (5131-66-8)`..."
+     命中禁止指控词: [5131-66-8]
+  [REJECTION CODE] AUDIT_FALSE_POSITIVE_DETECTED
+  ❌ [AUDIT_REPORT_LINT_FAILED] PA-3395_content_audit_report.md 未通过反假报错门禁
+  ```
+- **原因**：`legal-invariants-oracle.json` 中 `INV-CAS-EC1848-01` 将孤立的裸 CAS 字符串 `"5131-66-8"`（及 `"丙二醇甲醚"`、`"1-Methoxy-2-propanol"`）列入 `forbiddenAccusations`，且 `lint:audit` 对报告逐行执行无差别子串匹配，既未限制适用型号/指控语境，也未排除 `PASS` 守恒核销表、基线事实列表等非缺陷指控行；导致任意真实包含丙二醇丁醚（`5131-66-8`）的产品在内容审计报告中列出 CAS 时即触发误报拦截。
+- **不改源码可解性研判**：**原则上属通用门禁与 L1 Oracle 设计缺陷（`不改源码仅能通过删除/规避写出 5131-66-8 文本绕过`）**；若直接删隐 CAS 明文则削弱内容审计报告的法医级 1:1 溯源严谨性且无法根治同类含有丙二醇丁醚的产品复用问题。
+- **处理**：严格遵守 `msds-production-sop` 绝对禁改源码红线与 Axiom 90（遇错强停），保留 [output/PA-3395](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PA-3395) 全部已通过真审的阶段 B 产物及三份审计报告现场（未私自改码、未规避解锁、未归档覆盖），立即停机并将通用性分析与处理选项呈报用户裁定。
+- **反思**：反假报错规则的白名单条文不能直接放置孤立化学品名/CAS 裸词，且判定对象必须是明确的“负向缺陷/误判指控语境”，避免把正常的 `PASS` 实体守恒记录当成缺陷指控误杀。
+
+#### `[2026-12-08 ISSUE-37 ~ ISSUE-42 通用修复闭环与 PA-3395 全链路验收归档]`
+- **通用闭环结果**：
+  - **`[ISSUE-37]`~`[ISSUE-39]`**：完成 `2026-12-08-universal-grid-outline-isolation-and-grounding-parity`（S2 `pre_outline` 作用域隔离、`shouldAllowRowRestructureOverride` 抽离、`emitBucket` 去重与等价值符号归一化）。
+  - **`[ISSUE-40]` & `[ISSUE-41]`**：完成 `2026-12-08-s3-sequence-preservation-and-s2-grounding-parity`（S3 `MIGRATED_TO_S2` 同节下 `3.1`/`3.2` 序号双语保全与 `auditNonHazS2SourceGrounding` 双向 H/EUH 及声明对账）。
+  - **`[ISSUE-42]`**：按用户批准之 **方式 A** 完成 `2026-12-08-audit-oracle-contextual-matching`：抽离 L2 SSOT 原语 `web/src/audit/oracle-matcher.js`（零业务字面量），升级 L1 `web/src/audit/legal-invariants-oracle.json`（`v1.3.0`：`lintPolicy`、`ERROR`/`WARNING`/`错误` 负向标记、`INV-CAS-EC1848-01` 共现规则与 `asciiWordBoundary`），修复 `isPrecededByNegation` 动态回溯与 `-0 `/`.0 ` 数值后缀防欺骗、`run_master_msds_audit.mjs` S3 逐行原子断言，并将 `web/src/audit/*.js` 纳入 `lint_code_invariants.mjs` 守卫；独立 `pro` 评审 `OrthoAudit Reviewer A-v2` 出具 **`APPROVED`**（全量 70 份 `*_audit_report.md` 0 误杀）。
+- **构建、验证与 PA-3395 解锁归档**：
+  - `npm run test:regression --prefix web` 退出码 `0`（全套端到端、多域盲换及 14 个单元测试全绿）；`npm run kit:pack` 生成 `253,973 B`（SHA-256 `c135e95e...`）；`docker compose up -d --build` 健康检查 `GET /api/version` 返回 `HTTP 200`；`test_golden_corpus_benchmark.mjs` 返回 `0`。
+  - `PA-3395`（8 份交付物、4 DOCX 9/9 完备、`lint_source_grounding` 双预设 `0` 违规、OOXML `\t3.1\t`/`\t3.2\t` 与 S14.4 EN `+50 °C`/`-5 °C` 实测齐备、30 张 150 DPI PDF PNG 逐页目检通过）运行 `--verifyAuditReports` 退出码 `0`（`auditStatus: "VERIFIED"`），并已无损归档至 `TDS MSDS 重写版/{Word,PDF}/02-3 水性羟基丙烯酸二级分散体 PA/PA-3395/`（既有 `*tds*` 文件 100% 原样保留）；全量结论详见 [PA-3395_REDO_VERIFICATION_REPORT_2026-12-08.md](file:///F:/App%20Location/Guanzhi%20Tong/Skill/MSDS-Engine/docs/PA-3395_REDO_VERIFICATION_REPORT_2026-12-08.md)。

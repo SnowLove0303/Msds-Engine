@@ -18,7 +18,10 @@ async function run() {
   // 1. Parity: auto-discover & execute S2 typo/parent normalization via L1 policies
   const s2Input = {
     text: '2. 危险性概述\n物质或混合物分类\n宇防护服\nP403+.P233\n必须列在标签上的有害成分：',
-    lines: ['物质或混合物分类', '宇防护服', 'P403+.P233', '必须列在标签上的有害成分：']
+    lines: ['物质或混合物分类', '宇防护服', 'P403+.P233', '必须列在标签上的有害成分：'],
+    sectionNumber: 2,
+    cellCount: 1,
+    hasMultiCol: false
   };
   const preOutlineMatches = discoverMatchingPolicies('pre_outline', s2Input, l1Policies);
   assert.equal(preOutlineMatches.length, 1, 'Should auto-discover S2 pre_outline policy');
