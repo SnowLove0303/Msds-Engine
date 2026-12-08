@@ -392,7 +392,30 @@ export function initUserConfigSchema(db) {
     }
   }
 
-  // L1 默认英文版全篇排版策略 (scope_type='language', scope_id='en' -> Arial 9.5pt sz=19)
+  // L1 默认英文版全篇排版与子标识折叠策略 (scope_type='language', scope_id='en' -> Arial 9.5pt sz=19 + unmatchedChildFoldRules)
+  const defaultEnUnmatchedChildFoldRules = [
+    {
+      id: 'fold_local_name_into_product_name',
+      enabled: true,
+      parentAnchorPatterns: [
+        '^(?:1\\.1\\s*)?(?:Product\\s*name|产品名称|化学品名称)[：:]?$'
+      ],
+      childAnchorPatterns: [
+        '^(?:1\\.2\\s*)?(?:Product\\s*Chinese\\s*name|Chinese\\s*name|中文(?:产品)?名称?|产品中文名称?|化学品中文名称?)[：:]?$'
+      ],
+      replaceableParentValuePatterns: [
+        '^[A-Za-z0-9][A-Za-z0-9._/-]{0,31}$'
+      ],
+      emptyValuePatterns: [
+        '^(?:无|无数据|无资料|不适用|暂无|None|N/?A|Not\\s*applicable|-+|/+)$'
+      ],
+      composeOrder: 'child_then_parent',
+      separator: ' ',
+      dedupeContainedToken: true,
+      onFullParentConflict: 'keep_parent_suppress_child',
+      suppressEmptyMatchedChild: true
+    }
+  ];
   const enPol = db.prepare("SELECT id, policy_json FROM user_governance_policies WHERE scope_type = 'language' AND scope_id = 'en'").get();
   const nowPol = Date.now();
   if (!enPol) {
@@ -400,6 +423,8 @@ export function initUserConfigSchema(db) {
       INSERT INTO user_governance_policies (id, scope_type, scope_id, policy_json, is_default, created_at, updated_at)
       VALUES (?, 'language', 'en', ?, 0, ?, ?)
     `).run('policy_lang_en_typography', JSON.stringify({
+      foldEmptySeqParentWithUnmatchedChild: true,
+      unmatchedChildFoldRules: defaultEnUnmatchedChildFoldRules,
       outlineAlignment: { fontFamily: 'Arial', fontSize: 19 },
       conflictResolutions: { fontFamily: 'user_policy', fontSize: 'user_policy' }
     }), nowPol, nowPol);
@@ -407,6 +432,14 @@ export function initUserConfigSchema(db) {
     let parsedEnPol = {};
     try { parsedEnPol = JSON.parse(enPol.policy_json || '{}'); } catch { parsedEnPol = {}; }
     let enPolChanged = false;
+    if (parsedEnPol.foldEmptySeqParentWithUnmatchedChild === undefined) {
+      parsedEnPol.foldEmptySeqParentWithUnmatchedChild = true;
+      enPolChanged = true;
+    }
+    if (parsedEnPol.unmatchedChildFoldRules === undefined) {
+      parsedEnPol.unmatchedChildFoldRules = defaultEnUnmatchedChildFoldRules;
+      enPolChanged = true;
+    }
     if (!parsedEnPol.outlineAlignment?.fontFamily || !parsedEnPol.outlineAlignment?.fontSize) {
       parsedEnPol.outlineAlignment = {
         ...(parsedEnPol.outlineAlignment || {}),
@@ -1122,11 +1155,35 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
       { slot: 'GHS_PICTOGRAM', pattern: '\\[(?:象形图|Pictogram|GHS\\s*Pictogram)\\]' }
     ]
   };
+  const mergeNamedPolicyRules = (baseArr, nextArr) => {
+    if (!Array.isArray(nextArr)) return Array.isArray(baseArr) ? baseArr : undefined;
+    if (nextArr.length === 0) return [];
+    const merged = Array.isArray(baseArr) ? baseArr.map((r) => ({ ...r })) : [];
+    for (const rule of nextArr) {
+      if (!rule || typeof rule !== 'object') continue;
+      const rid = String(rule.id || '').trim();
+      if (!rid) {
+        merged.push({ ...rule });
+        continue;
+      }
+      const existingIdx = merged.findIndex((r) => String(r?.id || '').trim() === rid);
+      if (existingIdx >= 0) {
+        merged[existingIdx] = { ...merged[existingIdx], ...rule };
+      } else {
+        merged.push({ ...rule });
+      }
+    }
+    return merged;
+  };
   for (const row of policyRows.filter((r) => scopeRank(r) > 0).sort((a, b) => scopeRank(a) - scopeRank(b))) {
     const nextPol = row.policy || {};
+    const mergedFoldRules = (mergedPolicy.unmatchedChildFoldRules !== undefined || nextPol.unmatchedChildFoldRules !== undefined)
+      ? mergeNamedPolicyRules(mergedPolicy.unmatchedChildFoldRules, nextPol.unmatchedChildFoldRules)
+      : undefined;
     mergedPolicy = {
       ...mergedPolicy,
       ...nextPol,
+      ...(mergedFoldRules !== undefined ? { unmatchedChildFoldRules: mergedFoldRules } : {}),
       ...(mergedPolicy.outlineAlignment || nextPol.outlineAlignment
         ? { outlineAlignment: { ...(mergedPolicy.outlineAlignment || {}), ...(nextPol.outlineAlignment || {}) } }
         : {}),

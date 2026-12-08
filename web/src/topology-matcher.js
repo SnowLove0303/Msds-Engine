@@ -3,6 +3,7 @@ import { resolveDocumentMultiColTabStopDxa } from './topology-classification-sch
 import { collectContext2Diagnostics, formatDiagnosticsSummary } from './error-diagnostics.js';
 import { splitOutlineLinesIntoTopLevelBlocks } from './topology-pagination-primitives.js';
 import { synthesizeMissingLocalSlot } from './local-slot-synthesizer.js';
+import { foldUnmatchedChildItems } from './unmatched-child-folding.js';
 /**
  * MSDS-Studio 拓扑匹配编译器 (topology-matcher.js)
  *
@@ -513,41 +514,15 @@ export function compileTopologyOps(context2, templateSchema, options = {}) {
       }
     }
 
-    if (options?.userPolicy?.foldEmptySeqParentWithUnmatchedChild) {
-      const folded = [];
-      for (let idx = 0; idx < effectiveRegularItems.length; idx++) {
-        const cur = effectiveRegularItems[idx];
-        const nxt = effectiveRegularItems[idx + 1];
-        const curTexts = getItemTexts(cur, lang);
-        const nxtTexts = nxt ? getItemTexts(nxt, lang) : null;
-        const curIsEmptySeqParent = Boolean(cur?.seq && cur.placement?.gridType !== '1_COL_MERGED' && cur.role !== 'EXPLANATION' && !String(curTexts.value || '').trim());
-        const nxtIsUnseqChildWithValue = Boolean(nxt && !nxt.seq && nxt.role !== 'EXPLANATION' && nxt.role !== 'REGULATION_ITEM' && nxt.placement?.gridType !== '1_COL_MERGED' && String(nxtTexts?.value || '').trim());
-        if (curIsEmptySeqParent && nxtIsUnseqChildWithValue) {
-          const curAnchor = normA(curTexts.label || '');
-          const curAnchorCn = normA(cur.cleanKey || cur.labelCn || '');
-          const curTplRow = tplRegularRows.find((r) => {
-            const rAnc = normA(r.cells?.[0]?.text);
-            return (curAnchor && rAnc === curAnchor) || (curAnchorCn && rAnc === curAnchorCn);
-          }) || tplRegularRows.find((r) => extractSeq(r.cells?.[0]?.text) === cur.seq);
-          const curTplIsEmptyGroupHeader = Boolean(
-            curTplRow && curTplRow.cellsCount === 2 && !String(curTplRow.cells?.[1]?.text || '').trim()
-          );
-          const nxtAnchor = normA(nxtTexts.label || nxt.labelCn || '');
-          const nxtHasTplSlot = Boolean(nxtAnchor && tplRegularRows.some((r) => normA(r.cells?.[0]?.text) === nxtAnchor));
-          if (curTplRow && !curTplIsEmptyGroupHeader && !nxtHasTplSlot) {
-            folded.push({
-              ...cur,
-              valueCn: nxt.valueCn || cur.valueCn,
-              valueEn: nxt.valueEn || cur.valueEn
-            });
-            idx++;
-            continue;
-          }
-        }
-        folded.push(cur);
-      }
-      effectiveRegularItems = folded;
-    }
+    const foldResult = foldUnmatchedChildItems(effectiveRegularItems, {
+      lang,
+      tplRegularRows,
+      userPolicy: options?.userPolicy || null,
+      normAnchorFn: normA,
+      extractSeqFn: extractSeq,
+      getItemTextsFn: getItemTexts
+    });
+    effectiveRegularItems = foldResult.items;
 
     // 匹配多列表格前的子题头行 (纯结构匹配，零硬编码节号/语言)
     if (preGridHeaderItem && reservedPreHdrRow) {

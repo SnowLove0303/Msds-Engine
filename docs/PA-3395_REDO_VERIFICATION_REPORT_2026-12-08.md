@@ -113,3 +113,28 @@
 | 6 | `PA-3395 msds_EN Guanzhi.pdf` | PDF | 136,337 | `8` 页 `[0.839, 0.877, 0.874, 0.880, 0.765, 0.801, 0.877, 0.503]` | `0ef7d832237dfa17c87ad8dce4b9c5cd5f256568d788e11938c1af0d9351a439` | ✅ 已归档核销 |
 | 7 | `PA-3395 msds_EN Guocai.docx` | DOCX | 31,282 | — (`16/16` 表，全表 + S15 虚线恢复) | `f199f6f35aceceb71e3153ffd0db007e4a3d3a2e6b04412df6222cb7ed67d241` | ✅ 已归档核销 |
 | 8 | `PA-3395 msds_EN Guocai.pdf` | PDF | 134,808 | `8` 页 `[0.839, 0.881, 0.879, 0.880, 0.765, 0.801, 0.877, 0.503]` | `9688da7d68eb128fc09bdf2a2e4a97b701d419d43bd9ebc1ce764e8cd111a10a` | ✅ 已归档核销 |
+
+---
+
+## 7. `[ISSUE-45]` L1 策略驱动 EN 子标识折叠与 `PA-3395` EN 4 份交付物定向重产归档（2026-12-08）
+
+针对用户指出 `PA-3395` EN 版 Section 1 多出 `Product Chinese name:` 独立行的问题，依据 `OW-080` / `INV-S1-02`（EN 版取消 `Product Chinese name:` 并将 `[英文品名] [型号]` 合入 `1.1 Product name:`）完成 OpenSpec `2026-12-08-l1-policy-en-child-identity-folding` 通用 L1 策略闭环，并定点重产覆盖 **EN 4 份**交付物（CN 4 份、`*tds*` 13 份及 `msds_repo.db` `PA-4821A` 历史基线保持逐字节未动）：
+
+1. **L1 策略与纯通用 L2 折叠原语**：
+   - 在 `web/src/unmatched-child-folding.js`（纳管 `lint_code_invariants.mjs` `PURE_MODULES` / `PURIFIED_L2_CORE`）抽取纯领域无关 `foldUnmatchedChildItems`，替换 `topology-matcher.js` 原内联空父行逻辑（仅在父值为空时折叠，漏掉 `1.1` 已载入型号编码如 `PA-3395` 的源文档）。
+   - 在 `web/data/user_config.db`（`ugp_lang_en_standard`）与 `web/src/user-config-db.js` 幂等配置 `unmatchedChildFoldRules`（`fold_local_name_into_product_name`），并支持多作用域按 `id` 增量覆盖与传 `[]` 清空关闭。
+2. **独立验证与容器同步**：
+   - 独立 `pro` `/ortho-audit` 复审给出 **`APPROVED`**；`npm run test:regression --prefix web` 与 `node web/tests/test_zero_hardcoding_e2e.mjs`（含非 MSDS 电池 BOM 盲换）全绿退出码 `0`；重打 `Kit v3.0`（`253,973 B`，SHA-256 `1165fb674c272609`）；重建 Docker 并通过 `GET /api/version`（`HTTP 200`）及 `/api/msds/user-governance-context?targetLang=en`。
+3. **`PA-3395` EN 4 份交付物重产实测与归档一致核销**：
+   - Stage B（`--presets=preset_guanzhi_en,preset_guocai_en --languages=en --formats=docx,pdf --approveContext2`，耗时 `28.52s`）退出码 `0`；`PA-3395_universal_audit_report.json` 实测 EN 批次 `deliverablesCount = 4`、`errorCount = 0`、`warningCount = 114`；`PA-3395_context3.md` EN 实测 `237` 段（`104.16%`, `16/16 lossless`）；`lint_source_grounding.mjs` 冠志/国彩均 `0` 违规；OOXML 与 150 DPI PDF PNG 实图确认 **EN 双预设 Section 1 均为 9 行**、`1.1 Product name: Hydroxy acrylic dispersion PA-3395`、零 `Product Chinese name` 与 `0` CJK；`--verifyAuditReports` 返回 `0`（`VERIFIED`）；归档目录中 4 份 CN + 13 份 `*tds*`（共 `17/17` 文件）SHA-256 实测 100% 未动，4 份 EN 与 `output/PA-3395/` SHA-256 逐字节一致：
+
+| 序号 | 文件名 | 格式 | 字节数 | 页数 / 正文填充率 (`pageFills`) | SHA-256 | 归档一致性 |
+| :---: | :--- | :---: | :---: | :--- | :--- | :---: |
+| 1 | `PA-3395 msds_CN 冠志.docx` | DOCX | 31,604 | — (`16/16` 表，10 行 `INV-S1-01`) | `101722071f0ce142489433645424cebccc14e6933eba9d8d750bf5edc8305bd0` | ✅ 未动保持 |
+| 2 | `PA-3395 msds_CN 冠志.pdf` | PDF | 237,463 | `7` 页 `[0.793, 0.882, 0.811, 0.880, 0.809, 0.757, 0.880]` | `0c733e16c1205b95380024dc5cd5b3c054f4217615a2f42b7d4743796ec0c341` | ✅ 未动保持 |
+| 3 | `PA-3395 msds_CN 国彩.docx` | DOCX | 31,809 | — (`16/16` 表，10 行 `INV-S1-01`) | `33177cb52b947c7df47ffa753d5fd998436175fb1bfae49282b63fa86edb9d14` | ✅ 未动保持 |
+| 4 | `PA-3395 msds_CN 国彩.pdf` | PDF | 237,512 | `7` 页 `[0.889, 0.835, 0.855, 0.859, 0.714, 0.757, 0.880]` | `80ebec373ca0cbeecff685ae24313ccf5c997126914a779dc463af751ad48693` | ✅ 未动保持 |
+| 5 | `PA-3395 msds_EN Guanzhi.docx` | DOCX | 29,944 | — (`16/16` 表，S1 收敛为 9 行) | `9f3c20cf31cddd2b0be20e5da538bf1012a599b40e792e49352515eba1452c95` | ✅ EN 覆盖核销 |
+| 6 | `PA-3395 msds_EN Guanzhi.pdf` | PDF | 136,269 | `8` 页 `[0.885, 0.966, 0.962, 0.971, 0.822, 0.868, 0.966, 0.486]` | `45a91db675ad2168aa0697e6b440b758780678e8ee1008b1e48e25af54c89a75` | ✅ EN 覆盖核销 |
+| 7 | `PA-3395 msds_EN Guocai.docx` | DOCX | 31,227 | — (`16/16` 表，S1 收敛为 9 行) | `6ad6f110121be498d89dd63c95a8fe5f34e879eb6798807420289513f056df57` | ✅ EN 覆盖核销 |
+| 8 | `PA-3395 msds_EN Guocai.pdf` | PDF | 134,740 | `8` 页 `[0.885, 0.972, 0.968, 0.971, 0.822, 0.868, 0.966, 0.486]` | `ee929fa496e0c345ff707d1c5208e883e80df9385d0efebab200de4c25e4b1d6` | ✅ EN 覆盖核销 |

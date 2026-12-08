@@ -1,5 +1,14 @@
 # MSDS Engine 变更与演进日志 (CHANGELOG)
 
+## [2026-12-08 ISSUE-45 L1 策略驱动 EN 无匹配子标识折叠（1.1 Model + 品名合入与 PA-3395 EN 定向重产）]
+1. **L1 策略配置与多作用域规则合并 (`web/src/user-config-db.js`, `web/data/user_config.db`)**：
+   - 在 `ugp_lang_en_standard`（`scope_type='language', scope_id='en'`）通过 `initUserConfigSchema`（严格仅在 `=== undefined` 时回填，不覆盖用户修改）配置声明式 `unmatchedChildFoldRules`（`fold_local_name_into_product_name`，定义父子锚点正则、可替换编码正则、空占位模式、`"child_then_parent"` 组合顺序、包含去重及长品名保真策略）；并在 `resolveUserGovernanceContext` 实现按规则 `id` 覆写与 `[]` 显式清空语义。
+2. **纯通用 L2 折叠原语抽取 (`web/src/unmatched-child-folding.js`, `web/src/topology-matcher.js`, `web/scripts/lint_code_invariants.mjs`)**：
+   - 新增领域无关纯 L2 模块 `unmatched-child-folding.js`（`foldUnmatchedChildItems`），注册进 `lint_code_invariants.mjs`（`PURE_MODULES` & `PURIFIED_L2_CORE`），将 `topology-matcher.js` 原 `L516-550` 内联逻辑精简为单次委托调用（净缩减单体行数）。
+   - 修复原 `foldEmptySeqParentWithUnmatchedChild` 仅在父值完全为空时触发导致 `PA-3395` 等 `1.1` 含纯型号源文保留 `Product Chinese name:` 多余行的缺陷；同时严格守卫 CN 模板（有子槽位自动让行）、空白样本 EN 模板、重复型号去重、`"None"`/`"无"` 占位拒并、`[FIX-02]` `EXPLANATION` 行及非 MSDS 盲换域（电池 BOM 规格）。
+3. **独立 `/ortho-audit`、回归与 PA-3395 EN 4 份交付物定向覆盖归档**：
+   - 新增 `test_universal_outline_s1_s8_parity.mjs` `[18a-18d]` 与 `test_zero_hardcoding_e2e.mjs` `[9]`（非 MSDS 电池 BOM 盲换）；独立 `pro` `/ortho-audit` 出具 **`APPROVED`**，`npm run test:regression --prefix web` 与 `test_zero_hardcoding_e2e.mjs` 全绿，`Kit v3.0`（SHA-256 `1165fb674c272609`）与 Docker（`HTTP 200`）同步完成；定向重产 `PA-3395` EN 4 份交付物（Section 1 双预设均收敛为模板原生 9 行，`1.1 Product name: Hydroxy acrylic dispersion PA-3395`，16 页 150 DPI PNG 目检与 `--verifyAuditReports` `VERIFIED` 通过）并覆盖归档（既有 CN 4 份、13 份 `*tds*` 与 `msds_repo.db` `PA-4821A` 历史基线逐字节未动）。
+
 ## [2026-12-08 ISSUE-43/44 父级空占位值条件抑制、OOXML 单元格边框级联解析与 PA-3395 全量重产]
 1. **父级序号标签冗余空占位值条件抑制（`[ISSUE-43]`, `web/src/packs/msds-chemical-domain-pack.json`, `web/src/outline-parity-primitives.js`, `web/src/context-universal-governor.js`, `web/src/context-governor.js`）**：
    - 在 L1 `emptyValueMarkers` 补充 `"无具体说明"`、`"无补充说明"`、`"No specific instructions"`、`"No further details"`；在 L2 新增纯通用深度感知原语 `prunePromotedParentEmptyValues` 与 `parseOutlineKv`，**仅当**父级序号/分组标题在其作用域内挂载了实质子项时抑制冗余空占位值（无子项父标签与叶级子键 `"无"`/`"None"` 完整保留）。

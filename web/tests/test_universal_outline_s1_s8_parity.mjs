@@ -6,6 +6,7 @@ import JSZip from 'jszip';
 import { JSDOM } from 'jsdom';
 
 import { synthesizeMissingLocalSlot } from '../src/local-slot-synthesizer.js';
+import { foldUnmatchedChildItems } from '../src/unmatched-child-folding.js';
 import {
   resolveUnifiedRoleParam,
   resolveDocumentMultiColTabStopDxa,
@@ -35,7 +36,7 @@ import {
   isTableExplicitlyBorderless
 } from '../src/topology-border-primitives.js';
 import { recognizeTemplateTopology, buildTemplateProfile } from '../src/template-topology-recognizer.js';
-import { createWorkSession, saveSession, morphToFullWidth, registerL1ConfigProvider } from '../src/template-editor.js';
+import { createWorkSession, saveSession, morphToFullWidth, registerL1ConfigProvider, inspectTemplateSchema } from '../src/template-editor.js';
 import { shouldAllowRowRestructureOverride } from '../src/context2-row-restructure.js';
 import {
   normalizeUnitGroundingStr,
@@ -52,7 +53,8 @@ import {
   scanAdvisoryPolicies
 } from '../src/outline-parity-primitives.js';
 import { governContext, buildStructuredContext2, sanitizeDegreeAndPunctuation, translateChemicalTerm } from '../src/context-governor.js';
-import { resolveUserGovernanceContext } from '../src/user-config-db.js';
+import * as userConfigDbModule from '../src/user-config-db.js';
+import { resolveUserGovernanceContext, saveUserGovernancePolicy, closeUserConfigDb } from '../src/user-config-db.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = globalThis.DOMParser || dom.window.DOMParser;
@@ -1455,6 +1457,165 @@ console.log('=== [TEST] Universal Outline, S1 Synthesis, S8 KV Split & Audit Par
     }
   }
   console.log('PASS [17]: OOXML Cell-Seam Border Cascade, morphToFullWidth Parity & pu202c S15/S16 Tests ([ISSUE-44])');
+}
+
+// =========================================================================
+// [18] L1 策略驱动 EN 子标识折叠（Model + 名称合入 1.1 / 去重 / 占位拒并 / 显式让行 / 抗误吞）
+// =========================================================================
+{
+  const enPolicy = resolveUserGovernanceContext({ targetLang: 'en' }).policy;
+  assert.ok(Array.isArray(enPolicy?.unmatchedChildFoldRules) && enPolicy.unmatchedChildFoldRules.length >= 1, 'EN policy must seed unmatchedChildFoldRules');
+
+  const enTplRows = [
+    { rowIndex: 1, cellsCount: 2, cells: [{ text: '1.1 Product name:' }, { text: 'Sample Resin X-1' }] },
+    { rowIndex: 2, cellsCount: 2, cells: [{ text: 'Chemical category:' }, { text: 'Sample' }] },
+    { rowIndex: 3, cellsCount: 2, cells: [{ text: '1.2 Recommended use & restrictions:' }, { text: 'Coatings' }] }
+  ];
+  const blankSampleEnTplRows = [
+    { rowIndex: 1, cellsCount: 2, cells: [{ text: '1.1 Product name:' }, { text: '' }] },
+    { rowIndex: 2, cellsCount: 2, cells: [{ text: 'Chemical category:' }, { text: '' }] }
+  ];
+  const cnTplRows = [
+    { rowIndex: 1, cellsCount: 2, cells: [{ text: '1.1 产品名称：' }, { text: '' }] },
+    { rowIndex: 2, cellsCount: 2, cells: [{ text: '中文名称：' }, { text: '' }] },
+    { rowIndex: 3, cellsCount: 2, cells: [{ text: '化学品分类：' }, { text: '' }] }
+  ];
+
+  // [18a] 正例：PA-3395（1.1 为纯型号 + 子行为英文品名）在 EN 模板与无样本空白 EN 模板上均合并为 "[Name] [Model]"
+  const paItems = [
+    { seq: '1.1', role: 'SEQUENCED_LABEL', labelText: '产品名称：', labelEn: '1.1 Product name:', valueCn: 'PA-3395', valueEn: 'PA-3395' },
+    { role: 'SUB_LABEL', labelText: '中文名称：', labelEn: 'Product Chinese name:', valueCn: '羟基丙烯酸分散体', valueEn: 'Hydroxy acrylic dispersion' },
+    { role: 'SUB_LABEL', labelText: '化学品分类：', labelEn: 'Chemical category:', valueCn: '丙烯酸聚合物分散体', valueEn: 'Acrylic polymer dispersion' }
+  ];
+  const normA = (t) => String(t || '').replace(/^\s*\d+(?:\.\d+)*\.?\s*/, '').replace(/[：:\s\-_–—()（）/]/g, '').toLowerCase();
+  const extSeq = (t) => (String(t || '').trim().match(/^(\d+\.\d+)/) || [])[1] || null;
+  const getTxt = (it, l) => ({
+    label: l === 'en' ? (it.labelEn || '') : (it.labelCn || it.labelText || ''),
+    value: l === 'en' ? (it.valueEn || '') : (it.valueCn || '')
+  });
+
+  const foldedEn = foldUnmatchedChildItems(paItems, { lang: 'en', tplRegularRows: enTplRows, userPolicy: enPolicy, normAnchorFn: normA, extractSeqFn: extSeq, getItemTextsFn: getTxt });
+  assert.equal(foldedEn.items.length, 2, 'EN template without Product Chinese name slot folds into 2 remaining items');
+  assert.equal(foldedEn.items[0].valueEn, 'Hydroxy acrylic dispersion PA-3395');
+  assert.equal(foldedEn.items[1].labelEn, 'Chemical category:', 'Chemical category remains independent');
+
+  const foldedBlankEn = foldUnmatchedChildItems(paItems, { lang: 'en', tplRegularRows: blankSampleEnTplRows, userPolicy: enPolicy, normAnchorFn: normA, extractSeqFn: extSeq, getItemTextsFn: getTxt });
+  assert.equal(foldedBlankEn.items.length, 2, 'Clean sample-free blank EN template must also fold cleanly (FN guard)');
+  assert.equal(foldedBlankEn.items[0].valueEn, 'Hydroxy acrylic dispersion PA-3395');
+
+  // [18b] 反例 FP 防护：
+  // 1) CN 模板存在中文名称槽位 -> 即使传入规则也必须让行
+  const cnYielded = foldUnmatchedChildItems(paItems, { lang: 'zh', tplRegularRows: cnTplRows, userPolicy: enPolicy, normAnchorFn: normA, extractSeqFn: extSeq, getItemTextsFn: getTxt });
+  assert.equal(cnYielded.items.length, 3, 'Template containing child slot MUST yield without folding');
+
+  // 2) 子行已含型号 -> 去重不拼接双型号
+  const dupItems = [
+    { seq: '1.1', role: 'SEQUENCED_LABEL', labelEn: '1.1 Product name:', valueEn: 'PA-3395' },
+    { role: 'SUB_LABEL', labelEn: 'Product Chinese name:', valueEn: 'Hydroxy acrylic dispersion PA-3395' }
+  ];
+  const dupFolded = foldUnmatchedChildItems(dupItems, { lang: 'en', tplRegularRows: enTplRows, userPolicy: enPolicy, normAnchorFn: normA, extractSeqFn: extSeq, getItemTextsFn: getTxt });
+  assert.equal(dupFolded.items[0].valueEn, 'Hydroxy acrylic dispersion PA-3395', 'Must NOT duplicate contained model token');
+
+  // 3) 子行为空占位 (None / 无 / -) -> 保留型号，不拼接 None PA-3395
+  const placeholderItems = [
+    { seq: '1.1', role: 'SEQUENCED_LABEL', labelEn: '1.1 Product name:', valueEn: 'PA-3395' },
+    { role: 'SUB_LABEL', labelEn: 'Product Chinese name:', valueEn: 'None' }
+  ];
+  const phFolded = foldUnmatchedChildItems(placeholderItems, { lang: 'en', tplRegularRows: enTplRows, userPolicy: enPolicy, normAnchorFn: normA, extractSeqFn: extSeq, getItemTextsFn: getTxt });
+  assert.equal(phFolded.items.length, 1);
+  assert.equal(phFolded.items[0].valueEn, 'PA-3395', 'Empty placeholder child must not pollute 1.1');
+
+  // 4) 1.1 已是完整长品名 -> 保留长品名不截断
+  const fullParentItems = [
+    { seq: '1.1', role: 'SEQUENCED_LABEL', labelEn: '1.1 Product name:', valueEn: 'Waterborne Acrylic Polymer Blend PA-3395' },
+    { role: 'SUB_LABEL', labelEn: 'Product Chinese name:', valueEn: 'Acrylic polymer' }
+  ];
+  const fullFolded = foldUnmatchedChildItems(fullParentItems, { lang: 'en', tplRegularRows: enTplRows, userPolicy: enPolicy, normAnchorFn: normA, extractSeqFn: extSeq, getItemTextsFn: getTxt });
+  assert.equal(fullFolded.items[0].valueEn, 'Waterborne Acrylic Polymer Blend PA-3395', 'Fuller 1.1 description must not be truncated');
+
+  // 5) [FIX-02] S11 EXPLANATION 严禁被空序号父行吞并
+  const s11Fix02Items = [
+    { seq: '11.1', role: 'SEQUENCED_LABEL', labelEn: '11.1 Acute toxicity:', valueEn: '' },
+    { role: 'EXPLANATION', textEn: 'Polyacrylate dispersion' }
+  ];
+  const s11Tpl = [{ rowIndex: 1, cellsCount: 2, cells: [{ text: '11.1 Acute toxicity:' }, { text: 'Sample value' }] }];
+  const s11Out = foldUnmatchedChildItems(s11Fix02Items, { lang: 'en', tplRegularRows: s11Tpl, userPolicy: enPolicy, normAnchorFn: normA, extractSeqFn: extSeq, getItemTextsFn: getTxt });
+  assert.equal(s11Out.items.length, 2, '[FIX-02] EXPLANATION row after empty sequenced parent must NEVER be swallowed');
+
+  // [18c] 真实正式模板端到端 compileTopologyOps (EN Guanzhi + EN Guocai 9 行，CN 10 行)
+  registerL1ConfigProvider(userConfigDbModule);
+  const makeS1Ctx2 = (items) => ({
+    modelCode: 'PA-3395',
+    validation: { isValid: true },
+    sections: { 1: { sectionNumber: 1, titleCn: '1. 物料及供应商标识', titleEn: '1. Identification', items } }
+  });
+  const gzEnSchema = await inspectTemplateSchema('tpl_guanzhi_en_formal');
+  const gcEnSchema = await inspectTemplateSchema('tpl_guocai_en_formal');
+  const gzCnSchema = await inspectTemplateSchema('tpl_guanzhi_cn_formal');
+  {
+    const s1ItemsFull = [
+      { seq: '1.1', role: 'SEQUENCED_LABEL', labelCn: '产品名称：', labelText: '产品名称：', labelEn: '1.1 Product name:', valueCn: 'PA-3395', valueEn: 'PA-3395' },
+      { role: 'SUB_LABEL', labelCn: '中文名称：', labelText: '中文名称：', labelEn: 'Product Chinese name:', valueCn: '羟基丙烯酸分散体', valueEn: 'Hydroxy acrylic dispersion' },
+      { role: 'SUB_LABEL', labelCn: '化学品分类：', labelText: '化学品分类：', labelEn: 'Chemical category:', valueCn: '丙烯酸聚合物分散体', valueEn: 'Acrylic polymer dispersion' },
+      { seq: '1.2', role: 'SEQUENCED_LABEL', labelCn: '产品使用建议和使用限制：', labelEn: '1.2 Recommended use & restrictions:', valueCn: '涂料', valueEn: 'Coatings' },
+      { seq: '1.3', role: 'SEQUENCED_LABEL', labelCn: '供应商信息：', labelEn: '1.3 Supplier information:', valueCn: '', valueEn: '' },
+      { role: 'SUB_LABEL', labelCn: '供应商名称：', labelEn: 'Name of supplier:', valueCn: 'A', valueEn: 'A' },
+      { role: 'SUB_LABEL', labelCn: '供应商地址：', labelEn: 'Supplier address:', valueCn: 'B', valueEn: 'B' },
+      { role: 'SUB_LABEL', labelCn: '电话：', labelEn: 'Tel:', valueCn: '1', valueEn: '1' },
+      { role: 'SUB_LABEL', labelCn: '传真：', labelEn: 'Fax:', valueCn: '2', valueEn: '2' }
+    ];
+    for (const [label, schema] of [['EN Guanzhi', gzEnSchema], ['EN Guocai', gcEnSchema]]) {
+      const compiled = compileTopologyOps(makeS1Ctx2(s1ItemsFull), schema, { language: 'en', userPolicy: enPolicy });
+      const s1Plan = compiled.sectionPlans.find((p) => p.sectionNumber === 1);
+      assert.equal(s1Plan?.inserts, 0, `${label} S1 must have 0 extra row insertions`);
+      assert.equal(
+        compiled.operations.some((op) => op.op === 'writeCell' && op.sectionNumber === 1 && op.rowIndex === 1 && op.cellIndex === 1 && op.text === 'Hydroxy acrylic dispersion PA-3395'),
+        true,
+        `${label} S1 row 1 col 1 must compose Hydroxy acrylic dispersion PA-3395`
+      );
+      assert.equal(
+        compiled.operations.some((op) => op.op === 'writeCell' && op.sectionNumber === 1 && /Product Chinese name/i.test(op.text || '')),
+        false,
+        `${label} S1 must NOT write Product Chinese name`
+      );
+    }
+    const zhPolicy = resolveUserGovernanceContext({ targetLang: 'zh' }).policy;
+    const compiledCn = compileTopologyOps(makeS1Ctx2(s1ItemsFull), gzCnSchema, { language: 'zh', userPolicy: zhPolicy });
+    assert.equal(
+      compiledCn.operations.some((op) => op.op === 'writeCell' && op.sectionNumber === 1 && op.rowIndex === 2 && op.cellIndex === 1 && op.text === '羟基丙烯酸分散体'),
+      true,
+      'CN formal template must keep row 2 中文名称 independent without EN folding'
+    );
+  }
+
+  // [18d] 隔离临时库验证 unmatchedChildFoldRules 多作用域按 id 覆盖与清空禁用
+  const tmpPolicyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-ugp-fold-'));
+  const tmpDbPath = path.join(tmpPolicyDir, 'user_config.db');
+  try {
+    const baseCtx = resolveUserGovernanceContext({ targetLang: 'en' }, tmpDbPath);
+    assert.equal(baseCtx.policy.unmatchedChildFoldRules[0].enabled, true);
+    saveUserGovernancePolicy({
+      id: 'ugp_tpl_disable_fold_test',
+      scopeType: 'template',
+      scopeId: 'tpl_override_test',
+      policy: { unmatchedChildFoldRules: [{ id: 'fold_local_name_into_product_name', enabled: false }] }
+    }, tmpDbPath);
+    const disabledByIdCtx = resolveUserGovernanceContext({ templateId: 'tpl_override_test', targetLang: 'en' }, tmpDbPath);
+    assert.equal(disabledByIdCtx.policy.unmatchedChildFoldRules[0].enabled, false, 'Higher scope rule id override disables rule cleanly');
+    saveUserGovernancePolicy({
+      id: 'ugp_preset_clear_fold_test',
+      scopeType: 'preset',
+      scopeId: 'preset_clear_test',
+      policy: { unmatchedChildFoldRules: [] }
+    }, tmpDbPath);
+    const clearedCtx = resolveUserGovernanceContext({ presetId: 'preset_clear_test', templateId: 'tpl_override_test', targetLang: 'en' }, tmpDbPath);
+    assert.deepEqual(clearedCtx.policy.unmatchedChildFoldRules, [], 'Explicit empty array clears unmatchedChildFoldRules');
+  } finally {
+    closeUserConfigDb(tmpDbPath);
+    fs.rmSync(tmpPolicyDir, { recursive: true, force: true });
+  }
+
+  console.log('✅ PASS [18]: L1 unmatchedChildFoldRules EN 子标识折叠（模型合入/去重/占位拒并/CN让行/EXPLANATION防吞/多域覆盖）全面通过');
 }
 
 console.log('ALL UNIVERSAL PARITY TESTS PASSED!');

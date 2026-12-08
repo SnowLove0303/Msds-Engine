@@ -6,7 +6,7 @@ import JSZip from 'jszip';
 import { JSDOM } from 'jsdom';
 import { recognizeTemplateTopology, buildTemplateProfile } from '../src/template-topology-recognizer.js';
 import { compileTopologyOps } from '../src/topology-matcher.js';
-import { createWorkSession, saveSession, applyAdaptiveRuler, writeCellValueToSession, applyRoleStylePrototype } from '../src/template-editor.js';
+import { createWorkSession, saveSession, applyAdaptiveRuler, writeCellValueToSession, applyRoleStylePrototype, inspectTemplateSchema } from '../src/template-editor.js';
 import { applyGlobalTypographyProjection } from '../src/universal-editor-primitives.js';
 import { auditSourceContextCoverage, auditDocxFilesWithTopology, auditTopologyParameterConformance } from '../src/universal-mechanical-audit.js';
 import { SYSTEM_VISION_CORE } from '../src/system-vision.js';
@@ -269,6 +269,50 @@ try {
     const tcOutAudit = auditTopologyParameterConformance(tcOutBp, tcProf);
     assert.equal(tcOutAudit.findings.some((f) => f.ruleId === 'TOPO_PARAM_BORDER_MISMATCH'), false, 'Saved output matches template borders without mismatch');
     console.log('✅ PASS: 单元格级 tcBorders 虚线解析、单列多行有框表区隔与 saveSession 保真端到端通过 ([ISSUE-44])');
+  }
+  // 9. 盲换完全无关非 MSDS 领域（电池 BOM 规格表）通过 L1 unmatchedChildFoldRules 零改码折叠
+  {
+    const batZip = new JSZip();
+    const makeBatCell = (t, w = 4500) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>${t}</w:t></w:r></w:p></w:tc>`;
+    const batTbl = `<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/><w:tcW w:w="9000" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>1. Battery BOM Spec</w:t></w:r></w:p></w:tc></w:tr><w:tr>${makeBatCell('1.1 Model code:')}${makeBatCell('')}</w:tr><w:tr>${makeBatCell('1.2 Nominal voltage:')}${makeBatCell('')}</w:tr></w:tbl>`;
+    batZip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${batTbl}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>`);
+    const batTplPath = path.join(tmpDir, 'battery_bom_en.docx');
+    fs.writeFileSync(batTplPath, await batZip.generateAsync({ type: 'nodebuffer' }));
+    const batSchema = await inspectTemplateSchema(batTplPath);
+    const batPolicy = {
+      unmatchedChildFoldRules: [{
+        id: 'fold_native_designation_into_model_code',
+        enabled: true,
+        parentAnchorPatterns: ['^1\\.1\\s*Model\\s*code[：:]?$'],
+        childAnchorPatterns: ['^Native\\s*designation[：:]?$'],
+        replaceableParentValuePatterns: ['^[A-Z]{2,}-\\d+[A-Z0-9]*$'],
+        emptyValuePatterns: ['^(?:N/A|None|-+)$'],
+        composeOrder: 'child_then_parent',
+        separator: ' ',
+        dedupeContainedToken: true
+      }]
+    };
+    const batCtx2 = {
+      modelCode: 'LFP-280K',
+      validation: { isValid: true },
+      sections: {
+        1: {
+          items: [
+            { role: 'SEQ_LABEL', seq: '1.1', labelEn: '1.1 Model code:', valueEn: 'LFP-280K', placement: { gridType: '2_COL_KV' } },
+            { role: 'SUB_LABEL', labelEn: 'Native designation:', valueEn: 'Prismatic LFP Cell', placement: { gridType: '2_COL_KV' } },
+            { role: 'SEQ_LABEL', seq: '1.2', labelEn: '1.2 Nominal voltage:', valueEn: '3.2 V', placement: { gridType: '2_COL_KV' } }
+          ]
+        }
+      }
+    };
+    const batCompiled = compileTopologyOps(batCtx2, batSchema, { language: 'en', userPolicy: batPolicy });
+    assert.equal(batCompiled.sectionPlans[0].inserts, 0, 'Battery BOM template must not insert unmatched Native designation row');
+    assert.equal(
+      batCompiled.operations.some((op) => op.op === 'writeCell' && op.sectionNumber === 1 && op.rowIndex === 1 && op.cellIndex === 1 && op.text === 'Prismatic LFP Cell LFP-280K'),
+      true,
+      'Non-MSDS orthogonal L1 fold rule must compose Prismatic LFP Cell LFP-280K'
+    );
+    console.log('✅ PASS: 非 MSDS 电池 BOM 盲换 L1 unmatchedChildFoldRules 零改码折叠通过');
   }
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
