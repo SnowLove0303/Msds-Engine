@@ -481,6 +481,91 @@ export function initUserConfigSchema(db) {
   }
 }
 
+/**
+ * 可选显式引导：向指定/正式 SQLite 库幂等写入 Section 2 嵌套容器标签与 S2 附注标准英译
+ * (保持 initUserConfigSchema 对沙盒/盲域空库 0 业务污染)
+ */
+export function seedDefaultMsdsLabelMappings(customDbPath = null) {
+  const db = getUserConfigDb(customDbPath);
+  const nowTm = Date.now();
+  const msdsS2TmSeeds = [
+    { id: 'tm_s2_note_substance', src: '请注意以下物质：', tgt: 'Please note the following substance:' },
+    { id: 'tm_s2_ghs_classification', src: 'GHS分类：', tgt: 'GHS Classification:' },
+    { id: 'tm_s2_ghs_h226', src: '依然液体3 H226', tgt: 'Flammable liquid 3 H226' },
+    { id: 'tm_s2_ghs_h332', src: '急性毒性4 吸入性 H332', tgt: 'Acute toxicity 4 (inhalation) H332' },
+    { id: 'tm_s2_ghs_h312', src: '急性毒性4 经皮H312', tgt: 'Acute toxicity 4 (dermal) H312' },
+    { id: 'tm_s2_ghs_h314', src: '皮肤腐蚀1B H314', tgt: 'Skin corrosion 1B H314' },
+    { id: 'tm_s2_ghs_h335', src: '特异性靶器官系统毒性（一次接触）3 H335', tgt: 'Specific target organ toxicity (single exposure) 3 H335' }
+  ];
+  const insTm = db.prepare(`
+    INSERT OR IGNORE INTO user_translation_memory (
+      id, scope_type, scope_id, target_lang, source_text, target_text, origin, priority, enabled, created_at, updated_at
+    ) VALUES (?, 'global', '', 'en', ?, ?, 'l1_msds_seed', 90, 1, ?, ?)
+  `);
+  for (const t of msdsS2TmSeeds) {
+    insTm.run(t.id, t.src, t.tgt, nowTm, nowTm);
+  }
+  const s2LabelSeeds = [
+    {
+      id: 'ulm_s2_note_substance',
+      sectionHint: '2',
+      sourceLabel: '请注意以下物质',
+      aliases: [
+        '请注意以下物质',
+        '请注意以下物质：',
+        '请注意以下物质:',
+        'Please note the following substance',
+        'Please note the following substance:',
+        'Please note the following substances',
+        'Please note the following substances:'
+      ],
+      targetLabel: '请注意以下物质：',
+      parentGroup: '2.1 物质或混合物的分类',
+      targetRole: 'SUB_LABEL',
+      hierarchyLevel: 1
+    },
+    {
+      id: 'ulm_s2_ghs_classification',
+      sectionHint: '2',
+      sourceLabel: 'GHS分类',
+      aliases: [
+        'GHS分类',
+        'GHS分类：',
+        'GHS分类:',
+        'GHS Classification',
+        'GHS Classification:',
+        'GHS classification',
+        'GHS classification:'
+      ],
+      targetLabel: 'GHS分类：',
+      parentGroup: '请注意以下物质：',
+      targetRole: 'SUB_LABEL',
+      hierarchyLevel: 2
+    }
+  ];
+  const insUlm = db.prepare(`
+    INSERT OR IGNORE INTO user_label_mappings (
+      id, scope_type, scope_id, section_hint, source_label, aliases_json,
+      target_label, parent_group, target_role, hierarchy_level, enabled, created_at, updated_at
+    ) VALUES (?, 'global', '', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+  `);
+  for (const u of s2LabelSeeds) {
+    insUlm.run(
+      u.id,
+      u.sectionHint,
+      u.sourceLabel,
+      JSON.stringify(u.aliases),
+      u.targetLabel,
+      u.parentGroup,
+      u.targetRole,
+      u.hierarchyLevel,
+      nowTm,
+      nowTm
+    );
+  }
+  return listUserLabelMappings({ sectionHint: '2' }, customDbPath);
+}
+
 // =========================================================================
 // 1. User Templates (含 9 层 MsdsEngineStandardTopology 持久化缓存)
 // =========================================================================
@@ -1056,12 +1141,13 @@ function mapLabelMappingRow(r) {
   };
 }
 
-export function listUserLabelMappings({ scopeType = null, scopeId = null, enabledOnly = false } = {}, customDbPath = null) {
+export function listUserLabelMappings({ scopeType = null, scopeId = null, sectionHint = null, enabledOnly = false } = {}, customDbPath = null) {
   const db = getUserConfigDb(customDbPath);
   const clauses = [];
   const params = [];
   if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
   if (scopeId !== null && scopeId !== undefined) { clauses.push('scope_id = ?'); params.push(String(scopeId)); }
+  if (sectionHint !== null && sectionHint !== undefined && sectionHint !== '') { clauses.push('section_hint = ?'); params.push(String(sectionHint)); }
   if (enabledOnly) { clauses.push('enabled = 1'); }
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
   return db.prepare(`SELECT * FROM user_label_mappings ${where} ORDER BY updated_at DESC`).all(...params).map(mapLabelMappingRow);

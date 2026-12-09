@@ -281,6 +281,8 @@
     "产品名称": "Product name",
     "中文名称": "Product Chinese name",
     "化学品分类": "Chemical category",
+    "请注意以下物质": "Please note the following substance",
+    "GHS分类": "GHS Classification",
     "产品使用建议和使用限制": "Recommended use & restrictions",
     "供应商信息": "Supplier information",
     "供应商名称": "Name of supplier",
@@ -366,7 +368,7 @@
       "replacement": "Hydroxyacrylate polymer GHS hazard classification: Not applicable."
     },
     {
-      "pattern": "请注意以下物质",
+      "pattern": "^请注意以下物质[：:\\s]*$",
       "flags": "i",
       "exact": true,
       "replacement": "Please note the following substances:"
@@ -385,6 +387,26 @@
       "pattern": "，已键合为盐",
       "flags": "g",
       "replacement": ", bonded as salt"
+    },
+    {
+      "pattern": "，质量浓度\\s*(?:不大于|小于等于)\\s*",
+      "flags": "g",
+      "replacement": ", mass concentration ≤ "
+    },
+    {
+      "pattern": "，质量浓度\\s*(?:不小于|大于等于)\\s*",
+      "flags": "g",
+      "replacement": ", mass concentration ≥ "
+    },
+    {
+      "pattern": "，质量浓度\\s*小于\\s*",
+      "flags": "g",
+      "replacement": ", mass concentration < "
+    },
+    {
+      "pattern": "，质量浓度\\s*大于\\s*",
+      "flags": "g",
+      "replacement": ", mass concentration > "
     },
     {
       "pattern": "，质量浓度",
@@ -460,6 +482,11 @@
       "pattern": "特异性靶器官系统毒性（反复接触）|特异性靶器官毒性（反复接触）",
       "flags": "g",
       "replacement": "STOT RE "
+    },
+    {
+      "pattern": "[，,]\\s*特定(?:阈值|浓度|极限)?浓度[：:\\s]*(?=[≥≤><])",
+      "flags": "gi",
+      "replacement": ", specific concentration limit "
     },
     {
       "pattern": "特定(?:阈值|浓度|极限)?浓度[：:\\s]*",
@@ -1782,6 +1809,42 @@
     "maxOutlineDepth": 6,
     "outlineContainerVAlign": "top"
   },
+  "noteConsolidationRules": [
+    {
+      "id": "msds_s2_substance_note_cn",
+      "enabled": true,
+      "anchorPattern": "^(?:请注意以下物质)[：:]?$",
+      "anchorFlags": "",
+      "blockBoundaryPattern": "^(?:\\d+\\.\\d+|请注意以下物质|[\\u4e00-\\u9fff]{2,24}GHS危险性?分类|GHS危险性?类别|危害性?说明|防范说明|预防措施|事故响应|安全储[存藏]|废弃处置|其他危[害险])",
+      "appendToDescPatterns": [
+        "^特定(?:阈值|浓度|极限)?浓度[：:\\s]*"
+      ],
+      "joinSeparator": "，",
+      "joinedSuffix": "；",
+      "lowercaseAppendedAsciiStart": false,
+      "childGroupHeaderPatterns": [
+        "^GHS分类[：:]"
+      ],
+      "dedupeTrailingWithinBlock": true
+    },
+    {
+      "id": "msds_s2_substance_note_en",
+      "enabled": true,
+      "anchorPattern": "^(?:Please\\s+note\\s+the\\s+following\\s+substances?)[：:]?$",
+      "anchorFlags": "i",
+      "blockBoundaryPattern": "^(?:\\d+\\.\\d+|Please\\s+note\\s+the\\s+following\\s+substances?|GHS\\s*(?:hazard\\s*categor|label|pictogram)|Hazard\\s*statements?|Precautionary\\s*statements?|Prevention|Response|Storage|Disposal|Other\\s*hazards?)",
+      "appendToDescPatterns": [
+        "^Specific\\s+concentration\\s+limit(?:s)?\\b"
+      ],
+      "joinSeparator": ", ",
+      "joinedSuffix": ";",
+      "lowercaseAppendedAsciiStart": true,
+      "childGroupHeaderPatterns": [
+        "^GHS\\s+[Cc]lassification\\s*:"
+      ],
+      "dedupeTrailingWithinBlock": true
+    }
+  ],
   "advisoryPolicies": [
     {
       "id": "adv_decree_344",

@@ -1,5 +1,15 @@
 # MSDS Engine 变更与演进日志 (CHANGELOG)
 
+## [2026-12-09 ISSUE-47 通栏大纲容器三层嵌套栈 (L1->L2+L2->L3) 与 L1 驱动物质附注有序归并]
+1. **纯通用 L2 容器附注归并与层级栈原语 (`web/src/outline-parity-primitives.js`, `web/src/context-universal-governor.js`)**：
+   - 新增纯零硬编码 L2 原语：`consolidateOutlineNoteBlocks`（消费 L1 `noteConsolidationRules`，按块边界切分相邻内联/悬空锚点块、经 `normalizeOutlineContentKey` 保数字指纹不折叠 `100 mg/kg` vs `200 mg/kg`、将声明式修饰/阈值句合并至主描述行末并置于声明式子分组题头之前，支持预拆分 `inChildGroup` 去重、后置 `KV` 原序保留与块内单一去重），`buildOutlineGroupHierarchyHints`（从 L1 `labelMappings` 与 `noteConsolidationRules` 推导 `nestedGroupParents` / `nestedChildParentPairs` / `preserveHangingPattern`）与 `resolveDeclaredNestedGroupLevel`。
+   - 扩展 `classifyOutlineHierarchy` 为 `isDeclaredChild` 栈帧嵌套追踪（`openGroupsByLevel`），仅当退出已打开的声明式子容器帧时弹栈归位 `baseGroup`，既精准支持 `L1 -> L2(描述) + L2(子题头) -> L3(子项)` 三级递进（含行内子键值不误锁后续兄弟），又确保未声明同级兄弟（如 `2.4 预防措施 -> 事故响应` 及英文 `2.4 Response -> Inhalation -> Ingestion`）与无锚单列稳定保留原有缩进；同步在 `applyLabelMappingsAndParentRestore` 阻断条件式容器父级的无中生有外生注入。
+   - **全部 6 个冻结写盘/拓扑审计模块**（`template-editor.js`, `ooxml-io.js`, `universal-editor-primitives.js`, `topology-matcher.js`, `topology-audit-primitives.js`, `universal-mechanical-audit.js`）严格保持 **`git diff == 0`**。
+2. **L3 ACL 与 L1 策略/词库外化 (`web/src/context-governor.js`, `web/src/packs/msds-chemical-domain-pack.json`, `web/src/user-config-db.js`, `web/data/user_config.db`, `web/src/translation-memory.json`)**：
+   - `context-governor.js` 接线 `noteConsolidationRules`、`buildOutlineGroupHierarchyHints`（`Set` 去重）、`if (entry.group)` 跨映射行 `sourceParentGroup` 沿承及 `isConditionalSubHdr` 抑制；`msds-chemical-domain-pack.json` 外部化 `msds_s2_substance_note_cn`/`_en`、`standardLabelsEn`、通用比较符 `section3NotesRules` 规则与锚定 `^请注意以下物质[：:\s]*$`；`user-config-db.js` 将 S2 示例映射与 TM 种子独立外置至显式 `seedDefaultMsdsLabelMappings()`（保持沙盒/盲域空库 0 污染）并修复 `listUserLabelMappings` `sectionHint` SQL 过滤。
+3. **验证、独立 `/ortho-audit`、Kit/Docker 同步与 PA-3395 全量 8 份交付物重产复审**：
+   - 新增 `test_universal_outline_s1_s8_parity.mjs` `PASS [19]`（含正例、`PA-3110` 单行边界、standalone `GHS分类` 无幻觉、Blind Electronics BOM 与 `P1`–`P9` 对抗探针）；经独立 `pro` `/ortho-audit` 复审出具 **`APPROVED`**、`npm run test:regression --prefix web` 与 `test_zero_hardcoding_e2e.mjs` 全绿，`Kit v3.0` 与 `Docker` 重建同步；`PA-3395` Stage A/B 重产全套 8 份 CN/EN 交付物，OOXML 实测 CN `420/780/1140/1500 dxa`（EN `420/705/990/1275 dxa` / 国彩 `422/707/992/1277 dxa`）、仅 `请注意以下物质` 与 `GHS分类` 加粗且 `N,N-二甲基乙醇胺...，特定阈值浓度≥5%；` 与 5 项 GHS 常规体对齐、`H335=1` 零重复、`errorCount=0`、`warningCount=6`（S7/S3 非阻断提示）、`lint_source_grounding` 双预设 `0` 违规、`150 DPI PNG` 目检通过且 `--verifyAuditReports` 返回 **`VERIFIED`**（7/8 归档完成、13/13 `*tds*` 零字节改动，仅 `PDF/.../PA-3395 msds_CN 冠志.pdf` 因外部阅读器进程占用 `EBUSY` 暂无法原地覆盖，已于 `output/PA-3395/` 就绪）。
+
 ## [2026-12-08 ISSUE-46 EffectiveTopology 审计基准投影与 9 层拓扑参数审计 SSOT 对齐]
 1. **识别器头部 ASCII 字体对称提取 (`web/src/template-topology-recognizer.js`)**：
    - 在 `extractTypographyProfileFromPrototypes` 补齐 `headerAsciiFontFamily` 提取（镜像 `asciiFontFamily`/`seqAsciiFontFamily` 回退链），消除 EN 策略覆写字体时的 `(MISSING) != Arial` 误报。

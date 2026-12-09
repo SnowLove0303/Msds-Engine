@@ -51,11 +51,13 @@ import {
   prunePreParentDuplicateStems,
   hasOrphanIndentedChildBeforeParent,
   findUnbackedUserRulingClaim,
-  scanAdvisoryPolicies
+  scanAdvisoryPolicies,
+  consolidateOutlineNoteBlocks,
+  buildOutlineGroupHierarchyHints
 } from '../src/outline-parity-primitives.js';
-import { governContext, buildStructuredContext2, sanitizeDegreeAndPunctuation, translateChemicalTerm } from '../src/context-governor.js';
+import { governContext, buildStructuredContext2, sanitizeDegreeAndPunctuation, translateChemicalTerm, translateSection3Notes } from '../src/context-governor.js';
 import * as userConfigDbModule from '../src/user-config-db.js';
-import { resolveUserGovernanceContext, saveUserGovernancePolicy, closeUserConfigDb } from '../src/user-config-db.js';
+import { resolveUserGovernanceContext, saveUserGovernancePolicy, saveUserLabelMapping, closeUserConfigDb } from '../src/user-config-db.js';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = globalThis.DOMParser || dom.window.DOMParser;
@@ -1620,5 +1622,420 @@ console.log('=== [TEST] Universal Outline, S1 Synthesis, S8 KV Split & Audit Par
 }
 
 await runEffectiveTopologyAuditSsotTests();
+
+await runEffectiveTopologyAuditSsotTests();
+
+// 19. [2026-12-09] Outline Container Nesting (L1 -> L2 + L2 -> L3) & L1-Driven Note Consolidation
+{
+  const domainPack = JSON.parse(
+    fs.readFileSync(new URL('../src/packs/msds-chemical-domain-pack.json', import.meta.url), 'utf8')
+  );
+  const noteRules = domainPack.noteConsolidationRules || [];
+  assert.ok(noteRules.length >= 2, 'Domain pack must define CN and EN noteConsolidationRules');
+
+  // 19a. consolidateOutlineNoteBlocks CN & EN + idempotency + boundary guard
+  const cnRawBlock = [
+    '请注意以下物质：',
+    'N,N-二甲基乙醇胺，中和剂，已键合为盐，质量浓度小于2.0%',
+    'GHS分类：依然液体3 H226；急性毒性4 吸入性 H332；急性毒性4 经皮H312；皮肤腐蚀1B H314；特异性靶器官系统毒性（一次接触）3 H335',
+    '特定阈值浓度≥5%',
+    '特异性靶器官系统毒性（一次接触）3 H335'
+  ];
+  const cnConsolidated = consolidateOutlineNoteBlocks(cnRawBlock, noteRules);
+  assert.deepEqual(cnConsolidated, [
+    '请注意以下物质：',
+    'N,N-二甲基乙醇胺，中和剂，已键合为盐，质量浓度小于2.0%，特定阈值浓度≥5%；',
+    'GHS分类：依然液体3 H226；急性毒性4 吸入性 H332；急性毒性4 经皮H312；皮肤腐蚀1B H314；特异性靶器官系统毒性（一次接触）3 H335'
+  ], 'CN consolidated note must merge threshold onto substance line before GHS分类 and drop trailing H335 duplicate');
+  assert.deepEqual(consolidateOutlineNoteBlocks(cnConsolidated, noteRules), cnConsolidated, 'consolidateOutlineNoteBlocks must be idempotent (CN)');
+
+  const enRawBlock = [
+    'Please note the following substance:',
+    'N,N-Dimethylethanolamine, neutralizing agent, chemically bound as a salt, mass concentration < 2.0%',
+    'GHS Classification: Flammable liquid 3 H226; Acute toxicity 4 (inhalation) H332; Acute toxicity 4 (dermal) H312; Skin corrosion 1B H314; Specific target organ toxicity (single exposure) 3 H335',
+    'Specific concentration limit ≥ 5%',
+    'Specific target organ toxicity (single exposure) 3 H335'
+  ];
+  const enConsolidated = consolidateOutlineNoteBlocks(enRawBlock, noteRules);
+  assert.deepEqual(enConsolidated, [
+    'Please note the following substance:',
+    'N,N-Dimethylethanolamine, neutralizing agent, chemically bound as a salt, mass concentration < 2.0%, specific concentration limit ≥ 5%;',
+    'GHS Classification: Flammable liquid 3 H226; Acute toxicity 4 (inhalation) H332; Acute toxicity 4 (dermal) H312; Skin corrosion 1B H314; Specific target organ toxicity (single exposure) 3 H335'
+  ], 'EN consolidated note must lowercase appended threshold after comma and suppress duplicate H335');
+  assert.deepEqual(consolidateOutlineNoteBlocks(enConsolidated, noteRules), enConsolidated, 'consolidateOutlineNoteBlocks must be idempotent (EN)');
+
+  // Boundary guard: simple single-line note without threshold or child group stays untouched
+  const simpleNote = ['请注意以下物质：', '组件X < 2.0%'];
+  assert.deepEqual(consolidateOutlineNoteBlocks(simpleNote, noteRules), simpleNote, 'Simple single-line note without threshold/child group must remain untouched');
+
+  // 19b. buildOutlineGroupHierarchyHints + classifyOutlineHierarchy nesting + sibling pop + 2.4 FP guard
+  const govLive = resolveUserGovernanceContext({ targetLang: 'en' });
+  const liveS2Mappings = (govLive.labelMappings || []).filter((m) => String(m.sectionHint || '') === '2');
+  const hints = buildOutlineGroupHierarchyHints(liveS2Mappings, noteRules);
+  const stackInput = [
+    '2.1 物质或混合物的分类',
+    '请注意以下物质：',
+    'N,N-二甲基乙醇胺，中和剂，已键合为盐，质量浓度小于2.0%，特定阈值浓度≥5%；',
+    'GHS分类：',
+    '依然液体3 H226',
+    '急性毒性4 吸入性 H332',
+    '急性毒性4 经皮H312',
+    '皮肤腐蚀1B H314',
+    '特异性靶器官系统毒性（一次接触）3 H335',
+    '其他说明：保留在L1',
+    '2.4 防范说明',
+    '预防措施：',
+    '戴防护手套。',
+    '事故响应：',
+    '灭火：干粉灭火。'
+  ];
+  const classified = classifyOutlineHierarchy(stackInput, {
+    nestedGroupParents: hints.nestedGroupParents,
+    nestedChildParentPairs: hints.nestedChildParentPairs
+  });
+  const lvlOf = (prefix) => classified.find((n) => String(n.text || '').startsWith(prefix))?.hierarchyLevel;
+  assert.equal(lvlOf('2.1 '), 0);
+  assert.equal(lvlOf('请注意以下物质'), 1, 'Container header stays L1');
+  assert.equal(lvlOf('N,N-二甲基乙醇胺'), 2, 'Container description sits at L2');
+  assert.equal(lvlOf('GHS分类'), 2, 'Nested child subgroup header sits at L2');
+  assert.equal(lvlOf('依然液体3 H226'), 3, 'Nested child values sit at L3');
+  assert.equal(lvlOf('特异性靶器官系统毒性'), 3, 'Last nested child value sits at L3');
+  assert.equal(lvlOf('其他说明'), 1, 'Unrelated GROUP_HEADER after L3 pops back to L1');
+  assert.equal(lvlOf('2.4 '), 0);
+  assert.equal(lvlOf('预防措施'), 1);
+  assert.equal(lvlOf('事故响应'), 1, 'FP Guard: un-nested 2.4 sibling header must stay L1');
+  assert.equal(lvlOf('灭火'), 2);
+
+  // 19c. Full buildStructuredContext2 parity on PA-3395 S3->S2 migrated notes + unseen EN translator fallback + FN/FP guards
+  const paNoteText = cnRawBlock.join('\n');
+  const paLikeC1 = {
+    modelCode: 'PA-3395-PARITY',
+    sections: {
+      1: { sectionNumber: 1, title: '1. 标识', rows: [{ rowIndex: 0, cells: [{ text: '1. 标识' }] }, { rowIndex: 1, cells: [{ text: '1.1 产品名称：' }, { text: 'PA-3395-PARITY' }] }] },
+      2: {
+        sectionNumber: 2,
+        title: '2. 危险性概述',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. 危险性概述' }] },
+          { rowIndex: 1, cells: [{ text: '2.1 物质或混合物的分类\nGHS危险性类别：无\n2.4 防范说明\n预防措施：穿戴手套。\n事故响应：\n吸入：移至空气新鲜处。' }] }
+        ]
+      },
+      3: {
+        sectionNumber: 3,
+        title: '3. 成分/组成信息',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '3. 成分/组成信息' }] },
+          { rowIndex: 1, cells: [{ text: '组分' }, { text: 'CAS' }, { text: '%' }] },
+          { rowIndex: 2, cells: [{ text: '聚合物' }, { text: '保留' }, { text: '50' }] },
+          { rowIndex: 3, cells: [{ text: paNoteText }] }
+        ]
+      }
+    },
+    components: [{ name: '聚合物', cas: '保留', concentration: '50' }],
+    componentsNotes: [paNoteText],
+    ghs: { isHazardous: false }
+  };
+  const builtPa = buildStructuredContext2(paLikeC1, {
+    targetLang: 'en',
+    targetLanguages: ['zh', 'en'],
+    userGovernance: govLive,
+    userPolicy: govLive.policy
+  });
+  const fwPa = builtPa.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines || [];
+  const noteHdrIdx = fwPa.findIndex((l) => /^请注意以下物质/.test(l.textCn));
+  assert.ok(noteHdrIdx >= 0, 'PA-3395 parity must include 请注意以下物质');
+  const subSlice = fwPa.slice(noteHdrIdx, noteHdrIdx + 8);
+  assert.equal(subSlice[0].hierarchyLevel, 1);
+  assert.equal(subSlice[1].hierarchyLevel, 2);
+  assert.match(subSlice[1].textCn, /质量浓度小于2\.0%，特定阈值浓度≥5%；$/);
+  assert.match(subSlice[1].textEn, /^N,N-Dimethylethanolamine.*mass concentration < 2\.0%, specific concentration limit ≥ 5%;$/);
+  assert.equal(/[\u4e00-\u9fff]/.test(subSlice[1].textEn), false, 'EN substance description must have 0 CJK chars');
+  assert.equal(subSlice[2].hierarchyLevel, 2);
+  assert.match(subSlice[2].textCn, /^GHS分类[:：]/);
+  assert.equal(subSlice[2].textEn, 'GHS Classification:');
+  for (let k = 3; k <= 7; k++) {
+    assert.equal(subSlice[k].hierarchyLevel, 3, `GHS item #${k - 2} must be L3`);
+  }
+  assert.equal(fwPa.filter((l) => /H335/.test(l.textCn)).length, 1, 'FN Guard: H335 must appear once (no trailing duplicate)');
+  assert.equal(fwPa.filter((l) => /特定阈值浓度/.test(l.textCn) && l.hierarchyLevel === 3).length, 0, 'FN Guard: threshold must NOT sit at L3');
+  const accidentRespLine = fwPa.find((l) => /^事故响应/.test(l.textCn));
+  assert.equal(accidentRespLine?.hierarchyLevel, 1, 'FP Guard: 2.4 事故响应 must stay L1 after nested L3 in 2.1');
+  const unseenFallback = translateSection3Notes('N,N-二甲基乙醇胺，中和剂，已键合为盐，质量浓度大于1.5%，特定阈值浓度≥3%；');
+  assert.equal(/[\u4e00-\u9fff]/.test(unseenFallback), false, 'General section3NotesRules comparator fallback must leave 0 CJK chars');
+  assert.match(unseenFallback, /mass concentration > 1\.5%, specific concentration limit ≥3%;/);
+
+  // FP Guard #2: Standalone GHS分类 without 请注意以下物质 must never synthesize exogenous 请注意以下物质
+  const standaloneGhsCtx2 = buildStructuredContext2({
+    modelCode: 'STANDALONE-GHS',
+    sections: {
+      1: { sectionNumber: 1, title: '1. 标识', rows: [{ rowIndex: 0, cells: [{ text: '1. 标识' }] }, { rowIndex: 1, cells: [{ text: '1.1 产品名称：' }, { text: 'STANDALONE-GHS' }] }] },
+      2: { sectionNumber: 2, title: '2. 危险性概述', rows: [{ rowIndex: 0, cells: [{ text: '2. 危险性概述' }] }, { rowIndex: 1, cells: [{ text: '2.1 物质或混合物的分类\nGHS分类：\n依然液体3 H226' }] }] }
+    },
+    ghs: { isHazardous: true }
+  }, { targetLang: 'en', targetLanguages: ['zh', 'en'], userGovernance: govLive, userPolicy: govLive.policy });
+  const standaloneFw = standaloneGhsCtx2.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines || [];
+  assert.equal(standaloneFw.some((l) => /请注意以下物质|following substance/i.test(`${l.textCn} ${l.textEn}`)), false, 'FP Guard: standalone GHS分类 must never fabricate 请注意以下物质');
+  assert.equal(standaloneFw.find((l) => /^GHS分类/.test(l.textCn))?.hierarchyLevel, 1, 'Standalone GHS分类 stays L1');
+
+  // 19d. Blind Non-MSDS Domain Test (Electronics BOM / RoHS Compliance Notice) — 0 L2 code edits!
+  const blindBomDir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-blind-bom-'));
+  const blindBomDb = path.join(blindBomDir, 'bom_config.db');
+  try {
+    saveUserLabelMapping({
+      id: 'bom_ulm_notice',
+      sectionHint: '2',
+      sourceLabel: 'Restriction Notice',
+      targetLabel: 'Restriction Notice:',
+      parentGroup: '2.1 Compliance',
+      targetRole: 'SUB_LABEL',
+      hierarchyLevel: 1
+    }, blindBomDb);
+    saveUserLabelMapping({
+      id: 'bom_ulm_endpoints',
+      sectionHint: '2',
+      sourceLabel: 'Hazard Endpoints',
+      targetLabel: 'Hazard Endpoints:',
+      parentGroup: 'Restriction Notice:',
+      targetRole: 'SUB_LABEL',
+      hierarchyLevel: 2
+    }, blindBomDb);
+    const bomDomainPack = {
+      packId: 'electronics-bom-test',
+      standardSectionTitlesEn: { '2. RoHS Compliance': '2. RoHS Compliance' },
+      l1Policies: [
+        {
+          id: 'bom_outline_policy',
+          stage: 'pre_outline',
+          priority: 10,
+          match: { excludeMultiCol: true, maxCellCount: 2, allowedSections: [2], textPattern: 'Restriction Notice|Hazard Endpoints|Disposal' },
+          op: 'text_replace_and_split',
+          params: { unwrapSoftWraps: true },
+          noteConsolidationRules: [
+            {
+              id: 'bom_restriction_note',
+              enabled: true,
+              anchorPattern: '^Restriction\\s+Notice[：:]?$',
+              anchorFlags: 'i',
+              blockBoundaryPattern: '^(?:\\d+\\.\\d+|Restriction\\s+Notice|Disposal)',
+              appendToDescPatterns: ['^Exemption\\s+threshold\\b'],
+              joinSeparator: ', ',
+              joinedSuffix: ';',
+              lowercaseAppendedAsciiStart: true,
+              childGroupHeaderPatterns: ['^Hazard\\s+Endpoints\\s*:'],
+              dedupeTrailingWithinBlock: true
+            }
+          ]
+        }
+      ],
+      noteConsolidationRules: [
+        {
+          id: 'bom_restriction_note',
+          enabled: true,
+          anchorPattern: '^Restriction\\s+Notice[：:]?$',
+          anchorFlags: 'i',
+          blockBoundaryPattern: '^(?:\\d+\\.\\d+|Restriction\\s+Notice|Disposal)',
+          appendToDescPatterns: ['^Exemption\\s+threshold\\b'],
+          joinSeparator: ', ',
+          joinedSuffix: ';',
+          lowercaseAppendedAsciiStart: true,
+          childGroupHeaderPatterns: ['^Hazard\\s+Endpoints\\s*:'],
+          dedupeTrailingWithinBlock: true
+        }
+      ]
+    };
+    const bomGov = {
+      ...resolveUserGovernanceContext({ targetLang: 'en' }, blindBomDb),
+      policy: {
+        section2OutlinePolicy: {
+          useLabelMappingsGrouping: false,
+          parentOrder: ['2.1 Compliance', '2.2 End-of-Life']
+        },
+        outlineAlignment: { unwrapMultiLineValues: true, colWidthDxa: 9579, indentStepChars: 1.5 }
+      }
+    };
+    const bomHints = buildOutlineGroupHierarchyHints(bomGov.labelMappings, bomDomainPack.noteConsolidationRules);
+    const bomConsolidated = consolidateOutlineNoteBlocks([
+      '2.1 Compliance',
+      'Restriction Notice:',
+      'DEHP plasticizer, mass concentration < 0.08%',
+      'Hazard Endpoints: RoHS-1 H401; RoHS-2 H360; RoHS-3 H373',
+      'Exemption threshold >= 0.1%',
+      'RoHS-3 H373',
+      'Disposal:',
+      'Recycle as e-waste per Directive 2012/19/EU.'
+    ], bomDomainPack.noteConsolidationRules);
+    const bomNorm = normalizeOutlineLines(bomConsolidated, {
+      unwrapMultiLineValues: true,
+      colWidthDxa: 9579,
+      preserveHangingLabelPattern: bomHints.preserveHangingPattern
+    });
+    const bomTree = classifyOutlineHierarchy(Array.isArray(bomNorm) ? bomNorm : bomNorm.lines, {
+      nestedGroupParents: bomHints.nestedGroupParents,
+      nestedChildParentPairs: bomHints.nestedChildParentPairs
+    });
+    const bomLvl = (p) => bomTree.find((n) => String(n.text || '').startsWith(p))?.hierarchyLevel;
+    assert.equal(bomLvl('2.1 Compliance'), 0);
+    assert.equal(bomLvl('Restriction Notice:'), 1, 'Blind BOM container stays L1');
+    assert.equal(bomLvl('DEHP plasticizer'), 2, 'Blind BOM description stays L2 with merged threshold');
+    assert.match(bomTree.find((n) => String(n.text || '').startsWith('DEHP plasticizer'))?.text || '', /mass concentration < 0\.08%, exemption threshold >= 0\.1%;$/);
+    assert.equal(bomLvl('Hazard Endpoints:'), 2, 'Blind BOM subgroup header nests at L2');
+    assert.equal(bomLvl('RoHS-1 H401'), 3, 'Blind BOM endpoint 1 nests at L3');
+    assert.equal(bomLvl('RoHS-3 H373'), 3, 'Blind BOM endpoint 3 nests at L3');
+    assert.equal(bomTree.filter((n) => /RoHS-3 H373/.test(String(n.text || ''))).length, 1, 'Blind BOM suppresses duplicate RoHS-3 once');
+    assert.equal(bomLvl('Disposal: Recycle as e-waste per Directive 2012/19/EU.'), 1, 'Blind BOM sibling Disposal pops back to L1 and folds single short value cleanly');
+  } finally {
+    closeUserConfigDb(blindBomDb);
+    fs.rmSync(blindBomDir, { recursive: true, force: true });
+  }
+
+  // 19e. OrthoAudit P1-P9 Adversarial Regression Suite (no numeric collision, presplit dedupe, trailing KV order, consecutive inline anchors, inline GHS sibling, EN 2.4 L2 parity, blind DB TM isolation)
+  {
+    const pHintsEmpty = buildOutlineGroupHierarchyHints([], []);
+    const en24Lines = [
+      '2.4 Precautionary statements',
+      'Response:',
+      'Inhalation:',
+      'Move to fresh air immediately.',
+      'Call a poison center if unwell.',
+      'Ingestion: Rinse mouth.'
+    ];
+    // P1_EMPTY + P2_EN24_LIVE: both empty hints and live hints must keep Ingestion: at L2 under Response:
+    const en24EmptyCls = classifyOutlineHierarchy(en24Lines, {
+      nestedGroupParents: pHintsEmpty.nestedGroupParents,
+      nestedChildParentPairs: pHintsEmpty.nestedChildParentPairs
+    });
+    assert.equal(en24EmptyCls.find((n) => /^Ingestion:/.test(n.text))?.hierarchyLevel, 2, 'P1_EMPTY: empty hints must not pop EN 2.4 Ingestion out of L2');
+    const en24LiveCls = classifyOutlineHierarchy(en24Lines, {
+      nestedGroupParents: hints.nestedGroupParents,
+      nestedChildParentPairs: hints.nestedChildParentPairs
+    });
+    assert.equal(en24LiveCls.find((n) => /^Ingestion:/.test(n.text))?.hierarchyLevel, 2, 'P2_EN24_LIVE: live hints must not pop undeclared EN 2.4 Ingestion out of L2');
+
+    // P8_CTX2_EN24_2LINE: End-to-end EN buildStructuredContext2 on 2.4 Response -> Inhalation -> 2 lines -> Ingestion
+    const p8Ctx2 = buildStructuredContext2({
+      modelCode: 'EN-24-PARITY',
+      sections: {
+        1: { sectionNumber: 1, title: '1. Identification', rows: [{ rowIndex: 0, cells: [{ text: '1. Identification' }] }, { rowIndex: 1, cells: [{ text: '1.1 Product name:' }, { text: 'EN-24-PARITY' }] }] },
+        2: { sectionNumber: 2, title: '2. Hazards Identification', rows: [{ rowIndex: 0, cells: [{ text: '2. Hazards Identification' }] }, { rowIndex: 1, cells: [{ text: en24Lines.join('\n') }] }] }
+      },
+      ghs: { isHazardous: false }
+    }, { targetLang: 'en', sourceLanguage: 'en', userGovernance: govLive, userPolicy: govLive.policy });
+    const p8Fw = p8Ctx2.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines || [];
+    assert.equal(p8Fw.find((l) => /Ingestion:/i.test(l.textEn))?.hierarchyLevel, 2, 'P8_CTX2_EN24_2LINE: end-to-end EN 2.4 Ingestion must remain L2');
+
+    // P3_PRESPLIT + P4_TRAIL_KV: pre-split child group dedupes intra-block duplicate AND post-child KV stays after child group
+    const p34 = consolidateOutlineNoteBlocks([
+      '请注意以下物质：',
+      'N,N-二甲基乙醇胺，中和剂',
+      'GHS分类：',
+      '依然液体3 H226',
+      '特异性靶器官系统毒性（一次接触）3 H335',
+      '特定阈值浓度≥5%',
+      '特异性靶器官系统毒性（一次接触）3 H335',
+      '备注：仅供工业使用'
+    ], noteRules);
+    assert.deepEqual(p34, [
+      '请注意以下物质：',
+      'N,N-二甲基乙醇胺，中和剂，特定阈值浓度≥5%；',
+      'GHS分类：',
+      '依然液体3 H226',
+      '特异性靶器官系统毒性（一次接触）3 H335',
+      '备注：仅供工业使用'
+    ], 'P3_PRESPLIT + P4_TRAIL_KV: pre-split child group deduplicates H335 cleanly and preserves post-child KV order');
+
+    // P5_NUM: numeric quantities must never collide under normalizeHeadingStem/content key
+    const p5Rules = [{
+      id: 'p5_num_rule',
+      enabled: true,
+      anchorPattern: '^Restriction\\s+Notice[：:]?$',
+      appendToDescPatterns: ['^Threshold\\b'],
+      childGroupHeaderPatterns: ['^Endpoints\\s*:'],
+      dedupeTrailingWithinBlock: true
+    }];
+    const p5 = consolidateOutlineNoteBlocks([
+      'Restriction Notice:',
+      'Compound A < 0.1%',
+      'Endpoints: 100 mg/kg; 200 mg/kg',
+      '200 mg/kg'
+    ], p5Rules);
+    assert.deepEqual(p5, [
+      'Restriction Notice:',
+      'Compound A < 0.1%',
+      'Endpoints: 100 mg/kg; 200 mg/kg'
+    ], 'P5_NUM: inline endpoints preserve distinct 100 mg/kg vs 200 mg/kg while deduping exact 200 mg/kg duplicate');
+    const p5PreSplit = consolidateOutlineNoteBlocks([
+      'Restriction Notice:',
+      'Compound A < 0.1%',
+      'Endpoints:',
+      '100 mg/kg',
+      '200 mg/kg'
+    ], p5Rules);
+    assert.deepEqual(p5PreSplit, [
+      'Restriction Notice:',
+      'Compound A < 0.1%',
+      'Endpoints:',
+      '100 mg/kg',
+      '200 mg/kg'
+    ], 'P5_NUM: distinct numeric quantities 100 mg/kg and 200 mg/kg must never collapse');
+
+    // P6_CONSEC_INLINE: consecutive inline anchors split cleanly without merging across blocks
+    const p6Rules = [{
+      id: 'p6_inline_rule',
+      enabled: true,
+      anchorPattern: '^Note[：:]?$',
+      appendToDescPatterns: ['^Limit[：:]'],
+      childGroupHeaderPatterns: ['^GHS[：:]'],
+      joinSeparator: ', ',
+      joinedSuffix: ';',
+      lowercaseAppendedAsciiStart: true
+    }];
+    const p6 = consolidateOutlineNoteBlocks([
+      'Note: Substance A',
+      'GHS: H226',
+      'Note: Substance B',
+      'Limit: >= 5%'
+    ], p6Rules);
+    assert.deepEqual(p6, [
+      'Note:',
+      'Substance A',
+      'GHS: H226',
+      'Note:',
+      'Substance B, limit: >= 5%;'
+    ], 'P6_CONSEC_INLINE: adjacent inline anchor must break previous block and keep Block A & B independent');
+
+    // P7_INLINE_GHS: inline declared child KV inside container must not trap next unrelated KV at L2
+    const p7Cls = classifyOutlineHierarchy([
+      '2.1 物质或混合物的分类',
+      '请注意以下物质：',
+      'N,N-二甲基乙醇胺；',
+      'GHS分类：依然液体3 H226',
+      '其他说明：保留在L1'
+    ], {
+      nestedGroupParents: hints.nestedGroupParents,
+      nestedChildParentPairs: hints.nestedChildParentPairs
+    });
+    assert.equal(p7Cls.find((n) => /^GHS分类/.test(n.text))?.hierarchyLevel, 2, 'P7_INLINE_GHS: inline declared child sits at L2');
+    assert.equal(p7Cls.find((n) => /^其他说明/.test(n.text))?.hierarchyLevel, 1, 'P7_INLINE_GHS: subsequent unrelated KV sits at L1');
+
+    // P9_BLIND_DB_TM_KEYS: fresh sandbox DB must not pre-seed MSDS S2/PA-3395 sample TM strings, and listUserLabelMappings respects sectionHint filter
+    const p9Dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-p9-blind-'));
+    const p9Db = path.join(p9Dir, 'blind_clean.db');
+    try {
+      const p9Gov = resolveUserGovernanceContext({ targetLang: 'en' }, p9Db);
+      assert.equal(p9Gov.tmMap['依然液体3 H226'], undefined, 'P9_BLIND_DB_TM_KEYS: fresh DB must not contain PA-3395 sample typo TM');
+      assert.equal(p9Gov.tmMap['请注意以下物质：'], undefined, 'P9_BLIND_DB_TM_KEYS: fresh DB must not pre-seed MSDS S2 note TM without explicit seeding');
+      saveUserLabelMapping({ id: 'p9_s1', sectionHint: '1', sourceLabel: 'A', targetLabel: 'A:' }, p9Db);
+      saveUserLabelMapping({ id: 'p9_s2', sectionHint: '2', sourceLabel: 'B', targetLabel: 'B:' }, p9Db);
+      const sec2Rows = userConfigDbModule.listUserLabelMappings({ sectionHint: '2' }, p9Db);
+      assert.equal(sec2Rows.length, 1, 'listUserLabelMappings({ sectionHint }) must filter in SQL');
+      assert.equal(sec2Rows[0].id, 'p9_s2');
+    } finally {
+      closeUserConfigDb(p9Db);
+      fs.rmSync(p9Dir, { recursive: true, force: true });
+    }
+  }
+
+  console.log('✅ PASS [19]: L1/L2 容器嵌套栈 (L1->L2+L2->L3)、块内归并去重、2.4兄弟隔离、无锚防幻觉及 Blind Electronics BOM 验证全部通过');
+}
 
 console.log('ALL UNIVERSAL PARITY TESTS PASSED!');

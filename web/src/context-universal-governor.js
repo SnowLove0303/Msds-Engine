@@ -15,10 +15,16 @@ import {
   prunePreParentDuplicateStems,
   prunePromotedParentEmptyValues,
   parseOutlineKv,
+  normalizeHeadingStem,
+  consolidateOutlineNoteBlocks,
+  buildOutlineGroupHierarchyHints,
+  resolveDeclaredNestedGroupLevel,
   hasOrphanIndentedChildBeforeParent,
   findUnbackedUserRulingClaim,
   scanAdvisoryPolicies
 } from './outline-parity-primitives.js';
+
+export { normalizeHeadingStem, consolidateOutlineNoteBlocks, buildOutlineGroupHierarchyHints };
 
 export function cloneFactImmutable(fact) {
   if (!fact || typeof fact !== 'object') {
@@ -873,6 +879,20 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
   const overrides = (options?.roleOverrides && typeof options.roleOverrides === 'object') ? options.roleOverrides : {};
   const list = Array.isArray(lines) ? lines : [];
   const hasSequencedParents = list.some((raw) => /^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(String(raw || '').trim()));
+  const hasNestedParents = Boolean(options?.nestedGroupParents && Object.keys(options.nestedGroupParents).length > 0);
+  const hasNestedPairs = Array.isArray(options?.nestedChildParentPairs) && options.nestedChildParentPairs.length > 0;
+  const hasHierarchyHints = hasNestedParents || hasNestedPairs;
+  const openGroupsByLevel = new Map();
+  const clearOpenGroups = (fromLevel = 0) => {
+    for (const k of Array.from(openGroupsByLevel.keys())) {
+      if (k >= fromLevel) openGroupsByLevel.delete(k);
+    }
+  };
+  const recordOpenGroup = (lvl, textLine, isDeclaredChild = false) => {
+    clearOpenGroups(lvl);
+    const stem = normalizeHeadingStem(textLine);
+    if (stem) openGroupsByLevel.set(lvl, { stem, raw: String(textLine || '').trim(), isDeclaredChild });
+  };
   let hasSeenActiveParent = false;
   let currentGroupLevel = 0;
   let lastWasHangingGroup = false;
@@ -888,6 +908,7 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
       if (ovRoleNorm !== 'EXPLANATION') hasSeenActiveParent = true;
       if (override.hierarchyLevel === 0) {
         currentGroupLevel = 0;
+        clearOpenGroups(0);
         lastWasHangingGroup = false;
         groupHasKvChildren = false;
       }
@@ -908,6 +929,7 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
     if (/^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(line)) {
       hasSeenActiveParent = true;
       currentGroupLevel = 0;
+      clearOpenGroups(0);
       lastWasHangingGroup = false;
       lastWasValueLine = false;
       groupHasKvChildren = false;
@@ -930,14 +952,33 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
     if (kvObj) {
       hasSeenActiveParent = true;
       const val = kvObj.value;
+      const maxGroup = hasSequencedParents ? 2 : 1;
+      const baseGroup = hasSequencedParents ? 1 : 0;
       if (!val) {
-        // 悬空分组题头：无序号源文下首个悬空组为 level 0 (PARENT_LABEL)，嵌套组为 level 1；有序号源文下首个悬空组为 level 1 (SUB_LABEL)，嵌套组为 level 2
-        const maxGroup = hasSequencedParents ? 2 : 1;
-        const baseGroup = hasSequencedParents ? 1 : 0;
-        const nextLevel = lastWasHangingGroup
-          ? Math.min(currentGroupLevel + 1, maxGroup)
-          : (currentGroupLevel === 0 && !hasSequencedParents ? 0 : (currentGroupLevel === 0 ? baseGroup : currentGroupLevel));
+        // 悬空分组题头：优先匹配 L1 声明的子容器嵌套关系；否则支持连续悬空递进并在非子级兄弟出现时准确弹栈
+        const declaredLevel = hasHierarchyHints
+          ? resolveDeclaredNestedGroupLevel({
+              rawLine: line,
+              openGroupsByLevel,
+              nestedGroupParents: options?.nestedGroupParents,
+              nestedChildParentPairs: options?.nestedChildParentPairs
+            })
+          : null;
+        const activeIsDeclaredNested = Boolean(openGroupsByLevel.get(currentGroupLevel)?.isDeclaredChild);
+        let nextLevel;
+        if (declaredLevel !== null) {
+          nextLevel = Math.min(declaredLevel, maxGroup);
+        } else if (lastWasHangingGroup) {
+          nextLevel = Math.min(currentGroupLevel + 1, maxGroup);
+        } else if (currentGroupLevel === 0) {
+          nextLevel = baseGroup;
+        } else if (activeIsDeclaredNested && currentGroupLevel > baseGroup) {
+          nextLevel = baseGroup;
+        } else {
+          nextLevel = currentGroupLevel;
+        }
         currentGroupLevel = nextLevel;
+        recordOpenGroup(nextLevel, line, declaredLevel !== null);
         lastWasHangingGroup = true;
         lastWasValueLine = false;
         groupHasKvChildren = false;
@@ -952,17 +993,40 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
           boldValue: false
         };
       }
-      // 行内键值：在任意分组头 (currentGroupLevel >= 1) 下，无论是否有序号父级，均缩进至 currentGroupLevel + 1
-      const shouldResetToTop = !hasSequencedParents && (
-        (!lastWasHangingGroup && currentGroupLevel === 0)
-        || (lastWasValueLine && !groupHasKvChildren)
-      );
-      const isSiblingAtGroupLevel = hasSequencedParents && currentGroupLevel >= 1 && !lastWasHangingGroup && !groupHasKvChildren;
-      const kvLevel = shouldResetToTop ? 0 : (isSiblingAtGroupLevel ? currentGroupLevel : (currentGroupLevel + 1));
+      // 行内键值：先检查是否属于已打开容器的声明式子标签；若脱离深层嵌套子块回到同级则恢复基线层
+      const declaredKvLevel = hasHierarchyHints
+        ? resolveDeclaredNestedGroupLevel({
+            rawLine: kvObj.label,
+            openGroupsByLevel,
+            nestedGroupParents: options?.nestedGroupParents,
+            nestedChildParentPairs: options?.nestedChildParentPairs
+          })
+        : null;
+      let kvLevel;
+      let isSiblingAtGroupLevel = false;
+      const activeKvIsDeclaredNested = Boolean(openGroupsByLevel.get(currentGroupLevel)?.isDeclaredChild);
+      if (declaredKvLevel !== null) {
+        kvLevel = Math.min(declaredKvLevel, maxGroup);
+        currentGroupLevel = Math.max(baseGroup, kvLevel - 1);
+        clearOpenGroups(kvLevel);
+      } else if (activeKvIsDeclaredNested && !lastWasHangingGroup && currentGroupLevel > baseGroup) {
+        currentGroupLevel = baseGroup;
+        clearOpenGroups(baseGroup + 1);
+        groupHasKvChildren = false;
+        kvLevel = baseGroup;
+      } else {
+        const shouldResetToTop = !hasSequencedParents && (
+          (!lastWasHangingGroup && currentGroupLevel === 0)
+          || (lastWasValueLine && !groupHasKvChildren)
+        );
+        isSiblingAtGroupLevel = hasSequencedParents && currentGroupLevel >= 1 && !lastWasHangingGroup && !groupHasKvChildren;
+        kvLevel = shouldResetToTop ? 0 : (isSiblingAtGroupLevel ? currentGroupLevel : (currentGroupLevel + 1));
+      }
       if (kvLevel === 0) {
         currentGroupLevel = 0;
+        clearOpenGroups(0);
         groupHasKvChildren = false;
-      } else if (currentGroupLevel > 0 && !isSiblingAtGroupLevel) {
+      } else if (currentGroupLevel > 0 && !isSiblingAtGroupLevel && declaredKvLevel === null) {
         groupHasKvChildren = true;
       }
       lastWasHangingGroup = false;
@@ -981,6 +1045,7 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
 
     // 3. 无冒号纯值行：未见过任何有效父级前严禁产生孤立子级缩进，统一归为 level 0 EXPLANATION
     if (!hasSeenActiveParent) {
+      clearOpenGroups(0);
       lastWasHangingGroup = false;
       lastWasValueLine = false;
       lastLineLevel = 0;
@@ -1370,6 +1435,13 @@ export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [
 
   const normKey = (s) => String(s || '').replace(/[：:；;\s]/g, '').toLowerCase();
   const normBase = (s) => String(s || '').replace(/^\d+(?:\.\d+)*[\s\t]*/, '').replace(/[：:；;\s]/g, '').toLowerCase();
+  const conditionalParentPatterns = Array.isArray(options?.conditionalParentPatterns) ? options.conditionalParentPatterns : [];
+  const isConditionalParentGroup = (pg) => {
+    if (!pg || conditionalParentPatterns.length === 0) return false;
+    const rawPg = String(pg).trim();
+    const stemPg = normalizeHeadingStem(rawPg);
+    return conditionalParentPatterns.some((re) => re instanceof RegExp && (re.test(rawPg) || re.test(stemPg)));
+  };
   const lookup = new Map();
   for (const m of activeMappings) {
     const keys = [m.sourceLabel, ...(Array.isArray(m.aliases) ? m.aliases : [])].filter(Boolean);
@@ -1398,7 +1470,7 @@ export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [
       }
       if (matched.parentGroup && normBase(activeParentGroup) !== normBase(matched.parentGroup)) {
         const lastOut = out.length > 0 ? out[out.length - 1] : '';
-        if (normBase(lastOut) !== normBase(matched.parentGroup)) {
+        if (!isConditionalParentGroup(matched.parentGroup) && normBase(lastOut) !== normBase(matched.parentGroup)) {
           out.push(matched.parentGroup);
         }
         activeParentGroup = matched.parentGroup;

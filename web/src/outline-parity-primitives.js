@@ -15,10 +15,18 @@ function compileStrictRegex(pattern, flags = 'i', fieldName = 'regex') {
   }
 }
 
-function normalizeHeadingStem(text = '') {
+export function normalizeHeadingStem(text = '') {
   return String(text || '')
-    .replace(/^\s*\d+(?:\.\d+)*(?:[.\s\t]+|(?=[A-Za-z\u4e00-\u9fff]))/u, '')
+    .replace(/^\s*(?:\d+(?:\.\d+)+(?:[.\s\t]+|(?=[A-Za-z\u4e00-\u9fff]))|\d+[.、]\s*)/u, '')
     .replace(/[：:。.!?,，\s\u3000]+$/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function normalizeOutlineContentKey(text = '') {
+  return String(text || '')
+    .replace(/[：:。.!?,，;；\s\u3000]+$/gu, '')
     .replace(/\s+/gu, ' ')
     .trim()
     .toLowerCase();
@@ -350,3 +358,272 @@ export function prunePromotedParentEmptyValues(lines = [], options = {}) {
   }
   return out;
 }
+
+const OUTLINE_NUMBERED_HEADING_RE = /^\s*\d+(?:\.\d+)+(?:[\s.\t]+|(?=[A-Za-z\u4e00-\u9fff]))/u;
+
+function extractBlockAnchorParts(line, anchorRe) {
+  const s = String(line || '').trim();
+  if (!s) return null;
+  const kv = parseOutlineKv(s);
+  if (kv && anchorRe.test(kv.label)) {
+    return {
+      header: `${kv.label}${kv.colon}`,
+      inlineDesc: kv.value || null
+    };
+  }
+  if (anchorRe.test(s)) {
+    return { header: s, inlineDesc: null };
+  }
+  return null;
+}
+
+function mergeClausesIntoDescription(descLine, appendClauses = [], rule = {}) {
+  if (!appendClauses.length) return descLine;
+  const base = String(descLine || '').replace(/[，,；;。.\s]+$/u, '').trim();
+  const normBase = normalizeOutlineContentKey(base);
+  const sep = rule.joinSeparator ?? ', ';
+  const suffix = rule.joinedSuffix ?? '';
+  const uniqueParts = [];
+
+  for (const rawClause of appendClauses) {
+    let clean = String(rawClause || '').replace(/[，,；;。.\s]+$/u, '').trim();
+    if (!clean) continue;
+    if (rule.lowercaseAppendedAsciiStart && base) {
+      clean = clean.replace(/^[A-Z](?=[a-z])/, (ch) => ch.toLowerCase());
+    }
+    const normClause = normalizeOutlineContentKey(clean);
+    if (normClause && (normBase.includes(normClause) || uniqueParts.some((p) => normalizeOutlineContentKey(p) === normClause))) {
+      continue;
+    }
+    uniqueParts.push(clean);
+  }
+  if (uniqueParts.length === 0) {
+    if (!base) return descLine;
+    return suffix ? `${base}${suffix}` : descLine;
+  }
+  const merged = [base, ...uniqueParts].filter(Boolean).join(sep);
+  return suffix && !merged.endsWith(suffix) ? `${merged}${suffix}` : merged;
+}
+
+function consolidateSingleBlock(anchorInfo, rawChildren, rule, compiled) {
+  const blockLines = anchorInfo.inlineDesc ? [anchorInfo.inlineDesc, ...rawChildren] : [...rawChildren];
+  const hasModifier = blockLines.some((l) => compiled.appendRes.some((re) => re.test(l)));
+  const hasChildGroup = blockLines.some((l) => compiled.childHdrRes.some((re) => re.test(l)));
+  if (!hasModifier && (!hasChildGroup || blockLines.length <= 1)) {
+    return null;
+  }
+
+  const preChildLines = [];
+  const postChildLines = [];
+  const appendClauses = [];
+  const childGroupLines = [];
+  const coveredChildKeys = new Set();
+  let inChildGroup = false;
+  let hasSeenChildGroup = false;
+
+  for (const bl of blockLines) {
+    if (compiled.appendRes.some((re) => re.test(bl))) {
+      inChildGroup = false;
+      appendClauses.push(bl);
+      continue;
+    }
+    if (compiled.childHdrRes.some((re) => re.test(bl))) {
+      hasSeenChildGroup = true;
+      childGroupLines.push(bl);
+      const kv = parseOutlineKv(bl);
+      if (kv && kv.value) {
+        kv.value.split(/[；;]/).map((x) => normalizeOutlineContentKey(x)).filter(Boolean).forEach((k) => coveredChildKeys.add(k));
+        inChildGroup = false;
+      } else {
+        inChildGroup = true;
+      }
+      continue;
+    }
+    if (inChildGroup) {
+      const kv = parseOutlineKv(bl);
+      if (kv) {
+        inChildGroup = false;
+      } else {
+        const nk = normalizeOutlineContentKey(bl);
+        if (compiled.dedupeTrailing && nk && coveredChildKeys.has(nk)) {
+          continue;
+        }
+        if (nk) coveredChildKeys.add(nk);
+        childGroupLines.push(bl);
+        continue;
+      }
+    }
+    if (compiled.dedupeTrailing && childGroupLines.length > 0 && coveredChildKeys.has(normalizeOutlineContentKey(bl))) {
+      continue;
+    }
+    if (hasSeenChildGroup) {
+      postChildLines.push(bl);
+    } else {
+      preChildLines.push(bl);
+    }
+  }
+
+  if (preChildLines.length > 0 && appendClauses.length > 0) {
+    preChildLines[0] = mergeClausesIntoDescription(preChildLines[0], appendClauses, rule);
+  } else if (preChildLines.length === 0 && appendClauses.length > 0) {
+    preChildLines.push(mergeClausesIntoDescription('', appendClauses, rule));
+  }
+
+  return [anchorInfo.header, ...preChildLines, ...childGroupLines, ...postChildLines];
+}
+
+/**
+ * Consolidate multi-line declared container note blocks via L1 rules:
+ * merges trailing modifier/threshold clauses onto the lead description before
+ * child sub-groups and drops intra-block redundant trailing duplicates.
+ * Zero hardcoded domain literals; no-op when modifiers and child groups are absent.
+ */
+export function consolidateOutlineNoteBlocks(lines = [], rules = []) {
+  let current = Array.isArray(lines) ? lines.map((l) => String(l ?? '').trim()).filter(Boolean) : [];
+  const ruleList = Array.isArray(rules) ? rules : [];
+  if (current.length === 0 || ruleList.length === 0) return current;
+
+  for (let rIdx = 0; rIdx < ruleList.length; rIdx++) {
+    const rule = ruleList[rIdx];
+    if (!rule || rule.enabled === false) continue;
+    if (!rule.anchorPattern) {
+      throw new Error(`[OUTLINE_PRIMITIVES_CONFIG_ERROR] noteConsolidationRule[${rIdx}] requires anchorPattern`);
+    }
+    const anchorRe = compileStrictRegex(rule.anchorPattern, rule.anchorFlags || 'i', `noteRule[${rIdx}].anchorPattern`);
+    const boundaryRe = rule.blockBoundaryPattern
+      ? compileStrictRegex(rule.blockBoundaryPattern, 'i', `noteRule[${rIdx}].blockBoundaryPattern`)
+      : null;
+    const appendRes = (Array.isArray(rule.appendToDescPatterns) ? rule.appendToDescPatterns : [])
+      .map((p, k) => compileStrictRegex(p, 'i', `noteRule[${rIdx}].appendToDescPatterns[${k}]`));
+    const childHdrRes = (Array.isArray(rule.childGroupHeaderPatterns) ? rule.childGroupHeaderPatterns : [])
+      .map((p, k) => compileStrictRegex(p, 'i', `noteRule[${rIdx}].childGroupHeaderPatterns[${k}]`));
+    const compiled = {
+      appendRes,
+      childHdrRes,
+      dedupeTrailing: rule.dedupeTrailingWithinBlock !== false
+    };
+
+    const next = [];
+    for (let i = 0; i < current.length; i++) {
+      const anchorInfo = extractBlockAnchorParts(current[i], anchorRe);
+      if (!anchorInfo) {
+        next.push(current[i]);
+        continue;
+      }
+      let endIdx = i + 1;
+      while (endIdx < current.length) {
+        const cand = current[endIdx];
+        if (OUTLINE_NUMBERED_HEADING_RE.test(cand) || Boolean(extractBlockAnchorParts(cand, anchorRe)) || (boundaryRe && boundaryRe.test(cand))) {
+          break;
+        }
+        endIdx++;
+      }
+      const consolidated = consolidateSingleBlock(anchorInfo, current.slice(i + 1, endIdx), rule, compiled);
+      if (consolidated) {
+        next.push(...consolidated);
+      } else {
+        next.push(...current.slice(i, endIdx));
+      }
+      i = endIdx - 1;
+    }
+    current = next;
+  }
+  return current;
+}
+
+/**
+ * Derive purely structural container-nesting and hanging-header preservation hints
+ * from injected L1 labelMappings and noteConsolidationRules.
+ */
+export function buildOutlineGroupHierarchyHints(labelMappings = [], consolidationRules = []) {
+  const nestedGroupParents = {};
+  const containerStems = [];
+  const preservePatterns = [];
+  const nestedChildParentPairs = [];
+
+  const addParentLink = (childLabel, parentLabel) => {
+    const childStem = normalizeHeadingStem(childLabel);
+    const parentStem = normalizeHeadingStem(parentLabel);
+    if (!childStem || !parentStem || childStem === parentStem) return;
+    if (!nestedGroupParents[childStem]) nestedGroupParents[childStem] = [];
+    if (!nestedGroupParents[childStem].includes(parentStem)) {
+      nestedGroupParents[childStem].push(parentStem);
+    }
+  };
+
+  for (const m of (Array.isArray(labelMappings) ? labelMappings : [])) {
+    if (!m || m.enabled === false) continue;
+    const rawParent = String(m.parentGroup || '').trim();
+    if (!rawParent || OUTLINE_NUMBERED_HEADING_RE.test(rawParent)) continue;
+    const pStem = normalizeHeadingStem(rawParent);
+    if (pStem && !containerStems.includes(pStem)) {
+      containerStems.push(pStem);
+      const esc = rawParent.replace(/[：:\s]+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (esc) preservePatterns.push(esc);
+    }
+    if (Number(m.hierarchyLevel) >= 2 || m.targetRole === 'SUB_LABEL') {
+      const cands = [m.sourceLabel, m.targetLabel, ...(Array.isArray(m.aliases) ? m.aliases : [])];
+      cands.forEach((c) => addParentLink(c, rawParent));
+    }
+  }
+
+  for (let i = 0; i < (Array.isArray(consolidationRules) ? consolidationRules.length : 0); i++) {
+    const rule = consolidationRules[i];
+    if (!rule || rule.enabled === false || !rule.anchorPattern) continue;
+    const parentRe = compileStrictRegex(rule.anchorPattern, rule.anchorFlags || 'i', `hierarchyRule[${i}].anchorPattern`);
+    preservePatterns.push(String(rule.anchorPattern).trim().replace(/^\^/, '').replace(/\$$/, ''));
+    for (let k = 0; k < (Array.isArray(rule.childGroupHeaderPatterns) ? rule.childGroupHeaderPatterns.length : 0); k++) {
+      const childPat = rule.childGroupHeaderPatterns[k];
+      if (!childPat) continue;
+      nestedChildParentPairs.push({
+        parentRe,
+        childRe: compileStrictRegex(childPat, 'i', `hierarchyRule[${i}].childGroupHeaderPatterns[${k}]`)
+      });
+    }
+  }
+
+  return {
+    nestedGroupParents,
+    nestedChildParentPairs,
+    containerStems,
+    preserveHangingPattern: preservePatterns.length > 0
+      ? `^(?:${preservePatterns.join('|')})[：:]?$`
+      : null
+  };
+}
+
+/**
+ * Resolve target hierarchyLevel when a sub-group header declares nesting under
+ * an active open container level in `openGroupsByLevel`, returning null when
+ * no declared parent matches.
+ */
+export function resolveDeclaredNestedGroupLevel({
+  rawLine = '',
+  openGroupsByLevel = null,
+  nestedGroupParents = null,
+  nestedChildParentPairs = null
+} = {}) {
+  if (!(openGroupsByLevel instanceof Map) || openGroupsByLevel.size === 0) return null;
+  const lineStr = String(rawLine || '').trim();
+  const childStem = normalizeHeadingStem(lineStr);
+  if (!lineStr || !childStem) return null;
+
+  const parentMap = nestedGroupParents && typeof nestedGroupParents === 'object' ? nestedGroupParents : {};
+  const pairs = Array.isArray(nestedChildParentPairs) ? nestedChildParentPairs : [];
+  const levelsDesc = Array.from(openGroupsByLevel.keys()).sort((a, b) => b - a);
+
+  for (const pLvl of levelsDesc) {
+    const openGroup = openGroupsByLevel.get(pLvl);
+    if (!openGroup) continue;
+    const allowedParents = parentMap[childStem];
+    if (Array.isArray(allowedParents) && allowedParents.includes(openGroup.stem)) {
+      return pLvl + 1;
+    }
+    if (pairs.some((pair) => pair.parentRe?.test(openGroup.raw) && pair.childRe?.test(lineStr))) {
+      return pLvl + 1;
+    }
+  }
+  return null;
+}
+
+

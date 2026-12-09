@@ -941,3 +941,19 @@
   3. 内容审计将单元格 `<w:tcPr>` 属性 `vAlign` 错检至多段大纲 `<w:p>` 段落节点并覆盖 `SECTION_HEADER`，同时对多列组小节标题行（`[3.2 成分：, "", ""]`）的空占位尾格错报左对齐 `WARNING`。
 - **不改产出写入代码研判**：`template-editor.js` 运行时直接消费 `session.topology.stylePrototypes`；严禁修改写入路径及 `PA-3395` 已定稿 DOCX/PDF，必须在审计投影层解耦修复（`Class D` 通用审计基线重构）。
 - **处理**：通过 `Ps-openspec` 门禁 1–2，抽离纯 L2 模块 `web/src/topology-audit-primitives.js`（纳入 `lint_code_invariants.mjs` 静态门禁），在冻结全套写入模块与 `user_config.db`（`git diff == 0`）下修复识别对称性与审计投影/作用域错配（保持 `HYBRID` 边框一致、禁自指回声、`szCs` 与非粗体 `bCs` 严格校验、诚实保留 `S7.r2.c1` `375/atLeast` 与国彩 `S3.r2.c0` `vAlign` 6 条真实 XML 轻微差异）；经独立 `pro` `/ortho-audit` 出具 **`APPROVED`**、全套回归/E2E/跨领域（BOM & HR Roster）及 `Probe A0–D` 对抗测试全绿、`Kit v3.0` 重打包与 `Docker` 重建（`HTTP 200`）完成闭环，使 `PA-3395` 全套审计噪音由 `229 -> 6`（`ERROR = 0`，`EN Guanzhi = 0`）。
+
+### 47. [PA-3395 Section 2 物质附注顺序、三层缩进栈与无重复 H335 治理 / ISSUE-47] `特定阈值浓度≥5%` 错位 `L3` 且 `GHS分类` 未嵌套于 `请注意以下物质` 子级（连带重复 `H335`）
+- **问题**：用户复核 `PA-3395` 第 2 节指出：
+  1. `特定阈值浓度≥5%` 不应作为 `GHS 分类：` 子列表下的最后一项（`L3`），而应归并为 `请注意以下物质：` 的描述值（`N,N-二甲基乙醇胺，中和剂，已键合为盐，质量浓度小于2.0%，特定阈值浓度≥5%；`）；
+  2. 采用方案 A 将 `GHS 分类：` 作为 `请注意以下物质：` 的子级标签（`L2` 粗体），其下 5 项 GHS 危险分类位于 `L3`（含 `特异性靶器官系统毒性（一次接触）3 H335` 属于 GHS 且不得再于末尾重复出现）；
+  3. 英文版对等同步呈现并确保零残留中文字符。
+- **原因**：
+  1. 原 L2 缺少跨行/条件式容器附注块归并原语（`consolidateOutlineNoteBlocks`），导致源文第 3 节跨节迁入附注中的后置 `特定阈值浓度≥5%` 与末尾独立重复 `H335` 原样流入后继列表；
+  2. `classifyOutlineHierarchy` 原缺乏声明式容器子级栈帧追踪（`openGroupsByLevel`），无法识别 `L1(容器) -> L2(说明) + L2(子题头) -> L3(多条目)` 与退出嵌套后的 `L1` 弹栈边界（同时须防止 `2.4 预防措施 -> 事故响应` 与英文 `Response -> Inhalation -> Ingestion` 误混）；
+  3. `context-governor.js` 中 `sourceParentGroup` 未沿映射 `entry.group` 更新，导致映射子标签下的纯值行易漂移至错桶；且 L1 领域包与 `user_label_mappings` 缺少容器父子声明与通用质量浓度比较符英译规则。
+- **不改源码可解性研判**：原则上属 L2 通用容器嵌套机制缺失 + L1 声明式规则外化协同问题（`Class D + Class B`）；若仅手工修改 `PA-3395` 单份 `Context 2` 会无法通过自动化流水线复现，也无法在后续同类多层容器附注文档中通用生效。
+- **处理**：通过 `Ps-openspec` 门禁 1–2：
+  1. 在 `web/src/outline-parity-primitives.js` 实现零硬编码纯 L2 原语 `consolidateOutlineNoteBlocks`、`buildOutlineGroupHierarchyHints`、`resolveDeclaredNestedGroupLevel` 与保数字键 `normalizeOutlineContentKey`，并在 `context-universal-governor.js` 落地 `isDeclaredChild` 栈帧嵌套控制与 `conditionalParentPatterns` 防外生捏造守卫（全部 6 个写盘与拓扑审计模块 `git diff == 0`）；
+  2. 在 `context-governor.js` 完成 L3 接线，并在 L1 `msds-chemical-domain-pack.json`、`user-config-db.js`（显式 `seedDefaultMsdsLabelMappings()`，保持空库零污染）、`user_config.db` 与 `translation-memory.json` 完成声明式外化；
+  3. 独立 `pro` `/ortho-audit` 首轮拦截 `P1–P9`（数值键碰撞、预拆分去重、尾 KV 顺序、连续内联锚点、EN 2.4 `Ingestion` 弹栈误伤与沙盒 TM 污染）后逐项根治，复审出具 **`APPROVED`**；全量回归（含 Blind Electronics BOM 与 `P1–P9` 探针）全绿、`Kit v3.0` 与 `Docker` 同步、`PA-3395` Stage A/B 全 8 份 CN/EN 交付物重产并经 OOXML、`lint_source_grounding`、`150 DPI PNG` 看图与 `--verifyAuditReports`（`VERIFIED`）全绿通过，7/8 文件已完成归档覆盖且 13/13 `*tds*` 零变动（`PDF/.../PA-3395 msds_CN 冠志.pdf` 因宿主机外部 PDF 阅读器进程占用 `EBUSY` 暂未覆写，已于 `output/PA-3395/` 就绪）。
+- **反思**：引入新大纲层级栈控制时须用 `isDeclaredChild` 显式区分声明式嵌套子容器与常规多级子标签，切忌依据全局 `Boolean({})` 或表层状态强弹栈，避免波及无配置或未声明的同构结构（如英文 S2.4）。

@@ -36,6 +36,9 @@ import {
   discoverMatchingPolicies,
   UNIVERSAL_OPERATORS,
   applyLabelMappingsAndParentRestore,
+  normalizeHeadingStem,
+  consolidateOutlineNoteBlocks,
+  buildOutlineGroupHierarchyHints,
   sanitizeDegreeAndPunctuation as sanitizeUniversalDegreeAndPunctuation
 } from './context-universal-governor.js';
 import { normalizeRoleKey, computeSafeSeqTabStopDxa } from './topology-classification-schema.js';
@@ -975,6 +978,10 @@ export function buildStructuredContext2(context1, options = {}) {
         : null;
       let effectiveS2Lines;
       let outlineClassified;
+      const s2NoteRules = Array.isArray(l1Policy?.noteConsolidationRules) && l1Policy.noteConsolidationRules.length > 0
+        ? l1Policy.noteConsolidationRules
+        : (Array.isArray(activePackRoot.noteConsolidationRules) ? activePackRoot.noteConsolidationRules : []);
+      const s2HierarchyHints = buildOutlineGroupHierarchyHints(s2Mappings, s2NoteRules);
       if (agentClassification && agentClassification.length > 0) {
         const expandedCls = agentClassification.flatMap((c) =>
           Array.isArray(c?.lines) && c.lines.length > 0 ? c.lines : [c]
@@ -1011,9 +1018,22 @@ export function buildStructuredContext2(context1, options = {}) {
       } else {
         const reclassStrategy = options?.reclassificationStrategy || userGov?.policy?.contentReclassification || null;
         const reclassifiedS2 = applyContentReclassificationStrategy(s2Lines, reclassStrategy, { isEnglish: isEnSource });
-        const labelMappedS2 = applyLabelMappingsAndParentRestore(reclassifiedS2, userGov?.labelMappings || [], '2', { sourceLanguage });
+        const consolidatedReclassS2 = consolidateOutlineNoteBlocks(reclassifiedS2, s2NoteRules);
+        const labelMappedS2 = applyLabelMappingsAndParentRestore(consolidatedReclassS2, userGov?.labelMappings || [], '2', {
+          sourceLanguage,
+          conditionalParentPatterns: (s2HierarchyHints.nestedChildParentPairs || []).map((p) => p.parentRe)
+        });
+        const combinedPreservePattern = [
+          options?.outlinePolicy?.preserveHangingLabelPattern,
+          userGov?.policy?.outlineAlignment?.preserveHangingLabelPattern,
+          s2HierarchyHints.preserveHangingPattern
+        ]
+          .filter(Boolean)
+          .map((p) => String(p).replace(/^\^|\$$/g, ''))
+          .join('|');
         const outlinePolicy = {
           ...(options?.outlinePolicy || userGov?.policy?.outlineAlignment || {}),
+          ...(combinedPreservePattern ? { preserveHangingLabelPattern: `^(?:${combinedPreservePattern})$` } : {}),
           emptyValueMarkers: Array.isArray(l1Policy?.emptyValueMarkers) && l1Policy.emptyValueMarkers.length > 0
             ? l1Policy.emptyValueMarkers
             : (activePackRoot.emptyValueMarkers || [])
@@ -1033,7 +1053,8 @@ export function buildStructuredContext2(context1, options = {}) {
             if (!labelMappedS2.includes(x) && !migratedRawLines.includes(x)) migratedRawLines.push(x);
           });
         }
-        const normalizedMigrated = normalizeOutlineLines(migratedRawLines, outlinePolicy)
+        const consolidatedMigrated = consolidateOutlineNoteBlocks(migratedRawLines, s2NoteRules);
+        const normalizedMigrated = normalizeOutlineLines(consolidatedMigrated, outlinePolicy)
           .map((l) => applyGovernancePolicyToText(l, userGov?.policy));
         const migratedExtraLines = [];
         for (const x of normalizedMigrated) {
@@ -1141,7 +1162,7 @@ export function buildStructuredContext2(context1, options = {}) {
             const buckets = new Map();
             let sourceParentGroup = s2Policy.parentOrder[0];
             for (const entry of transformed) {
-              if (entry.isParent && entry.group) {
+              if (entry.group) {
                 sourceParentGroup = resolveTopBucketKey(entry.group);
               } else if (entry.isParent && /^\d+\.\d+/.test(entry.text)) {
                 const matchedOrderParent = s2Policy.parentOrder.find((pt) => parentMatchesText(pt, entry.text));
@@ -1193,7 +1214,12 @@ export function buildStructuredContext2(context1, options = {}) {
                   if (!emittedSubGroups.has(subNorm)) {
                     emittedSubGroups.add(subNorm);
                     const alreadyHasSubHdr = itemsInGroup.some((x) => !x.subGroup && normKey(x.text) === subNorm);
-                    if (!alreadyHasSubHdr && normKey(e.text) !== subNorm) {
+                    const rawSubHdr = String(e.subGroup || '').trim();
+                    const normSubStem = normalizeHeadingStem(rawSubHdr);
+                    const isConditionalSubHdr = (s2HierarchyHints.nestedChildParentPairs || []).some(
+                      (p) => p?.parentRe instanceof RegExp && (p.parentRe.test(rawSubHdr) || p.parentRe.test(normSubStem))
+                    );
+                    if (!alreadyHasSubHdr && normKey(e.text) !== subNorm && !isConditionalSubHdr) {
                       groupedLines.push(isEnSource ? (parentTitlesEnMap[e.subGroup] || resolveEn(e.subGroup, e.subGroup)) : e.subGroup);
                     }
                   }
@@ -1221,10 +1247,15 @@ export function buildStructuredContext2(context1, options = {}) {
                 const k = String(stripInlineHeadingValue(line)).replace(/[：:\s]/g, '').toLowerCase();
                 return Boolean(k && exactParentKeys.has(k));
               },
-              preserveHangingLabelPattern: s2Mappings
-                .filter((m) => m.parentGroup && m.targetRole === 'SUB_LABEL' && Number(m.hierarchyLevel) === 1)
-                .flatMap((m) => [m.sourceLabel, ...(Array.isArray(m.aliases) ? m.aliases : [])])
-                .map((s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[：:]$/, ''))
+              preserveHangingLabelPattern: Array.from(new Set([
+                ...s2Mappings
+                  .filter((m) => m.parentGroup && m.targetRole === 'SUB_LABEL' && Number(m.hierarchyLevel) === 1)
+                  .flatMap((m) => [m.sourceLabel, ...(Array.isArray(m.aliases) ? m.aliases : [])])
+                  .map((s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[：:]$/, ''))
+                  .filter(Boolean),
+                ...(s2HierarchyHints.preserveHangingPattern ? [s2HierarchyHints.preserveHangingPattern.replace(/^\^|\$$/g, '')] : []),
+                ...(outlinePolicy?.preserveHangingLabelPattern ? [String(outlinePolicy.preserveHangingLabelPattern).replace(/^\^|\$$/g, '')] : [])
+              ]))
                 .filter(Boolean)
                 .join('|')
                 .replace(/(.+)/, '^(?:$1)[：:]?$') || outlinePolicy?.preserveHangingLabelPattern
@@ -1236,7 +1267,9 @@ export function buildStructuredContext2(context1, options = {}) {
         }
 
         outlineClassified = classifyOutlineHierarchy(effectiveS2Lines, {
-          roleOverrides: options?.outlineRoleOverrides || null
+          roleOverrides: options?.outlineRoleOverrides || null,
+          nestedGroupParents: s2HierarchyHints.nestedGroupParents,
+          nestedChildParentPairs: s2HierarchyHints.nestedChildParentPairs
         });
         const seqAnomalies = detectUniversalSectionAnomalies(effectiveS2Lines, s, {
           classifiedNodes: outlineClassified
