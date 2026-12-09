@@ -1,5 +1,20 @@
 # MSDS Engine 变更与演进日志 (CHANGELOG)
 
+## [2026-12-09 ISSUE-01/02/03 L1 语言通道驱动物理符号与比较符规范化 + 全量 L2 通用层 OrthoAudit]
+- **变更单**：`openspec/changes/2026-12-09-language-scoped-symbol-normalization`
+- **根因与架构方案**：
+  - `[ISSUE-01]` 中/英文温度单位格式化规则在 L2 混合使用或剥离为拆裂 `° C`，且 `C2-P02` 未按语言变体/通道对称区分规范；`generate_context3_report.mjs` 的 `EN` 匹配正则未做词边界约束，误命中含中文文件。
+  - `[ISSUE-02]` 中文场景下 Linux LibreOffice `SimSun` 渲染 `mPa·s` 中点（`U+00B7`）字形偏宽显胖，而英文需保留 `mPa·s`；`g/cm³` 需在双语下保持一致。
+  - `[ISSUE-03]` 数值比较符 `>=`、`<=`、`≧`、`≦` 未按物理量数值前置规则统一为 `≥` / `≤`，同时需避免误伤范围连接符（`–FKM`、`– NBR`、`－5℃`）、`＞40`/`＞2000` 及型号编码（`PU-202C`、`Model A100C`、`3M`）。
+- **核心改动（严格遵守 L1/L2 分层与零业务硬编码）**：
+  - 新增纯 L2 原语模块 `web/src/channel-symbol-primitives.js`（导出 `normalizeChannelKey`、`buildUnitSpacingRegex`、`applyDeclarativeUnitNormalizations`、`mergeUnitFormattingRules`、`resolveChannelUnitPolicy`），并在 `web/scripts/lint_code_invariants.mjs` 注册为 `PURE_MODULES` / `PURIFIED_L2_CORE`。
+  - 在 L1 配置包 `web/src/packs/msds-chemical-domain-pack.json` 声明 `unitFormattingRules.channels.{zh,en}`（`zh`：`℃`、`mPa.s`；`en`：`$1 °C` 零 `℃`、`mPa·s`；共享数值 `>=`/`<=`/`≧`/`≦`→`≥`/`≤` 与 `unitTokenFlags: "g"`）。
+  - 贯通 `context-universal-governor.js`、`context-governor.js` 与 `context2-row-restructure.js` 的语言通道策略解析与 IoC 透传；更新 `audit_context2_accuracy.mjs` (`C2-P02`) 对称校验及盲态非目标通道豁免；收紧 `generate_context3_report.mjs` 中英文 DOCX 选择正则；在 `web/tests/test_universal_outline_s1_s8_parity.mjs` 增补 `Test [20]` 覆盖全边界与盲测场景（`ja`/`de`）。
+- **全量 L2 通用层 `/ortho-audit` 审计结果**：
+  - **本次增量改动（Shard A 终审复核）**：**`APPROVED`**（`P1–P11`、`generate_context3_report.mjs`、`context2-row-restructure.js` 及 `PA-3395` 交付物均验证闭环，零遗留）。
+  - **存量/冻结核心模块全量基线审计（Shards B / C1 / C2，范围外存量技术债）**：**`REJECTED`**（检出 `universal-editor-primitives.js:478,991`、`template-topology-recognizer.js:1400`、`ooxml-io.js:2105`、`production-orchestrator.js:1597` 等活体 `ReferenceError`/`NaN`、`production-orchestrator.js:927` 冻结调用链未透传 `unitFormattingRules`、以及 `>50KB` 单体启发式硬编码与静默 `catch`，建议后续单开 Gate 1 L2 加固专项清理）。
+- **验证与交付**：全量回归、`check-anti-hardcoding`、`check-universal-portability`、Kit ZIP 与 Docker 同步、PA-3395 Stage B 8 份 DOCX/PDF 产出与 180 DPI 看图、三任务审计报告与归档覆盖校验均通过，`13/13` 份既有 `*tds*` 文档零变动。
+
 ## [2026-12-09 ISSUE-47 通栏大纲容器三层嵌套栈 (L1->L2+L2->L3) 与 L1 驱动物质附注有序归并]
 1. **纯通用 L2 容器附注归并与层级栈原语 (`web/src/outline-parity-primitives.js`, `web/src/context-universal-governor.js`)**：
    - 新增纯零硬编码 L2 原语：`consolidateOutlineNoteBlocks`（消费 L1 `noteConsolidationRules`，按块边界切分相邻内联/悬空锚点块、经 `normalizeOutlineContentKey` 保数字指纹不折叠 `100 mg/kg` vs `200 mg/kg`、将声明式修饰/阈值句合并至主描述行末并置于声明式子分组题头之前，支持预拆分 `inChildGroup` 去重、后置 `KV` 原序保留与块内单一去重），`buildOutlineGroupHierarchyHints`（从 L1 `labelMappings` 与 `noteConsolidationRules` 推导 `nestedGroupParents` / `nestedChildParentPairs` / `preserveHangingPattern`）与 `resolveDeclaredNestedGroupLevel`。

@@ -28,8 +28,13 @@ import {
   verifyAgentContext2Submission,
   discoverMatchingPolicies,
   normalizeOutlineLines,
+  sanitizeDegreeAndPunctuation as sanitizeUniversalDegreeAndPunctuation,
+  healTargetSpacing,
   UNIVERSAL_OPERATORS
 } from '../src/context-universal-governor.js';
+import { mergeUnitFormattingRules, resolveChannelUnitPolicy } from '../src/channel-symbol-primitives.js';
+import { auditContext2 } from '../scripts/audit_context2_accuracy.mjs';
+import { materializeRestructuredRowItems } from '../src/context2-row-restructure.js';
 import { prunePromotedParentEmptyValues } from '../src/outline-parity-primitives.js';
 import {
   resolveEffectiveTableInsideBorders,
@@ -55,7 +60,7 @@ import {
   consolidateOutlineNoteBlocks,
   buildOutlineGroupHierarchyHints
 } from '../src/outline-parity-primitives.js';
-import { governContext, buildStructuredContext2, sanitizeDegreeAndPunctuation, translateChemicalTerm, translateSection3Notes } from '../src/context-governor.js';
+import { governContext, buildStructuredContext2, sanitizeDegreeAndPunctuation, translateChemicalTerm, translateSection3Notes, loadDomainPack } from '../src/context-governor.js';
 import * as userConfigDbModule from '../src/user-config-db.js';
 import { resolveUserGovernanceContext, saveUserGovernancePolicy, saveUserLabelMapping, closeUserConfigDb } from '../src/user-config-db.js';
 
@@ -269,7 +274,7 @@ console.log('=== [TEST] Universal Outline, S1 Synthesis, S8 KV Split & Audit Par
     }
   );
   assert.equal(observedFallback, '', 'inline_kv_split must never pass source value text as fallback to short-circuit target translation');
-  assert.equal(cnSrcRes.items[0].valueEn, 'Thickness >= 0.4 mm; breakthrough time >= 480 min');
+  assert.equal(cnSrcRes.items[0].valueEn, 'Thickness ≥ 0.4 mm; breakthrough time ≥ 480 min');
   assert.equal(sanitizeDegreeAndPunctuation('建议：使用 NBR 手套'), '建议：使用 NBR 手套', 'Chinese fullwidth colon must never be corrupted to ASCII colon');
 
   // Orthogonal KO -> JA channel pair without any zh/en hardcode
@@ -2036,6 +2041,231 @@ await runEffectiveTopologyAuditSsotTests();
   }
 
   console.log('✅ PASS [19]: L1/L2 容器嵌套栈 (L1->L2+L2->L3)、块内归并去重、2.4兄弟隔离、无锚防幻觉及 Blind Electronics BOM 验证全部通过');
+}
+
+// 20. Language-Scoped Physical Unit & Symbol Normalization + FP/FN + Blind ja/de Channels ([ISSUE-01]/[ISSUE-02]/[ISSUE-03])
+{
+  const domainPack = loadDomainPack();
+  const unitFmtRules = domainPack.unitFormattingRules;
+  const zhOpts = { channel: 'zh', unitFormattingRules: unitFmtRules };
+  const enOpts = { channel: 'en', unitFormattingRules: unitFmtRules };
+
+  // 20.1 End-to-end buildStructuredContext2 (zh source -> CN/EN channel symmetry)
+  const sampleCtx1 = {
+    modelCode: 'PA-3395',
+    sections: {
+      1: {
+        title: '第1部分 化学品及企业标识',
+        rows: [
+          { rowIndex: 1, cells: [{ text: '1.1 产品名称：' }, { text: '水性羟基丙烯酸分散体 Model A100C / PU-202C' }] }
+        ]
+      },
+      2: {
+        title: '第2部分 危险性概述',
+        rows: [
+          { rowIndex: 1, cells: [{ text: '2.4 其它危险性：\n温度范围 5-35℃，无其他已知危险。' }] }
+        ]
+      },
+      8: {
+        title: '第8部分 接触控制和个体防护',
+        rows: [
+          { rowIndex: 1, cells: [{ text: '8.1 接触控制：\n手套材料厚度 >= 0.4 mm；突破时间 >= 480 min。' }] }
+        ]
+      },
+      9: {
+        title: '第9部分 理化特性',
+        rows: [
+          { rowIndex: 1, cells: [{ text: '9.4 沸点、初沸点和沸程：' }, { text: '约100℃' }] },
+          { rowIndex: 2, cells: [{ text: '9.5 闪点：' }, { text: '95 ° C' }] },
+          { rowIndex: 3, cells: [{ text: '9.11 密度和/或相对密度：' }, { text: '1.05g/cm3（25℃）' }] },
+          { rowIndex: 4, cells: [{ text: '9.16 运动黏度：' }, { text: '50-4000 mPa·s（25 ° C）' }] }
+        ]
+      },
+      14: {
+        title: '第14部分 运输信息',
+        rows: [
+          { rowIndex: 1, cells: [{ text: '14.4 包装类别：\n温度不可高于+50 ° C，温度不可低于－5℃。' }] }
+        ]
+      }
+    }
+  };
+  const c2 = buildStructuredContext2(sampleCtx1, {
+    domainPack,
+    userGovernance: { tmMap: {}, fieldMappings: [], policy: {} },
+    translations: {
+      '水性羟基丙烯酸分散体 Model A100C / PU-202C': 'Waterborne hydroxy acrylic dispersion Model A100C / PU-202C',
+      '温度范围 5-35℃，无其他已知危险。': 'Temperature range 5-35℃, no other known hazards.',
+      '手套材料厚度 >= 0.4 mm；突破时间 >= 480 min。': 'Glove material thickness >= 0.4 mm; breakthrough time >= 480 min.',
+      '约100℃': 'Approx. 100 °C',
+      '95℃': '95 °C',
+      '1.05 g/cm³（25℃）': '1.05 g/cm³ (25 °C)',
+      '50-4000 mPa.s（25℃）': '50-4000 mPa·s (25 °C)',
+      '温度不可高于+50℃，温度不可低于－5℃。': 'Temperature must not exceed +50°C and must not fall below -5°C.'
+    }
+  });
+  const s1Cn = JSON.stringify(c2.sections['1'].items.map((i) => i.valueCn || i.textCn || ''));
+  const s1En = JSON.stringify(c2.sections['1'].items.map((i) => i.valueEn || i.textEn || ''));
+  assert.ok(s1Cn.includes('PU-202C') && s1Cn.includes('Model A100C'), 'FP guard: CN preserves PU-202C and Model A100C');
+  assert.ok(s1En.includes('PU-202C') && s1En.includes('Model A100C'), 'FP guard: EN preserves PU-202C and Model A100C');
+
+  const s9Cn = c2.sections['9'].items.map((i) => i.valueCn || '').join(' | ');
+  const s9En = c2.sections['9'].items.map((i) => i.valueEn || '').join(' | ');
+  assert.ok(s9Cn.includes('约100℃') && s9Cn.includes('95℃'), `CN S9 uses tight ℃, got: ${s9Cn}`);
+  assert.ok(!/(?<![A-Za-z0-9_])[°º]\s*C(?![A-Za-z0-9_])/.test(s9Cn), `CN S9 must contain zero °C/° C, got: ${s9Cn}`);
+  assert.ok(s9Cn.includes('50-4000 mPa.s（25℃）'), `CN S9 viscosity must use mPa.s + 25℃, got: ${s9Cn}`);
+  assert.ok(s9Cn.includes('1.05 g/cm³（25℃）'), `CN S9 density must normalize g/cm3 -> g/cm³ + 25℃, got: ${s9Cn}`);
+  assert.ok(s9En.includes('Approx. 100 °C') && s9En.includes('95 °C'), `EN S9 uses $1 °C, got: ${s9En}`);
+  assert.ok(!/\u2103/.test(s9En), `EN S9 must contain zero ℃, got: ${s9En}`);
+  assert.ok(s9En.includes('50-4000 mPa·s (25 °C)'), `EN S9 viscosity uses middle dot mPa·s (25 °C), got: ${s9En}`);
+
+  const s8Cn = c2.sections['8'].items.map((i) => i.valueCn || i.textCn || '').join(' ');
+  const s8En = c2.sections['8'].items.map((i) => i.valueEn || i.textEn || '').join(' ');
+  assert.ok(s8Cn.includes('≥ 0.4 mm') && s8Cn.includes('≥ 480 min'), `CN S8 normalizes >= -> ≥, got: ${s8Cn}`);
+  assert.ok(s8En.includes('≥ 0.4 mm') && s8En.includes('≥ 480 min'), `EN S8 normalizes >= -> ≥, got: ${s8En}`);
+
+  const s14Cn = c2.sections['14'].items.map((i) => i.valueCn || i.textCn || '').join(' ');
+  const s14En = c2.sections['14'].items.map((i) => i.valueEn || i.textEn || '').join(' ');
+  assert.ok(s14Cn.includes('+50℃') && s14Cn.includes('－5℃'), `CN S14 normalizes +50 ° C -> +50℃ while preserving fullwidth minus －5℃, got: ${s14Cn}`);
+  assert.ok(s14En.includes('+50 °C') && s14En.includes('-5 °C'), `EN S14 produces +50 °C and -5 °C, got: ${s14En}`);
+
+  // 20.2 Reverse EN -> CN symmetry (dirty reverse Chinese output normalized cleanly to zh channel)
+  const enSourceCtx1 = {
+    modelCode: 'REV-3395',
+    sections: {
+      9: {
+        title: 'SECTION 9: Physical and chemical properties',
+        rows: [
+          { rowIndex: 1, cells: [{ text: '9.5 Flash point:' }, { text: '95 °C' }] },
+          { rowIndex: 2, cells: [{ text: '9.16 Kinematic viscosity:' }, { text: '50-4000 mPa·s (25 °C)' }] }
+        ]
+      }
+    }
+  };
+  const revC2 = buildStructuredContext2(enSourceCtx1, {
+    domainPack,
+    userGovernance: { tmMap: {}, fieldMappings: [], policy: {} },
+    sourceLanguage: 'en',
+    targetLanguages: ['en', 'zh'],
+    translations: {
+      '95 °C': '95 ° C',
+      '50-4000 mPa·s (25 °C)': '50-4000 mPa·s（25 ° C）'
+    }
+  });
+  const revCnText = revC2.sections['9'].items.map((i) => i.valueCn || '').join(' | ');
+  const revEnText = revC2.sections['9'].items.map((i) => i.valueEn || '').join(' | ');
+  assert.ok(revCnText.includes('95℃') && revCnText.includes('50-4000 mPa.s（25℃）'), `Reverse CN normalizes ° C/mPa·s -> ℃/mPa.s, got: ${revCnText}`);
+  assert.ok(revEnText.includes('95 °C') && revEnText.includes('50-4000 mPa·s (25 °C)'), `Reverse EN keeps °C/mPa·s, got: ${revEnText}`);
+
+  // 20.3 Direct FP / FN boundary probes & preserveFullwidthPunctuation
+  assert.equal(sanitizeDegreeAndPunctuation('PU-202C / Model A100C / Vitamin C', zhOpts), 'PU-202C / Model A100C / Vitamin C', 'FP: zh preserves C codes');
+  assert.equal(sanitizeDegreeAndPunctuation('PU-202C / Model A100C / Vitamin C', enOpts), 'PU-202C / Model A100C / Vitamin C', 'FP: en preserves C codes');
+  assert.equal(sanitizeDegreeAndPunctuation('a >= b; <tag x=">=5">xml</tag>; ＞40; －5', zhOpts), 'a >= b; <tag x=">=5">xml</tag>; ＞40; －5', 'FP: zh preserves non-numeric >= and fullwidth ＞/－');
+  assert.equal(sanitizeDegreeAndPunctuation('pH：', zhOpts), 'pH：', 'FP: zh preserves trailing fullwidth colon on non-CJK label');
+  assert.equal(sanitizeDegreeAndPunctuation('9.5 Flash point:', enOpts), '9.5 Flash point:', 'P6: en preserves trailing colon on Flash point label');
+  assert.equal(sanitizeDegreeAndPunctuation('3M tape 5mm', enOpts), '3M tape 5 mm', 'P11: case-sensitive unitTokens preserve 3M while spacing 5 mm');
+  assert.equal(sanitizeUniversalDegreeAndPunctuation('95 ℃; 温度 >= -5 ℃', zhOpts), '95℃; 温度 ≥ -5℃', 'P7/P8: zh compacts 95 ℃ and handles signed >= -5');
+  assert.equal(sanitizeUniversalDegreeAndPunctuation('Temp >= -5 ℃', enOpts), 'Temp ≥ -5 °C', 'P8: en normalizes signed >= -5 and °C');
+  assert.equal(healTargetSpacing('50-4000 mPa.s'), '50-4000 mPa.s', 'P3: channel-less healTargetSpacing must not split lowercase mPa.s');
+  assert.equal(sanitizeUniversalDegreeAndPunctuation('4000mPa·s（25 ° C）\n厚度 >= 0.4 mm', { ...zhOpts, structuralCleanup: false }), '4000 mPa.s（25℃）\n厚度 ≥ 0.4 mm', 'FN: zh compacts ° C, preserves newline, mPa·s->mPa.s, >= -> ≥');
+  assert.equal(healTargetSpacing('Temperature must not exceed +50°C and must not fall below -5°C; >= 0.4mm; 5-35℃', enOpts), 'Temperature must not exceed +50 °C and must not fall below -5 °C; ≥ 0.4 mm; 5-35 °C', 'FN: en expands °C/℃ -> $1 °C, spaces mm, normalizes >= -> ≥');
+
+  // 20.3b governContext EN physicalProperties + materializeRestructuredRowItems channel forwarding (P4a, P5)
+  const govRes = governContext(
+    { modelCode: 'PA-3395', sections: { 2: '无危' }, physicalProperties: [{ label: '9.16 动力粘度：', value: '50-4000 mPa·s（25 ° C）' }] },
+    { domainPack, userGovernance: { tmMap: { '50-4000 mPa.s（25℃）': '50-4000 mPa.s（25℃）' }, fieldMappings: [], policy: {} } }
+  );
+  assert.equal(govRes.cn.physicalProperties[0].value, '50-4000 mPa.s（25℃）', 'P4a: governContext cn property stays zh channel');
+  assert.equal(govRes.en.physicalProperties[0].value, '50-4000 mPa·s（25 °C）', 'P4a: governContext en property uses en channel, not leaked cn ℃/mPa.s');
+
+  const matItems = materializeRestructuredRowItems({
+    existingItems: [{ rowIndex: 0, role: 'SECTION_HEADER', textCn: '9. 理化特性', textEn: '9. Physical' }],
+    submittedNodes: [{ sectionNumber: 9, rowIndex: 1, lineIndex: null, gridType: 'kv', roleParamsKey: 'SEQUENCED_LABEL', labelText: '9.16 动力粘度：', valueText: '50-4000 mPa·s（25 ° C）', valueEn: '50-4000 mPa.s (25°C)' }],
+    unitFormattingRules: unitFmtRules,
+    userGovernance: null
+  });
+  assert.equal(matItems[1].valueCn, '50-4000 mPa.s（25℃）', 'P5: materialized Cn normalizes via zh channel');
+  assert.equal(matItems[1].valueEn, '50-4000 mPa·s (25 °C)', 'P5: materialized En normalizes via en channel');
+
+  // 20.4 Standalone UNIVERSAL_OPERATORS.inline_kv_split target-channel sanitization symmetry
+  const splitRes = UNIVERSAL_OPERATORS.inline_kv_split(
+    { rowIndex: 1, text: '闪点：95 ° C，厚度 >= 0.4 mm' },
+    { splitPattern: '^([^：:]+)[：:]\\s*(.+)$', colonByChannel: { zh: '：', en: ':' }, channelOutputAliases: { zh: ['Cn'], en: ['En'] }, targetChannelsBySource: { zh: ['en'] } },
+    null,
+    {
+      sourceLanguage: 'zh',
+      unitFmtOpts: unitFmtRules,
+      sanitizeFn: sanitizeDegreeAndPunctuation,
+      translateChannelFn: (_ch, txt) => txt.replace('厚度 ≥ 0.4 mm', 'thickness >= 0.4 mm')
+    }
+  );
+  assert.equal(splitRes.items[0].valueCn, '95℃，厚度 ≥ 0.4 mm', 'inline_kv_split source zh channel uses ℃ and ≥');
+  assert.equal(splitRes.items[0].valueEn, '95 °C，thickness ≥ 0.4 mm', 'inline_kv_split target en channel uses °C and ≥');
+
+  // 20.5 Variant-aware auditContext2 (C2-P02 CN vs EN vs blind ja symmetry)
+  const makeAuditPayload = (variant, val) => ({
+    modelCode: 'PA-3395',
+    variant,
+    isNonHazardous: false,
+    stage: 'STAGE_2_AGENT_SPECIFICATION_REFINED',
+    editorOps: Array.from({ length: 16 }, (_, idx) => ({ op: 'preClear', sectionNumber: idx + 1 })),
+    sections: Array.from({ length: 16 }, (_, idx) => ({
+      sectionNumber: idx + 1,
+      slots: idx + 1 === 9 ? [{ slotKey: 'S9:R2:V', label: '闪点', value: val, semanticType: 'VALUE', sourceOrigin: 'S9:R2' }] : []
+    }))
+  });
+  assert.equal(auditContext2(makeAuditPayload('CN', '95℃，PU-202C')).issues.length, 0, 'C2-P02 CN clean ℃ + PU-202C passes');
+  assert.ok(auditContext2(makeAuditPayload('CN', '95 ° C')).issues.some((i) => i.code === 'C2-P02_CHINESE_SPLIT_DEGREE_SYMBOL'), 'C2-P02 catches split ° C in CN');
+  assert.ok(auditContext2(makeAuditPayload('CN', '95 ℃')).issues.some((i) => i.code === 'C2-P02_CHINESE_SPACED_DEGREE_SYMBOL'), 'P10b: C2-P02 catches spaced 95 ℃ in CN');
+  assert.equal(auditContext2(makeAuditPayload('EN', '95 °C')).issues.length, 0, 'C2-P02 EN clean °C passes');
+  assert.ok(auditContext2(makeAuditPayload('EN', '95℃')).issues.some((i) => i.code === 'C2-P02_CHINESE_DEGREE_SYMBOL'), 'C2-P02 catches ℃ in EN');
+  assert.ok(auditContext2(makeAuditPayload('EN', '95°C')).issues.some((i) => i.code === 'C2-P02_MISSING_DEGREE_SPACE'), 'P10: C2-P02 catches tight 95°C missing space in EN');
+  assert.ok(auditContext2(makeAuditPayload('EN', '95 ° C')).issues.some((i) => i.code === 'C2-P02_SPLIT_DEGREE_SYMBOL'), 'C2-P02 catches split ° C in EN');
+  assert.equal(auditContext2(makeAuditPayload('ja', '25℃')).issues.length, 0, 'P9: C2-P02 must not falsely flag unknown blind ja channel ℃ as EN');
+
+  // 20.6 Blind non-MSDS orthogonal channel pair (ja / de) driven 100% by L1 schema with L2 diff = 0
+  const blindChannels = {
+    ja: {
+      sentenceSpacing: false,
+      structuralCleanup: false,
+      unitTokens: ['L/min', 'kW'],
+      unitNormalizations: [
+        { pattern: '(\\d+(?:\\.\\d+)?)\\s*degC\\b', flags: 'gi', replacement: '$1℃' },
+        { pattern: '=>', flags: 'g', replacement: '⇒' }
+      ]
+    },
+    de: {
+      sentenceSpacing: true,
+      structuralCleanup: true,
+      unitTokens: ['bar', 'kW'],
+      unitNormalizations: [
+        { pattern: '(\\d+(?:\\.\\d+)?)\\s*℃', flags: 'g', replacement: '$1 °C' },
+        { pattern: '=>', flags: 'g', replacement: '→' }
+      ]
+    }
+  };
+  const blindMerged = mergeUnitFormattingRules(
+    { channels: { JA: blindChannels.ja, DE: blindChannels.de } },
+    { channels: { ja: { unitNormalizations: [{ pattern: '<=', flags: 'g', replacement: '≦' }] } } }
+  );
+  assert.deepEqual(blindMerged.channels.ja.unitTokens, ['L/min', 'kW'], 'P1: case-insensitive JA+ja channel merge preserves base unitTokens');
+  assert.equal(resolveChannelUnitPolicy({ channel: 'JA', unitFormattingRules: blindMerged }).channel, 'ja', 'normalizeChannelKey folds JA -> ja');
+  assert.equal(
+    sanitizeUniversalDegreeAndPunctuation('定格 25 degC => 12L/min <= 30kW', { channel: 'ja', unitFormattingRules: blindMerged }),
+    '定格 25℃ ⇒ 12 L/min ≦ 30 kW',
+    'Blind non-MSDS ja channel resolves 100% from injected L1 schema'
+  );
+  assert.equal(
+    healTargetSpacing('Nenndruck 2.5bar=>85℃', { channel: 'de', channels: blindChannels }),
+    'Nenndruck 2.5 bar→85 °C',
+    'Blind non-MSDS de channel resolves 100% from injected L1 schema'
+  );
+  assert.equal(
+    healTargetSpacing('2.1Überblick', { channel: 'de', channels: blindChannels }),
+    '2.1 Überblick',
+    'P2: healTargetSpacing preserves Unicode letter spacing for German umlauts'
+  );
+
+  console.log('✅ PASS [20]: 通道级符号/单位治理 (CN/EN 对称、FP/FN 防线、P1-P11 修复、C2-P02 与 Blind ja/de) 全部通过');
 }
 
 console.log('ALL UNIVERSAL PARITY TESTS PASSED!');

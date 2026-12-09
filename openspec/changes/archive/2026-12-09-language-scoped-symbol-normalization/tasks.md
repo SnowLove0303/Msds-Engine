@@ -1,0 +1,8 @@
+# Tasks: Language-Scoped Physical Unit & Symbol Normalization
+
+- [x] 1.1 (`[ISSUE-01]/[ISSUE-02]/[ISSUE-03]`) Implement pure L2 channel symbol/unit primitives in `web/src/channel-symbol-primitives.js` and wire `context-universal-governor.js` (`sanitizeDegreeAndPunctuation`, `healTargetSpacing`, `resolveTranslationWithPriority`, `unpackMultiSeqKvRow`, `projectColonTextToTopologyRow`) preserving channel-less fallback.
+- [x] 1.2 (`[ISSUE-01]/[ISSUE-02]/[ISSUE-03]`) Add `unitFormattingRules.channels.{zh,en}` in `web/src/packs/msds-chemical-domain-pack.json` and wire CN/EN channel selection cleanly through `web/src/context-governor.js` (incl. `translateLineEn` key lookup safety and `refineContext2WithSpecifications` variant propagation).
+- [x] 1.3 (`[ISSUE-01]`) Update `C2-P02` in `web/scripts/audit_context2_accuracy.mjs` to validate `zh` (`℃`, zero split `° C`) vs `en` (`°C`, zero `℃`) symmetrically by variant/channel.
+- [x] 1.4 (`[ISSUE-01]/[ISSUE-02]/[ISSUE-03]`) Add CN/EN symbol parity, FP/FN boundary, `C2-P02` variant, and blind non-MSDS (`ja`/`de`) unit tests in `web/tests/test_universal_outline_s1_s8_parity.mjs` and run `lint` + full regression suite + independent `/ortho-audit`.
+- [x] 1.5 (`[ISSUE-01]/[ISSUE-02]/[ISSUE-03]`) Sync Kit ZIP & Docker container, update `PA-3395_context2_translations.json` (`>=` -> `≥` and canonical `zh` keys), rebuild `PA-3395` 8 deliverables (`Stage B`), verify DOCX XML & PDF 180 DPI PNG glyphs/spacing across all symbol sections, complete 3-task audit reports & archive (and `PA-4300F` if approved).
+- [x] 1.6 Clean transient files (`temp_sessions/`), archive OpenSpec change (`--strict` passing), record problem/fix in `CHANGELOG.md`, commit cleanly & sync dual branches.

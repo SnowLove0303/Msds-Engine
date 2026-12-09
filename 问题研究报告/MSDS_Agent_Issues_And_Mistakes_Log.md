@@ -957,3 +957,15 @@
   2. 在 `context-governor.js` 完成 L3 接线，并在 L1 `msds-chemical-domain-pack.json`、`user-config-db.js`（显式 `seedDefaultMsdsLabelMappings()`，保持空库零污染）、`user_config.db` 与 `translation-memory.json` 完成声明式外化；
   3. 独立 `pro` `/ortho-audit` 首轮拦截 `P1–P9`（数值键碰撞、预拆分去重、尾 KV 顺序、连续内联锚点、EN 2.4 `Ingestion` 弹栈误伤与沙盒 TM 污染）后逐项根治，复审出具 **`APPROVED`**；全量回归（含 Blind Electronics BOM 与 `P1–P9` 探针）全绿、`Kit v3.0` 与 `Docker` 同步、`PA-3395` Stage A/B 全 8 份 CN/EN 交付物重产并经 OOXML、`lint_source_grounding`、`150 DPI PNG` 看图与 `--verifyAuditReports`（`VERIFIED`）全绿通过，7/8 文件已完成归档覆盖且 13/13 `*tds*` 零变动（`PDF/.../PA-3395 msds_CN 冠志.pdf` 因宿主机外部 PDF 阅读器进程占用 `EBUSY` 暂未覆写，已于 `output/PA-3395/` 就绪）。
 - **反思**：引入新大纲层级栈控制时须用 `isDeclaredChild` 显式区分声明式嵌套子容器与常规多级子标签，切忌依据全局 `Boolean({})` 或表层状态强弹栈，避免波及无配置或未声明的同构结构（如英文 S2.4）。
+
+### 48. [2026-12-09] 语言通道作用域驱动的物理符号/单位规范化 (`[ISSUE-01/02/03]`) 与全量 L2 通用层 `/ortho-audit`
+- **现象**：用户复核 `PA-3395` 产出物发现符号规范缺陷：中文稿存在拆裂 `° C` 与中点偏宽的 `mPa·s`（LibreOffice `SimSun` 下 `U+00B7` 渲染显肥），英文稿偶见混入 `℃` 或异常间距，部分数值范围/比较符存在 `>=`/`<=`/`≧`/`≦`；同时补充全量通用层 `/ortho-audit` 审计要求。
+- **根因**：
+  1. 符号规范化逻辑混存于通用层且缺少声明式语言通道作用域（`zh`/`en`）分流；`context-universal-governor.js` 原先对非 ASCII 字母换行/间距与英文句首大写正则亦存在边界误伤（如 `2.1Überblick`、`mPa.s`、`9.5 Flash point:`、`3M`）。
+  2. `audit_context2_accuracy.mjs` (`C2-P02`) 未区分中/英文通道及未知盲语言通道（如 `ja`/`de`）；`generate_context3_report.mjs` 的 `EN` 正则未限制词边界导致 `Context3` 误抽中含中文文件名文档。
+- **对策**：
+  1. 提取纯 L2 原语模块 `web/src/channel-symbol-primitives.js` 并纳入 `lint_code_invariants.mjs` 守护；将中英文差异规则全量外置至 L1 配置包 `web/src/packs/msds-chemical-domain-pack.json`（`unitFormattingRules.channels.{zh,en}`）。
+  2. 贯通 `context-universal-governor.js`、`context-governor.js`、`context2-row-restructure.js` 的语言通道判定与 IoC 透传；修复 `C2-P02` 分通道校验与 `generate_context3_report.mjs` 中/英文件匹配正则；在 `web/tests/test_universal_outline_s1_s8_parity.mjs` 增加 `Test [20]`（含 `P1–P11` 与盲测 `ja`/`de`）。
+  3. 同步 Kit ZIP & Docker、`PA-3395` 全 8 份产出重产（Stage B）与 OOXML/180 DPI PNG/三任务审计（`AUDIT_REPORTS_VERIFIED`）及 8/8 归档覆盖（13/13 `*tds*` 零变动）。
+  4. 执行四分片并发通用层 `/ortho-audit`：**Shard A 增量终审复核通过（`APPROVED`）**；**Shards B / C1 / C2 存量/冻结 L2 全量基线审计给出 `REJECTED`**，系统沉淀存量/冻结模块缺陷台账（含 `universal-editor-primitives.js:478,991`、`template-topology-recognizer.js:1400`、`ooxml-io.js:2105`、`production-orchestrator.js:1597` 活体 `ReferenceError`/`NaN`、`production-orchestrator.js:927` 冻结调用链未透传 `unitFormattingRules`，及 `>50KB` 单体启发式与静默 `catch`），建议单开 Gate 1 L2 加固专项解决，严禁在当前收尾中越界触碰冻结文件。
+- **反思**：文字/单位规范化极易误伤化学型号、非 ASCII 字母与句内缩略点号，任何 L2 文本正则原语都必须配合声明式通道开关与正/反例（FP/FN + 盲语言通道）探针验证；且跨模块辅助审计脚本的报告文件选择器亦应遵循严格词边界契约，避免因文件名子串重叠造成审计假阴/假阳。

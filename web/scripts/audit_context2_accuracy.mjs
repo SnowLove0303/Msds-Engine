@@ -34,6 +34,9 @@ export function auditContext2(context2Data) {
   const issues = [];
   const modelCode = context2Data.modelCode || 'UNKNOWN';
   const isNonHazardous = Boolean(context2Data.isNonHazardous);
+  const rawVariant = String(context2Data.channel || context2Data.targetLang || context2Data.language || context2Data.variant || '').trim().toLowerCase();
+  const isZhChannel = /^(?:zh|cn)\b/.test(rawVariant);
+  const isEnChannel = !rawVariant || /^en\b/.test(rawVariant);
 
   // M01: 16 章节完整性检测
   if (!Array.isArray(context2Data.sections) || context2Data.sections.length !== 16) {
@@ -79,15 +82,46 @@ export function auditContext2(context2Data) {
       }
     }
 
-    // P02: 度数符号西文化检测
+    // P02: 通道对称摄氏度符号检测 (CN 要求紧凑 ℃；EN 要求紧密 "$1 °C"；未知盲通道不误判为 EN)
     for (const slot of sec.slots || []) {
       const val = String(slot.value || '');
-      if (/[\u2103]/.test(val)) { // 摄氏度符号 ℃
-        issues.push({
-          code: 'C2-P02_CHINESE_DEGREE_SYMBOL',
-          level: 'CRITICAL',
-          message: `槽位 ${slot.slotKey} 包含非法中文摄氏度符号 ℃，必须统一为西文 °C (当前值: ${val})`
-        });
+      if (isZhChannel) {
+        if (/(?<![A-Za-z_])[°º]\s*C(?![A-Za-z0-9_])/.test(val)) {
+          issues.push({
+            code: 'C2-P02_CHINESE_SPLIT_DEGREE_SYMBOL',
+            level: 'CRITICAL',
+            message: `槽位 ${slot.slotKey} 中文通道包含西文或撕裂摄氏度符号，必须统一为紧凑中文 ℃ (当前值: ${val})`
+          });
+        }
+        if (/\d\s+℃/.test(val)) {
+          issues.push({
+            code: 'C2-P02_CHINESE_SPACED_DEGREE_SYMBOL',
+            level: 'CRITICAL',
+            message: `槽位 ${slot.slotKey} 中文通道数字与 ℃ 之间存在多余空格，必须紧致输出 (当前值: ${val})`
+          });
+        }
+      } else if (isEnChannel) {
+        if (/[\u2103]/.test(val)) { // 摄氏度符号 ℃
+          issues.push({
+            code: 'C2-P02_CHINESE_DEGREE_SYMBOL',
+            level: 'CRITICAL',
+            message: `槽位 ${slot.slotKey} 包含非法中文摄氏度符号 ℃，必须统一为西文 °C (当前值: ${val})`
+          });
+        }
+        if (/(\d+(?:\.\d+)?)[°º]\s*C(?![A-Za-z0-9_])/.test(val)) {
+          issues.push({
+            code: 'C2-P02_MISSING_DEGREE_SPACE',
+            level: 'CRITICAL',
+            message: `槽位 ${slot.slotKey} 英文通道数值与 °C 之间缺少空格，必须统一为 "$1 °C" (当前值: ${val})`
+          });
+        }
+        if (/[°º]\s+C(?![A-Za-z0-9_])/.test(val)) {
+          issues.push({
+            code: 'C2-P02_SPLIT_DEGREE_SYMBOL',
+            level: 'CRITICAL',
+            message: `槽位 ${slot.slotKey} 英文通道包含撕裂摄氏度符号 ° C，必须统一为紧密 °C (当前值: ${val})`
+          });
+        }
       }
     }
 

@@ -1720,7 +1720,176 @@
         "flags": "gi",
         "replacement": "(e.g.,"
       }
-    ]
+    ],
+    "channels": {
+      "zh": {
+        "sentenceSpacing": false,
+        "structuralCleanup": true,
+        "preserveFullwidthPunctuation": true,
+        "unitTokenFlags": "g",
+        "unitTokens": [
+          "mm",
+          "cm",
+          "m",
+          "min",
+          "h",
+          "s",
+          "mg/kg",
+          "g/kg",
+          "mPa.s",
+          "kPa",
+          "MPa",
+          "hPa",
+          "ppm",
+          "ppb",
+          "g/cm³",
+          "g/cm3"
+        ],
+        "unitNormalizations": [
+          {
+            "pattern": "(\\d+(?:\\.\\d+)?)\\s+℃",
+            "flags": "g",
+            "replacement": "$1℃"
+          },
+          {
+            "pattern": "(\\d+(?:\\.\\d+)?)\\s*[°º]\\s*C(?![A-Za-z0-9_])",
+            "flags": "g",
+            "replacement": "$1℃"
+          },
+          {
+            "pattern": "(?<![A-Za-z_])[°º]\\s*C(?![A-Za-z0-9_])",
+            "flags": "g",
+            "replacement": "℃"
+          },
+          {
+            "pattern": "(?<![A-Za-z_])mPa[·\\u00B7•・\\.]\\s*s(?![A-Za-z0-9_])",
+            "flags": "gi",
+            "replacement": "mPa.s"
+          },
+          {
+            "pattern": "(?<![A-Za-z_])g\\/cm3(?![A-Za-z0-9_])",
+            "flags": "gi",
+            "replacement": "g/cm³"
+          },
+          {
+            "pattern": "≧",
+            "flags": "g",
+            "replacement": "≥"
+          },
+          {
+            "pattern": "≦",
+            "flags": "g",
+            "replacement": "≤"
+          },
+          {
+            "pattern": "(?<![<>!=\"'])>=(?=\\s*[+\\-－−–.]?\\d)",
+            "flags": "g",
+            "replacement": "≥"
+          },
+          {
+            "pattern": "(?<![<>!=\"'])<=(?=\\s*[+\\-－−–.]?\\d)",
+            "flags": "g",
+            "replacement": "≤"
+          },
+          {
+            "pattern": "(?<![A-Za-z0-9_])(mm|min|cm|mg|kg|hPa)\\.(?=\\s|$|；|;)",
+            "flags": "gi",
+            "replacement": "$1"
+          }
+        ]
+      },
+      "en": {
+        "sentenceSpacing": true,
+        "structuralCleanup": true,
+        "preserveFullwidthPunctuation": false,
+        "unitTokenFlags": "g",
+        "unitTokens": [
+          "mm",
+          "cm",
+          "m",
+          "min",
+          "h",
+          "s",
+          "mg/kg",
+          "g/kg",
+          "mPa·s",
+          "kPa",
+          "MPa",
+          "hPa",
+          "ppm",
+          "ppb",
+          "g/cm³",
+          "g/cm3"
+        ],
+        "unitNormalizations": [
+          {
+            "pattern": "(\\d+(?:\\.\\d+)?)\\s*℃",
+            "flags": "g",
+            "replacement": "$1 °C"
+          },
+          {
+            "pattern": "(\\d+(?:\\.\\d+)?)\\s*[°º]\\s*C(?![A-Za-z0-9_])",
+            "flags": "g",
+            "replacement": "$1 °C"
+          },
+          {
+            "pattern": "(?<![A-Za-z_])[°º]\\s+C(?![A-Za-z0-9_])",
+            "flags": "g",
+            "replacement": "°C"
+          },
+          {
+            "pattern": "℃",
+            "flags": "g",
+            "replacement": "°C"
+          },
+          {
+            "pattern": "(?<![A-Za-z_])mPa[·\\u00B7•・\\.]\\s*s(?![A-Za-z0-9_])",
+            "flags": "gi",
+            "replacement": "mPa·s"
+          },
+          {
+            "pattern": "(?<![A-Za-z_])g\\/cm3(?![A-Za-z0-9_])",
+            "flags": "gi",
+            "replacement": "g/cm³"
+          },
+          {
+            "pattern": "＜",
+            "flags": "g",
+            "replacement": "<"
+          },
+          {
+            "pattern": "＞",
+            "flags": "g",
+            "replacement": ">"
+          },
+          {
+            "pattern": "≧",
+            "flags": "g",
+            "replacement": "≥"
+          },
+          {
+            "pattern": "≦",
+            "flags": "g",
+            "replacement": "≤"
+          },
+          {
+            "pattern": "(?<![<>!=\"'])>=(?=\\s*[+\\-－−–.]?\\d)",
+            "flags": "g",
+            "replacement": "≥"
+          },
+          {
+            "pattern": "(?<![<>!=\"'])<=(?=\\s*[+\\-－−–.]?\\d)",
+            "flags": "g",
+            "replacement": "≤"
+          },
+          {
+            "pattern": "\\(\\s*e\\.\\s+g\\.\\s*,?",
+            "flags": "gi",
+            "replacement": "(e.g.,"
+          }
+        ]
+      }
+    }
   },
   "emptyValueMarkers": [
     "无",

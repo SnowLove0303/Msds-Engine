@@ -132,10 +132,10 @@ async function main() {
   if (opts.targetDir && (!opts.cnDocxPath || !opts.enDocxPath)) {
     const discovered = discoverDeliverablesInDir(opts.targetDir, opts.modelCode || '').filter((fp) => /\.docx$/i.test(fp));
     if (!opts.cnDocxPath) {
-      opts.cnDocxPath = discovered.find((fp) => /(?:_ZH_|_CN_|中文)/i.test(path.basename(fp))) || discovered[0] || '';
+      opts.cnDocxPath = discovered.find((fp) => /(?:^|[\s_-])(?:ZH|CN)(?:$|[\s_.-])|中文/i.test(path.basename(fp))) || discovered[0] || '';
     }
     if (!opts.enDocxPath) {
-      opts.enDocxPath = discovered.find((fp) => /(?:_EN_|English)/i.test(path.basename(fp))) || discovered.find((fp) => fp !== opts.cnDocxPath) || '';
+      opts.enDocxPath = discovered.find((fp) => /(?:^|[\s_-])EN(?:$|[\s_.-])|English/i.test(path.basename(fp))) || discovered.find((fp) => fp !== opts.cnDocxPath) || '';
     }
   }
   if (!opts.outPath && opts.targetDir) {

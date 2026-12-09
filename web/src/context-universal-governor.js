@@ -23,6 +23,11 @@ import {
   findUnbackedUserRulingClaim,
   scanAdvisoryPolicies
 } from './outline-parity-primitives.js';
+import {
+  buildUnitSpacingRegex,
+  applyDeclarativeUnitNormalizations,
+  resolveChannelUnitPolicy
+} from './channel-symbol-primitives.js';
 
 export { normalizeHeadingStem, consolidateOutlineNoteBlocks, buildOutlineGroupHierarchyHints };
 
@@ -35,55 +40,74 @@ export function cloneFactImmutable(fact) {
 
 export const DEFAULT_PHYSICAL_UNIT_TOKENS = Object.freeze([]);
 
-function buildUnitSpacingRegex(unitTokens = null) {
-  const list = Array.isArray(unitTokens) && unitTokens.length > 0 ? unitTokens : DEFAULT_PHYSICAL_UNIT_TOKENS;
-  if (list.length === 0) return null;
-  const escaped = list.map((u) => String(u).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-  return new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(${escaped})(?![A-Za-z0-9_])`, 'gi');
+function applyCommonStructuralPunctuationCleanup(text) {
+  return String(text || '')
+    .replace(/^(\d+\.\d+)([^\s\d.])/gm, '$1 $2')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
 }
 
-function applyUnitNormalizations(text, unitNormalizations = null) {
-  let out = text;
-  if (Array.isArray(unitNormalizations)) {
-    for (const rule of unitNormalizations) {
-      if (!rule?.pattern || rule.replacement === undefined) continue;
-      out = out.replace(new RegExp(rule.pattern, rule.flags || 'gi'), rule.replacement);
-    }
-  }
-  return out;
+function applySafeTargetSentenceSpacing(text) {
+  return String(text || '')
+    .replace(/([a-z][!?])([A-Za-z])/g, '$1 $2')
+    .replace(/([a-z]\.)([A-Z])/g, '$1 $2');
 }
 
-export function sanitizeDegreeAndPunctuation(text, { unitTokens = null, unitNormalizations = null } = {}) {
+export function sanitizeDegreeAndPunctuation(text, opts = {}) {
   if (text === null || text === undefined) return '';
   let out = String(text).replace(/\r+/g, '');
+  const policy = resolveChannelUnitPolicy(opts);
+  if (policy.hasChannelPolicy) {
+    out = applyDeclarativeUnitNormalizations(out, policy.unitNormalizations);
+    const unitTokens = policy.unitTokens?.length ? policy.unitTokens : DEFAULT_PHYSICAL_UNIT_TOKENS;
+    const unitRe = buildUnitSpacingRegex(unitTokens, policy.unitTokenFlags);
+    if (unitRe) out = out.replace(unitRe, '$1 $2');
+    return policy.structuralCleanup ? applyCommonStructuralPunctuationCleanup(out) : out.replace(/[ \t]{2,}/g, ' ').trim();
+  }
   out = out.replace(/(\d+)\s*[°º]\s*C\b/gi, '$1 °C');
   out = out.replace(/(\d+)\s*℃/g, '$1 °C');
   out = out.replace(/℃/g, '°C');
   out = out.replace(/≧/g, '≥').replace(/≦/g, '≤');
-  out = applyUnitNormalizations(out, unitNormalizations);
-  const unitRe = buildUnitSpacingRegex(unitTokens);
+  out = applyDeclarativeUnitNormalizations(out, policy.unitNormalizations);
+  const unitTokens = policy.unitTokens?.length ? policy.unitTokens : DEFAULT_PHYSICAL_UNIT_TOKENS;
+  const unitRe = buildUnitSpacingRegex(unitTokens, policy.unitTokenFlags);
   if (unitRe) out = out.replace(unitRe, '$1 $2');
-  out = out.replace(/^(\d+\.\d+)([^\s\d.])/gm, '$1 $2');
-  out = out.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
-  out = out.replace(/[ \t]{2,}/g, ' ');
-  return out.trim();
+  return policy.structuralCleanup ? applyCommonStructuralPunctuationCleanup(out) : out.replace(/[ \t]{2,}/g, ' ').trim();
 }
 
-export function healTargetSpacing(str, { unitTokens = null, unitNormalizations = null } = {}) {
-  let out = String(str ?? '')
-    .replace(/\r+/g, '')
+export function healTargetSpacing(str, opts = {}) {
+  const raw = String(str ?? '').replace(/\r+/g, '');
+  const policy = resolveChannelUnitPolicy(opts);
+  if (policy.hasChannelPolicy) {
+    let out = applyDeclarativeUnitNormalizations(raw, policy.unitNormalizations);
+    const unitTokens = policy.unitTokens?.length ? policy.unitTokens : DEFAULT_PHYSICAL_UNIT_TOKENS;
+    const unitRe = buildUnitSpacingRegex(unitTokens, policy.unitTokenFlags);
+    if (unitRe) out = out.replace(unitRe, '$1 $2');
+    if (policy.sentenceSpacing) {
+      out = applySafeTargetSentenceSpacing(out);
+    }
+    return out
+      .replace(/^(\d+\.\d+)(\p{L})/gmu, '$1 $2')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+  }
+  let out = raw
     .replace(/℃/g, '°C')
     .replace(/＜/g, '<')
     .replace(/＞/g, '>')
     .replace(/≧/g, '≥')
     .replace(/≦/g, '≤')
     .replace(/\(\s*e\.\s*g\.,/gi, '(e.g.,');
-  out = applyUnitNormalizations(out, unitNormalizations);
-  const unitRe = buildUnitSpacingRegex(unitTokens);
+  out = applyDeclarativeUnitNormalizations(out, policy.unitNormalizations);
+  const unitTokens = policy.unitTokens?.length ? policy.unitTokens : DEFAULT_PHYSICAL_UNIT_TOKENS;
+  const unitRe = buildUnitSpacingRegex(unitTokens, policy.unitTokenFlags);
   if (unitRe) out = out.replace(unitRe, '$1 $2');
   return out
-    .replace(/^(\d+\.\d+)([A-Za-z\u4e00-\u9fa5])/gm, '$1 $2')
-    .replace(/([a-z][.!?])([A-Za-z])/g, '$1 $2')
+    .replace(/^(\d+\.\d+)(\p{L})/gmu, '$1 $2')
+    .replace(/([a-z][!?])([A-Za-z])/g, '$1 $2')
+    .replace(/([a-z]\.)([A-Z])/g, '$1 $2')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
 }
@@ -116,15 +140,27 @@ export function createPendingGapCollector() {
 export function resolveTranslationWithPriority({
   sourceText,
   keyHint = null,
-  targetLang = 'en',
+  targetLang = undefined,
   runtimeTranslations = null,
   userTmMap = null,
   domainPackMap = null,
   fallbackText = null,
   pendingCollector = null,
   section = null,
-  slotKey = null
+  slotKey = null,
+  unitFmtOpts = null,
+  unitFormattingRules = null,
+  userUnitFormattingRules = null
 } = {}) {
+  const effectiveChannel = targetLang || unitFmtOpts?.channel || 'en';
+  const healOpts = (unitFmtOpts || unitFormattingRules || userUnitFormattingRules)
+    ? {
+        ...(unitFmtOpts && typeof unitFmtOpts === 'object' ? unitFmtOpts : {}),
+        ...(unitFormattingRules ? { unitFormattingRules } : {}),
+        ...(userUnitFormattingRules ? { userUnitFormattingRules } : {}),
+        channel: effectiveChannel
+      }
+    : undefined;
   const raw = String(sourceText ?? '').replace(/\r\n/g, '\n').trim();
   const rt = runtimeTranslations && typeof runtimeTranslations === 'object' ? runtimeTranslations : {};
   const rtByKey = rt.byKey && typeof rt.byKey === 'object' ? rt.byKey : {};
@@ -132,23 +168,23 @@ export function resolveTranslationWithPriority({
   const dpk = domainPackMap && typeof domainPackMap === 'object' ? domainPackMap : {};
 
   if (keyHint && rtByKey[keyHint]) {
-    return { text: healTargetSpacing(rtByKey[keyHint]), source: 'runtime_key', status: 'RESOLVED' };
+    return { text: healTargetSpacing(rtByKey[keyHint], healOpts), source: 'runtime_key', status: 'RESOLVED' };
   }
   if (!raw) {
-    return { text: healTargetSpacing(fallbackText ?? ''), source: 'empty', status: 'RESOLVED' };
+    return { text: healTargetSpacing(fallbackText ?? '', healOpts), source: 'empty', status: 'RESOLVED' };
   }
 
   const noColon = raw.replace(/[：:]$/, '').trim();
   const candidates = [raw, noColon];
 
   for (const key of candidates) {
-    if (rt[key]) return { text: healTargetSpacing(rt[key]), source: 'runtime', status: 'RESOLVED' };
+    if (rt[key]) return { text: healTargetSpacing(rt[key], healOpts), source: 'runtime', status: 'RESOLVED' };
   }
   for (const key of candidates) {
-    if (utm[key]) return { text: healTargetSpacing(utm[key]), source: 'user_db', status: 'RESOLVED' };
+    if (utm[key]) return { text: healTargetSpacing(utm[key], healOpts), source: 'user_db', status: 'RESOLVED' };
   }
   for (const key of candidates) {
-    if (dpk[key]) return { text: healTargetSpacing(dpk[key]), source: 'domain_pack', status: 'RESOLVED' };
+    if (dpk[key]) return { text: healTargetSpacing(dpk[key], healOpts), source: 'domain_pack', status: 'RESOLVED' };
   }
 
   const normLookupKey = (s) => String(s || '').replace(/[\s\u3000]+/g, '').replace(/：/g, ':').replace(/:+$/g, '').trim();
@@ -171,11 +207,11 @@ export function resolveTranslationWithPriority({
 
   for (const [dict, src] of [[rt, 'runtime_norm'], [utm, 'user_db_norm'], [dpk, 'domain_pack_norm']]) {
     const matched = findNormalized(dict);
-    if (matched) return { text: healTargetSpacing(matched), source: src, status: 'RESOLVED' };
+    if (matched) return { text: healTargetSpacing(matched, healOpts), source: src, status: 'RESOLVED' };
   }
 
   if (fallbackText !== null && fallbackText !== undefined && String(fallbackText).trim() !== '') {
-    return { text: healTargetSpacing(fallbackText), source: 'fallback', status: 'RESOLVED' };
+    return { text: healTargetSpacing(fallbackText, healOpts), source: 'fallback', status: 'RESOLVED' };
   }
 
   if (pendingCollector) {
@@ -452,12 +488,13 @@ export function governByContentRole({
   label = '',
   value = '',
   cells = null,
-  emptyMarkers = null
+  emptyMarkers = null,
+  unitFmtOpts = null
 } = {}) {
   const policy = UNIVERSAL_ROLE_POLICIES[role] || UNIVERSAL_ROLE_POLICIES[UNIVERSAL_CONTENT_ROLES.KV_PAIR];
-  let cleanLabel = sanitizeDegreeAndPunctuation(label);
-  let cleanValue = sanitizeDegreeAndPunctuation(value);
-  let cleanCells = Array.isArray(cells) ? cells.map((c) => sanitizeDegreeAndPunctuation(c)) : null;
+  let cleanLabel = sanitizeDegreeAndPunctuation(label, unitFmtOpts || undefined);
+  let cleanValue = sanitizeDegreeAndPunctuation(value, unitFmtOpts || undefined);
+  let cleanCells = Array.isArray(cells) ? cells.map((c) => sanitizeDegreeAndPunctuation(c, unitFmtOpts || undefined)) : null;
 
   if (policy.cleanLabelColon && cleanLabel) {
     cleanLabel = cleanLabel.replace(/：+/g, ':').replace(/:\s*$/, '').trim();
@@ -1141,17 +1178,17 @@ export function buildGovernanceActionLedger({
  * 当左侧单元格包含 >=2 个 `\d+\.\d+` 序号标签，且右侧存在对应数量的换行/空白分段时，
  * 按 1:1 顺序拆分为多条独立 KV 记录（零章节/字段硬编码）。
  */
-export function unpackMultiSeqKvRow(labelCell, valueCell) {
+export function unpackMultiSeqKvRow(labelCell, valueCell, opts = undefined) {
   const lblRaw = String(labelCell || '').trim();
   const valRaw = String(valueCell || '').trim();
   if (!lblRaw) return [];
 
   const seqMatches = [...lblRaw.matchAll(/(?:^|\s)(\d+\.\d+[\s\S]*?)(?=\s+\d+\.\d+|$)/g)];
   if (seqMatches.length < 2) {
-    return [{ label: sanitizeDegreeAndPunctuation(lblRaw), value: sanitizeDegreeAndPunctuation(valRaw) }];
+    return [{ label: sanitizeDegreeAndPunctuation(lblRaw, opts), value: sanitizeDegreeAndPunctuation(valRaw, opts) }];
   }
 
-  const labels = seqMatches.map((m) => sanitizeDegreeAndPunctuation(m[1].trim()));
+  const labels = seqMatches.map((m) => sanitizeDegreeAndPunctuation(m[1].trim(), opts));
   let values = valRaw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
   if (values.length < labels.length) {
     const spaceSplit = valRaw.split(/\s{2,}/).map((s) => s.trim()).filter(Boolean);
@@ -1165,7 +1202,7 @@ export function unpackMultiSeqKvRow(labelCell, valueCell) {
 
   return labels.map((lbl, idx) => ({
     label: lbl,
-    value: sanitizeDegreeAndPunctuation(values[idx] ?? (idx === 0 ? valRaw : ''))
+    value: sanitizeDegreeAndPunctuation(values[idx] ?? (idx === 0 ? valRaw : ''), opts)
   }));
 }
 
@@ -1173,7 +1210,7 @@ export function unpackMultiSeqKvRow(labelCell, valueCell) {
  * 多列粘连数据行通用拆分器：
  * 依据存在换行或多 Token 的锚点列（优先 CAS 校验列），将单行粘连记录无损拆分为 N 行。
  */
-export function unpackMultiColPackedRow(cells = []) {
+export function unpackMultiColPackedRow(cells = [], opts = undefined) {
   const arr = (cells || []).map((c) => String(typeof c === 'string' ? c : (c?.text ?? '')).trim());
   if (arr.length === 0) return [];
 
@@ -1194,7 +1231,7 @@ export function unpackMultiColPackedRow(cells = []) {
 
   const rows = [];
   for (let i = 0; i < maxRecords; i++) {
-    rows.push(splitCellLines.map((colItems) => sanitizeDegreeAndPunctuation(colItems[i] ?? '')));
+    rows.push(splitCellLines.map((colItems) => sanitizeDegreeAndPunctuation(colItems[i] ?? '', opts)));
   }
   return rows;
 }
@@ -1203,8 +1240,8 @@ export function unpackMultiColPackedRow(cells = []) {
  * 单格 K:V 文本向目标拓扑投影器：
  * 当目标模板槽位为 2_COL_KV 而源文是单格通栏 `Label: Value` 时，按首个冒号边界自动拆成两列。
  */
-export function projectColonTextToTopologyRow(text, targetGridType = '2_COL_KV') {
-  const clean = sanitizeDegreeAndPunctuation(text);
+export function projectColonTextToTopologyRow(text, targetGridType = '2_COL_KV', opts = undefined) {
+  const clean = sanitizeDegreeAndPunctuation(text, opts);
   if (targetGridType !== '2_COL_KV') return [clean];
   const idxCn = clean.indexOf('：');
   const idxEn = clean.indexOf(':');
@@ -2193,7 +2230,9 @@ export const UNIVERSAL_OPERATORS = Object.freeze({
     if (!m) return { action: 'NOOP' };
 
     const unitOpts = context.unitFmtOpts || {};
-    const sanitize = typeof context.sanitizeFn === 'function' ? ((s) => context.sanitizeFn(s, unitOpts)) : ((s) => s);
+    const sanitize = typeof context.sanitizeFn === 'function'
+      ? ((s, ch = null) => context.sanitizeFn(s, ch ? { ...unitOpts, channel: ch } : unitOpts))
+      : ((s) => s);
     const srcLang = String(context?.sourceLanguage || '').toLowerCase();
     if (!srcLang) {
       return { action: 'NOOP' };
@@ -2214,7 +2253,7 @@ export const UNIVERSAL_OPERATORS = Object.freeze({
       if (!rep?.pattern || rep.replacement === undefined) continue;
       valSrcRaw = valSrcRaw.replace(new RegExp(rep.pattern, rep.flags || 'gi'), rep.replacement);
     }
-    const valSrc = sanitize(valSrcRaw) || valSrcRaw;
+    const valSrc = sanitize(valSrcRaw, srcLang) || valSrcRaw;
 
     // 2. Project target channels symmetrically (zero hardcoded locale literals)
     const translateCh = typeof context.translateChannelFn === 'function'
@@ -2276,7 +2315,7 @@ export const UNIVERSAL_OPERATORS = Object.freeze({
       }
       const tgtLbl = mappedLbl || translateCh(tgtCh, lblSrc, `R${unit.rowIndex}:L`, defaultLbl !== lblSrc ? defaultLbl : '');
       const rawTgtVal = translateCh(tgtCh, valSrc, `R${unit.rowIndex}:V`, '');
-      const tgtVal = sanitize(rawTgtVal);
+      const tgtVal = sanitize(rawTgtVal, tgtCh);
       setChannel(tgtCh, tgtLbl, tgtVal);
     }
 

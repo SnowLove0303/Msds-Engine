@@ -14,7 +14,9 @@
 import {
   resolveTranslationWithPriority,
   auditBilingualSegmentFidelity,
-  verifyFactFingerprints
+  verifyFactFingerprints,
+  healTargetSpacing,
+  sanitizeDegreeAndPunctuation
 } from './context-universal-governor.js';
 import {
   isTranslatableProseForReverseZh,
@@ -46,9 +48,18 @@ function hasCjk(str) {
   return /[\u4e00-\u9fff]/.test(String(str || ''));
 }
 
-function resolveMultilineEn(cnText, explicitEn, { runtimeTranslations, userTmMap, targetLang = 'en' } = {}) {
+function resolveMultilineEn(cnText, explicitEn, {
+  runtimeTranslations,
+  userTmMap,
+  targetLang = 'en',
+  unitFormattingRules = null,
+  userUnitFormattingRules = null
+} = {}) {
   const direct = String(explicitEn || '').trim();
-  if (direct && !hasCjk(direct)) return direct;
+  const healEnDirect = (s) => (unitFormattingRules || userUnitFormattingRules)
+    ? healTargetSpacing(s, { channel: targetLang, unitFormattingRules, userUnitFormattingRules })
+    : s;
+  if (direct && !hasCjk(direct)) return healEnDirect(direct);
   const cn = String(cnText || '').replace(/\r\n?/g, '\n').trim();
   if (!cn) return direct || '';
 
@@ -56,7 +67,9 @@ function resolveMultilineEn(cnText, explicitEn, { runtimeTranslations, userTmMap
     sourceText: cn,
     targetLang,
     runtimeTranslations,
-    userTmMap
+    userTmMap,
+    unitFormattingRules,
+    userUnitFormattingRules
   });
   if (whole.status === 'RESOLVED' && whole.text && !hasCjk(whole.text)) {
     return whole.text;
@@ -71,14 +84,16 @@ function resolveMultilineEn(cnText, explicitEn, { runtimeTranslations, userTmMap
         sourceText: trimmed,
         targetLang,
         runtimeTranslations,
-        userTmMap
+        userTmMap,
+        unitFormattingRules,
+        userUnitFormattingRules
       });
-      return (r.status === 'RESOLVED' && r.text) ? r.text : trimmed;
+      return (r.status === 'RESOLVED' && r.text) ? r.text : healEnDirect(trimmed);
     });
     return resolvedLines.join('\n');
   }
 
-  return direct || cn;
+  return direct ? healEnDirect(direct) : cn;
 }
 
 function normalizeRestructuredRole(rawRole) {
@@ -95,10 +110,18 @@ function resolveBilingualField({
 } = {}) {
   const rawCn = String(cnCandidate ?? '').replace(/\r\n?/g, '\n').trim();
   const rawEn = String(enCandidate ?? '').replace(/\r\n?/g, '\n').trim();
+  const normCn = (s) => (s && (trOpts.unitFormattingRules || trOpts.userUnitFormattingRules))
+    ? sanitizeDegreeAndPunctuation(s, {
+        channel: trOpts.cnChannel || 'zh',
+        structuralCleanup: false,
+        unitFormattingRules: trOpts.unitFormattingRules,
+        userUnitFormattingRules: trOpts.userUnitFormattingRules
+      })
+    : s;
   if (isEnSource) {
     const finalEn = (rawEn && !hasCjk(rawEn))
-      ? rawEn
-      : ((!hasCjk(rawCn) && rawCn) ? rawCn : resolveMultilineEn(rawCn, rawEn, trOpts));
+      ? resolveMultilineEn(rawEn, rawEn, trOpts)
+      : ((!hasCjk(rawCn) && rawCn) ? resolveMultilineEn(rawCn, rawCn, trOpts) : resolveMultilineEn(rawCn, rawEn, trOpts));
     let finalCn = rawCn;
     if ((!finalCn || !hasCjk(finalCn)) && finalEn) {
       const rev = resolveReverseChineseTranslation({
@@ -111,10 +134,10 @@ function resolveBilingualField({
         finalCn = rev.text;
       }
     }
-    return { cn: finalCn || finalEn, en: finalEn };
+    return { cn: finalCn ? normCn(finalCn) : finalEn, en: finalEn };
   }
   const finalEn = resolveMultilineEn(rawCn, rawEn, trOpts);
-  return { cn: rawCn, en: finalEn };
+  return { cn: normCn(rawCn), en: finalEn };
 }
 
 function hasStructuredBodyRowPayload(n) {
@@ -309,7 +332,10 @@ export function materializeRestructuredRowItems({
   userTmMap = null,
   targetLang = 'en',
   sourceLanguage = 'zh',
-  reverseZhMap = null
+  reverseZhMap = null,
+  unitFormattingRules = null,
+  userUnitFormattingRules = null,
+  cnChannel = null
 } = {}) {
   const existingHeader = existingItems.find((i) => i?.role === 'SECTION_HEADER') || null;
   const existingByRowIdx = new Map();
@@ -322,7 +348,14 @@ export function materializeRestructuredRowItems({
       }
     }
   }
-  const trOpts = { runtimeTranslations, userTmMap, targetLang };
+  const trOpts = {
+    runtimeTranslations,
+    userTmMap,
+    targetLang,
+    unitFormattingRules,
+    userUnitFormattingRules,
+    cnChannel: cnChannel || (sourceLanguage && sourceLanguage !== 'en' ? sourceLanguage : 'zh')
+  };
   const isEnSource = sourceLanguage === 'en';
   const result = [];
 

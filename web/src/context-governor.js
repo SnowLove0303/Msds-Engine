@@ -41,6 +41,7 @@ import {
   buildOutlineGroupHierarchyHints,
   sanitizeDegreeAndPunctuation as sanitizeUniversalDegreeAndPunctuation
 } from './context-universal-governor.js';
+import { resolveChannelUnitPolicy } from './channel-symbol-primitives.js';
 import { normalizeRoleKey, computeSafeSeqTabStopDxa } from './topology-classification-schema.js';
 import {
   detectDocumentSourceLanguage,
@@ -206,10 +207,11 @@ export function translateSection3Notes(notesText, customPack = null) {
  */
 export function sanitizeDegreeAndPunctuation(text, opts = null) {
   if (!text || typeof text !== 'string') return text;
+  const resolvedPolicy = resolveChannelUnitPolicy(opts || {});
   let cleaned = sanitizeUniversalDegreeAndPunctuation(text, opts || {});
   // Preserve CJK fullwidth colons in Chinese prose while normalizing ASCII spacing/punctuation
-  if (!/[\u4e00-\u9fff]/.test(cleaned)) {
-    cleaned = cleaned.replace(/：+/g, ': ').replace(/:\s*$/, '');
+  if (!resolvedPolicy.preserveFullwidthPunctuation && !/[\u4e00-\u9fff]/.test(cleaned)) {
+    cleaned = cleaned.replace(/：+/g, ': ');
   }
   return cleaned.replace(/[ \t]{2,}/g, ' ').trim();
 }
@@ -314,8 +316,11 @@ export function governContext(context1, overrides = {}) {
   const unProper = UN_PROPER_SHIPPING_NAMES[cleanUn]
 
   const unitFmtOpts = {
+    channel: 'zh',
     unitTokens: activePack.unitFormattingRules?.unitTokens || null,
-    unitNormalizations: activePack.unitFormattingRules?.unitNormalizations || null
+    unitNormalizations: activePack.unitFormattingRules?.unitNormalizations || null,
+    unitFormattingRules: activePack.unitFormattingRules || null,
+    userUnitFormattingRules: userGov?.policy?.unitFormattingRules || null
   }
   // 3. 构建中文分支 (context2.cn)
   const cn = {
@@ -403,16 +408,20 @@ export function governContext(context1, overrides = {}) {
     }
   })
 
-  const enPhysicalProperties = cn.physicalProperties.map(prop => {
+  const unitFmtOptsEnCtx = { ...unitFmtOpts, channel: 'en' };
+  const enPhysicalProperties = (raw.physicalProperties || []).map(prop => {
+    const rawLbl = sanitizeDegreeAndPunctuation(prop.label || '', unitFmtOpts);
+    const rawVal = sanitizeDegreeAndPunctuation(prop.value || '', unitFmtOpts);
     const mapped = applyUserFieldMappings({
-      slotKey: prop.label,
+      slotKey: rawLbl,
       sectionHint: '9',
-      value: prop.value,
+      value: rawVal,
       userFieldMappings: userGov.fieldMappings
     })
+    const trVal = resolveWithUserTm(mapped.value);
     return {
-      label: prop.label,
-      value: resolveWithUserTm(mapped.value)
+      label: sanitizeDegreeAndPunctuation(rawLbl, unitFmtOptsEnCtx),
+      value: sanitizeDegreeAndPunctuation(trVal, unitFmtOptsEnCtx)
     }
   })
 
@@ -578,11 +587,15 @@ export function refineContext2WithSpecifications(blueprint, options = {}) {
       let label = (slot.label || '').trim()
       let val = (slot.value || '').trim()
 
-      // 全局治理 1: 度数符号西文化与标点纠偏
+      // 全局治理 1: 通道级符号与单位规范化
       const ctxActivePack = loadDomainPack(options.domainPack);
+      const refineUserPolicy = options?.userGovernance?.policy || options?.userPolicy || {};
       val = sanitizeDegreeAndPunctuation(val, {
+        channel: isEnglish ? 'en' : 'zh',
         unitTokens: ctxActivePack.unitFormattingRules?.unitTokens || null,
-        unitNormalizations: ctxActivePack.unitFormattingRules?.unitNormalizations || null
+        unitNormalizations: ctxActivePack.unitFormattingRules?.unitNormalizations || null,
+        unitFormattingRules: ctxActivePack.unitFormattingRules || null,
+        userUnitFormattingRules: refineUserPolicy?.unitFormattingRules || null
       })
 
       // 全局治理 2: 声明式情境后置规则（来自外部领域数据包或用户策略，禁止硬编码特判）
@@ -612,7 +625,6 @@ export function refineContext2WithSpecifications(blueprint, options = {}) {
       }
 
       // 全局治理 4: 协同自动发现 L1 槽位跳过策略 (如非危品防虚增 INV-ZERO-EXOGENOUS)
-      const refineUserPolicy = options?.userGovernance?.policy || options?.userPolicy || {};
       const activeSlotPolicies = [
         ...(activePack.l1Policies || []),
         ...(refineUserPolicy.l1Policies || [])
@@ -733,11 +745,17 @@ export function buildStructuredContext2(context1, options = {}) {
   const pendingGapCollector = createPendingGapCollector();
   const rawTrans = options?.translations && typeof options.translations === 'object' ? options.translations : {};
   const activePackRoot = loadDomainPack(options?.domainPack);
-  const unitFmtOpts = {
+  const userUnitFmtRules = options?.userPolicy?.unitFormattingRules || userGov?.policy?.unitFormattingRules || null;
+  const baseUnitFmtOpts = {
     unitTokens: activePackRoot.unitFormattingRules?.unitTokens || null,
-    unitNormalizations: activePackRoot.unitFormattingRules?.unitNormalizations || null
+    unitNormalizations: activePackRoot.unitFormattingRules?.unitNormalizations || null,
+    unitFormattingRules: activePackRoot.unitFormattingRules || null,
+    userUnitFormattingRules: userUnitFmtRules
   };
-  const healEnSpacing = (str) => healTargetSpacing(str, unitFmtOpts);
+  const unitFmtOptsCn = { ...baseUnitFmtOpts, channel: 'zh' };
+  const unitFmtOptsEn = { ...baseUnitFmtOpts, channel: 'en' };
+  const unitFmtOpts = isEnSource ? unitFmtOptsEn : unitFmtOptsCn;
+  const healEnSpacing = (str) => healTargetSpacing(str, unitFmtOptsEn);
   const reverseZhMap = isEnSource
     ? buildReverseTranslationMap({
         userTmMap: userGov.tmMap,
@@ -777,25 +795,28 @@ export function buildStructuredContext2(context1, options = {}) {
     const resolved = resolveTranslationWithPriority({
       sourceText: cnText,
       keyHint,
-      targetLang: options?.targetLang || 'en',
+      targetLang: 'en',
       runtimeTranslations: rawTrans,
       userTmMap: userGov.tmMap,
       domainPackMap: tm,
       fallbackText: fallbackEn,
-      pendingCollector: pendingGapCollector
+      pendingCollector: pendingGapCollector,
+      unitFormattingRules: activePackRoot.unitFormattingRules || null,
+      userUnitFormattingRules: userUnitFmtRules
     });
     return resolved.text;
   };
 
   const resolveCn = (enText, fallbackCn = '', keyHint = null) => {
     if (!isEnSource) return enText;
-    return resolveReverseChineseTranslation({
+    const rev = resolveReverseChineseTranslation({
       sourceText: enText,
       keyHint,
       runtimeTranslations: rawTrans,
       reverseMap: reverseZhMap,
       fallbackCn
-    }).text;
+    });
+    return rev.text ? sanitizeUniversalDegreeAndPunctuation(rev.text, { ...unitFmtOptsCn, structuralCleanup: false }) : rev.text;
   };
 
   const STANDARD_SECTION_TITLE_EN = activePackRoot.standardSectionTitlesEn || {};
@@ -1707,9 +1728,9 @@ export function buildStructuredContext2(context1, options = {}) {
       const translateLineEn = (cnStr) => {
         if (!cnStr) return '';
         if (isEnSource && !/[\u4e00-\u9fff]/.test(String(cnStr))) {
-          return sanitizeDegreeAndPunctuation(cnStr, unitFmtOpts);
+          return sanitizeDegreeAndPunctuation(cnStr, unitFmtOptsEn);
         }
-        let t = sanitizeDegreeAndPunctuation(cnStr, unitFmtOpts);
+        let t = sanitizeDegreeAndPunctuation(cnStr, unitFmtOptsCn);
         t = translateChemicalTerm(t, activePack);
         for (const pRule of (activePack.phraseReplaceRules || [])) {
           if (!pRule?.pattern || pRule.replacement === undefined) continue;
@@ -1737,7 +1758,7 @@ export function buildStructuredContext2(context1, options = {}) {
           }
         }
         t = t.replace(/^(\d+(?:\s*[-–]\s*\d+)?\s*\([^)]+\))\.$/, '$1');
-        return t;
+        return sanitizeDegreeAndPunctuation(t, unitFmtOptsEn);
       };
 
       for (const r of rows) {
@@ -2080,21 +2101,13 @@ export function buildStructuredContext2(context1, options = {}) {
   }
 
   // Context 2 输入规范全局文本归一化管道 (REQ-C2-01, REQ-C2-02)
-  const normalizeSharedSymbols = (str) => {
-    if (!str || typeof str !== 'string') return str;
-    return str
-      .replace(/≧/g, '≥')
-      .replace(/≦/g, '≤')
-      .replace(/(\d+(?:\.\d+)?)\s*(g\/cm3|g\/cm³|mm|min|cm|mg|kg|hPa|mPa·s|mPa\.s)\b/gi, '$1 $2');
-  };
   const normalizeCnText = (str) => {
     if (!str || typeof str !== 'string') return str;
-    return normalizeSharedSymbols(str)
-      .replace(/(\b(?:mm|min|cm|mg|kg|hPa))\.(?=\s|$|；|;)/gi, '$1');
+    return sanitizeUniversalDegreeAndPunctuation(str, { ...unitFmtOptsCn, structuralCleanup: false });
   };
   const normalizeEnText = (str) => {
     if (!str || typeof str !== 'string') return str;
-    return healEnSpacing(normalizeSharedSymbols(str)
+    return healEnSpacing(str
       .replace(/：/g, ':')
       .replace(/（/g, ' (')
       .replace(/）/g, ')')
@@ -2145,6 +2158,8 @@ export function buildStructuredContext2(context1, options = {}) {
           if (sub.labelCn) sub.labelCn = normalizeCnText(sub.labelCn);
           if (sub.valueCn) sub.valueCn = normalizeCnText(sub.valueCn);
           if (sub.textCn) sub.textCn = normalizeCnText(sub.textCn);
+          if (sub.labelEn) sub.labelEn = normalizeEnText(sub.labelEn);
+          if (sub.valueEn) sub.valueEn = normalizeEnText(sub.valueEn);
           if (sub.textEn) sub.textEn = normalizeEnText(sub.textEn);
         }
       }
