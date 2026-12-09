@@ -6,9 +6,9 @@ import { JSDOM } from 'jsdom';
 import {
   loadDocx,
   writeCellValue,
-  updateHeaderFooterData,
-  suppressOversizedRowHeights
+  updateHeaderFooterData
 } from './ooxml-io.js';
+import domainPack from './packs/msds-chemical-domain-pack.json' with { type: 'json' };
 import { runSmartMatching, applyMatchResultToEditor } from './legacy/smart-matching.js';
 import JSZip from 'jszip';
 import {
@@ -35,6 +35,9 @@ import {
   setDefaultNamingPattern,
   deleteNamingPattern,
 } from './legacy/msds-db.js';
+import * as userConfigDb from './user-config-db.js';
+import { registerL1ConfigProvider } from './template-editor.js';
+import { registerOrchestratorL1Provider } from './production-orchestrator.js';
 import {
   saveUserTemplate,
   listUserTemplates,
@@ -96,6 +99,9 @@ import {
   batchExportDeliverables,
   executeEightDeliverablesPipeline
 } from './legacy/pipeline-engine.js';
+
+registerL1ConfigProvider(userConfigDb);
+registerOrchestratorL1Provider(userConfigDb);
 
 if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>');
@@ -195,7 +201,7 @@ function loadTemplateManifest() {
         id: path.basename(f, '.docx'),
         label: path.basename(f, '.docx'),
         fileName: f,
-        language: /_EN\b|\bEN\b/i.test(f) ? 'EN' : 'CN',
+        language: /_EN_|(?:^|[_\-\s])en(?:[_\-\s.]|$)/i.test(f) ? 'EN' : 'CN',
         entity: '',
         entityFullName: '',
         isDefault: resolved.length === 0,
@@ -216,7 +222,7 @@ function resolveTemplateByBaseline(baselineId = '') {
     || (Array.isArray(t.aliases) && t.aliases.some((a) => norm.includes(String(a).toLowerCase())))
   );
   if (exact) return exact.path;
-  if (norm.includes('en')) {
+  if (/(?:^|[_\-\s.])en(?:[_\-\s.]|$)/i.test(norm)) {
     const enTpl = manifest.find((t) => String(t.language || '').toUpperCase() === 'EN');
     if (enTpl) return enTpl.path;
   }
@@ -1174,7 +1180,9 @@ export async function handleApiRequest(req, res) {
       }
 
       const tplBuf = await fs.readFile(tplPath);
-      const engine = await loadDocx(tplBuf, path.basename(tplPath));
+      const engine = await loadDocx(tplBuf, path.basename(tplPath), {
+        ooxmlDomainRules: domainPack?.ooxmlDomainRules || null
+      });
 
       let modifiedCount = 0;
       if (fields && typeof fields === 'object') {
@@ -1190,9 +1198,10 @@ export async function handleApiRequest(req, res) {
 
       // 保持 G-11 字体/字重分离与排版规整
       harmonizeTableLabels(engine);
-      suppressOversizedRowHeights(engine);
       if (model) {
-        updateHeaderFooterData(engine, { model: String(model).trim() });
+        updateHeaderFooterData(engine, { model: String(model).trim() }, {
+          ooxmlDomainRules: domainPack?.ooxmlDomainRules || null
+        });
       }
 
       const docxArrayBuffer = await engine.exportArrayBuffer();

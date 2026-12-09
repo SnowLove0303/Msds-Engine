@@ -5,6 +5,9 @@ import {
   computeClassificationStructureDigest,
   detectUniversalSectionAnomalies
 } from '../src/context-universal-governor.js';
+import { loadDomainPack } from '../src/context-governor.js';
+
+const { governanceGuards } = loadDomainPack();
 
 function main() {
   // 1. 机械协同分类提案（L2 通用规则 + 冲突提示）
@@ -65,12 +68,12 @@ function main() {
     __review_meta__: { reviewedByAgent: true },
     sections: {
       2: [
-        { textCn: 'GHS 危险性类别', hierarchyLevel: 0, agentReview: { status: 'CONFIRMED', confirmedByAgent: true } },
-        { textCn: '非危险化学品', hierarchyLevel: 1, agentReview: { status: 'MODIFIED', confirmedByAgent: true } }
+        { textCn: 'GHS 危险性类别', roleParamsKey: 'SUB_LABEL', hierarchyLevel: 0, agentReview: { status: 'CONFIRMED', confirmedByAgent: true } },
+        { textCn: '非危险化学品', roleParamsKey: 'VALUE_LINE', hierarchyLevel: 1, agentReview: { status: 'MODIFIED', confirmedByAgent: true } }
       ]
     }
   };
-  const passJson = verifyAgentContext2Submission({ classificationSubmission: formalJson });
+  const passJson = verifyAgentContext2Submission({ classificationSubmission: formalJson, governanceGuards });
   assert.equal(passJson.passed, true);
   assert.equal(passJson.submissionMode, 'FORMAL_CONTEXT2_JSON');
   assert.equal(passJson.confirmedCount, 2);
@@ -84,7 +87,7 @@ function main() {
     '',
     '<!-- CONTEXT2_PARAMS: ' + JSON.stringify(formalJson) + ' -->'
   ].join('\n');
-  const passMd = verifyAgentContext2Submission({ context2MdText: context2Md });
+  const passMd = verifyAgentContext2Submission({ context2MdText: context2Md, governanceGuards });
   assert.equal(passMd.passed, true);
   assert.equal(passMd.submissionMode, 'CONTEXT2_MD_AND_PARAMS');
   assert.equal(passMd.confirmedCount, 2);

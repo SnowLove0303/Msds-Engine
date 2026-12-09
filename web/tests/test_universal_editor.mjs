@@ -14,8 +14,12 @@ import {
   peekRowInSession,
   createCheckpoint,
   rollbackSession,
-  saveSession
+  saveSession,
+  registerL1ConfigProvider
 } from '../src/template-editor.js';
+import * as userConfigDb from '../src/user-config-db.js';
+
+registerL1ConfigProvider(userConfigDb);
 
 async function testUniversalEditor() {
   console.log('=== 万能自适应几何编辑器端到端实测 ===\n');

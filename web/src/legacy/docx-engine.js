@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import domainPack from '../packs/msds-chemical-domain-pack.json' with { type: 'json' };
 import {
   W_NS,
   A_NS,
@@ -22,15 +23,14 @@ import {
   parseParagraph,
   cellRole,
   portableModel,
-  extractHeaderFooterData,
+  extractHeaderFooterData as baseExtractHeaderFooterData,
   normalizeDateString,
-  extractAdaptiveRevisionDate,
-  updateHeaderFooterData,
-  stampDocumentIdentity,
-  loadDocx,
+  extractAdaptiveRevisionDate as baseExtractAdaptiveRevisionDate,
+  updateHeaderFooterData as baseUpdateHeaderFooterData,
+  stampDocumentIdentity as baseStampDocumentIdentity,
+  loadDocx as baseLoadDocx,
   refreshCellText,
   replaceCellValueContent,
-  suppressOversizedRowHeights,
   suppressTrailingDocumentParagraph,
   enableCrossPageBreaksForAllSections,
   transferDrawingToCell,
@@ -40,11 +40,9 @@ import {
   writeCellLabel,
   sequenceMatch,
   healAllTableTopologies,
-  formatSection9LabelCell,
-  renumberRecord,
-  deleteRow,
-  renderFullWidthRow,
-  restoreSectionToTemplate,
+  renumberRecord as baseRenumberRecord,
+  deleteRow as baseDeleteRow,
+  restoreSectionToTemplate as baseRestoreSectionToTemplate,
   normalizedSequence,
   classifyLabelTier,
   extractProductModelFromEngine,
@@ -53,6 +51,85 @@ import {
   clearSectionValues,
   enforceTableStandardBorders
 } from '../ooxml-io.js';
+import {
+  suppressOversizedRowHeights,
+  formatSection9LabelCell,
+  renderFullWidthRow
+} from './docx-compat-helpers.js';
+
+const LEGACY_OOXML_DOMAIN_RULES = domainPack?.ooxmlDomainRules || {};
+
+export function extractHeaderFooterData(engine, options = {}) {
+  return baseExtractHeaderFooterData(engine, {
+    ooxmlDomainRules: LEGACY_OOXML_DOMAIN_RULES,
+    ...options
+  });
+}
+
+export function extractAdaptiveRevisionDate(engine, options = {}) {
+  return baseExtractAdaptiveRevisionDate(engine, {
+    ooxmlDomainRules: LEGACY_OOXML_DOMAIN_RULES,
+    ...options
+  });
+}
+
+export function updateHeaderFooterData(engine, patch = {}, options = {}) {
+  return baseUpdateHeaderFooterData(engine, patch, {
+    ooxmlDomainRules: LEGACY_OOXML_DOMAIN_RULES,
+    ...options
+  });
+}
+
+export function stampDocumentIdentity(engine, info = {}, options = {}) {
+  return baseStampDocumentIdentity(engine, info, {
+    ooxmlDomainRules: LEGACY_OOXML_DOMAIN_RULES,
+    ...options
+  });
+}
+
+export async function loadDocx(source, sourceName = 'document.docx', options = {}) {
+  return baseLoadDocx(source, sourceName, {
+    ooxmlDomainRules: LEGACY_OOXML_DOMAIN_RULES,
+    sectionLabelFormatter: (n) => (n ? `第 ${n} 部分` : '未分类'),
+    ...options
+  });
+}
+
+const LEGACY_RENUMBER_OPTIONS = {
+  ooxmlDomainRules: LEGACY_OOXML_DOMAIN_RULES,
+  protectedSections: LEGACY_OOXML_DOMAIN_RULES.protectedSectionsForRenumber || [2],
+  formatLabelCell: (cell, seqStr, rest, rec) => {
+    if (rec?.sectionNumber === 9) {
+      const isEnglish = /Appearance/i.test(cell.text) || /Physical/i.test(rec.rows?.[0]?.cells?.[0]?.text || '');
+      formatSection9LabelCell(cell, seqStr, rest, isEnglish, {
+        noTrailingColonExceptions: LEGACY_OOXML_DOMAIN_RULES.noTrailingColonExceptions
+      });
+      return true;
+    }
+    return false;
+  }
+};
+
+export function renumberRecord(record, options = {}) {
+  return baseRenumberRecord(record, {
+    ...LEGACY_RENUMBER_OPTIONS,
+    ...options
+  });
+}
+
+export function deleteRow(engine, record, rowIndex, options = {}) {
+  return baseDeleteRow(engine, record, rowIndex, {
+    ...LEGACY_RENUMBER_OPTIONS,
+    ...options
+  });
+}
+
+export function restoreSectionToTemplate(engine, baselineEngine, sectionIdentifier, options = {}) {
+  return baseRestoreSectionToTemplate(engine, baselineEngine, sectionIdentifier, {
+    ...LEGACY_RENUMBER_OPTIONS,
+    ...options
+  });
+}
 
 export {
   W_NS,
@@ -63,12 +140,7 @@ export {
   DocxEngineError,
   cellRole,
   portableModel,
-  extractHeaderFooterData,
   normalizeDateString,
-  extractAdaptiveRevisionDate,
-  updateHeaderFooterData,
-  stampDocumentIdentity,
-  loadDocx,
   suppressOversizedRowHeights,
   suppressTrailingDocumentParagraph,
   enableCrossPageBreaksForAllSections,
@@ -79,10 +151,7 @@ export {
   writeCellLabel,
   healAllTableTopologies,
   formatSection9LabelCell,
-  renumberRecord,
-  deleteRow,
   renderFullWidthRow,
-  restoreSectionToTemplate,
   normalizedSequence,
   classifyLabelTier,
   extractProductModelFromEngine,
@@ -1056,10 +1125,13 @@ export function applySemanticCellFormat(cell, semanticType, content, isEnglish =
   if (!cell?.node) return;
   if (semanticType === 'section9-label') {
     const match = String(content || '').match(/^(d+.d+)s*(.*)$/);
+    const legacyS9Opts = {
+      noTrailingColonExceptions: LEGACY_OOXML_DOMAIN_RULES.noTrailingColonExceptions
+    };
     if (match) {
-      formatSection9LabelCell(cell, match[1], match[2], isEnglish);
+      formatSection9LabelCell(cell, match[1], match[2], isEnglish, legacyS9Opts);
     } else {
-      formatSection9LabelCell(cell, '', String(content || ''), isEnglish);
+      formatSection9LabelCell(cell, '', String(content || ''), isEnglish, legacyS9Opts);
     }
     return;
   }

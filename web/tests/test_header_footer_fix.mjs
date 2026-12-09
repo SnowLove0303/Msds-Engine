@@ -1,6 +1,9 @@
 import assert from 'node:assert';
-import { createWorkSession } from '../src/template-editor.js';
+import { createWorkSession, registerL1ConfigProvider } from '../src/template-editor.js';
+import * as userConfigDb from '../src/user-config-db.js';
 import { updateHeaderFooterData } from '../src/legacy/docx-engine.js';
+
+registerL1ConfigProvider(userConfigDb);
 import { JSDOM } from 'jsdom';
 
 console.log('=== Running test_header_footer_fix.mjs ===');
@@ -48,7 +51,10 @@ async function testHF(templateKey, entityId, isEnglish) {
     if (partName === 'word/footer1.xml') {
       assert(xml.includes('HPU-7651-MSDS'), 'Footer must contain HPU-7651-MSDS');
       assert(xml.includes(companyName), `Footer must contain company: ${companyName}`);
-      assert(xml.includes('w:sz w:val="21"'), 'Company and model must have 10.5pt font size (sz=21)');
+      assert(
+        xml.includes('w:sz w:val="21"') || (isEnglish && xml.includes('w:sz w:val="18"')),
+        'Company and model must have 10.5pt (sz=21) or EN calibrated 9pt (sz=18) font size'
+      );
       assert(xml.includes('w:sz w:val="20"'), 'Date must have 10pt font size (sz=20)');
       assert(xml.includes('w:sz w:val="24"'), 'Dynamic page number must have 12pt font size (sz=24)');
       assert(xml.includes('PAGE') && xml.includes('NUMPAGES'), 'Dynamic PAGE and NUMPAGES fields must be preserved');

@@ -1155,10 +1155,20 @@ console.log('=== [TEST] Universal Outline, S1 Synthesis, S8 KV Split & Audit Par
     sectionNumber: 5,
     rowIndex: 4,
     roleParamsKey: 'MIGRATED_TO_S2',
-    textCn: 'Migrated regulatory note'
+    text: 'Migrated regulatory note'
+  }, {
+    roleAliases: { MIGRATED_TO_S2: 'MIGRATED' }
   });
-  assert.equal(migNode.roleParamsKey, 'MIGRATED_TO_S2', 'MIGRATED_TO_S2 role must NOT be downgraded to VALUE_LINE');
-  assert.equal(migNode.gridType, 'migrated', 'MIGRATED_TO_S2 must retain gridType migrated');
+  assert.equal(migNode.roleParamsKey, 'MIGRATED', 'Aliased MIGRATED_TO_S2 role must resolve to MIGRATED and NOT be downgraded to VALUE_LINE');
+  assert.equal(migNode.gridType, 'migrated', 'MIGRATED alias must retain gridType migrated');
+  const bareMigNode = buildUnifiedClassificationNode({
+    sectionNumber: 5,
+    rowIndex: 5,
+    roleParamsKey: 'MIGRATED',
+    text: 'Pure structural migrated note'
+  });
+  assert.equal(bareMigNode.roleParamsKey, 'MIGRATED', 'Pure structural MIGRATED must work without L1 roleAliases');
+  assert.equal(bareMigNode.gridType, 'migrated', 'Pure structural MIGRATED must retain gridType migrated');
 
   const compiledPre = compileTopologyOps({
     modelCode: 'BOM-PRE',

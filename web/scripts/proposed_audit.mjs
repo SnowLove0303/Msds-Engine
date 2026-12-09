@@ -15,6 +15,7 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
 
 import { loadDocx } from '../src/legacy/docx-engine.js';
 import { verifySentenceCountFidelity } from '../src/sentence-translator.js';
+import { loadDomainPack } from '../src/context-governor.js';
 
 /**
  * MSDS Studio 工业级集中式中央主审计套件 (Universal Master MSDS Audit Suite)
@@ -620,7 +621,8 @@ export async function runMasterMsdsAudit(options = {}) {
     const cnS5Prot = cnS5?.rows?.find(r => /消防预防措施|保护设备/i.test(r.cells[0]?.text || ''))?.cells?.[1]?.text || '';
     const enS5Prot = enS5?.rows?.find(r => /Firefighting precautions|protective equipment/i.test(r.cells[0]?.text || ''))?.cells?.[1]?.text || '';
     if (cnS5Prot && enS5Prot) {
-      const s5Check = verifySentenceCountFidelity(cnS5Prot, enS5Prot, 'Section 5.4 消防措施');
+      const sentenceRules = loadDomainPack()?.sentenceTranslationRules || {};
+      const s5Check = verifySentenceCountFidelity(cnS5Prot, enS5Prot, 'Section 5.4 消防措施', sentenceRules);
       assert(
         s5Check.pass,
         '环3',

@@ -10,7 +10,9 @@ import {
 } from '../src/user-config-db.js';
 import {
   produceStandardDeliverables,
-  registerOrchestratorL1Provider
+  registerOrchestratorL1Provider,
+  isErrorLoggedToDb,
+  getErrorDiagnosticsLogPath
 } from '../src/production-orchestrator.js';
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-errdb-'));
@@ -61,8 +63,9 @@ try {
   }
 
   assert.ok(caught, 'Missing sourceFilePath must throw');
-  assert.ok(caught.diagnosticsLogPath && fs.existsSync(caught.diagnosticsLogPath), 'All-stage error must write .log file');
-  assert.equal(caught._errorLoggedToDb, true);
+  const diagLogPath = getErrorDiagnosticsLogPath(caught);
+  assert.ok(diagLogPath && fs.existsSync(diagLogPath), 'All-stage error must write .log file');
+  assert.equal(isErrorLoggedToDb(caught), true);
 
   const dbRows = listUserErrorLogs({ docId: 'UNIT-STAGE1-FAIL' }, tmpDbPath);
   assert.equal(dbRows.length, 1, 'Stage 1 failure must be persisted into user_error_logs');

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
@@ -92,7 +93,7 @@ async function main() {
   assert.equal(pureFromSource.tables.length, 20);
   assert.equal(pureFromSource.ghs, undefined, 'universalOnly mode must not inject legacy domain schemas');
 
-  const cnUni = await recognizeDocumentUniversal(CN_TEMPLATE_PATH, { sourceName: '正式模板_MSDS_CN_冠志(1).docx' });
+  const cnUni = await recognizeDocumentUniversal(CN_TEMPLATE_PATH, { sourceName: '正式模板_MSDS_CN_冠志(1).docx', io: fs });
   assert.equal(cnUni.tables.length, 16);
   assert.ok(cnUni.coverage.normalizedCellCount > 100);
   assert.ok(cnUni.sourceOoxml['word/styles.xml']);

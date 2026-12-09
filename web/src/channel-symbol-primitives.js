@@ -143,3 +143,82 @@ export function resolveChannelUnitPolicy(opts = {}) {
     preserveFullwidthPunctuation: false
   };
 }
+
+/**
+ * SSOT L1 locale/channel lookup supporting exact tag, base subtag, wildcard `*`, and L1 alias map.
+ */
+export function resolveChannelMapEntry(mapOrObj = null, channel = null, channelAliases = null, fallback = undefined) {
+  if (!mapOrObj || typeof mapOrObj !== 'object') return fallback;
+  const norm = normalizeChannelKey(channel);
+  const aliased = (norm && channelAliases && typeof channelAliases === 'object' && channelAliases[norm])
+    ? normalizeChannelKey(channelAliases[norm])
+    : norm;
+  const base = aliased ? aliased.split(/[-_]/)[0] : '';
+  const candidates = [norm, aliased, base, '*'].filter(Boolean);
+  for (const key of candidates) {
+    if (Object.prototype.hasOwnProperty.call(mapOrObj, key) && mapOrObj[key] !== undefined) {
+      return mapOrObj[key];
+    }
+    const caseHit = Object.entries(mapOrObj).find(([k]) => normalizeChannelKey(k) === key);
+    if (caseHit && caseHit[1] !== undefined) return caseHit[1];
+  }
+  return fallback;
+}
+
+/**
+ * SSOT disallowed target-script regex compiler consuming purely L1 `scriptConstraints`.
+ */
+export function resolveDisallowedScriptRegex(targetLang = null, scriptConstraints = null, fallbackPattern = null) {
+  const entry = resolveChannelMapEntry(scriptConstraints, targetLang, null, null);
+  const pat = typeof entry === 'string'
+    ? entry
+    : (entry?.disallowedCharsPattern || fallbackPattern || null);
+  if (!pat) return null;
+  try {
+    return new RegExp(pat);
+  } catch (err) {
+    console.warn('[channel-symbol-primitives] invalid scriptConstraints regex:', pat, err?.message || err);
+    return null;
+  }
+}
+
+/**
+ * SSOT L1 locale/channel canonicalizer consuming L1 `languageChannelAliases`
+ * with BCP-47 base-subtag normalization (zero hardcoded language tables).
+ */
+export function canonicalizeLocaleCode(lang = '', channelAliases = null, defaultLang = '') {
+  const norm = normalizeChannelKey(lang) || normalizeChannelKey(defaultLang);
+  if (!norm) return '';
+  if (channelAliases && typeof channelAliases === 'object') {
+    const direct = channelAliases[norm];
+    if (direct) return normalizeChannelKey(direct);
+    const base = norm.split(/[-_]/)[0];
+    if (channelAliases[base]) return normalizeChannelKey(channelAliases[base]);
+    const caseHit = Object.entries(channelAliases).find(([k]) => normalizeChannelKey(k) === norm);
+    if (caseHit?.[1]) return normalizeChannelKey(caseHit[1]);
+    return base || norm;
+  }
+  return norm.split(/[-_]/)[0] || norm;
+}
+
+/**
+ * SSOT numeric token conservation check between source text and target text.
+ */
+export function findNumericConservationMismatch({
+  srcText = '',
+  tgtText = '',
+  stripLeadingSeq = true
+} = {}) {
+  if (!srcText || !tgtText) return null;
+  const cleanedSrc = stripLeadingSeq
+    ? String(srcText).replace(/^\s*\d+(?:\.\d+)*\s*/, '')
+    : String(srcText);
+  const nums = cleanedSrc.match(/\d+(?:[.-]\d+)*/g) || [];
+  const normTgt = String(tgtText).replace(/[－−–]/g, '-').replace(/³/g, '3').replace(/²/g, '2').replace(/¹/g, '1');
+  for (const n of nums) {
+    if (!normTgt.includes(n) && !normTgt.includes(n.replace(/-/g, ' '))) {
+      return n;
+    }
+  }
+  return null;
+}

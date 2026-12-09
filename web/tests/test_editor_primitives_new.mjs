@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { createWorkSession, clearSectionValuesInSession, restoreSectionInSession, writeCellValueToSession, applyCompanyPreset, saveSession } from '../src/template-editor.js';
+import { createWorkSession, clearSectionValuesInSession, restoreSectionInSession, writeCellValueToSession, applyCompanyPreset, saveSession, registerL1ConfigProvider } from '../src/template-editor.js';
+import * as userConfigDb from '../src/user-config-db.js';
+
+registerL1ConfigProvider(userConfigDb);
 
 console.log('=== MSDS-Studio 编辑器原语回归测试 (清空本节填写值 / 恢复本节 / 企业预设) ===\n');
 

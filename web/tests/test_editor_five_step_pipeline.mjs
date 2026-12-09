@@ -12,37 +12,51 @@ import {
 import {
   createWorkSession,
   applyCompanyPreset,
-  executeFiveStepEditorPipeline
+  executeFiveStepEditorPipeline,
+  registerL1ConfigProvider
 } from '../src/template-editor.js';
-import { saveUserPreset, deleteUserPreset, closeUserConfigDb } from '../src/user-config-db.js';
+import * as userConfigDb from '../src/user-config-db.js';
 import { recognizeDocumentUniversal } from '../src/recognition-engine.js';
+
+const { saveUserPreset, deleteUserPreset, closeUserConfigDb } = userConfigDb;
+registerL1ConfigProvider(userConfigDb);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CN_TEMPLATE = path.resolve(__dirname, '../public/templates/正式模板_MSDS_CN_冠志(1).docx');
+const DOMAIN_PACK = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/packs/msds-chemical-domain-pack.json'), 'utf8'));
+const ZH_UNIT_POLICY = { unitFormattingRules: DOMAIN_PACK.unitFormattingRules, channel: 'zh' };
+const EN_UNIT_POLICY = { unitFormattingRules: DOMAIN_PACK.unitFormattingRules, channel: 'en' };
 
 async function main() {
-  // 1. L2 Pure structure-driven unpackers & spacing normalization
-  const multiSeq = unpackMultiSeqKvRow('9.5水溶性： 9.6粘度/25℃：', '可混溶的\n<500 mPa.s');
-  assert.equal(multiSeq.length, 2);
-  assert.equal(multiSeq[0].label, '9.5 水溶性：');
-  assert.equal(multiSeq[0].value, '可混溶的');
-  assert.equal(multiSeq[1].label, '9.6 粘度/25 °C：');
-  assert.equal(multiSeq[1].value, '<500 mPa·s');
+  // 1. L2 Pure structure-driven unpackers & L1-driven channel spacing normalization
+  const bareSeq = unpackMultiSeqKvRow('9.5水溶性： 9.6粘度/25℃：', '可混溶的\n<500 mPa.s');
+  assert.equal(bareSeq[1].value, '<500 mPa.s', 'Without L1 channel policy, L2 must not inject hardcoded mPa·s replacement');
+
+  const multiSeqZh = unpackMultiSeqKvRow('9.5水溶性： 9.6粘度/25℃：', '可混溶的\n<500 mPa.s', ZH_UNIT_POLICY);
+  assert.equal(multiSeqZh.length, 2);
+  assert.equal(multiSeqZh[0].label, '9.5 水溶性：');
+  assert.equal(multiSeqZh[0].value, '可混溶的');
+  assert.equal(multiSeqZh[1].label, '9.6 粘度/25℃：');
+  assert.equal(multiSeqZh[1].value, '<500 mPa.s');
+
+  const multiSeqEn = unpackMultiSeqKvRow('9.5 Water solubility: 9.6 Viscosity/25℃:', 'Miscible\n<500 mPa.s', EN_UNIT_POLICY);
+  assert.equal(multiSeqEn[1].label, '9.6 Viscosity/25 °C:');
+  assert.equal(multiSeqEn[1].value, '<500 mPa·s');
 
   const packedComp = unpackMultiColPackedRow([
     '物质A\n物质B',
     '100-00-1\n7732-18-5',
     '＞35\n55-65'
-  ]);
+  ], ZH_UNIT_POLICY);
   assert.equal(packedComp.length, 2);
   assert.deepEqual(packedComp[0], ['物质A', '100-00-1', '＞35']);
   assert.deepEqual(packedComp[1], ['物质B', '7732-18-5', '55-65']);
 
-  const kvProj = projectColonTextToTopologyRow('氟化橡胶 –FKM:厚度≧0.4mm；穿透时间≧480min.', '2_COL_KV');
+  const kvProj = projectColonTextToTopologyRow('氟化橡胶 –FKM:厚度≧0.4mm；穿透时间≧480 min.', '2_COL_KV', ZH_UNIT_POLICY);
   assert.equal(kvProj.length, 2);
   assert.equal(kvProj[0], '氟化橡胶 –FKM:');
   assert.equal(kvProj[1], '厚度≥0.4 mm；穿透时间≥480 min');
-  assert.equal(sanitizeDegreeAndPunctuation('9.1外观：'), '9.1 外观：');
+  assert.equal(sanitizeDegreeAndPunctuation('9.1外观：', ZH_UNIT_POLICY), '9.1 外观：');
 
   // 2. Five-step editor pipeline + user_presets priority + CAS/numeric fingerprint verification
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-five-step-'));

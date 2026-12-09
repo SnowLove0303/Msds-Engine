@@ -6,10 +6,12 @@ import JSZip from 'jszip';
 import { JSDOM } from 'jsdom';
 import { recognizeTemplateTopology, buildTemplateProfile } from '../src/template-topology-recognizer.js';
 import { compileTopologyOps } from '../src/topology-matcher.js';
-import { createWorkSession, saveSession, applyAdaptiveRuler, writeCellValueToSession, applyRoleStylePrototype, inspectTemplateSchema } from '../src/template-editor.js';
+import { createWorkSession, saveSession, applyAdaptiveRuler, writeCellValueToSession, applyRoleStylePrototype, inspectTemplateSchema, registerL1ConfigProvider } from '../src/template-editor.js';
 import { applyGlobalTypographyProjection } from '../src/universal-editor-primitives.js';
 import { auditSourceContextCoverage, auditDocxFilesWithTopology, auditTopologyParameterConformance } from '../src/universal-mechanical-audit.js';
 import { SYSTEM_VISION_CORE } from '../src/system-vision.js';
+
+registerL1ConfigProvider({ getValidTempTopologyCache: () => null, saveTempTopologyCache: () => {} });
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;

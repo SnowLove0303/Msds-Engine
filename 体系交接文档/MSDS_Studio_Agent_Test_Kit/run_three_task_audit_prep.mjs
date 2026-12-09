@@ -61,13 +61,13 @@ if (args.includes('--universalAudit')) {
     summary.nineLayerDocxCount = nineLayer.docxAudits.length;
   }
   if (sourcePath && fs.existsSync(sourcePath)) {
-    const srcUni = await recognizeDocumentUniversal(sourcePath, { sourceName: path.basename(sourcePath) });
+    const srcUni = await recognizeDocumentUniversal(sourcePath, { sourceName: path.basename(sourcePath), io: fs });
     fs.writeFileSync(path.join(outDir, 'source_universal.json'), JSON.stringify(srcUni, null, 2));
     fs.writeFileSync(path.join(outDir, 'source_content_1to1.md'), serializeUniversalToMarkdown(srcUni));
     summary.source = { tables: srcUni.tables.length, cells: srcUni.coverage.normalizedCellCount };
   }
   if (targetPath && fs.existsSync(targetPath)) {
-    const tgtUni = await recognizeDocumentUniversal(targetPath, { sourceName: path.basename(targetPath) });
+    const tgtUni = await recognizeDocumentUniversal(targetPath, { sourceName: path.basename(targetPath), io: fs });
     const tgtTopo = await recognizeTemplateTopology(targetPath, { templateName: path.basename(targetPath) });
     fs.writeFileSync(path.join(outDir, 'target_universal.json'), JSON.stringify(tgtUni, null, 2));
     fs.writeFileSync(path.join(outDir, 'target_content_1to1.md'), serializeUniversalToMarkdown(tgtUni));

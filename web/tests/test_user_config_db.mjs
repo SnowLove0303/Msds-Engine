@@ -4,8 +4,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createTopologyPluginSlot } from '../src/topology-plugin-slot.js';
-import { inspectTemplateSchema, createWorkSession } from '../src/template-editor.js';
-import {
+import { inspectTemplateSchema, createWorkSession, registerL1ConfigProvider } from '../src/template-editor.js';
+import * as userConfigDb from '../src/user-config-db.js';
+const {
   saveUserTemplate,
   listUserTemplates,
   getUserTemplateById,
@@ -20,7 +21,9 @@ import {
   setDefaultUserNamingPattern,
   deleteUserNamingPattern,
   closeUserConfigDb
-} from '../src/user-config-db.js';
+} = userConfigDb;
+
+registerL1ConfigProvider(userConfigDb);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CN_TEMPLATE = path.resolve(__dirname, '../public/templates/正式模板_MSDS_CN_冠志(1).docx');
@@ -30,11 +33,12 @@ async function main() {
   const dbPath = path.join(tmpDir, 'user_config_test.db');
 
   try {
-    // 1. Default naming pattern exists with zero company hardcoding
+    // 1. Default naming patterns exist with zero company hardcoding
     const initPatterns = listUserNamingPatterns(dbPath);
-    assert.equal(initPatterns.length, 1);
-    assert.equal(initPatterns[0].id, 'default_standard');
-    assert.equal(initPatterns[0].pattern, '{docId}_{lang}_{preset}');
+    assert.equal(initPatterns.length, 2);
+    const stdPat = initPatterns.find((p) => p.id === 'default_standard');
+    assert.ok(stdPat, 'default_standard pattern must exist');
+    assert.equal(stdPat.pattern, '{docId}_{lang}_{preset}');
 
     // 2. Save template + 9-layer built topology into SQLite
     const buf = fs.readFileSync(CN_TEMPLATE);
@@ -111,7 +115,7 @@ async function main() {
     deleteUserTemplate(savedTpl.id, dbPath);
     assert.equal(listUserTemplates({}, dbPath).length, 0);
     assert.equal(listUserPresets({}, dbPath).length, 0);
-    assert.equal(listUserNamingPatterns(dbPath).length, 1);
+    assert.equal(listUserNamingPatterns(dbPath).length, 2);
   } finally {
     closeUserConfigDb(dbPath);
     fs.rmSync(tmpDir, { recursive: true, force: true });

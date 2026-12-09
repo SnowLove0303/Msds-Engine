@@ -32,14 +32,14 @@ const incompleteRes = runRunner(['--verifyAuditReports', '--model=DEMO-100', `--
 assert.notEqual(incompleteRes.status, 0, '--verifyAuditReports must fail when reports are missing');
 assert.ok(incompleteRes.stderr.includes('AUDIT_REPORTS_INCOMPLETE'));
 
-for (const name of [
-  'DEMO-100_context3.md',
-  'DEMO-100_content_audit_report.md',
-  'DEMO-100_topology_audit_report.md',
-  'DEMO-100_final_audit_report.md'
-]) {
-  fs.writeFileSync(path.join(modelDir, name), `# ${name}\nAll verified cleanly.\n`, 'utf8');
-}
+fs.writeFileSync(path.join(modelDir, 'DEMO-100_universal_audit_report.json'), JSON.stringify({
+  ok: true,
+  summary: { errorCount: 0, warningCount: 0 }
+}), 'utf8');
+fs.writeFileSync(path.join(modelDir, 'DEMO-100_context3.md'), '# DEMO-100_context3.md\nAll verified cleanly.\n', 'utf8');
+fs.writeFileSync(path.join(modelDir, 'DEMO-100_content_audit_report.md'), '# DEMO-100_content_audit_report.md\n结论：PASS\n', 'utf8');
+fs.writeFileSync(path.join(modelDir, 'DEMO-100_topology_audit_report.md'), '# DEMO-100_topology_audit_report.md\n结论：PASS\n', 'utf8');
+fs.writeFileSync(path.join(modelDir, 'DEMO-100_final_audit_report.md'), '# DEMO-100_final_audit_report.md\nAPPROVED_FOR_DELIVERY\n', 'utf8');
 const completeRes = runRunner(['--verifyAuditReports', '--model=DEMO-100', `--targetDir=${modelDir}`]);
 assert.equal(completeRes.status, 0, `--verifyAuditReports must pass when all 4 reports exist: ${completeRes.stderr}`);
 

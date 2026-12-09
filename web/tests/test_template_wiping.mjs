@@ -1,5 +1,8 @@
 import assert from 'node:assert';
-import { createWorkSession, clearTemplateValues } from '../src/template-editor.js';
+import { createWorkSession, clearTemplateValues, registerL1ConfigProvider } from '../src/template-editor.js';
+import * as userConfigDb from '../src/user-config-db.js';
+
+registerL1ConfigProvider(userConfigDb);
 
 console.log('=== Running test_template_wiping.mjs ===');
 

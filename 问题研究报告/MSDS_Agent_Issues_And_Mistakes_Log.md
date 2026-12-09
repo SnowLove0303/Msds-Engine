@@ -969,3 +969,37 @@
   3. 同步 Kit ZIP & Docker、`PA-3395` 全 8 份产出重产（Stage B）与 OOXML/180 DPI PNG/三任务审计（`AUDIT_REPORTS_VERIFIED`）及 8/8 归档覆盖（13/13 `*tds*` 零变动）。
   4. 执行四分片并发通用层 `/ortho-audit`：**Shard A 增量终审复核通过（`APPROVED`）**；**Shards B / C1 / C2 存量/冻结 L2 全量基线审计给出 `REJECTED`**，系统沉淀存量/冻结模块缺陷台账（含 `universal-editor-primitives.js:478,991`、`template-topology-recognizer.js:1400`、`ooxml-io.js:2105`、`production-orchestrator.js:1597` 活体 `ReferenceError`/`NaN`、`production-orchestrator.js:927` 冻结调用链未透传 `unitFormattingRules`，及 `>50KB` 单体启发式与静默 `catch`），建议单开 Gate 1 L2 加固专项解决，严禁在当前收尾中越界触碰冻结文件。
 - **反思**：文字/单位规范化极易误伤化学型号、非 ASCII 字母与句内缩略点号，任何 L2 文本正则原语都必须配合声明式通道开关与正/反例（FP/FN + 盲语言通道）探针验证；且跨模块辅助审计脚本的报告文件选择器亦应遵循严格词边界契约，避免因文件名子串重叠造成审计假阴/假阳。
+
+
+### 49. [2026-12-09] PA-4914（MSDS-Engine 1.0旧版）Section 2 `警示词` 机械审计口径冲突与 `防范说明:*` 重复子题头自动注入阻塞
+- **问题**：使用 `MSDS-Engine 1.0旧版` 生产 `PA-4914` 8 格式时，在 Stage B 阶段 6 主机械审计中以 164/165 失败阻断（退出码 1）；同时底稿 Section 2 中 `防范说明:预防措施` 等 4 组标签下被引擎自动重复注入 4 个同义子题头（`预防措施：` / `事故响应：` / `安全储存：` / `废弃处置：`，英文同步注入 `Prevention:` / `Response:` / `Storage:` / `Disposal:`），且中文行保留半角冒号 `防范说明:`。
+- **报错内容（完整 log 提示，不贴源码）**：
+  ```text
+  总检验项数: 165 | 通过: 164 | 缺陷: 1 | 判定: 🚨 AUDIT_REJECTED (退出码 1)
+  ❌ 集中式主审计未通过，发现 1 项真实缺陷，已阻断发布:
+    1. [环3] [Section 2 中文阶梯几何排版对齐规范] Section 2 一级标签文本与二级标签首字对齐(480 twips)，二级值靠右缩进(840 twips)
+       ↳ 实测情况: 值内容 "警示词：警告" 缩进偏差: 期望 840, 实际 480 (来源: Section 2 CN)
+  ❌ 流水线执行异常中断: [STAGE-06 FATAL] 159 项集中式主审计未通过，存在 1 项违章，发布已阻断！
+  📌 [AUTO-ERROR-LOGGED] 编码: ERR-AUDIT-MASTER (主机械审计门禁未通过) | 指纹: d2aee0cbf9043fcc | 跨型号累计: 5 次 | 状态: FALSE_POSITIVE
+  ```
+- **原因**：
+  1. 源文件 `PA-4914 msds_CN 冠志_源文件留存.docx` Section 2 使用 `警示词： 警告`（`警示词：` 加粗），而 `MSDS-Engine 1.0旧版` 冻结文件 `web/scripts/run_master_msds_audit.mjs` 的 `Section 2 中文阶梯几何排版对齐规范` 仅将 `警告词`/`信号词` 识别为 L2 标签（`480 twips`），遗漏 `警示词`，将其误判为 L3 值行（要求 `840 twips`）。Context 2 将其归正为 `SUB_LABEL_KV`（`480 twips` + `boldLabel=true`，与英文 `Signal word: Warning` `317 twips` 加粗完全对称）后，触发主审计 480 vs 840 冲突阻断；若强行退回 `VALUE_LINE`（`840 twips` 非加粗），则违背 `INV-BOLD-S2-S15` 且破坏中英层级对称。
+  2. 源文件 Section 2 防范说明分组采用 `防范说明:预防措施` / `防范说明:事故响应` / `防范说明:安全储存` / `防范说明:废弃处理`，冻结的 `web/src/context-governor.js` 未将其识别为已含分组子题头，于每行下方额外自动注入 `预防措施：` / `事故响应：` / `安全储存：` / `废弃处置：`（中英双语各多出 4 行重复子题头），且中文保留半角 `防范说明:`。
+- **不改源码可解性研判**：**不改源码无法解决（`ENGINE_OR_TEMPLATE_BLOCKER`）**。`web/scripts/run_master_msds_audit.mjs`、`web/src/context-governor.js` 与 `web/src/docx-engine.js` 均属 `FROZEN_PROGRAM_OBJECTS.json` 锁定对象且红线严禁私改；纯 `Context 2` 平面无法在保持源文用词 `警示词` 与 `INV-BOLD-S2-S15`（480 twips 加粗对称）的前提下绕过主审计 `840 twips` 强校验，也无法删除引擎自动注入的 4 行重复防范子题头而不破坏中英双语槽位对齐。
+- **处理**：严格执行安全停机铁律，未改动任何 `MSDS-Engine 1.0旧版` 源码或审计脚本，未放行/归档 `PA-4914`；保留已落盘的 8 份中间交付物供现场取证，并继续派发独立三任务审计子 Agent 输出完整 4 份 `.md` 审计与故障定性报告（明确裁定 `BLOCKED / ENGINE_OR_TEMPLATE_BLOCKER`）呈报用户裁决。
+- **反思**：在冻结的旧版引擎上执行含非典型源文标签（如 `警示词`、`防范说明:预防措施`）的危化品 MSDS 时，不能为了通过机械审计而把正确的 `SUB_LABEL_KV` 强行降级为 `VALUE_LINE` 破坏真实排版与 `INV-BOLD-S2-S15`；必须如实记录引擎校验口径冲突、立即停机上报并保留完整现场证据。
+
+### 50. [2026-12-09 / `Batch 1–4` 全量 OrthoAudit 加固与复审阻断排查] `localSlotPolicy` 键名失配、`% (w/w)` 表头误判、双通道语种错位及跨节 `MIGRATED` 孤立校验
+- **问题**：在完成 `2026-12-09-l2-full-ortho-hardening`（`Batch 1–4`）并推进独立 `/ortho-audit` 终审与 4 型号基准复测过程中，陆续暴露 5 类隐蔽边界问题：
+  1. `user-config-db.js` 新增默认种子中的 `localSlotPolicy` 使用了旧草案键名（`anchorPattern`/`existingLocalSlotPattern`），与 `local-slot-synthesizer.js` 契约键名（`localNameAnchorPattern`/`existingSlotPatterns`）不一致，且 `stage-b-runner.js` 以 truthy 判断跳过 Pack 回退，存在触发 `[LOCAL_SLOT_SYNTHESIZER_CONFIG_ERROR]` 风险；
+  2. `structured-context-rows.js` 未将 `ooxmlDomainRules.multiColRoleClassifier` 完整传入 3 处 `isMultiColDataRowValues` 调用点，而 Pack 中 `dataRowPatterns[2]` 的 `"%\\s*(?:\\(w\\/w\\)|w\\/w)?"` 会在接线后将 `"Concentration % (w/w)"` 表头误判为数据行；
+  3. 英文源稿 `PA-4300F` 在双语审核模式（`sourceLanguage=en, targetLang=en`, `srcSuffix=Cn, tgtSuffix=En`）下，`context2-row-restructure.js` 直接将 `'en'` 传给 `fidelitySrcLang`，导致中文 `cn` 文本被按英文 `[.!?]` 切句并误报 `EN(4) -> EN(1)`；
+  4. `PA-4902` 第 3 节存在 `MIGRATED_TO_S2` 跨节迁移行（`< 1.0%` 迁入第 2 节），当 `refreshValidationAfterRestructure` 携带 `roleAliases`/`excludedRenderRoles` 对第 3 节做单节孤立指纹校验时，因排除 `MIGRATED` 而误报 `"1.0"` 丢失（`FACT_FINGERPRINT_MISMATCH`）；
+  5. `test_batch1` 隔离空白临时库无 `ugp_global_msds_standard` 行时，`getDefaultUserTemplate('cn')` 无法解析 `'cn' -> 'zh'` 致使断言先抛并引发 Windows SQLite 文件锁 `EPERM` 掩盖原始报错。
+- **原因**：跨层 Schema 契约（L1 DB Store 与 L2 消费者）、正则精确边界（表头单位字面量 vs 数值+单位）、双向双通道字段后缀与语种反查以及跨节迁移角色的指纹守恒范围未在统一不变量下闭合校验。
+- **处理**：
+  1. 统一 `user-config-db.js` `DEFAULT_LANGUAGE_CHANNEL_ALIASES` 与完整 `localSlotPolicy` / `languageFieldSuffixes` / `scriptConstraints` 契约并增加历史库自愈迁移；`stage-b-runner.js` 改为校验 `localNameAnchorPattern` 后的字段级深合并；
+  2. 在 `structured-context-rows.js` 三处全部接线 `ooxmlDomainRules.multiColRoleClassifier`，并将 `%` 规则收窄为前导数值模式 `"(?:^|\\s)[<>≤≥~～]?\\d+(?:\\.\\d+)?\\s*%"`；
+  3. 在 `context2-row-restructure.js` 中按 L1 `languageFieldSuffixes` 反查 `fidelitySrcLang`/`fidelityTgtLang`，并在 `hasMigratedOut` 存在时以全篇非迁移项集合核销源节指纹、无迁移节继续保持单节严格隔离；
+  4. 独立 `pro` `/ortho-audit` 复审终判 **`VERDICT: APPROVED`**，全套单元测试、`test_batch1..4`、`test_zero_hardcoding_e2e` 与 `PA-3395`/`PA-4821A`/`PA-4300F`/`PA-4902` 全量绿灯放行。
+- **反思**：每次新增或修改 L1 策略结构（如 `localSlotPolicy`、`multiColRoleClassifier`、`languageChannelAliases`），必须同时核查 DB 种子、`resolveUserGovernanceContext` 默认值、历史库迁移自愈分支及 L2 消费端精确字段名；对于包含 `MIGRATED` 跨节语义的章节校验，单节隔离核销必须感知出节迁移状态，既不可因缺过滤放行漏fact，也不可把合法迁出误报丢失。

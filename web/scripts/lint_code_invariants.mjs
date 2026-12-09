@@ -67,6 +67,34 @@ const brandRegex = brandLiterals.length > 0
   ? new RegExp(brandLiterals.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'))
   : null;
 
+function collectAllSrcFiles(dir = SRC_DIR, relPrefix = '', excludeTopDirs = new Set(['legacy', 'packs'])) {
+  if (!fs.existsSync(dir)) return [];
+  const results = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!relPrefix && entry.isDirectory() && excludeTopDirs.has(entry.name)) continue;
+    const rel = relPrefix ? path.posix.join(relPrefix, entry.name) : entry.name;
+    if (entry.isDirectory()) {
+      results.push(...collectAllSrcFiles(path.join(dir, entry.name), rel, excludeTopDirs));
+    } else if (entry.isFile() && entry.name.endsWith('.js')) {
+      results.push(rel);
+    }
+  }
+  return results;
+}
+
+function collectSubdirFiles(subDir) {
+  return collectAllSrcFiles(path.join(SRC_DIR, subDir), subDir, new Set());
+}
+
+const PURE_SUBDIR_PARENTS = {
+  'ooxml': 'universal-editor-primitives.js',
+  'topology': 'template-topology-recognizer.js',
+  'editor': 'universal-editor-primitives.js',
+  'audit': 'universal-mechanical-audit.js',
+  'orchestrator': 'production-orchestrator.js',
+  'governance': 'context-governor.js'
+};
+
 const PURE_MODULES = [
   'recognition-engine.js',
   'template-topology-recognizer.js',
@@ -83,21 +111,40 @@ const PURE_MODULES = [
   'context-governor.js',
   'production-orchestrator.js',
   'universal-mechanical-audit.js',
-  'user-config-db.js'
+  'user-config-db.js',
+  ...collectSubdirFiles('ooxml'),
+  ...collectSubdirFiles('topology'),
+  ...collectSubdirFiles('editor'),
+  ...collectSubdirFiles('audit'),
+  ...collectSubdirFiles('orchestrator'),
+  ...collectSubdirFiles('governance').filter((rel) => !path.basename(rel).startsWith('source-semantic-'))
 ];
 
-// 1 & 2 & 4: 全仓扫描 web/src/*.js 及 web/src/audit/*.js
+const MAX_NON_LEGACY_MODULE_BYTES = 51200; // 50 KB
+const FILE_SIZE_EXEMPT = new Set([
+  'user-config-db.js',     // L1 SQLite Store
+  'msds-api-controller.js', // L4 HTTP API Controller
+  'main.js'                // L4 Web UI Bundle Entry
+]);
+
+// 1 & 2 & 4: 全仓递归扫描 web/src/**/*.js (自动发现全部子目录，豁免 legacy/ 与 packs/)
 if (fs.existsSync(SRC_DIR)) {
-  const srcFiles = fs.readdirSync(SRC_DIR).filter((f) => f.endsWith('.js'));
-  const auditDir = path.join(SRC_DIR, 'audit');
-  if (fs.existsSync(auditDir)) {
-    for (const af of fs.readdirSync(auditDir).filter((f) => f.endsWith('.js'))) {
-      srcFiles.push(path.join('audit', af));
-    }
-  }
+  const srcFiles = collectAllSrcFiles(SRC_DIR);
 
   for (const fileName of srcFiles) {
     const fp = path.join(SRC_DIR, fileName);
+
+    // LINT-L2-MAX-FILE-SIZE: L2 纯净引擎与拆分流水线子模块不得超过 50 KB 巨石红线
+    if (!FILE_SIZE_EXEMPT.has(fileName) && fs.statSync(fp).size > MAX_NON_LEGACY_MODULE_BYTES) {
+      addViolation(
+        'LINT-L2-MAX-FILE-SIZE',
+        fp,
+        1,
+        `${(fs.statSync(fp).size / 1024).toFixed(2)} KB > 50 KB`,
+        `源码模块 (${fileName}) 体积超过 50 KB (51200 bytes) 巨石模块上限！`,
+        '按变化率内聚原则拆分为子模块并保留薄外观门面 (Facade)。'
+      );
+    }
 
     // LINT-GEN-NO-MODEL-BRANCH: 禁止任意单型号硬编码分支
     // LINT-GEN-NO-LOCAL-PATH: 禁止本机盘符/家目录绝对路径
@@ -145,7 +192,12 @@ for (const modName of PURE_MODULES) {
       remediation: '请将企业/客户信息迁移至 SQLite user_config.db。'
     });
   }
-  const extraPatterns = blocklist.forbiddenScenarioPatterns?.[modName] || [];
+  const subPrefix = modName.includes('/') ? modName.split('/')[0] : null;
+  const parentMod = subPrefix ? PURE_SUBDIR_PARENTS[subPrefix] : null;
+  const extraPatterns = [
+    ...(blocklist.forbiddenScenarioPatterns?.[modName] || []),
+    ...(parentMod ? (blocklist.forbiddenScenarioPatterns?.[parentMod] || []) : [])
+  ];
   for (const pat of extraPatterns) {
     rules.push({
       id: 'LINT-GEN-PURE-LAYER-BOUNDARY',
@@ -190,7 +242,16 @@ if (fs.existsSync(WEB_ROOT_DIR)) {
   }
 }
 
+const PURIFIED_GOV_L2 = [
+  'governance/unit-rule-ops.js',
+  'governance/content-role-policy.js',
+  'governance/outline-normalizer.js',
+  'governance/agent-review-validator.js',
+  'governance/governance-policy-engine.js'
+];
+
 const PURIFIED_L2_CORE = [
+  'recognition-engine.js',
   'ooxml-io.js',
   'template-topology-recognizer.js',
   'topology-border-primitives.js',
@@ -216,7 +277,12 @@ const PURIFIED_L2_CORE = [
   'sentence-translator.js',
   'universal-mechanical-audit.js',
   'pdf-converter.js',
-  'audit/oracle-matcher.js'
+  ...collectSubdirFiles('ooxml'),
+  ...collectSubdirFiles('topology'),
+  ...collectSubdirFiles('editor'),
+  ...collectSubdirFiles('audit'),
+  ...collectSubdirFiles('orchestrator'),
+  ...PURIFIED_GOV_L2
 ];
 for (const l2File of PURIFIED_L2_CORE) {
   const l2Path = path.join(SRC_DIR, l2File);
@@ -235,7 +301,7 @@ for (const l2File of PURIFIED_L2_CORE) {
     },
     {
       id: 'LINT-L2-NO-MAGIC-LAYOUT',
-      pattern: /(?:\|\|\s*(?:9781|9579|3519|6262)\b|\b9579\b|Math\.round\([^)]*\*\s*1\.33\b|80\.28\b|indent(?:Left|Hanging)\s*<=\s*560\b|indentDxa\s*[:=][^,\n;]*\b(?:420|560)\b)/,
+      pattern: /(?:\|\|\s*(?:9781|9579|3519|6262|5500)\b|\?\?\s*5500\b|\b9579\b|Math\.round\([^;]*\*\s*1\.33\b|80\.28\b|indent(?:Left|Hanging)\s*<=\s*560\b|indentDxa\s*[:=][^,\n;]*\b(?:420|560)\b|rowHeightRule\s*:\s*[^,\n;]*['"]atLeast['"])/,
       message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码纸张/列宽/缩进上限/坐标魔数兜底！`,
       remediation: '改为从 templateProfile / EffectiveTopology / measureWidthFromSession() 动态获取。'
     },
@@ -259,8 +325,8 @@ for (const l2File of PURIFIED_L2_CORE) {
     },
     {
       id: 'LINT-L2-NO-DB-IMPORT',
-      pattern: /from\s+['"]\.\/user-config-db\.js['"]/,
-      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁直接静态导入 L1 数据库模块 user-config-db.js！`,
+      pattern: /(?:from\s+['"]\.\.?\/user-config-db\.js['"]|import\s*\(\s*['"]\.\.?\/user-config-db\.js['"]\s*\))/,
+      message: `已净化的 L2 纯通用模块 (${l2File}) 严禁直接静态或动态导入 L1 数据库模块 user-config-db.js！`,
       remediation: '改为通过 IoC 注入 l1ConfigProvider。'
     },
     {
@@ -269,7 +335,7 @@ for (const l2File of PURIFIED_L2_CORE) {
       message: `已净化的 L2 纯通用模块 (${l2File}) 严禁用“冒号结尾 + 长度阈值”启发式猜测子题头！`,
       remediation: '改为消费 Context2 审批角色 + 母版固有物理样式 + L1 user_config.db 用户策略。'
     },
-    ...(l2File === 'context-universal-governor.js' ? [{
+    ...(l2File === 'context-universal-governor.js' || l2File.startsWith('governance/') ? [{
       id: 'LINT-L2-NO-HARDCODED-LOCALE',
       pattern: /['"](?:Arial|宋体|Times New Roman)['"]/,
       message: `已净化的 L2 纯通用模块 (${l2File}) 严禁硬编码字体字面量回退！`,
@@ -281,9 +347,9 @@ for (const l2File of PURIFIED_L2_CORE) {
       message: `已净化的 L2 纯通用模块 (${l2File}) 严禁出现具体企业/品牌字面量！`,
       remediation: '改为从 L1 user_config.db 或调用参数注入。'
     },
-    ...(l2File !== 'ooxml-io.js' ? [{
+    ...(l2File !== 'ooxml-io.js' && !l2File.startsWith('ooxml/') ? [{
       id: 'LINT-L2-NO-LEGACY-DOCX-ENGINE-IMPORT',
-      pattern: /from\s+['"]\.\/docx-engine\.js['"]/,
+      pattern: /from\s+['"]\.\.?\/(?:legacy\/)?docx-engine\.js['"]/,
       message: `已净化的 L2 纯通用模块 (${l2File}) 严禁直接导入旧版混杂文件 docx-engine.js！`,
       remediation: '请改为从纯净通道 ./ooxml-io.js 导入。'
     }] : [])
@@ -307,67 +373,103 @@ for (const l2File of PURIFIED_L2_CORE) {
   }
 }
 
-// 针对尚含 legacyCompat 历史通道的 template-editor.js 单独施加防回流守卫（零章节特判分支 + 零魔数兜底 + 零已清理业务词回归）
-scanLines(path.join(SRC_DIR, 'template-editor.js'), [
-  {
-    id: 'LINT-L2-NO-SECTION-HARDCODE',
-    pattern: /(?:if\s*\([^)]*|\?\s*.*|&&\s*|\(\s*)\bsecNum\s*[!=]==?\s*\d+\b/,
-    message: 'template-editor.js 严禁在通用排版/对齐逻辑中硬编码 secNum === N 分支！',
-    remediation: '改为基于列数、网格结构与冒号/编号形态判定。'
-  },
-  {
-    id: 'LINT-L2-NO-MAGIC-LAYOUT',
-    pattern: /(?:\|\|\s*(?:9781|9579|3519|6262)\b|\b9579\b|Math\.round\([^)]*\*\s*1\.33\b)/,
-    message: 'template-editor.js 严禁硬编码纸张/列宽/Tab 倍率魔数兜底！',
-    remediation: '改为从 templateProfile / measureWidthFromSession() 动态获取。'
-  },
-  {
-    id: 'LINT-L2-NO-HARDCODED-LOCALE',
-    pattern: /氟化橡胶|丁基橡胶|丁腈橡胶|其它的规定|符合下列法规|处理方法/,
-    message: 'template-editor.js 严禁回流已清理的具体业务词正则！',
-    remediation: '改为基于结构特征或 L1 用户策略判定。'
-  },
-  {
-    id: 'LINT-L2-NO-HEURISTIC-SUBLABEL',
-    pattern: /\[：:\]\$\/\.test\([^)]+\)\s*&&[^;\n]*\.length\s*<=/,
-    message: 'template-editor.js 严禁用“冒号结尾 + 长度阈值”启发式猜测子题头！',
-    remediation: '改为消费 Context2 审批角色 + 母版固有物理样式 + L1 user_config.db 用户策略。'
-  }
-]);
+// 针对 template-editor.js 及其拆分模块 editor/*.js 施加防回流守卫（零章节特判分支 + 零魔数兜底 + 零已清理业务词回归）
+for (const edFile of ['template-editor.js', ...collectSubdirFiles('editor')]) {
+  scanLines(path.join(SRC_DIR, edFile), [
+    {
+      id: 'LINT-L2-NO-SECTION-HARDCODE',
+      pattern: /(?:if\s*\([^)]*|\?\s*.*|&&\s*|\(\s*)\bsecNum\s*[!=]==?\s*\d+\b/,
+      message: `${edFile} 严禁在通用排版/对齐逻辑中硬编码 secNum === N 分支！`,
+      remediation: '改为基于列数、网格结构与冒号/编号形态判定。'
+    },
+    {
+      id: 'LINT-L2-NO-MAGIC-LAYOUT',
+      pattern: /(?:\|\|\s*(?:9781|9579|3519|6262|5500)\b|\?\?\s*5500\b|\b9579\b|Math\.round\([^;]*\*\s*1\.33\b)/,
+      message: `${edFile} 严禁硬编码纸张/列宽/Tab 倍率魔数兜底！`,
+      remediation: '改为从 templateProfile / measureWidthFromSession() 动态获取。'
+    },
+    {
+      id: 'LINT-L2-NO-HARDCODED-LOCALE',
+      pattern: /氟化橡胶|丁基橡胶|丁腈橡胶|其它的规定|符合下列法规|处理方法/,
+      message: `${edFile} 严禁回流已清理的具体业务词正则！`,
+      remediation: '改为基于结构特征或 L1 用户策略判定。'
+    },
+    {
+      id: 'LINT-L2-NO-DB-IMPORT',
+      pattern: /(?:from\s+['"]\.\.?\/user-config-db\.js['"]|import\s*\(\s*['"]\.\.?\/user-config-db\.js['"]\s*\))/,
+      message: `${edFile} 严禁直接静态或动态导入 L1 数据库模块 user-config-db.js！`,
+      remediation: '改为通过 registerL1ConfigProvider() 或 options.l1Provider IoC 注入。'
+    },
+    {
+      id: 'LINT-L2-NO-HEURISTIC-SUBLABEL',
+      pattern: /\[：:\]\$\/\.test\([^)]+\)\s*&&[^;\n]*\.length\s*<=/,
+      message: `${edFile} 严禁用“冒号结尾 + 长度阈值”启发式猜测子题头！`,
+      remediation: '改为消费 Context2 审批角色 + 母版固有物理样式 + L1 user_config.db 用户策略。'
+    }
+  ]);
+}
 
-// 针对 context-governor.js / msds-source-semantic-adapter.js / msds-handoff.js 施加 Batch 2 防回流守卫
-scanLines(path.join(SRC_DIR, 'context-governor.js'), [
-  {
-    id: 'LINT-L2-NO-HARDCODED-LOCALE',
-    pattern: /其它的规定|符合下列法规要求|不含有职业接触限值|宇防护服|废物外理厂|氟化橡胶|丁基橡胶|丁腈橡胶/,
-    message: 'context-governor.js 严禁回流已下沉至 L1 l1Policies[] 的引导语/错字/手套词表！',
-    remediation: '改为在 L1 packs/msds-chemical-domain-pack.json 或 user_config.db 的 l1Policies[] 声明。'
-  },
-  {
-    id: 'LINT-L2-NO-SECTION-HARDCODE',
-    pattern: /(?:if\s*\([^)]*|\?\s*.*|&&\s*|\(\s*)(?:sNum|sectionNumber|\bs)\s*[!=]==?\s*(?:1|2|3|8|9|11)\b/,
-    message: 'context-governor.js 严禁硬编码特定章节号分支 (s === 1/2/3/8/9/11)！',
-    remediation: '改为使用 discoverMatchingPolicies + UNIVERSAL_OPERATORS + EffectiveTopology 驱动。'
-  },
-  {
-    id: 'LINT-L2-NO-MAGIC-LAYOUT',
-    pattern: /420\/560\s*dxa|indentDxa\s*[:=][^,\n;]*\b(?:420|560)\b/,
-    message: 'context-governor.js 严禁硬编码 420/560 dxa 标尺或缩进魔数！',
-    remediation: '改为消费 effectiveTopology.typographyProfile.docMultiColTabDxa。'
-  },
-  {
-    id: 'LINT-L2-NO-SECTION-ARRAY',
-    pattern: /\[\s*(?:\d+\s*,\s*){2,}\d+\s*\]\.includes\(/,
-    message: 'context-governor.js 严禁硬编码章节号数组！',
-    remediation: '改为消费 L1 prosePeriodClosingSections 或拓扑属性。'
-  },
-  {
-    id: 'LINT-L2-NO-DOMAIN-LITERALS-IN-CORE',
-    pattern: /急性毒性|生殖毒性|STOT\\s\*评估|温度不可高于|1%水溶液|diluted with water at a ratio of|Not classified as dangerous goods/,
-    message: 'context-governor.js 严禁硬编码化学短语/运输兜底翻译规则！',
-    remediation: '改为在 L1 packs/msds-chemical-domain-pack.json 声明。'
-  }
-]);
+// 针对 context-governor.js 及其拆分模块 governance/* 与 orchestrator/* 施加 Batch 2/4 防回流守卫
+const CONTEXT_GOV_MODULES = [
+  'context-governor.js',
+  'governance/l1-acl-translators.js',
+  'governance/section-pipeline-builders.js',
+  'governance/structured-context-outline.js',
+  'governance/structured-context-rows.js',
+  'governance/structured-context-builder.js',
+  'governance/context2-markdown.js'
+];
+for (const cgFile of CONTEXT_GOV_MODULES) {
+  scanLines(path.join(SRC_DIR, cgFile), [
+    {
+      id: 'LINT-L2-NO-HARDCODED-LOCALE',
+      pattern: /其它的规定|符合下列法规要求|不含有职业接触限值|宇防护服|废物外理厂|氟化橡胶|丁基橡胶|丁腈橡胶/,
+      message: `${cgFile} 严禁回流已下沉至 L1 l1Policies[] 的引导语/错字/手套词表！`,
+      remediation: '改为在 L1 packs/msds-chemical-domain-pack.json 或 user_config.db 的 l1Policies[] 声明。'
+    },
+    {
+      id: 'LINT-L2-NO-SECTION-HARDCODE',
+      pattern: /(?:if\s*\([^)]*|\?\s*.*|&&\s*|\(\s*)(?:sNum|sectionNumber|\bs)\s*[!=]==?\s*(?:1|2|3|8|9|11)\b/,
+      message: `${cgFile} 严禁硬编码特定章节号分支 (s === 1/2/3/8/9/11)！`,
+      remediation: '改为使用 discoverMatchingPolicies + UNIVERSAL_OPERATORS + EffectiveTopology 驱动。'
+    },
+    {
+      id: 'LINT-L2-NO-MAGIC-LAYOUT',
+      pattern: /420\/560\s*dxa|indentDxa\s*[:=][^,\n;]*\b(?:420|560)\b/,
+      message: `${cgFile} 严禁硬编码 420/560 dxa 标尺或缩进魔数！`,
+      remediation: '改为消费 effectiveTopology.typographyProfile.docMultiColTabDxa。'
+    },
+    {
+      id: 'LINT-L2-NO-SECTION-ARRAY',
+      pattern: /\[\s*(?:\d+\s*,\s*){2,}\d+\s*\]\.includes\(/,
+      message: `${cgFile} 严禁硬编码章节号数组！`,
+      remediation: '改为消费 L1 prosePeriodClosingSections 或拓扑属性。'
+    },
+    {
+      id: 'LINT-L2-NO-DOMAIN-LITERALS-IN-CORE',
+      pattern: /急性毒性|生殖毒性|STOT\\s\*评估|温度不可高于|1%水溶液|diluted with water at a ratio of|Not classified as dangerous goods/,
+      message: `${cgFile} 严禁硬编码化学短语/运输兜底翻译规则！`,
+      remediation: '改为在 L1 packs/msds-chemical-domain-pack.json 声明。'
+    }
+  ]);
+}
+
+for (const orchFile of ['production-orchestrator.js', ...collectSubdirFiles('orchestrator')]) {
+  scanLines(path.join(SRC_DIR, orchFile), [
+    {
+      id: 'LINT-L2-NO-DB-IMPORT',
+      pattern: /(?:from\s+['"]\.\.?\/user-config-db\.js['"]|import\s*\(\s*['"]\.\.?\/user-config-db\.js['"]\s*\))/,
+      message: `${orchFile} 严禁直接导入 user-config-db.js，必须通过 registerOrchestratorL1Provider IoC 注入！`,
+      remediation: '改为经由 getOrchestratorL1Provider() 读取 L1 配置。'
+    },
+    {
+      id: 'LINT-L2-NO-SECTION-HARDCODE',
+      pattern: /(?:if\s*\([^)]*|\?\s*.*|&&\s*|\(\s*)(?:secNum|sectionNumber)\s*[!=]==?\s*\d+\b/,
+      message: `${orchFile} 严禁硬编码具体章节号分支！`,
+      remediation: '改为消费拓扑角色与 L1 domainPack 配置。'
+    }
+  ]);
+}
 
 scanLines(path.join(SRC_DIR, 'msds-api-controller.js'), [
   {

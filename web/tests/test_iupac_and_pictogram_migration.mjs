@@ -4,9 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { auditBilingualSegmentFidelity } from '../src/context-universal-governor.js';
-import { resolveUserGovernanceContext } from '../src/user-config-db.js';
-import { createWorkSession, executeFiveStepEditorPipeline } from '../src/template-editor.js';
+import * as userConfigDb from '../src/user-config-db.js';
+import { createWorkSession, executeFiveStepEditorPipeline, registerL1ConfigProvider } from '../src/template-editor.js';
 import { buildFourLayerAuditMatrix } from '../src/audit/four-layer-content-audit.js';
+
+const { resolveUserGovernanceContext } = userConfigDb;
+registerL1ConfigProvider(userConfigDb);
 
 // 1. [ISSUE-01] IUPAC chemical-name locants exempted, genuine exogenous numbers still blocked
 const nmpRes = auditBilingualSegmentFidelity(

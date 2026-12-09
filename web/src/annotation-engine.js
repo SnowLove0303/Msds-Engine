@@ -1,15 +1,28 @@
 /**
- * MSDS Studio 逐标签、逐值、逐位置批注与 Agent 友好导出数据引擎 (msds-review-bundle/v1)
- *
- * 核心职责：
- * 1. 维护审阅会话 ReviewSession (三方哈希、版本追踪)
- * 2. 6 维稳定锚点体系 (section, row, cell, label, value, position)，抗剪枝与序号重编号
- * 3. 三方事实证据链 (sourceEvidence, matchEvidence, templateEvidence) 与快照指纹
- * 4. 8 种批注生命周期状态机与漂移检测 (stale, orphaned)
- * 5. 导出门禁规则 checkExportGate (blocker/error 拦截，warning 放行)
- * 6. Agent 专属 NDJSON / manifest / review bundle 打包器
+ * Pure L2/L4 逐标签、逐值、逐位置批注与 Agent 友好导出数据引擎 (msds-review-bundle/v1)
+ * Zero L3/domain imports: source fact extraction, template slot collection & format defaults via IoC.
  */
-import { extractSourceFacts, collectTemplateSlots } from './msds-handoff.js';
+
+let _annotationExtractors = {
+  extractSourceFacts: null,
+  collectTemplateSlots: null,
+  normalizeLabel: null,
+  defaultFormat: null
+};
+
+export function registerAnnotationExtractors(extractors = {}) {
+  if (!extractors || typeof extractors !== 'object') {
+    _annotationExtractors = { extractSourceFacts: null, collectTemplateSlots: null, normalizeLabel: null, defaultFormat: null };
+    return _annotationExtractors;
+  }
+  _annotationExtractors = {
+    extractSourceFacts: typeof extractors.extractSourceFacts === 'function' ? extractors.extractSourceFacts : _annotationExtractors.extractSourceFacts,
+    collectTemplateSlots: typeof extractors.collectTemplateSlots === 'function' ? extractors.collectTemplateSlots : _annotationExtractors.collectTemplateSlots,
+    normalizeLabel: typeof extractors.normalizeLabel === 'function' ? extractors.normalizeLabel : _annotationExtractors.normalizeLabel,
+    defaultFormat: (extractors.defaultFormat && typeof extractors.defaultFormat === 'object') ? { ...extractors.defaultFormat } : _annotationExtractors.defaultFormat
+  };
+  return _annotationExtractors;
+}
 
 export const ANNOTATION_SCHEMA_VERSION = 'msds-review-bundle/v1';
 
@@ -89,13 +102,18 @@ export function computeContentHash(content) {
 }
 
 /**
- * 规范化标签文本 (去前导序号、冒号与标点空白)
+ * 规范化标签文本 (去前导序号、冒号与标点空白 — L2/L3 SSOT)
  */
-export function normalizeAnchorLabel(text) {
+export function normalizeSlotLabel(text) {
   return String(text || '')
     .replace(/^\s*(?:v\s*)?\d+(?:[.．、]\d+)*(?:[.．、])?\s*/i, '')
     .replace(/[\s\u3000\t\r\n:：、，,。；;（）()\[\]【】—–\-_/\\]/g, '')
     .toLowerCase();
+}
+
+export function normalizeAnchorLabel(text, customNormalizer = null) {
+  const fn = typeof customNormalizer === 'function' ? customNormalizer : _annotationExtractors.normalizeLabel;
+  return fn ? fn(text) : normalizeSlotLabel(text);
 }
 
 /**
@@ -286,8 +304,8 @@ export function createAnchor(kind, options = {}) {
         rowFingerprint: rfp,
         labelFormatSnapshot: {
           bold: Boolean(options.bold ?? true),
-          font: options.font || 'SimSun',
-          sizeHalfPoints: options.sizeHalfPoints || 21,
+          font: options.font ?? options.defaultFormat?.font ?? _annotationExtractors.defaultFormat?.font ?? null,
+          sizeHalfPoints: options.sizeHalfPoints ?? options.defaultFormat?.sizeHalfPoints ?? _annotationExtractors.defaultFormat?.sizeHalfPoints ?? null,
           underline: Boolean(options.underline),
           alignment: options.alignment || 'left',
         },
@@ -319,8 +337,8 @@ export function createAnchor(kind, options = {}) {
         cellFingerprint: cfp,
         lineCount: (options.valueText || '').split('\n').filter(Boolean).length || 1,
         valueFormatSnapshot: {
-          font: options.font || 'SimSun',
-          sizeHalfPoints: options.sizeHalfPoints || 21,
+          font: options.font ?? options.defaultFormat?.font ?? _annotationExtractors.defaultFormat?.font ?? null,
+          sizeHalfPoints: options.sizeHalfPoints ?? options.defaultFormat?.sizeHalfPoints ?? _annotationExtractors.defaultFormat?.sizeHalfPoints ?? null,
           bold: Boolean(options.bold),
           alignment: options.alignment || 'left',
           cellWidth: options.cellWidth || null,
@@ -422,7 +440,8 @@ export function resolveAnchor(anchor, tableRecords = []) {
     return { resolved: false, reason: 'invalid_inputs' };
   }
 
-  const record = tableRecords.find((r) => r.sectionNumber === anchor.sectionNumber);
+  const record = (anchor.recordId && tableRecords.find((r) => r.id === anchor.recordId))
+    || tableRecords.find((r) => r.sectionNumber === anchor.sectionNumber);
   if (!record || !record.rows) {
     return { resolved: false, reason: 'section_not_found' };
   }
@@ -448,10 +467,13 @@ export function resolveAnchor(anchor, tableRecords = []) {
     }
   }
 
-  // 2. 备选方案：依据 slotId 或规范化标签查找
-  if (anchor.slotId) {
+  // 2. 备选方案：依据显式 slotId 或规范化标签查找
+  if (anchor.slotId || anchor.labelKey) {
     for (const row of record.rows) {
       const c0 = row.cells?.[0];
+      if (anchor.slotId && (row.slotId === anchor.slotId || c0?.slotId === anchor.slotId)) {
+        return resolveWithinRow(anchor, record, row);
+      }
       const normLabel = normalizeAnchorLabel(c0?.labelText || c0?.text || '');
       if (anchor.labelKey && normLabel === anchor.labelKey) {
         return resolveWithinRow(anchor, record, row);
@@ -480,6 +502,20 @@ function resolveWithinRow(anchor, record, row) {
     const colIdx = anchor.cellIndex >= 0 ? anchor.cellIndex : (anchor.valueCellIndex ?? 1);
     const valueCell = row.cells?.find((c) => c.col === colIdx) || row.cells?.[colIdx] || row.cells?.[row.cells.length - 1];
     return { resolved: Boolean(valueCell), record, row, cell: valueCell, target: valueCell };
+  }
+  if (anchor.kind === 'position') {
+    const hasCellIdx = anchor.cellIndex !== undefined && anchor.cellIndex !== null && Number(anchor.cellIndex) >= 0;
+    const posCell = hasCellIdx
+      ? (row.cells?.find((c) => c.col === Number(anchor.cellIndex)) || row.cells?.[Number(anchor.cellIndex)] || null)
+      : null;
+    return {
+      resolved: true,
+      record,
+      row,
+      cell: posCell,
+      visual: anchor.visual || null,
+      target: posCell || row
+    };
   }
   return { resolved: true, record, row, target: row };
 }
@@ -521,21 +557,23 @@ export function detectAnchorDrift(annotation, tableRecords = []) {
  * 2. 仅存在 warning / stale / orphaned -> 允许导出但记录 warnings
  * 3. 只有 info 或全 resolved -> 正常放行
  */
+const RESOLVED_ANNOTATION_DISPOSITIONS = new Set(['resolved', 'accepted', 'rejected']);
+
 export function checkExportGate(reviewSession) {
   if (!reviewSession || !Array.isArray(reviewSession.annotations)) {
     return {
-      allowed: true,
-      status: 'allowed',
+      allowed: false,
+      status: 'blocked',
       blockers: [],
       errors: [],
       warnings: [],
       stale: [],
       orphaned: [],
-      message: '无批注，准予导出',
+      message: '缺少有效的审阅会话或批注列表 (Fail-Closed)，禁止导出正式文档！',
     };
   }
 
-  const active = reviewSession.annotations.filter((a) => !['resolved', 'accepted', 'rejected'].includes(a.status));
+  const active = reviewSession.annotations.filter((a) => !RESOLVED_ANNOTATION_DISPOSITIONS.has(a.status));
   const blockers = active.filter((a) => a.severity === 'blocker');
   const errors = active.filter((a) => a.severity === 'error');
   const warnings = active.filter((a) => a.severity === 'warning');
@@ -631,8 +669,8 @@ export function buildReviewBundle(reviewSession, options = {}) {
 
   const total = reviewSession.annotations.length;
   const openCount = reviewSession.annotations.filter((a) => a.status === 'open').length;
-  const blockerCount = reviewSession.annotations.filter((a) => a.severity === 'blocker' && !['resolved', 'accepted'].includes(a.status)).length;
-  const errorCount = reviewSession.annotations.filter((a) => a.severity === 'error' && !['resolved', 'accepted'].includes(a.status)).length;
+  const blockerCount = reviewSession.annotations.filter((a) => a.severity === 'blocker' && !RESOLVED_ANNOTATION_DISPOSITIONS.has(a.status)).length;
+  const errorCount = reviewSession.annotations.filter((a) => a.severity === 'error' && !RESOLVED_ANNOTATION_DISPOSITIONS.has(a.status)).length;
   const warningCount = reviewSession.annotations.filter((a) => a.severity === 'warning').length;
   const staleCount = reviewSession.annotations.filter((a) => a.status === 'stale').length;
   const orphanedCount = reviewSession.annotations.filter((a) => a.status === 'orphaned').length;
@@ -733,7 +771,16 @@ export function initReviewSession({
   templateEngine = null,
   productModel = '',
   templateName = '',
+  extractors = null
 } = {}) {
+  const sourceFactsFn = extractors?.extractSourceFacts ?? _annotationExtractors.extractSourceFacts;
+  const templateSlotsFn = extractors?.collectTemplateSlots ?? _annotationExtractors.collectTemplateSlots;
+  if (sourceEngine && typeof sourceFactsFn !== 'function') {
+    throw new Error('[ANNOTATION_EXTRACTORS_UNREGISTERED] extractSourceFacts must be registered via registerAnnotationExtractors() or passed in options.extractors.');
+  }
+  if (templateEngine && typeof templateSlotsFn !== 'function') {
+    throw new Error('[ANNOTATION_EXTRACTORS_UNREGISTERED] collectTemplateSlots must be registered via registerAnnotationExtractors() or passed in options.extractors.');
+  }
   const sourceHash = sourceEngine?.originalBytes ? computeContentHash(sourceEngine.originalBytes) : '';
   const templateHash = templateEngine?.originalBytes ? computeContentHash(templateEngine.originalBytes) : '';
   const sourceName = sourceEngine?.sourceName || '';
@@ -747,15 +794,15 @@ export function initReviewSession({
     matchingRunId: `RUN-${Date.now().toString(36)}`,
   });
 
-  // 1. 提取源事实
+  // 1. 提取源事实 (IoC)
   if (sourceEngine) {
-    const { facts } = extractSourceFacts(sourceEngine);
+    const { facts } = sourceFactsFn(sourceEngine) || {};
     session.sourceFacts = facts || [];
   }
 
-  // 2. 提取模板插槽
+  // 2. 提取模板插槽 (IoC)
   if (templateEngine) {
-    const rawSlots = collectTemplateSlots(templateEngine) || [];
+    const rawSlots = templateSlotsFn(templateEngine) || [];
     session.matchingSlots = rawSlots.map((s) => ({
       slotId: s.slotId,
       section: s.section,

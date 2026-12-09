@@ -1,5 +1,8 @@
-import { createWorkSession, applyCompanyPreset, resolveDefaultTemplate } from '../src/template-editor.js';
+import { createWorkSession, applyCompanyPreset, resolveDefaultTemplate, registerL1ConfigProvider } from '../src/template-editor.js';
 import { bindEntityPresetToDocument } from '../src/universal-editor-primitives.js';
+import * as userConfigDb from '../src/user-config-db.js';
+
+registerL1ConfigProvider(userConfigDb);
 
 async function runTests() {
   console.log('=== Test 1: Testing Universal Entity Preset Binding (Chinese) ===');

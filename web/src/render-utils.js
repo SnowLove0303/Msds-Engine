@@ -80,14 +80,9 @@ export function sourceRunStyle(run, roleStyle = null, isHeaderFooter = false, fo
 export function splitLabelSequence(rawText) {
   if (!rawText) return { sequence: '', labelText: '' };
   const str = String(rawText).trim();
-  const match = str.match(/^\s*(?:v)?(\d{1,2}(?:[\.．、]\d{1,2})+|\d{1,2}[\.．、])\s*([\.．、:：]|\s|$)?/i);
-  if (!match) {
-    return { sequence: '', labelText: str };
-  }
-  const rawNum = match[1].replace(/[．]/g, '.').replace(/[\.、]$/, '');
-  const seqText = `${rawNum}  `;
-  const cleanLabel = str.slice(match[0].length).trim();
-  return { sequence: seqText, labelText: cleanLabel };
+  const seq = normalizedSequence({ rawText: str, text: str }, { row: 1 });
+  if (!seq) return { sequence: '', labelText: str };
+  return { sequence: seq.text, labelText: str.slice(seq.stripLength).trim() };
 }
 
 export function renderEditorLabelMarkup(labelText, allowLabelEdit, record, row, cell) {
@@ -107,8 +102,16 @@ export function renderEditorLabelMarkup(labelText, allowLabelEdit, record, row, 
   return `<div class="label-line-grid label-parent-row">${seqSlot}${textSlot}</div>`;
 }
 
-export function renderParagraph(paragraph, cell, record, roleStyles = null, isFirstParagraph = false, row = null) {
-  const isHeaderFooter = Boolean(record?.part && /^word\/(?:header|footer)/i.test(record.part) || record?.section?.includes('页眉') || record?.section?.includes('页脚'));
+function isRecordHeaderFooter(record, options = {}) {
+  if (record?.isHeaderFooter) return true;
+  if (record?.kind === 'header' || record?.kind === 'footer') return true;
+  if (record?.part && /^word\/(?:header|footer)/i.test(record.part)) return true;
+  const labels = Array.isArray(options?.headerFooterSectionLabels) ? options.headerFooterSectionLabels : [];
+  return labels.some((lbl) => lbl && record?.section?.includes?.(lbl));
+}
+
+export function renderParagraph(paragraph, cell, record, roleStyles = null, isFirstParagraph = false, row = null, options = {}) {
+  const isHeaderFooter = isRecordHeaderFooter(record, options);
   const isRow0 = (row?.index === 0 || cell?.row === 0);
 
   // Table Section Header (Row 0) MUST be output 100% as-is without any sequence extraction, stripping, or mutation!
@@ -130,13 +133,16 @@ export function renderParagraph(paragraph, cell, record, roleStyles = null, isFi
   }
 
   const isFirstColumn = (cell?.col === 0 || row?.cells?.[0] === cell);
-  const isSec8Note = cell?.role === 'source-note';
+  const normalWeightRoles = options?.normalWeightRoles instanceof Set
+    ? options.normalWeightRoles
+    : new Set(Array.isArray(options?.normalWeightRoles) ? options.normalWeightRoles : ['source-note']);
+  const isSourceNote = normalWeightRoles.has(cell?.role);
 
   // Table header identification (pure structural role, zero hardcoded section/words)
   const isTableHeader = cell?.role === 'table-header' || cell?.fontRole === 'label-header' || Boolean(row?.isHeader);
 
   // Value-only single column identification
-  const isValueOnly = cell?.role === 'value-only' || cell?.role === 'source-note' || cell?.fontRole === 'value' ||
+  const isValueOnly = cell?.role === 'value-only' || normalWeightRoles.has(cell?.role) || cell?.fontRole === 'value' ||
     Boolean(row && row.cells.length === 1 && !/[：:]$/.test((paragraph.text || '').trim()));
 
   // Empty spacer line in content cell: render as non-collapsing visual line spacer
@@ -157,6 +163,8 @@ export function renderParagraph(paragraph, cell, record, roleStyles = null, isFi
 
   let stripRemaining = sequence?.stripLength || 0;
   const effectiveRoleStyles = roleStyles;
+  const defaultSz = options?.defaultSizeHalfPoints ?? options?.typographyProfile?.valueFontSize ?? options?.docDefaults?.sz ?? null;
+  const fallbackSzObj = defaultSz ? { sizeHalfPoints: String(defaultSz) } : null;
   const runMarkup = (paragraph.runs || []).map((run) => {
     const text = String(run.text || '');
     const remove = Math.min(stripRemaining, text.length);
@@ -172,21 +180,24 @@ export function renderParagraph(paragraph, cell, record, roleStyles = null, isFi
     let forceNormal = false;
 
     if (isTableHeader) {
-      roleStyle = effectiveRoleStyles?.label || { sizeHalfPoints: '24' };
+      roleStyle = effectiveRoleStyles?.label || fallbackSzObj;
       forceBold = true;
     } else if (isValueOnly) {
-      roleStyle = effectiveRoleStyles?.value || { sizeHalfPoints: '24' };
+      roleStyle = effectiveRoleStyles?.value || fallbackSzObj;
       forceNormal = true;
     } else if (isFirstColumn) {
-      roleStyle = effectiveRoleStyles?.label || { sizeHalfPoints: '24' };
+      roleStyle = effectiveRoleStyles?.label || fallbackSzObj;
     } else {
-      roleStyle = (run.bold ? effectiveRoleStyles?.label : effectiveRoleStyles?.value) || { sizeHalfPoints: '24' };
+      roleStyle = (run.bold ? effectiveRoleStyles?.label : effectiveRoleStyles?.value) || fallbackSzObj;
     }
 
-    return `<span style="${sourceRunStyle(run, roleStyle, false, forceBold, isSec8Note || forceNormal)}">${runText}${images}</span>`;
+    return `<span style="${sourceRunStyle(run, roleStyle, false, forceBold, isSourceNote || forceNormal)}">${runText}${images}</span>`;
   }).join('');
 
-  const sequenceStyle = sequence ? `${sourceRunStyle(paragraph.runs?.[0], { ...(effectiveRoleStyles?.label || {}), sizeHalfPoints: '24' }, false, true)};white-space:pre` : '';
+  const seqRoleStyle = (effectiveRoleStyles?.label || defaultSz)
+    ? { ...(effectiveRoleStyles?.label || {}), ...(defaultSz && !effectiveRoleStyles?.label?.sizeHalfPoints ? { sizeHalfPoints: String(defaultSz) } : {}) }
+    : null;
+  const sequenceStyle = sequence ? `${sourceRunStyle(paragraph.runs?.[0], seqRoleStyle, false, true)};white-space:pre` : '';
   const tierClass = isTableHeader
     ? 'table-header-row'
     : isValueOnly
@@ -210,7 +221,7 @@ export function wordBorder(border) {
   return `${width}px solid ${color}`;
 }
 
-export function sourceCellStyle(cell, tableWidthTwips = null, fallbackGrid = false, record = null) {
+export function sourceCellStyle(cell, tableWidthTwips = null, fallbackGrid = false, record = null, options = {}) {
   const format = cell?.format || {};
   const paragraph = cell?.paragraphs?.[0];
   const styles = [];
@@ -243,8 +254,15 @@ export function sourceCellStyle(cell, tableWidthTwips = null, fallbackGrid = fal
       (Number(record.structure?.columnCount) === 2) ||
       (Array.isArray(record.rows?.[0]?.cells) && record.rows[0].cells.length === 2)
     ));
-    const minWidth = (isPureTwoCol && cell?.col === 0 && (Number(cell?.colspan || 1) === 1)) ? '175px' : '110px';
-    styles.push(`min-width:${minWidth}`);
+    const configuredMinWidths = options?.labelColMinWidths || record?.structure?.labelColMinWidths || null;
+    const configuredMin = (isPureTwoCol && cell?.col === 0 && Number(cell?.colspan || 1) === 1)
+      ? (configuredMinWidths?.twoCol || null)
+      : (configuredMinWidths?.multiCol || null);
+    const dynamicMin = Number.isFinite(widthValue) && widthValue > 0
+      ? `${Math.max(60, Math.round((widthValue / 15) * 0.65))}px`
+      : null;
+    const minWidth = configuredMin || dynamicMin;
+    if (minWidth) styles.push(`min-width:${minWidth}`);
     styles.push('word-break:normal;overflow-wrap:break-word');
   } else {
     styles.push('word-break:break-word;overflow-wrap:anywhere');
@@ -286,14 +304,14 @@ export function needsFallbackGrid(record) {
   return Boolean(record);
 }
 
-export function renderCellContent(cell, selectedCellId, record, roleStyles = null, row = null) {
-  const isHeaderFooter = Boolean(record?.part && /^word\/(?:header|footer)/i.test(record.part) || record?.section?.includes('页眉') || record?.section?.includes('页脚'));
+export function renderCellContent(cell, selectedCellId, record, roleStyles = null, row = null, options = {}) {
+  const isHeaderFooter = isRecordHeaderFooter(record, options);
   const effectiveRoleStyles = isHeaderFooter ? null : roleStyles;
   const isCellEmpty = !cell.text?.trim() && !cell.images?.length;
   if (isCellEmpty && !isHeaderFooter) {
     return `<div class="structured-cell-copy"><span class="muted">空白单元格</span></div>`;
   }
-  const text = cell.paragraphs.map((paragraph, index) => renderParagraph(paragraph, cell, record, effectiveRoleStyles, index === 0, row)).join('');
+  const text = cell.paragraphs.map((paragraph, index) => renderParagraph(paragraph, cell, record, effectiveRoleStyles, index === 0, row, options)).join('');
   return `<div class="structured-cell-copy">${text || '<span class="muted">空白单元格</span>'}</div>`;
 }
 
@@ -303,21 +321,16 @@ export function renderEditorCell(record, row, cell, tableWidth, fallbackGrid = f
   const isPresetMode = Boolean(options.isPresetMode);
   const manageCellEditability = Boolean(options.manageCellEditability);
 
-  // 应用用户手动设置的值格编辑权限覆盖
+  // Pure render projection: derive effective editability without mutating cell DOM model in place
   const cellKey = `${record.id}:${row.index}:${cell.col}`;
-  if (options.cellEditableOverrides && cellKey in options.cellEditableOverrides) {
-    cell.editable = Boolean(options.cellEditableOverrides[cellKey]);
-    cell.protectedReason = cell.editable ? null : '用户手动锁定';
-    if (cell.editable && cell.kind === 'label-only') {
-      cell.kind = 'note';
-    }
-  }
+  const hasOverride = Boolean(options.cellEditableOverrides && cellKey in options.cellEditableOverrides);
+  const effectiveEditable = hasOverride ? Boolean(options.cellEditableOverrides[cellKey]) : Boolean(cell.editable);
 
   let innerMarkup = '';
 
   if (isRow0) {
-    innerMarkup = renderCellContent(cell, '', record, roleStyles, row);
-  } else if (cell.editable) {
+    innerMarkup = renderCellContent(cell, '', record, roleStyles, row, options);
+  } else if (effectiveEditable) {
     const labelPart = cell.labelText
       ? renderEditorLabelMarkup(cell.labelText, allowLabelEdit, record, row, cell)
       : '';
@@ -327,7 +340,12 @@ export function renderEditorCell(record, row, cell, tableWidth, fallbackGrid = f
     }).join('');
 
     const placeholder = isPresetMode ? '留空则继承普通模式值…' : '点击输入值…';
-    const cellValue = ((cell.images?.length || 0) > 0 && cell.valueText === '[象形图]') ? '' : (cell.valueText || '');
+    const hasImage = Boolean(cell.hasImages || (cell.images?.length || 0) > 0);
+    const placeholderTokens = Array.isArray(options.imagePlaceholderTokens)
+      ? options.imagePlaceholderTokens.filter(Boolean)
+      : (options.imagePlaceholderText ? [options.imagePlaceholderText] : []);
+    const matchesImagePlaceholder = placeholderTokens.length > 0 && placeholderTokens.includes(cell.valueText);
+    const cellValue = (hasImage && (!cell.valueText || matchesImagePlaceholder)) ? '' : (cell.valueText || '');
     const hasValue = Boolean(cellValue.trim());
 
     // 值清空按钮：普通模式与预设模式均支持
@@ -360,14 +378,14 @@ export function renderEditorCell(record, row, cell, tableWidth, fallbackGrid = f
     if (allowLabelEdit) {
       innerMarkup = renderEditorLabelMarkup(cell.labelText, true, record, row, cell);
     } else {
-      innerMarkup = renderCellContent(cell, '', record, roleStyles, row);
+      innerMarkup = renderCellContent(cell, '', record, roleStyles, row, options);
     }
   } else {
-    innerMarkup = renderCellContent(cell, '', record, roleStyles, row);
+    innerMarkup = renderCellContent(cell, '', record, roleStyles, row, options);
   }
 
   const editabilityBadge = (!isRow0 && manageCellEditability)
-    ? `<div class="cell-editability-badge-wrap"><button type="button" class="cell-editability-toggle-badge ${cell.editable ? 'is-unlocked' : 'is-locked'}" data-cell-action="toggle-editability" data-record-id="${escapeHtml(record.id)}" data-row="${row.index}" data-col="${cell.col}" title="${cell.editable ? '当前状态：可填写。点击切换为锁定' : '当前状态：已锁定。点击切换为可填写'}"><span class="badge-icon">${cell.editable ? '🔓' : '🔒'}</span><span class="badge-text">${cell.editable ? '可填' : '锁定'}</span></button></div>`
+    ? `<div class="cell-editability-badge-wrap"><button type="button" class="cell-editability-toggle-badge ${effectiveEditable ? 'is-unlocked' : 'is-locked'}" data-cell-action="toggle-editability" data-record-id="${escapeHtml(record.id)}" data-row="${row.index}" data-col="${cell.col}" title="${effectiveEditable ? '当前状态：可填写。点击切换为锁定' : '当前状态：已锁定。点击切换为可填写'}"><span class="badge-icon">${effectiveEditable ? '🔓' : '🔒'}</span><span class="badge-text">${effectiveEditable ? '可填' : '锁定'}</span></button></div>`
     : '';
 
   const lockedRows = Array.isArray(options.topologySection?.rowTemplates?.lockedRowIndices)
@@ -390,7 +408,7 @@ export function renderEditorCell(record, row, cell, tableWidth, fallbackGrid = f
   const rawRowspan = Math.max(Number(cell.rowspan) || 1, vMergeMatch ? (vMergeMatch.endRow - vMergeMatch.startRow + 1) : 1);
   const effectiveRowspan = Math.min(rawRowspan, maxPossibleSpan);
 
-  return `<td colspan="${cell.colspan}" rowspan="${effectiveRowspan}" style="${sourceCellStyle(cell, tableWidth, fallbackGrid, record)}" class="editor-cell ${cell.editable ? 'is-editable' : 'is-protected'} ${isTopologyLockedRow ? 'is-topology-locked-cell' : ''} ${manageCellEditability ? 'in-permission-config-mode' : ''}" data-anchor-section="${record.sectionNumber || ''}" data-anchor-row="${row.index}" data-anchor-col="${cell.col}" data-anchor-role="${cell.role || (cell.labelText ? 'label' : 'value')}">${editabilityBadge}${innerMarkup}${floatingActions}</td>`;
+  return `<td colspan="${cell.colspan}" rowspan="${effectiveRowspan}" style="${sourceCellStyle(cell, tableWidth, fallbackGrid, record, options)}" class="editor-cell ${effectiveEditable ? 'is-editable' : 'is-protected'} ${isTopologyLockedRow ? 'is-topology-locked-cell' : ''} ${manageCellEditability ? 'in-permission-config-mode' : ''}" data-anchor-section="${record.sectionNumber || ''}" data-anchor-row="${row.index}" data-anchor-col="${cell.col}" data-anchor-role="${cell.role || (cell.labelText ? 'label' : 'value')}">${editabilityBadge}${innerMarkup}${floatingActions}</td>`;
 }
 
 export function renderEditorTable(record, options = {}) {

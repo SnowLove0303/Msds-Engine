@@ -18,7 +18,10 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { produceStandardDeliverables } from '../src/production-orchestrator.js';
+import * as userConfigDb from '../src/user-config-db.js';
+import { produceStandardDeliverables, registerOrchestratorL1Provider } from '../src/production-orchestrator.js';
+
+registerOrchestratorL1Provider(userConfigDb);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

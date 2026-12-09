@@ -1,5 +1,18 @@
 # MSDS Engine 变更与演进日志 (CHANGELOG)
 
+## [2026-12-09 ISSUE-01..22 L2/L3/L4 全量通用层架构净化、Fail-Closed 治理与单体拆层 (Batch 1–4)]
+- **变更单**：`openspec/changes/2026-12-09-l2-full-ortho-hardening`（`[ISSUE-01]..[ISSUE-22]` / `REQ-01..REQ-05`）
+- **核心改动（严格遵循 L0–L4 分层、`<= 51,200 B` 模块化上限与零业务硬编码）**：
+  - **Batch 1（运行时防崩溃与 Fail-Closed 门禁）**：修复 6 处 P0 运行时崩溃 / `NaN` / `TypeError`；清零 16+ 处静默 `catch {}` 与损坏 Oracle 白名单清空漏洞；将编排器、`audit-planner.js`、`universal-mechanical-audit.js`、`four-layer-content-audit.js`（`BLOCKED > APPROVED`）、`nine-layer-topology-audit.js` 与 `sentence-translator.js` 升级为严格 Fail-Closed，去掉英文冒号分句与非对称截断绕过，采用 Unicode L0 `\p{STerm}` + L1 `delimitersByLocale`。
+  - **Batch 2（OOXML 读写隔离与 L3 ACL 剥离）**：严格保持 `ooxml/docx-parser.js` `loadDocx()` 只读无 DOM 篡改，移出文本/CAS 表头启发式；将损坏性 `suppressOversizedRowHeights` 迁入 `web/src/legacy/docx-compat-helpers.js`；将 PDF/DOC 源文逆向规整抽离至 L3 `web/src/source-doc-normalizer.js`，去除 `pdf-converter.js` `pCount>=10` / `vAlign` / 全篇负向预查并修复 `tcW=4500` 与段尾吞并问题。
+  - **Batch 3（编辑器/拓扑/匹配/识别 SSOT 合流与去启发式）**：移除 `template-editor.js` 动态 `import('./user-config-db.js')`（全量 L4 入口显式注入 IoC Provider）；清理 `detectTemplateProfile`、`sz<=20`、`4984`、封印内业务词与 `.includes('en')` 误判；修复 3 列 `w:vMerge` 删格错位与 `<w:tabs>` 矛盾，以 OOXML 结构属性及 L1 策略取代启发式。
+  - **Batch 4 & Task 5.1 Delta（单体拆层、SSOT 收敛与全链路接线闭合）**：将 9 个 `>50 KB` 巨石模块拆解为 `web/src/{ooxml,editor,topology,governance,orchestrator,audit}/` 内聚子模块（最大非豁免 L2 模块 `context2-row-restructure.js` = `50,377 B <= 51,200 B`）；`lint_code_invariants.mjs` 升级为全子树递归静态检测；在 `channel-symbol-primitives.js` 统一 SSOT `canonicalizeLocaleCode` / `resolveDisallowedScriptRegex` / `findNumericConservationMismatch`；修复 `user-config-db.js` `localSlotPolicy`（`localNameAnchorPattern`）与 `stage-b-runner.js` 深合并；收窄 `multiColRoleClassifier` 百分比模式避免 `% (w/w)` 表头误判；完善 `context2-assembler.js` 严格精确 `contentPolicyReviews` 结转与 `context2-row-restructure.js` 双通道/迁移 (`hasMigratedOut`) 指纹核销。
+- **审计、回归、Kit 与容器验证**：
+  - 独立 `pro` `/ortho-audit` 全量复审（Batch 1–4 及 `6ab56e8d` Round 2）：全部出具 **`APPROVED`**（17 个 Task 5.1 目标文件与增量链路 `0` 阻断）。
+  - 全量静态 lint（0 违规）、可移植性/高内聚守卫、`npm run build`、`npm run test:regression`、`test_batch1..4`、`test_zero_hardcoding_e2e.mjs`、`test_kit_unified_workflow.mjs`、`test_kit_runner_ioc_and_batch.mjs` 全绿。
+  - `PA-3395`、`PA-4821A`、`PA-4300F`、`PA-4902` 四型号 Stage A→B 隔离端到端实测通过（`lint_source_grounding` `0` 违规，Stage 06 `errorCount=0`，PDF 审计 `auditOk: true`）；Formal Templates（`503,635 B` / `519,944 B`）与 `msds_repo.db`（`106,496 B`）保持原样。
+  - 同步 `体系交接文档` 与 `标准化流程` Kit 并重打包 `output/MSDS_Studio_Agent_Standard_Kit_v3.0.zip`（`253,986 B`，SHA-256 `ac8f3b89486a2c01`，`16/16` 文件校验一致）；重建 Docker 镜像 `msds-engine` 并实测 `GET /api/version` 返回 HTTP `200`。
+
 ## [2026-12-09 ISSUE-01/02/03 L1 语言通道驱动物理符号与比较符规范化 + 全量 L2 通用层 OrthoAudit]
 - **变更单**：`openspec/changes/2026-12-09-language-scoped-symbol-normalization`
 - **根因与架构方案**：

@@ -11,25 +11,25 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
 }
 
 import { loadDocx, W_NS } from '../src/legacy/docx-engine.js';
-import { applyGlobalTypographyProjection, DEFAULT_TYPOGRAPHY_TOKENS as MSDS_DESIGN_TOKENS } from '../src/universal-editor-primitives.js';
+import { applyGlobalTypographyProjection } from '../src/universal-editor-primitives.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
 const TPL_CN = path.resolve(REPO_ROOT, 'web/public/templates/正式模板_MSDS_CN_冠志(1).docx');
 const TPL_EN = path.resolve(REPO_ROOT, 'web/public/templates/正式模板_MSDS_EN_冠志(1).docx');
-const HPU_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/01-2 水性羟基聚氨酯树脂 HPU/HPU-7651/HPU-7651 msds_CN 冠志.docx');
-const HPU_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/01-2 水性羟基聚氨酯树脂 HPU/HPU-7651/HPU-7651 msds_EN Guanzhi.docx');
-const HPU7660_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/01-2 水性羟基聚氨酯树脂 HPU/HPU-7660/HPU-7660 msds_CN 冠志.docx');
-const HPU7660_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/01-2 水性羟基聚氨酯树脂 HPU/HPU-7660/HPU-7660 msds_EN Guanzhi.docx');
-const HPU7700_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/01-2 水性羟基聚氨酯树脂 HPU/HPU-7700/HPU-7700 msds_CN 冠志.docx');
-const HPU7700_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/01-2 水性羟基聚氨酯树脂 HPU/HPU-7700/HPU-7700 msds_EN Guanzhi.docx');
-const PA3612_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/02-1 单组份水性丙烯酸乳液 PA/PA-3612/PA-3612 msds_CN 冠志.docx');
-const PA3612_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/02-1 单组份水性丙烯酸乳液 PA/PA-3612/PA-3612 msds_EN Guanzhi.docx');
-const PA3615_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/02-1 单组份水性丙烯酸乳液 PA/PA-3615/PA-3615 msds_CN 冠志.docx');
-const PA3615_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/02-1 单组份水性丙烯酸乳液 PA/PA-3615/PA-3615 msds_EN Guanzhi.docx');
-const PA3617_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/02-1 单组份水性丙烯酸乳液 PA/PA-3617/PA-3617 msds_CN 冠志.docx');
-const PA3617_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/02-1 单组份水性丙烯酸乳液 PA/PA-3617/PA-3617 msds_EN Guanzhi.docx');
+const HPU_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7651/HPU-7651 msds_CN 冠志.docx');
+const HPU_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7651/HPU-7651 msds_EN Guanzhi.docx');
+const HPU7660_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7660/HPU-7660 msds_CN 冠志.docx');
+const HPU7660_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7660/HPU-7660 msds_EN Guanzhi.docx');
+const HPU7700_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7700/HPU-7700 msds_CN 冠志.docx');
+const HPU7700_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7700/HPU-7700 msds_EN Guanzhi.docx');
+const PA3612_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3612/PA-3612 msds_CN 冠志.docx');
+const PA3612_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3612/PA-3612 msds_EN Guanzhi.docx');
+const PA3615_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3615/PA-3615 msds_CN 冠志.docx');
+const PA3615_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3615/PA-3615 msds_EN Guanzhi.docx');
+const PA3617_CN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3617/PA-3617 msds_CN 冠志.docx');
+const PA3617_EN = path.resolve(REPO_ROOT, '算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3617/PA-3617 msds_EN Guanzhi.docx');
 
 const TEST_FILES = [
   { path: TPL_CN, needProjection: true },
@@ -59,8 +59,11 @@ async function runSpacingSuite() {
     const buf = fs.readFileSync(item.path);
     const engine = await loadDocx(buf);
 
+    let projRuler = null;
     if (item.needProjection) {
-      applyGlobalTypographyProjection(engine, isEn);
+      projRuler = applyGlobalTypographyProjection(engine, isEn)?.ruler || null;
+      assert(projRuler && Number(projRuler.tierA) >= 240, `Projected tierA must be >= 240, got ${projRuler?.tierA}`);
+      assert(Number(projRuler.tierB) >= Number(projRuler.tierA), `Projected tierB must be >= tierA`);
     }
 
     const doc = engine.documentXml;
@@ -91,7 +94,9 @@ async function runSpacingSuite() {
         }
       }
 
-      const expectedIndent = (expectedMaxDigits >= 4) ? '560' : '420';
+      const expectedTierB = projRuler ? String(projRuler.tierB) : '560';
+      const expectedTierA = projRuler ? String(projRuler.tierA) : '420';
+      const expectedIndent = (expectedMaxDigits >= 4) ? expectedTierB : expectedTierA;
 
       for (let rIdx = 1; rIdx < rows.length; rIdx++) {
         const row = rows[rIdx];
@@ -114,7 +119,7 @@ async function runSpacingSuite() {
           if (!mSeq) continue;
 
           checkedNumberedParagraphs++;
-          if (expectedIndent === '560') tierBCount++; else tierACount++;
+          if (expectedMaxDigits >= 4) tierBCount++; else tierACount++;
 
           // 1. 验证制表符纯净度：段落 Run 节点内仅且只能包含 1 个 <w:tab/> 字符节点
           const runTabs = Array.from(p.getElementsByTagNameNS(W_NS, 'r'))
@@ -185,8 +190,11 @@ async function runLabelAlignmentSuite() {
     const buf = fs.readFileSync(item.path);
     const engine = await loadDocx(buf);
 
+    let projRuler = null;
     if (item.needProjection) {
-      applyGlobalTypographyProjection(engine, isEn);
+      projRuler = applyGlobalTypographyProjection(engine, isEn)?.ruler || null;
+      assert(projRuler && Number(projRuler.tierA) >= 240, `Projected tierA must be >= 240, got ${projRuler?.tierA}`);
+      assert(Number(projRuler.tierB) >= Number(projRuler.tierA), `Projected tierB must be >= tierA`);
     }
 
     const doc = engine.documentXml;
@@ -214,7 +222,9 @@ async function runLabelAlignmentSuite() {
           }
         }
       }
-      const expectedIndent = (expectedMaxDigits >= 4) ? '560' : '420';
+      const expectedTierB = projRuler ? String(projRuler.tierB) : '560';
+      const expectedTierA = projRuler ? String(projRuler.tierA) : '420';
+      const expectedIndent = (expectedMaxDigits >= 4) ? expectedTierB : expectedTierA;
 
       for (let rIdx = 1; rIdx < rows.length; rIdx++) {
         const row = rows[rIdx];
@@ -284,8 +294,11 @@ async function runValueAlignmentSuite() {
     const buf = fs.readFileSync(item.path);
     const engine = await loadDocx(buf);
 
+    let projRuler = null;
     if (item.needProjection) {
-      applyGlobalTypographyProjection(engine, isEn);
+      projRuler = applyGlobalTypographyProjection(engine, isEn)?.ruler || null;
+      assert(projRuler && Number(projRuler.tierA) >= 240, `Projected tierA must be >= 240, got ${projRuler?.tierA}`);
+      assert(Number(projRuler.tierB) >= Number(projRuler.tierA), `Projected tierB must be >= tierA`);
     }
 
     const doc = engine.documentXml;

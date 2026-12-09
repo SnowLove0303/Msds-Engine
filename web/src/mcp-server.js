@@ -10,7 +10,9 @@ const originalConsoleError = console.error;
 console.log = (...args) => process.stderr.write(args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ') + '\n');
 console.error = (...args) => process.stderr.write(args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ') + '\n');
 
-import { getDefaultUserTemplate, listUserTemplates } from './user-config-db.js';
+import * as userConfigDb from './user-config-db.js';
+
+const { getDefaultUserTemplate, listUserTemplates } = userConfigDb;
 import { recognizeSourceDocx, serializeFactsToMarkdown } from './msds-source-semantic-adapter.js';
 
 function resolveDefaultTemplateKey(explicitKey = null) {
@@ -58,9 +60,13 @@ import {
   formatSection3GridCenter,
   pruneRowsSafely,
   applyTopologyTypographyLock,
-  validateTopologicalInvariants
+  validateTopologicalInvariants,
+  registerL1ConfigProvider,
+  executeEditorOpsBatch
 } from './template-editor.js';
 import { planAuditTargets, verifyAuditContract } from './audit-planner.js';
+
+registerL1ConfigProvider(userConfigDb);
 
 const TOOLS = [
   {
@@ -473,7 +479,10 @@ export async function handleToolCall(name, args) {
     }
     const ctx2 = buildStructuredContext2(context1, { translations });
     const schema = await inspectTemplateSchema(resolveDefaultTemplateKey(args.templateKey));
-    const compiled = compileTopologyOps(ctx2, schema, { presetKey: args.presetKey });
+    const compiled = compileTopologyOps(ctx2, schema, {
+      presetKey: args.presetKey,
+      userPolicy: userConfigDb.resolveUserGovernanceContext({ targetLang: schema?.language || 'zh' })?.policy
+    });
     let execResult = null;
     if (args.execute && args.outputPath) {
       execResult = await handleToolCall('msds_execute_editor_ops', {
@@ -707,42 +716,12 @@ export async function handleToolCall(name, args) {
   }
 
   if (name === 'msds_execute_editor_ops') {
-    const session = await createWorkSession(args.templateKey);
-    const srcOpPath = args.sourceDocxPath || (args.operations || []).find(o => o.options?.sourceDocxPath)?.options?.sourceDocxPath;
-    if (srcOpPath && fs.existsSync(srcOpPath)) {
-      try {
-        session.sourceEngine = await loadDocx(fs.readFileSync(srcOpPath), path.basename(srcOpPath));
-      } catch (err) {
-        console.warn('[mcp-server] Failed to preload sourceDocxPath:', srcOpPath, err?.message || err);
-      }
-    }
-    const initialCheckpointId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    await createCheckpoint(session, initialCheckpointId);
-
-    try {
-      return await executeFiveStepEditorPipeline(session, {
-        operations: args.operations || [],
-        context2: args.context2 || null,
-        outputPath: args.outputPath,
-        typographyProfile: args.typographyProfile || null
-      });
-    } catch (err) {
-      // 事务自动回滚，恢复初始干净母版
-      await rollbackSession(session, initialCheckpointId);
-      // 若生成了中间损坏文件，彻底销毁清理
-      if (fs.existsSync(args.outputPath)) {
-        try {
-          fs.unlinkSync(args.outputPath);
-        } catch (unlinkErr) {
-          console.warn('[MCP Transaction Auto-Rollback] unlink failed:', unlinkErr?.message || unlinkErr);
-        }
-      }
-      throw new Error(`[MCP Transaction Auto-Rollback] 操作执行异常已自动回滚并销毁半成品: ${err.message}`);
-    }
+    return await executeEditorOpsBatch(args);
   }
 
   if (name === 'msds_batch_export_eight') {
-    const { produceStandardDeliverables } = await import('./production-orchestrator.js');
+    const { produceStandardDeliverables, registerOrchestratorL1Provider } = await import('./production-orchestrator.js');
+    registerOrchestratorL1Provider(userConfigDb);
     const result = await produceStandardDeliverables({
       modelCode: args.modelCode,
       sourceFilePath: args.sourceFilePath || args.sourcePath || args.cnGroundTruthPath,

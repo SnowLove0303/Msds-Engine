@@ -5,14 +5,15 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { recognizeDocumentUniversal } from '../recognition-engine.js';
+import { inspectPdfRenderingMetrics } from './pdf-metrics.js';
 
 async function countDocxMediaFiles(docxPath) {
   if (!docxPath || !fs.existsSync(docxPath) || !/\.docx$/i.test(docxPath)) return 0;
   try {
     const zip = await JSZip.loadAsync(fs.readFileSync(docxPath));
     return Object.keys(zip.files).filter((k) => /^word\/media\//i.test(k) && !zip.files[k].dir).length;
-  } catch {
-    return 0;
+  } catch (mediaErr) {
+    throw new Error(`[CORRUPT_DOCX_ARCHIVE] 无法统计媒体文件 ${docxPath}: ${mediaErr?.message || mediaErr}`);
   }
 }
 
@@ -64,39 +65,32 @@ export function extractUniversalDocxPlainText(uni) {
  * 提取 PDF 文本与页数（依赖 poppler-utils 时可用，不可用时安全降级）
  */
 export function extractPdfTextAndPages(pdfPath) {
-  if (!pdfPath || !fs.existsSync(pdfPath)) {
-    return { available: false, pageCount: null, text: '', entities: extractContentEntities('') };
+  const metrics = inspectPdfRenderingMetrics(pdfPath);
+  if (!metrics.available) {
+    return { available: false, pageCount: metrics.pageCount, text: '', entities: extractContentEntities(''), errors: metrics.errors };
   }
-  const infoRes = spawnSync('pdfinfo', [pdfPath], { encoding: 'utf8' });
-  let pageCount = null;
-  if ((infoRes.status ?? 1) === 0 && infoRes.stdout) {
-    const m = infoRes.stdout.match(/Pages:\s*(\d+)/i);
-    if (m) pageCount = Number(m[1]);
-  }
-  const txtRes = spawnSync('pdftotext', ['-layout', pdfPath, '-'], {
-    encoding: 'utf8',
-    maxBuffer: 20 * 1024 * 1024
-  });
-  if ((txtRes.status ?? 1) !== 0) {
-    return { available: false, pageCount, text: '', entities: extractContentEntities('') };
-  }
-  const text = String(txtRes.stdout || '');
-  return { available: true, pageCount, text, entities: extractContentEntities(text) };
+  const text = String(metrics.text || '');
+  return { available: true, pageCount: metrics.pageCount, text, entities: extractContentEntities(text), errors: metrics.errors };
 }
 
 /**
  * 读取 L1 法定白名单 Oracle
  */
-export function loadLegalInvariantsOracle(oraclePath = DEFAULT_ORACLE_PATH) {
-  try {
-    if (oraclePath && fs.existsSync(oraclePath)) {
-      const parsed = JSON.parse(fs.readFileSync(oraclePath, 'utf8'));
-      return Array.isArray(parsed?.invariants) ? parsed.invariants : [];
-    }
-  } catch {
-    // fallback empty
+export function loadLegalInvariantsOracle(oraclePath = DEFAULT_ORACLE_PATH, { allowMissing = false } = {}) {
+  if (!oraclePath || !fs.existsSync(oraclePath)) {
+    if (allowMissing === true) return [];
+    throw new Error(`[ORACLE_FILE_MISSING] 找不到法定白名单文件: ${oraclePath || '(empty)'}`);
   }
-  return [];
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(oraclePath, 'utf8'));
+  } catch (err) {
+    throw new Error(`[CORRUPT_ORACLE] 无法解析法定白名单 ${oraclePath}: ${err?.message || err}`);
+  }
+  if (!parsed || !Array.isArray(parsed.invariants)) {
+    throw new Error(`[CORRUPT_ORACLE] 法定白名单 ${oraclePath} 缺少有效的 invariants 数组`);
+  }
+  return parsed.invariants;
 }
 
 /**
@@ -121,8 +115,8 @@ export function inspectContext2Artifacts(targetDir, docId = '') {
     try {
       const tObj = JSON.parse(fs.readFileSync(transPath, 'utf8'));
       translationsCount = Object.keys(tObj).filter((k) => !k.startsWith('__')).length;
-    } catch {
-      translationsCount = 0;
+    } catch (transErr) {
+      throw new Error(`[CORRUPT_CONTEXT2_ARTIFACT] 无法解析 ${transPath}: ${transErr?.message || transErr}`);
     }
   }
   let classificationNodesCount = 0;
@@ -138,8 +132,8 @@ export function inspectContext2Artifacts(targetDir, docId = '') {
       redWarningsCount = Array.isArray(cObj.contentPolicyReviews)
         ? cObj.contentPolicyReviews.filter((r) => r?.severity === 'RED_WARNING').length
         : 0;
-    } catch {
-      classificationNodesCount = 0;
+    } catch (classErr) {
+      throw new Error(`[CORRUPT_CONTEXT2_ARTIFACT] 无法解析 ${classPath}: ${classErr?.message || classErr}`);
     }
   }
   return {
@@ -166,8 +160,7 @@ export function discoverDeliverablesInDir(targetDir, modelCode = '') {
     .sort();
   if (modelCode) {
     const prefixLower = modelCode.toLowerCase();
-    const matched = allFiles.filter((fp) => path.basename(fp).toLowerCase().includes(prefixLower));
-    if (matched.length > 0) return matched;
+    return allFiles.filter((fp) => path.basename(fp).toLowerCase().includes(prefixLower));
   }
   return allFiles;
 }
@@ -192,7 +185,7 @@ export async function buildFourLayerAuditMatrix({
   let layer1 = { available: false, text: '', entities: extractContentEntities(''), format: 'unknown', mediaCount: 0 };
   if (sourcePath && fs.existsSync(sourcePath)) {
     if (/\.docx$/i.test(sourcePath)) {
-      const uni = await recognizeDocumentUniversal(sourcePath, { sourceName: path.basename(sourcePath) });
+      const uni = await recognizeDocumentUniversal(sourcePath, { io: fs, sourceName: path.basename(sourcePath) });
       const text = extractUniversalDocxPlainText(uni);
       const mediaCount = await countDocxMediaFiles(sourcePath);
       layer1 = { available: true, text, entities: extractContentEntities(text), format: 'docx', tables: uni.tables.length, mediaCount };
@@ -235,7 +228,7 @@ export async function buildFourLayerAuditMatrix({
       pageCount = pdfRes.pageCount;
       if (!pdfRes.available) extractorStatus = 'PDF_EXTRACTOR_UNAVAILABLE';
     } else {
-      const uni = await recognizeDocumentUniversal(fp, { sourceName: base });
+      const uni = await recognizeDocumentUniversal(fp, { io: fs, sourceName: base });
       text = extractUniversalDocxPlainText(uni);
       entities = extractContentEntities(text);
       mediaCount = await countDocxMediaFiles(fp);
@@ -358,9 +351,12 @@ export function verifyThreeTaskVerdictConsistency({ dir, model } = {}) {
   const task2Fail = hasConclusionFail(topologyText);
   const hasApproved = /\bAPPROVED_FOR_DELIVERY\b/.test(finalText);
   const hasBlocked = /\bBLOCKED\b/.test(finalText);
-  const finalVerdict = hasApproved ? 'APPROVED_FOR_DELIVERY' : (hasBlocked ? 'BLOCKED' : 'UNKNOWN');
+  const finalVerdict = hasBlocked ? 'BLOCKED' : (hasApproved ? 'APPROVED_FOR_DELIVERY' : 'UNKNOWN');
 
   const errors = [];
+  if (hasBlocked && hasApproved) {
+    errors.push('任务 3 终审报告同时包含 BLOCKED 与 APPROVED_FOR_DELIVERY 冲突裁决');
+  }
   if ((task1Fail || task2Fail) && finalVerdict === 'APPROVED_FOR_DELIVERY') {
     errors.push(
       `终审裁决自相矛盾：${task1Fail ? '任务1(FAIL) ' : ''}${task2Fail ? '任务2(FAIL) ' : ''}未通过，但任务 3 终审报告签发了 APPROVED_FOR_DELIVERY`
@@ -439,7 +435,9 @@ export function verifyAuditEvidenceChain({ dir, model, lock = null } = {}) {
 
   const uniJsonPath = path.join(dir, `${model}_universal_audit_report.json`);
   let machineSummary = null;
-  if (fs.existsSync(uniJsonPath)) {
+  if (!fs.existsSync(uniJsonPath)) {
+    errors.push(`[AUDIT_UNIVERSAL_JSON_MISSING] 缺少机器审计报告 ${path.basename(uniJsonPath)}，无法交叉核验误差与告警`);
+  } else {
     try {
       const uniData = JSON.parse(fs.readFileSync(uniJsonPath, 'utf8'));
       machineSummary = uniData?.summary || null;

@@ -92,11 +92,12 @@ import {
   cleanSlateTemplate,
   decomposeCellPairToFacts
 } from './smart-matching.js';
+import domainPack from '../packs/msds-chemical-domain-pack.json' with { type: 'json' };
 import {
-  DEFAULT_TYPOGRAPHY_TOKENS as MSDS_DESIGN_TOKENS,
   applyGlobalTypographyProjection,
   bindEntityPresetToDocument
 } from '../universal-editor-primitives.js';
+const MSDS_DESIGN_TOKENS = domainPack.ooxmlDomainRules.typographyFallbacks;
 import { getPresetById, listPresets, getDefaultPreset } from './msds-db.js';
 import { convertBatchDocxToPdf } from '../pdf-converter.js';
 
@@ -5113,7 +5114,7 @@ export async function executeAdaptiveDeliverablesPipeline({
         if (record.kind === 'table') enforceTableStandardBorders(record);
       }
       if (eng.documentXml) enableCrossPageBreaksForAllSections(eng);
-      applyGlobalTypographyProjection(eng, false);
+      applyGlobalTypographyProjection(eng, false, null, null, { typographyFallbacks: MSDS_DESIGN_TOKENS });
       enforceStructuralTypographyInvariants(eng, false);
 
       const s8Rec = eng.records.find(r => r.sectionNumber === 8);
@@ -5181,7 +5182,7 @@ export async function executeAdaptiveDeliverablesPipeline({
         if (record.kind === 'table') enforceTableStandardBorders(record);
       }
       if (eng.documentXml) enableCrossPageBreaksForAllSections(eng);
-      applyGlobalTypographyProjection(eng, true);
+      applyGlobalTypographyProjection(eng, true, null, null, { typographyFallbacks: MSDS_DESIGN_TOKENS });
       enforceStructuralTypographyInvariants(eng, true);
 
       const s13Rec = eng.records.find(r => r.sectionNumber === 13);

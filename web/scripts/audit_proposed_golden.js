@@ -33,6 +33,16 @@ import { verifySentenceCountFidelity } from '../src/sentence-translator.js';
  */
 
 const __filename = fileURLToPath(import.meta.url);
+const __dirname_golden = path.dirname(__filename);
+const DOMAIN_PACK_SENTENCE_RULES = (() => {
+  try {
+    const p = path.resolve(__dirname_golden, '../src/packs/msds-chemical-domain-pack.json');
+    return JSON.parse(fs.readFileSync(p, 'utf8'))?.sentenceTranslationRules || {};
+  } catch (e) {
+    console.warn('[audit_proposed_golden] failed to load L1 sentenceTranslationRules:', e?.message || e);
+    return {};
+  }
+})();
 const __dirname = path.dirname(__filename);
 
 // 载入法医级反直觉白名单 Oracle
@@ -796,7 +806,7 @@ export async function runMasterMsdsAudit(options = {}) {
     const cnS5Prot = cnS5?.rows?.find(r => /消防预防措施|保护设备/i.test(r.cells[0]?.text || ''))?.cells?.[1]?.text || '';
     const enS5Prot = enS5?.rows?.find(r => /Firefighting precautions|protective equipment/i.test(r.cells[0]?.text || ''))?.cells?.[1]?.text || '';
     if (cnS5Prot && enS5Prot) {
-      const s5Check = verifySentenceCountFidelity(cnS5Prot, enS5Prot, 'Section 5.4 消防措施');
+      const s5Check = verifySentenceCountFidelity(cnS5Prot, enS5Prot, 'Section 5.4 消防措施', DOMAIN_PACK_SENTENCE_RULES);
       assert(
         s5Check.pass,
         '环3',

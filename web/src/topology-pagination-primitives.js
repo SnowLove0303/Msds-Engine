@@ -33,13 +33,45 @@ export function computeVisualCharWidth(str) {
  * 仅此类段落应附带 <w:keepNext/> 防止题头孤立在页底；
  * 已有行内值的条目（如 `Label: Value`）不附带 keepNext，避免多分组串联成不可拆巨块。
  */
+function collectMetaStringValues(m, prefixes = ['text']) {
+  if (!m || typeof m !== 'object') return [];
+  const out = [];
+  for (const pref of prefixes) {
+    if (typeof m[pref] === 'string' && m[pref].trim()) out.push(m[pref]);
+    const capKey = `${pref}Text`;
+    if (typeof m[capKey] === 'string' && m[capKey].trim()) out.push(m[capKey]);
+    for (const [k, v] of Object.entries(m)) {
+      if (k.startsWith(pref) && k.length > pref.length && /^[A-Z]/.test(k.slice(pref.length)) && typeof v === 'string' && v.trim()) {
+        out.push(v);
+      }
+    }
+    const byLang = m[`${pref}ByLang`];
+    if (byLang && typeof byLang === 'object') {
+      for (const v of Object.values(byLang)) {
+        if (typeof v === 'string' && v.trim()) out.push(v);
+      }
+    }
+  }
+  for (const mapName of ['localized', 'translations']) {
+    const locMap = m[mapName];
+    if (!locMap || typeof locMap !== 'object') continue;
+    for (const entry of Object.values(locMap)) {
+      if (!entry || typeof entry !== 'object') continue;
+      for (const pref of prefixes) {
+        if (typeof entry[pref] === 'string' && entry[pref].trim()) out.push(entry[pref]);
+      }
+    }
+  }
+  return out;
+}
+
 export function isEmptyHeadingParagraph(trimmedText = '', roleKey = '', lineMeta = null) {
   const txt = String(trimmedText || '').trim();
   if (!txt) return false;
   const normRole = String(roleKey || lineMeta?.roleParamsKey || lineMeta?.role || '').toUpperCase();
   if (!HEADING_ROLES.has(normRole)) return false;
 
-  if (lineMeta?.hasSplitParts && String(lineMeta?.valueText || lineMeta?.valueCn || '').trim()) {
+  if (lineMeta?.hasSplitParts && collectMetaStringValues(lineMeta, ['value']).some((v) => String(v).trim())) {
     return false;
   }
 
@@ -75,8 +107,8 @@ export function splitOutlineLinesIntoTopLevelBlocks(content, lineMetas = []) {
     const txt = typeof lineItem === 'string' ? lineItem.trim() : String(lineItem?.text || '').trim();
     if (!txt || metas.length === 0) return null;
     const nk = normKey(txt);
-    return metas.find((m) => String(m?.textCn || '').trim() === txt || String(m?.textEn || '').trim() === txt)
-      || metas.find((m) => normKey(m?.textCn) === nk || normKey(m?.textEn) === nk)
+    return metas.find((m) => collectMetaStringValues(m, ['text']).some((t) => String(t).trim() === txt))
+      || metas.find((m) => collectMetaStringValues(m, ['text']).some((t) => normKey(t) === nk))
       || (metas.length === rawLines.length ? metas[idx] : null);
   };
 
@@ -171,13 +203,21 @@ export function estimateRowVisualLines(trNode, { defaultColWidthDxa = 5500, defa
 /**
  * 基于已解析拓扑行对象估算最大视觉行数（供审计侧与 `shouldApplyRowCantSplit` 共用统一阈值，零 `paragraphsCount < 10` 启发式）。
  */
-export function estimateTopologyRowVisualLines(row, { defaultColWidthDxa = 5500, defaultFontSizeHalfPt = 24 } = {}) {
+export function estimateTopologyRowVisualLines(row, {
+  defaultColWidthDxa = 5500,
+  defaultFontSizeHalfPt = 24,
+  sectionColWidthsDxa = null
+} = {}) {
   const cells = Array.isArray(row?.cells) ? row.cells : [];
   if (cells.length === 0) return 1;
   let maxCellVisualLines = 1;
-  for (const cell of cells) {
-    const rawW = Number(cell?.widthDxa || cell?.tcW || 0);
-    const cellWidthDxa = rawW > 400 ? rawW : defaultColWidthDxa;
+  for (let ci = 0; ci < cells.length; ci += 1) {
+    const cell = cells[ci];
+    const rawW = Number(cell?.widthTwips ?? cell?.styleProto?.widthTwips ?? cell?.widthDxa ?? cell?.tcW ?? 0);
+    const indexedSecW = (cells.length > 1 && Array.isArray(sectionColWidthsDxa) && Number(sectionColWidthsDxa[ci]) > 400)
+      ? Number(sectionColWidthsDxa[ci])
+      : 0;
+    const cellWidthDxa = rawW > 400 ? rawW : (indexedSecW > 400 ? indexedSecW : defaultColWidthDxa);
     const paras = Array.isArray(cell?.styleProto?.paragraphs) && cell.styleProto.paragraphs.length > 0
       ? cell.styleProto.paragraphs
       : String(cell?.text || '').split(/\r?\n/).map((text) => ({ text, sz: cell?.styleProto?.sz }));
@@ -282,4 +322,49 @@ export function bindLeadingIntroKeepNext(record, doc, options = {}) {
     }
   }
   return boundCount;
+}
+
+/**
+ * 纯几何行高瘦身原语（SSOT）：移除单行单元格上遗留的膨胀 `<w:trHeight>`（零 `<60 chars` / `>450 dxa` 启发式）。
+ * - 含绘图/象形图 (`w:drawing`/`w:pict`) 的行豁免保留原行高；
+ * - 调用 SSOT `estimateRowVisualLines` 判定是否仅占 1 视觉行；若跨 2+ 行则返回 false 交由表格自然撑高或另行处理；
+ * - 基线单行阈值 = `max(stdRowHeightDxa * 1.35, maxFontHalfPt * 10 * 1.85)`，仅当现有 `trHeight` 超出基线时移除。
+ */
+export function normalizeSingleLineBloatedRowHeight(trNode, {
+  stdRowHeightDxa = 0,
+  defaultColWidthDxa = 5500,
+  defaultFontSizeHalfPt = 24
+} = {}) {
+  if (!trNode || typeof trNode.getElementsByTagNameNS !== 'function') return false;
+  if (
+    trNode.getElementsByTagNameNS(W_NS, 'drawing').length > 0
+    || trNode.getElementsByTagNameNS(W_NS, 'pict').length > 0
+  ) {
+    return false;
+  }
+  const trPr = trNode.getElementsByTagNameNS(W_NS, 'trPr')?.[0];
+  if (!trPr) return false;
+  const trHeight = trPr.getElementsByTagNameNS(W_NS, 'trHeight')?.[0];
+  if (!trHeight) return false;
+  const heightVal = Number(trHeight.getAttributeNS(W_NS, 'val') || trHeight.getAttribute('w:val') || 0);
+  if (!Number.isFinite(heightVal) || heightVal <= 0) return false;
+
+  const visualLines = estimateRowVisualLines(trNode, { defaultColWidthDxa, defaultFontSizeHalfPt });
+  if (visualLines > 1) return false;
+
+  let maxFontHalfPt = Number(defaultFontSizeHalfPt) >= 12 ? Number(defaultFontSizeHalfPt) : 24;
+  for (const szNode of Array.from(trNode.getElementsByTagNameNS(W_NS, 'sz'))) {
+    const rawSz = Number(szNode?.getAttributeNS?.(W_NS, 'val') || szNode?.getAttribute?.('w:val') || 0);
+    if (Number.isFinite(rawSz) && rawSz >= 12 && rawSz > maxFontHalfPt) {
+      maxFontHalfPt = rawSz;
+    }
+  }
+  const fontBoundDxa = Math.round(maxFontHalfPt * 10 * 1.85);
+  const stdBoundDxa = Number(stdRowHeightDxa) > 0 ? Math.round(Number(stdRowHeightDxa) * 1.35) : 0;
+  const maxSingleLineHeightDxa = Math.max(fontBoundDxa, stdBoundDxa);
+  if (heightVal > maxSingleLineHeightDxa) {
+    trPr.removeChild(trHeight);
+    return true;
+  }
+  return false;
 }

@@ -17,11 +17,17 @@ import {
   applyAdaptiveRuler,
   enforceFlushLeftValues,
   validateTopologicalInvariants,
+  applyTopologyTypographyLock,
   checkpoint,
   rollback,
   saveSession,
-  resolveDefaultTemplate
+  resolveDefaultTemplate,
+  registerL1ConfigProvider
 } from '../src/template-editor.js';
+import { healAllTableTopologies, W_NS } from '../src/ooxml-io.js';
+import * as userConfigDb from '../src/user-config-db.js';
+
+registerL1ConfigProvider(userConfigDb);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -125,7 +131,150 @@ async function runTopologicalPrimitivesTest() {
   console.log(`    • saveSession 结果:`, saveRes);
   assert.ok(fs.existsSync(outDocx), '保存的文件应当存在');
 
-  console.log('\n🎉 所有 10 项拓扑变异与内省原语单元测试全部通过！');
+  // 11. 测试 <w:tabs> 一致性 (applyTopologyTypographyLock 之后 validateTopologicalInvariants 必须合规，漂移 tab 必须拦截)
+  console.log('\n--- 测试 11: <w:tabs> SSOT 一致性与漂移负向拦截 ([ISSUE-13]) ---');
+  applyTopologyTypographyLock(session);
+  const postLockValid = validateTopologicalInvariants(session, 9);
+  assert.strictEqual(postLockValid.valid, true, `applyTopologyTypographyLock 后 Section 9 <w:tabs> 应完全合规: ${JSON.stringify(postLockValid.violations)}`);
+  const s9Rec = session.engine.records.find((r) => r.sectionNumber === 9);
+  const valCellP = s9Rec.rows[1].cells[1].node.getElementsByTagNameNS(W_NS, 'p')[0];
+  let valPPr = valCellP.getElementsByTagNameNS(W_NS, 'pPr')[0];
+  if (!valPPr) {
+    valPPr = session.engine.documentXml.createElementNS(W_NS, 'w:pPr');
+    valCellP.insertBefore(valPPr, valCellP.firstChild);
+  }
+  const strayTabs = session.engine.documentXml.createElementNS(W_NS, 'w:tabs');
+  const strayTab = session.engine.documentXml.createElementNS(W_NS, 'w:tab');
+  strayTab.setAttributeNS(W_NS, 'w:val', 'left');
+  strayTab.setAttributeNS(W_NS, 'w:pos', '3451');
+  strayTabs.appendChild(strayTab);
+  valPPr.appendChild(strayTabs);
+  const driftRes = validateTopologicalInvariants(session, 9);
+  assert.strictEqual(driftRes.valid, false, '值格残留漂移 <w:tabs> 必须被 validateTopologicalInvariants 拦截');
+  assert.ok(driftRes.violations.some((v) => v.code === 'EXPLICIT_TABS_TAG_DETECTED'));
+  valPPr.removeChild(strayTabs);
+
+  // 12. 测试 3 列 w:vMerge 继续格保护与 logical gridCol 自愈 ([ISSUE-13])
+  console.log('\n--- 测试 12: 3-col w:vMerge 继续格保留与 logical gridCol 自愈 ([ISSUE-13]) ---');
+  const vMergeSession = await createWorkSession('CN_Guanzhi', tmpDir);
+  const s11Rec = vMergeSession.engine.records.find((r) => r.sectionNumber === 11);
+  assert.ok(s11Rec, 'Section 11 必须存在');
+  const before3ColVMergeCount = s11Rec.rows.filter((r) =>
+    r.cells.length === 3 && r.cells[0]?.node?.getElementsByTagNameNS(W_NS, 'vMerge')?.length > 0
+  ).length;
+  assert.ok(before3ColVMergeCount >= 2, `期望 CN_Guanzhi Section 11 含 >= 2 个 3-col vMerge 行，实际: ${before3ColVMergeCount}`);
+  vMergeSession.legacyCompat = true;
+  applyTopologyTypographyLock(vMergeSession);
+  healAllTableTopologies(vMergeSession.engine.documentXml);
+  const after3ColVMergeCount = s11Rec.rows.filter((r) =>
+    r.cells.length === 3 && r.cells[0]?.node?.getElementsByTagNameNS(W_NS, 'vMerge')?.length > 0
+  ).length;
+  assert.strictEqual(after3ColVMergeCount, before3ColVMergeCount, '3-col w:vMerge 继续格绝不能被误删');
+
+  // 合成异构表 (3个2列KV行 + 2个3列w:vMerge合并行 + 1个真正冗余空首格3列占位行 + gridSpan 错位vMerge + 孤立restart)
+  const doc = vMergeSession.engine.documentXml;
+  const mockTbl = doc.createElementNS(W_NS, 'w:tbl');
+  const grid = doc.createElementNS(W_NS, 'w:tblGrid');
+  for (const w of [2000, 2000, 2000]) {
+    const gc = doc.createElementNS(W_NS, 'w:gridCol');
+    gc.setAttributeNS(W_NS, 'w:w', String(w));
+    grid.appendChild(gc);
+  }
+  mockTbl.appendChild(grid);
+  const mkCell = (text, span, vmVal) => {
+    const tc = doc.createElementNS(W_NS, 'w:tc');
+    const tcPr = doc.createElementNS(W_NS, 'w:tcPr');
+    const tcW = doc.createElementNS(W_NS, 'w:tcW');
+    tcW.setAttributeNS(W_NS, 'w:w', String(2000 * span));
+    tcW.setAttributeNS(W_NS, 'w:type', 'dxa');
+    tcPr.appendChild(tcW);
+    if (span > 1) {
+      const gs = doc.createElementNS(W_NS, 'w:gridSpan');
+      gs.setAttributeNS(W_NS, 'w:val', String(span));
+      tcPr.appendChild(gs);
+    }
+    if (vmVal !== null) {
+      const vm = doc.createElementNS(W_NS, 'w:vMerge');
+      if (vmVal) vm.setAttributeNS(W_NS, 'w:val', vmVal);
+      tcPr.appendChild(vm);
+    }
+    tc.appendChild(tcPr);
+    const p = doc.createElementNS(W_NS, 'w:p');
+    const r = doc.createElementNS(W_NS, 'w:r');
+    const t = doc.createElementNS(W_NS, 'w:t');
+    t.textContent = text;
+    r.appendChild(t);
+    p.appendChild(r);
+    tc.appendChild(p);
+    return tc;
+  };
+  const rHdr = doc.createElementNS(W_NS, 'w:tr');
+  rHdr.appendChild(mkCell('99. Synthetic Section', 3, null));
+  const mkKvRow = (k, v) => {
+    const tr = doc.createElementNS(W_NS, 'w:tr');
+    tr.appendChild(mkCell(k, 1, null));
+    tr.appendChild(mkCell(v, 2, null));
+    return tr;
+  };
+  const rA = doc.createElementNS(W_NS, 'w:tr');
+  rA.appendChild(mkCell('A1', 1, 'restart'));
+  rA.appendChild(mkCell('OrphanRestart', 1, 'restart'));
+  rA.appendChild(mkCell('C1', 1, 'restart'));
+  const rB = doc.createElementNS(W_NS, 'w:tr');
+  rB.appendChild(mkCell('', 1, '')); // 空首格 3-col w:vMerge 继续格！绝不可被删
+  rB.appendChild(mkCell('B2', 1, null));
+  rB.appendChild(mkCell('C2', 1, '')); // 逻辑 col 2 继续格
+  const rC = doc.createElementNS(W_NS, 'w:tr');
+  rC.appendChild(mkCell('A3', 1, null));
+  rC.appendChild(mkCell('OrphanContinue', 1, '')); // 上行 col 1 无 vMerge，真正的孤立 continue
+  rC.appendChild(mkCell('C3', 1, null));
+  const rGap = doc.createElementNS(W_NS, 'w:tr');
+  rGap.appendChild(mkCell('', 1, null)); // 无 vMerge 的空首格 3 列占位行
+  rGap.appendChild(mkCell('KeyX', 1, null));
+  rGap.appendChild(mkCell('ValX', 1, null));
+  const rGridShift = doc.createElementNS(W_NS, 'w:tr');
+  rGridShift.appendChild(mkCell('GS1', 1, 'restart'));
+  rGridShift.appendChild(mkCell('Mid', 1, null));
+  rGridShift.appendChild(mkCell('Col2Restart', 1, 'restart'));
+  const rGridShift2 = doc.createElementNS(W_NS, 'w:tr');
+  rGridShift2.appendChild(mkCell('GS2_Span', 2, '')); // cIdx=0 span=2
+  rGridShift2.appendChild(mkCell('', 1, '')); // cIdx=1 对应逻辑 col 2
+  mockTbl.appendChild(rHdr);
+  mockTbl.appendChild(mkKvRow('99.1 Item A:', 'V1'));
+  mockTbl.appendChild(mkKvRow('99.2 Item B:', 'V2'));
+  mockTbl.appendChild(mkKvRow('99.3 Item C:', 'V3'));
+  mockTbl.appendChild(mkKvRow('99.4 Item D:', 'V4'));
+  mockTbl.appendChild(mkKvRow('99.5 Item E:', 'V5'));
+  mockTbl.appendChild(rA);
+  mockTbl.appendChild(rB);
+  mockTbl.appendChild(rC);
+  mockTbl.appendChild(rGap);
+  mockTbl.appendChild(rGridShift);
+  mockTbl.appendChild(rGridShift2);
+  doc.documentElement.appendChild(mockTbl);
+  const mkRec = {
+    sectionNumber: 99,
+    kind: 'table',
+    tableNode: mockTbl,
+    rows: Array.from(mockTbl.getElementsByTagNameNS(W_NS, 'tr')).map((tr, ri) => ({
+      index: ri,
+      node: tr,
+      cells: Array.from(tr.getElementsByTagNameNS(W_NS, 'tc')).map((tc) => ({ node: tc, text: (tc.textContent || '').trim() }))
+    }))
+  };
+  vMergeSession.engine.records.push(mkRec);
+  applyTopologyTypographyLock(vMergeSession);
+  healAllTableTopologies(doc);
+  assert.strictEqual(rB.getElementsByTagNameNS(W_NS, 'tc').length, 3, '3-col w:vMerge 空首格继续格不得被删');
+  assert.strictEqual(rB.getElementsByTagNameNS(W_NS, 'tc')[0].getElementsByTagNameNS(W_NS, 'vMerge').length, 1, '3-col w:vMerge 继续属性应完整保留');
+  assert.strictEqual(rGap.getElementsByTagNameNS(W_NS, 'tc').length, 2, '非 vMerge 空首格冗余 3 列占位仍应清理为 2 列');
+  assert.strictEqual(rA.getElementsByTagNameNS(W_NS, 'tc')[1].getElementsByTagNameNS(W_NS, 'vMerge').length, 0, '孤立 restart 必须被剥除');
+  assert.strictEqual(rC.getElementsByTagNameNS(W_NS, 'tc')[1].getElementsByTagNameNS(W_NS, 'vMerge').length, 0, '孤立 continue 必须被剥除');
+  assert.strictEqual(rGridShift.getElementsByTagNameNS(W_NS, 'tc')[2].getElementsByTagNameNS(W_NS, 'vMerge').length, 1, '逻辑 col 2 跨 span 配对的 vMerge 必须完整保留');
+  vMergeSession.engine.records.pop();
+  doc.documentElement.removeChild(mockTbl);
+
+  console.log('\n🎉 所有 12 项拓扑变异与内省原语单元测试全部通过！');
 }
 
 runTopologicalPrimitivesTest().catch(err => {

@@ -98,7 +98,16 @@ export async function runEffectiveTopologyAuditSsotTests() {
       },
       sections: []
     };
-    const l1Policy = { outlineAlignment: { fontFamily: 'Tahoma', fontSize: 18 } };
+    const l1Policy = {
+      outlineAlignment: {
+        fontFamily: 'Tahoma',
+        fontSize: 18,
+        fullWidthAlign: 'left',
+        seqSeparator: '\t',
+        preserveFontSizeRoles: ['SECTION_HEADER'],
+        roleAlignDefaults: { TABLE_HEADER: 'center', DATA_ROW: 'center' }
+      }
+    };
     const effRaw = buildEffectiveTopology(rawTarget, l1Policy);
     const auditTarget = projectAuditTargetTopology(effRaw, l1Policy);
 
@@ -139,6 +148,21 @@ export async function runEffectiveTopologyAuditSsotTests() {
     assert.ok(negMsgs.includes('VALUE.sz'), 'Wrong VALUE size must fail');
     assert.ok(negMsgs.includes('DATA_ROW.align'), 'Misaligned DATA_ROW must fail');
     assert.ok(negMsgs.includes('SECTION_HEADER.font'), 'Wrong SECTION_HEADER font must fail');
+    const leftAlignedBlindOut = structuredClone(goodOutput);
+    leftAlignedBlindOut.stylePrototypes.DATA_ROW.align = 'left';
+    leftAlignedBlindOut.stylePrototypes.TABLE_HEADER.align = 'left';
+    const blindLeftTarget = buildEffectiveTopology({
+      ...rawTarget,
+      stylePrototypes: {
+        ...rawTarget.stylePrototypes,
+        DATA_ROW: { ...rawTarget.stylePrototypes.DATA_ROW, align: 'left', vAlign: 'center', keepNext: false, keepLines: false },
+        TABLE_HEADER: { ...rawTarget.stylePrototypes.TABLE_HEADER, align: 'left', vAlign: 'center' }
+      }
+    }, { outlineAlignment: { fontFamily: 'Tahoma', fontSize: 18, fullWidthAlign: 'left', seqSeparator: '\t', preserveFontSizeRoles: ['SECTION_HEADER'] } });
+    const blindLeftRes = auditTopologyParameterConformance(leftAlignedBlindOut, blindLeftTarget, {
+      userPolicy: { outlineAlignment: { fontFamily: 'Tahoma', fontSize: 18, fullWidthAlign: 'left', seqSeparator: '\t', preserveFontSizeRoles: ['SECTION_HEADER'] } }
+    });
+    assert.equal(blindLeftRes.findings.filter((f) => f.ruleId === 'TOPO_PARAM_ROLE_STYLE_MISMATCH').length, 0, 'Left-aligned blind DATA_ROW/TABLE_HEADER must NOT be forced center without L1 rule');
     console.log('  PASS [2]: Immutable role projection, writer normalization parity & strict FN guards');
   }
 
@@ -464,7 +488,7 @@ export async function runEffectiveTopologyAuditSsotTests() {
       assert.ok(outBuf.length > 0 && outSha.length === 64, 'Runtime saveSession succeeds cleanly');
       const rawHrTpl = await recognizeTemplateTopology(tplBuf, { templateName: 'hr_raw' });
       const outTopo = await recognizeTemplateTopology(outBuf, { templateName: 'hr_out' });
-      const hrPolicy = { outlineAlignment: { fontFamily: 'Tahoma', fontSize: 18 } };
+      const hrPolicy = { outlineAlignment: { fontFamily: 'Tahoma', fontSize: 18, preserveFontSizeRoles: ['SECTION_HEADER'] } };
       const hrEffTarget = buildEffectiveTopology(rawHrTpl, hrPolicy);
       // Verify HR Roster blind domain: raw Arial->Tahoma projection, dotted outer border -> single perimeter & injected defect detection
       const hrAdaptedOut = structuredClone(outTopo);

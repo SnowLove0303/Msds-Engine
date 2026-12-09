@@ -3,11 +3,22 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { canonicalizeLocaleCode } from './channel-symbol-primitives.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEFAULT_DATA_DIR = path.resolve(__dirname, '../data');
 const DEFAULT_DB_PATH = process.env.MSDS_USER_CONFIG_DB_PATH || path.resolve(DEFAULT_DATA_DIR, 'user_config.db');
+const DEFAULT_LANGUAGE_CHANNEL_ALIASES = {
+  cn: 'zh',
+  'zh-cn': 'zh',
+  zh_cn: 'zh',
+  'zh-hans': 'zh',
+  chinese: 'zh',
+  'en-us': 'en',
+  en_us: 'en',
+  english: 'en'
+};
 
 const dbInstances = new Map();
 
@@ -104,7 +115,7 @@ function migrateLegacyRepoConfigsIfNeeded(db) {
     // 旧库不存在或只读打开失败时静默跳过，不影响 V2 主库启动
   } finally {
     if (legacyDb) {
-      try { legacyDb.close(); } catch {}
+      try { legacyDb.close(); } catch (closeErr) { console.warn('[user-config-db] legacyDb close error:', closeErr?.message || closeErr); }
     }
   }
 }
@@ -113,7 +124,7 @@ export function closeUserConfigDb(customDbPath = null) {
   const dbPath = path.resolve(customDbPath || DEFAULT_DB_PATH);
   const db = dbInstances.get(dbPath);
   if (db) {
-    try { db.close(); } catch {}
+    try { db.close(); } catch (closeErr) { console.warn('[user-config-db] db close error:', closeErr?.message || closeErr); }
     dbInstances.delete(dbPath);
   }
 }
@@ -380,13 +391,260 @@ export function initUserConfigSchema(db) {
     `).run('msds_standard', 'MSDS 标准交付命名', '{docId} msds_{lang} {preset}', '通用占位符: {docId}, {lang}, {preset}, {date}', nowNp, nowNp);
   }
 
-  // L1 全局默认策略补齐 namingLangLabels（zh -> CN, en -> EN）
+  // L1 全局默认策略校准：补齐 namingLangLabels，并清除历史遗留未裁定的 9579 魔数 colWidthDxa（令其动态继承所选模板实测 standardTableWidthDxa）
   const globalPol = db.prepare("SELECT id, policy_json FROM user_governance_policies WHERE id = 'ugp_global_msds_standard'").get();
   if (globalPol) {
     let parsedGlb = {};
-    try { parsedGlb = JSON.parse(globalPol.policy_json || '{}'); } catch { parsedGlb = {}; }
+    try { parsedGlb = JSON.parse(globalPol.policy_json || '{}'); } catch (polErr) {
+      throw new Error(`[CORRUPT_USER_POLICY] 无法解析 ugp_global_msds_standard: ${polErr?.message || polErr}`);
+    }
+    let glbChanged = false;
     if (!parsedGlb.namingLangLabels) {
       parsedGlb.namingLangLabels = { zh: 'CN', cn: 'CN', en: 'EN' };
+      glbChanged = true;
+    }
+    if (parsedGlb.outlineAlignment?.colWidthDxa === 9579 && !parsedGlb.conflictResolutions?.colWidthDxa) {
+      delete parsedGlb.outlineAlignment.colWidthDxa;
+      glbChanged = true;
+    }
+    if (!parsedGlb.formulaSuperSubRules) {
+      parsedGlb.formulaSuperSubRules = [
+        { id: 'diatomic_oxides', pattern: '\\b(CO|H|NO|SO)(2)\\b', flags: 'g', parts: [{ group: 1 }, { group: 2, vertAlign: 'subscript' }] },
+        { id: 'water', pattern: '\\b(H)(2)(O)\\b', flags: 'g', parts: [{ group: 1 }, { group: 2, vertAlign: 'subscript' }, { group: 3 }] },
+        { id: 'tox_thresholds', pattern: '\\b(LD|LC)(50)\\b', flags: 'g', parts: [{ group: 1 }, { group: 2, vertAlign: 'subscript' }] },
+        { id: 'vol_unicode_cube', pattern: '(cm|m)(³)', flags: 'g', parts: [{ group: 1 }, { literal: '3', vertAlign: 'superscript' }] },
+        { id: 'vol_ascii_cube', pattern: '\\b(cm|m)(3)\\b', flags: 'g', parts: [{ group: 1 }, { group: 2, vertAlign: 'superscript' }] }
+      ];
+      glbChanged = true;
+    }
+    if (!parsedGlb.typographyFallbacks) {
+      parsedGlb.typographyFallbacks = {
+        CN: {
+          SECTION_HEADER: { font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: true },
+          SUBHEADER: { font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: true },
+          LABEL_BOLD: { font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: true },
+          LABEL_SEQ: { font: 'Times New Roman', asciiFont: 'Times New Roman', sz: '21', szCs: '21', sizePt: 10.5, bold: true },
+          LABEL_SEQ_TIER_B: { font: 'Times New Roman', asciiFont: 'Times New Roman', sz: '19', szCs: '19', sizePt: 9.5, bold: true },
+          TABLE_VALUE: { font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: false },
+          TABLE_HEADER: { font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: true },
+          PREAMBLE: { font: '宋体', asciiFont: 'Times New Roman', sz: '24', szCs: '24', sizePt: 12, bold: false }
+        },
+        EN: {
+          SECTION_HEADER: { font: 'Arial', asciiFont: 'Arial', sz: '22', szCs: '22', sizePt: 11, bold: true },
+          SUBHEADER: { font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: true },
+          LABEL_BOLD: { font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: true },
+          LABEL_SEQ: { font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, "bold": true },
+          LABEL_SEQ_TIER_B: { font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: true },
+          TABLE_VALUE: { font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: false },
+          TABLE_HEADER: { font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: true },
+          PREAMBLE: { font: 'Arial', asciiFont: 'Arial', sz: '19', szCs: '19', sizePt: 9.5, bold: false }
+        }
+      };
+      glbChanged = true;
+    }
+    if (!parsedGlb.identitySlotPolicies) {
+      parsedGlb.identitySlotPolicies = {
+        entitySlotMatchers: [
+          { slot: 'COMPANY_NAME', field: 'companyName', patterns: ['供应商名称', 'Company\\s*name', 'Manufacturer', 'Name\\s*of\\s*supplier', '制造商'] },
+          { slot: 'COMPANY_ADDRESS', field: 'address', patterns: ['供应商地址', '地址', 'Address'] },
+          { slot: 'EMERGENCY_TEL', field: 'emergencyPhone', patterns: ['应急电话', '应急咨询电话', 'Emergency\\s*telephone', 'Emergency\\s*phone'] },
+          { slot: 'COMPANY_TEL', field: 'tel', patterns: ['电话', 'Telephone', 'Phone', '\\bTel\\b'] },
+          { slot: 'COMPANY_FAX', field: 'fax', patterns: ['传真', 'Fax'] }
+        ],
+        slotTransformPolicy: {
+          targetLanguages: ['zh'],
+          clearSourceSlot: true,
+          clearSourcePatterns: ['产品名称', 'Product\\s*name'],
+          appendModelToTargetSlot: true,
+          targetSlotPatterns: ['中文名称', 'Chinese\\s*name']
+        }
+      };
+      glbChanged = true;
+    } else if (parsedGlb.identitySlotPolicies.cnProductNamePolicy && !parsedGlb.identitySlotPolicies.slotTransformPolicy) {
+      const legacyPol = parsedGlb.identitySlotPolicies.cnProductNamePolicy;
+      parsedGlb.identitySlotPolicies.slotTransformPolicy = {
+        targetLanguages: Array.isArray(legacyPol.targetLanguages) ? legacyPol.targetLanguages : ['zh'],
+        clearSourceSlot: legacyPol.clearProductNameRow ?? legacyPol.clearSourceSlot ?? true,
+        clearSourcePatterns: legacyPol.clearProductNamePatterns || legacyPol.clearSourcePatterns || ['产品名称', 'Product\\s*name'],
+        appendModelToTargetSlot: legacyPol.appendModelToChineseName ?? legacyPol.appendModelToTargetSlot ?? true,
+        targetSlotPatterns: legacyPol.chineseNamePatterns || legacyPol.targetSlotPatterns || ['中文名称', 'Chinese\\s*name']
+      };
+      delete parsedGlb.identitySlotPolicies.cnProductNamePolicy;
+      glbChanged = true;
+    }
+    if (!parsedGlb.emptyPlaceholder) {
+      parsedGlb.emptyPlaceholder = '—';
+      glbChanged = true;
+    }
+    if (!parsedGlb.roleAliases) {
+      parsedGlb.roleAliases = {
+        COMPONENT_ROW: 'DATA_ROW',
+        OEL_ROW: 'DATA_ROW',
+        MULTI_COL_DATA: 'DATA_ROW',
+        MIGRATED_TO_S2: 'MIGRATED'
+      };
+      glbChanged = true;
+    }
+    if (!parsedGlb.excludedRenderRoles || !parsedGlb.excludedRenderRoles.includes('MIGRATED')) {
+      parsedGlb.excludedRenderRoles = ['MIGRATED', 'MIGRATED_TO_S2'];
+      glbChanged = true;
+    }
+    if (!parsedGlb.multiColDataRoles) {
+      parsedGlb.multiColDataRoles = ['DATA_ROW', 'MULTI_COL_DATA', 'COMPONENT_ROW', 'OEL_ROW'];
+      glbChanged = true;
+    }
+    if (!parsedGlb.languageFieldSuffixes) {
+      parsedGlb.languageFieldSuffixes = {
+        zh: 'Cn',
+        cn: 'Cn',
+        'zh-cn': 'Cn',
+        en: 'En',
+        de: 'De',
+        ja: 'Ja',
+        fr: 'Fr'
+      };
+      glbChanged = true;
+    }
+    if (!parsedGlb.languageChannelAliases || !parsedGlb.languageChannelAliases.english) {
+      parsedGlb.languageChannelAliases = { ...DEFAULT_LANGUAGE_CHANNEL_ALIASES };
+      glbChanged = true;
+    }
+    if (!parsedGlb.localSlotPolicy || !parsedGlb.localSlotPolicy.localNameAnchorPattern) {
+      parsedGlb.localSlotPolicy = {
+        synthesizeLocalNameWhenMissing: true,
+        localNameAnchorPattern: '^(?:1\\.2\\s*)?(?:中文名称|产品中文名称|本地品名)[：:]?$',
+        existingSlotPatterns: ['1\\.2\\s*中文名称', '中文名称', 'Chinese\\s*name'],
+        afterAnchorPatterns: ['1\\.1\\s*产品名称', '产品名称', 'Product\\s*name'],
+        fallbackCategoryPatterns: ['化学品分类', '物料分类', 'Chemical\\s*category'],
+        targetSlotRole: 'SUB_LABEL',
+        targetLabelByChannel: {
+          zh: '中文名称：',
+          en: 'Product Chinese name:'
+        },
+        channelValueKeys: { zh: ['valueCn', 'valueZh'], en: ['valueEn'] },
+        channelOutputAliases: { zh: ['Cn'], en: ['En'] },
+        presetValueKeysByChannel: { zh: ['productNameCn', 'nameCn'], en: ['productNameEn', 'nameEn'] }
+      };
+      glbChanged = true;
+    }
+    if (!Array.isArray(parsedGlb.noTerminalPunctuationPatterns) || parsedGlb.noTerminalPunctuationPatterns.length < 2) {
+      parsedGlb.noTerminalPunctuationPatterns = [
+        '[°º℃℉]\\s*[A-Za-z]?[)）]?$',
+        '[⁰¹²³⁴⁵⁶⁷⁸⁹]+$'
+      ];
+      glbChanged = true;
+    }
+    if (!parsedGlb.scriptConstraints) {
+      parsedGlb.scriptConstraints = {
+        en: { disallowedCharsPattern: '[\\u4e00-\\u9fff]' },
+        de: { disallowedCharsPattern: '[\\u4e00-\\u9fff]' },
+        fr: { disallowedCharsPattern: '[\\u4e00-\\u9fff]' }
+      };
+      glbChanged = true;
+    }
+    if (!parsedGlb.fontMetrics) {
+      parsedGlb.fontMetrics = {
+        sansFontPattern: '\\b(?:arial|helvetica|calibri|segoe|roboto|noto\\s*sans|inter|tahoma|verdana|sans)\\b',
+        serifDigitRatio: 0.50,
+        serifDotRatio: 0.25,
+        sansDigitRatio: 0.556,
+        sansDotRatio: 0.278
+      };
+      glbChanged = true;
+    }
+    if (!parsedGlb.preserveFontSizeRoles) {
+      parsedGlb.preserveFontSizeRoles = ['SECTION_HEADER'];
+      glbChanged = true;
+    }
+    if (!parsedGlb.roleAlignDefaults) {
+      parsedGlb.roleAlignDefaults = { TABLE_HEADER: 'center', DATA_ROW: 'center' };
+      glbChanged = true;
+    }
+    if (!parsedGlb.roleAuditRules) {
+      parsedGlb.roleAuditRules = {
+        SECTION_HEADER: { isBannerHeader: true, lockHeaderVAlignCenter: true, keepNextInvariant: true },
+        TABLE_HEADER: { lockGridCenter: true },
+        DATA_ROW: { lockGridCenter: true },
+        SEQUENCED_LABEL: { kvVAlignToCenter: true, keepSeqSeparator: true },
+        CHILD_LABEL: { kvVAlignToCenter: true },
+        SUB_LABEL: { kvVAlignToCenter: true },
+        VALUE: { kvVAlignToCenter: true, delegatedRowHeight: true },
+        VALUE_LINE: { delegatedRowHeight: true }
+      };
+      glbChanged = true;
+    }
+    if (!parsedGlb.multiColRoleClassifier) {
+      parsedGlb.multiColRoleClassifier = {
+        componentPattern: '\\b\\d{2,7}-\\d{2}-\\d\\b',
+        componentRole: 'COMPONENT_ROW',
+        defaultDataRole: 'MULTI_COL_DATA',
+        dataRowPatterns: [
+          '\\b\\d{2,7}-\\d{2}-\\d\\b',
+          '^(?:CAS|TWA|STEL|TLV|PEL|OEL|LD50|LC50)\\b',
+          '(?:^|\\s)[<>≤≥~～]?\\d+(?:\\.\\d+)?\\s*%'
+        ]
+      };
+      glbChanged = true;
+    } else if (!parsedGlb.multiColRoleClassifier.dataRowPatterns || parsedGlb.multiColRoleClassifier.dataRowPatterns.includes('%\\s*(?:\\(w\\/w\\)|w\\/w)?')) {
+      parsedGlb.multiColRoleClassifier.dataRowPatterns = [
+        '\\b\\d{2,7}-\\d{2}-\\d\\b',
+        '^(?:CAS|TWA|STEL|TLV|PEL|OEL|LD50|LC50)\\b',
+        '(?:^|\\s)[<>≤≥~～]?\\d+(?:\\.\\d+)?\\s*%'
+      ];
+      glbChanged = true;
+    }
+    if (!parsedGlb.sourceLanguagePolicy) {
+      parsedGlb.sourceLanguagePolicy = {
+        latinToCjkRatio: 4,
+        minLatinChars: 40,
+        maxCjkResidue: 20,
+        minKanaChars: 2,
+        scriptLanguageHints: [
+          { lang: 'de', pattern: '[äöüßÄÖÜ]', minMatches: 2 },
+          { lang: 'fr', pattern: '[àâæçéèêëîïôœùûüÿÀÂÆÇÉÈÊËÎÏÔŒÙÛÜŸ]', minMatches: 2 }
+        ]
+      };
+      glbChanged = true;
+    } else if (!parsedGlb.sourceLanguagePolicy.scriptLanguageHints) {
+      parsedGlb.sourceLanguagePolicy.scriptLanguageHints = [
+        { lang: 'de', pattern: '[äöüßÄÖÜ]', minMatches: 2 },
+        { lang: 'fr', pattern: '[àâæçéèêëîïôœùûüÿÀÂÆÇÉÈÊËÎÏÔŒÙÛÜŸ]', minMatches: 2 }
+      ];
+      glbChanged = true;
+    }
+    if (!parsedGlb.outlinePolicyDefaults) {
+      parsedGlb.outlinePolicyDefaults = {
+        subLabelAlignWithParentTextStart: true,
+        fullWidthAlign: 'left',
+        seqSeparator: '\t',
+        foldRedundantChildLabel: true,
+        foldSingleValueGroup: true,
+        maxSingleValueFoldChars: 60,
+        splitSemicolonEnumThreshold: 2,
+        codedStatementPatterns: ['^(?:[PH]|EUH)\\d{3}[^\\n]*$'],
+        kvColonByLang: { zh: '：', default: ':' },
+        kvValueSeparatorByLang: { zh: '', default: ' ' }
+      };
+      glbChanged = true;
+    } else if (!parsedGlb.outlinePolicyDefaults.codedStatementPatterns || !parsedGlb.outlinePolicyDefaults.kvColonByLang || !parsedGlb.outlinePolicyDefaults.seqSeparator) {
+      parsedGlb.outlinePolicyDefaults = {
+        seqSeparator: '\t',
+        codedStatementPatterns: ['^(?:[PH]|EUH)\\d{3}[^\\n]*$'],
+        kvColonByLang: { zh: '：', default: ':' },
+        kvValueSeparatorByLang: { zh: '', default: ' ' },
+        ...parsedGlb.outlinePolicyDefaults
+      };
+      glbChanged = true;
+    }
+    if (!parsedGlb.structuralAuditPolicy) {
+      parsedGlb.structuralAuditPolicy = {
+        dominantSequencedRatio: 0.7,
+        minSequencedRetentionRatio: 0.5,
+        minSequencedRowCount: 3
+      };
+      glbChanged = true;
+    }
+    if (glbChanged) {
       db.prepare('UPDATE user_governance_policies SET policy_json = ?, updated_at = ? WHERE id = ?')
         .run(JSON.stringify(parsedGlb), Date.now(), globalPol.id);
     }
@@ -426,11 +684,23 @@ export function initUserConfigSchema(db) {
       foldEmptySeqParentWithUnmatchedChild: true,
       unmatchedChildFoldRules: defaultEnUnmatchedChildFoldRules,
       outlineAlignment: { fontFamily: 'Arial', fontSize: 19 },
-      conflictResolutions: { fontFamily: 'user_policy', fontSize: 'user_policy' }
+      conflictResolutions: { fontFamily: 'user_policy', fontSize: 'user_policy' },
+      headerFooterLayoutPolicy: {
+        rules: [
+          {
+            id: 'en_balanced_footer_width',
+            language: 'en',
+            partPattern: '^word\\/footer\\d+\\.xml$',
+            matchWidthPairDxa: [4984, 4984],
+            targetColumnWidthsDxa: [7100, 2868],
+            fontSizeReplaceMap: { '21': '18' }
+          }
+        ]
+      }
     }), nowPol, nowPol);
   } else {
     let parsedEnPol = {};
-    try { parsedEnPol = JSON.parse(enPol.policy_json || '{}'); } catch { parsedEnPol = {}; }
+    try { parsedEnPol = JSON.parse(enPol.policy_json || '{}'); } catch (e) { console.warn('[user-config-db] invalid policy_json:', e?.message || e); parsedEnPol = {}; }
     let enPolChanged = false;
     if (parsedEnPol.foldEmptySeqParentWithUnmatchedChild === undefined) {
       parsedEnPol.foldEmptySeqParentWithUnmatchedChild = true;
@@ -453,6 +723,21 @@ export function initUserConfigSchema(db) {
         ...(parsedEnPol.conflictResolutions || {}),
         fontFamily: parsedEnPol.conflictResolutions?.fontFamily || 'user_policy',
         fontSize: parsedEnPol.conflictResolutions?.fontSize || 'user_policy'
+      };
+      enPolChanged = true;
+    }
+    if (!parsedEnPol.headerFooterLayoutPolicy) {
+      parsedEnPol.headerFooterLayoutPolicy = {
+        rules: [
+          {
+            id: 'en_balanced_footer_width',
+            language: 'en',
+            partPattern: '^word\\/footer\\d+\\.xml$',
+            matchWidthPairDxa: [4984, 4984],
+            targetColumnWidthsDxa: [7100, 2868],
+            fontSizeReplaceMap: { '21': '18' }
+          }
+        ]
       };
       enPolChanged = true;
     }
@@ -573,7 +858,7 @@ export function seedDefaultMsdsLabelMappings(customDbPath = null) {
 function mapTemplateRow(r, includeBlob = false) {
   if (!r) return null;
   let topology = null;
-  try { topology = JSON.parse(r.topology_json || '{}'); } catch { topology = null; }
+  try { topology = JSON.parse(r.topology_json || '{}'); } catch (e) { console.warn('[user-config-db] invalid topology_json:', e?.message || e); topology = null; }
   const out = {
     id: r.id,
     name: r.name,
@@ -650,8 +935,18 @@ export function getUserTemplateById(id, { includeBlob = false } = {}, customDbPa
 
 export function getDefaultUserTemplate(language = null, customDbPath = null) {
   const db = getUserConfigDb(customDbPath);
-  const r = language
-    ? db.prepare('SELECT * FROM user_templates WHERE language = ? ORDER BY is_default DESC, updated_at DESC LIMIT 1').get(language)
+  const glbRow = db.prepare('SELECT policy_json FROM user_governance_policies WHERE id = ?').get('ugp_global_msds_standard');
+  let globalAliases = null;
+  if (glbRow?.policy_json) {
+    try {
+      globalAliases = JSON.parse(glbRow.policy_json)?.languageChannelAliases || null;
+    } catch {}
+  }
+  const canonicalLang = language
+    ? canonicalizeLocaleCode(language, { ...DEFAULT_LANGUAGE_CHANNEL_ALIASES, ...(globalAliases || {}) })
+    : '';
+  const r = canonicalLang
+    ? db.prepare('SELECT * FROM user_templates WHERE LOWER(language) = ? ORDER BY is_default DESC, updated_at DESC LIMIT 1').get(canonicalLang)
     : db.prepare('SELECT * FROM user_templates ORDER BY is_default DESC, updated_at DESC LIMIT 1').get();
   return mapTemplateRow(r, false);
 }
@@ -725,7 +1020,8 @@ export function getValidTempTopologyCache({
       createdAt: row.created_at,
       expiresAt: row.expires_at
     };
-  } catch {
+  } catch (e) {
+    console.warn('[user-config-db] invalid temp topology cache json:', e?.message || e);
     return null;
   }
 }
@@ -995,8 +1291,8 @@ function mapFieldMappingRow(r) {
   if (!r) return null;
   let aliasKeys = [];
   let transformRule = {};
-  try { aliasKeys = JSON.parse(r.alias_keys_json || '[]'); } catch {}
-  try { transformRule = JSON.parse(r.transform_rule_json || '{}'); } catch {}
+  try { aliasKeys = JSON.parse(r.alias_keys_json || '[]'); } catch (e) { console.warn('[user-config-db] invalid alias_keys_json:', e?.message || e); }
+  try { transformRule = JSON.parse(r.transform_rule_json || '{}'); } catch (e) { console.warn('[user-config-db] invalid transform_rule_json:', e?.message || e); }
   return {
     id: r.id,
     scopeType: r.scope_type || 'global',
@@ -1064,7 +1360,7 @@ export function deleteUserFieldMapping(id, customDbPath = null) {
 function mapPolicyRow(r) {
   if (!r) return null;
   let policy = {};
-  try { policy = JSON.parse(r.policy_json || '{}'); } catch {}
+  try { policy = JSON.parse(r.policy_json || '{}'); } catch (e) { console.warn('[user-config-db] invalid mapPolicyRow json:', e?.message || e); }
   return {
     id: r.id,
     scopeType: r.scope_type || 'global',
@@ -1123,7 +1419,7 @@ export function deleteUserGovernancePolicy(id, customDbPath = null) {
 function mapLabelMappingRow(r) {
   if (!r) return null;
   let aliases = [];
-  try { aliases = JSON.parse(r.aliases_json || '[]'); } catch {}
+  try { aliases = JSON.parse(r.aliases_json || '[]'); } catch (e) { console.warn('[user-config-db] invalid aliases_json:', e?.message || e); }
   return {
     id: r.id,
     scopeType: r.scope_type || 'global',
@@ -1239,7 +1535,115 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
     ],
     mediaSlotRules: [
       { slot: 'GHS_PICTOGRAM', pattern: '\\[(?:象形图|Pictogram|GHS\\s*Pictogram)\\]' }
-    ]
+    ],
+    fontMetrics: {
+      sansFontPattern: '\\b(?:arial|helvetica|calibri|segoe|roboto|noto\\s*sans|inter|tahoma|verdana|sans)\\b',
+      serifDigitRatio: 0.50,
+      serifDotRatio: 0.25,
+      sansDigitRatio: 0.556,
+      sansDotRatio: 0.278
+    },
+    preserveFontSizeRoles: ['SECTION_HEADER'],
+    roleAlignDefaults: { TABLE_HEADER: 'center', DATA_ROW: 'center' },
+    roleAuditRules: {
+      SECTION_HEADER: { isBannerHeader: true, lockHeaderVAlignCenter: true, keepNextInvariant: true },
+      TABLE_HEADER: { lockGridCenter: true },
+      DATA_ROW: { lockGridCenter: true },
+      SEQUENCED_LABEL: { kvVAlignToCenter: true, keepSeqSeparator: true },
+      CHILD_LABEL: { kvVAlignToCenter: true },
+      SUB_LABEL: { kvVAlignToCenter: true },
+      VALUE: { kvVAlignToCenter: true, delegatedRowHeight: true },
+      VALUE_LINE: { delegatedRowHeight: true }
+    },
+    emptyPlaceholder: '—',
+    roleAliases: {
+      COMPONENT_ROW: 'DATA_ROW',
+      OEL_ROW: 'DATA_ROW',
+      MULTI_COL_DATA: 'DATA_ROW',
+      MIGRATED_TO_S2: 'MIGRATED'
+    },
+    excludedRenderRoles: ['MIGRATED', 'MIGRATED_TO_S2'],
+    languageFieldSuffixes: {
+      zh: 'Cn',
+      cn: 'Cn',
+      'zh-cn': 'Cn',
+      en: 'En',
+      de: 'De',
+      ja: 'Ja',
+      fr: 'Fr'
+    },
+    scriptConstraints: {
+      en: { disallowedCharsPattern: '[\\u4e00-\\u9fff]' },
+      de: { disallowedCharsPattern: '[\\u4e00-\\u9fff]' },
+      fr: { disallowedCharsPattern: '[\\u4e00-\\u9fff]' }
+    },
+    languageChannelAliases: { ...DEFAULT_LANGUAGE_CHANNEL_ALIASES },
+    localSlotPolicy: {
+      synthesizeLocalNameWhenMissing: true,
+      localNameAnchorPattern: '^(?:1\\.2\\s*)?(?:中文名称|产品中文名称|本地品名)[：:]?$',
+      existingSlotPatterns: ['1\\.2\\s*中文名称', '中文名称', 'Chinese\\s*name'],
+      afterAnchorPatterns: ['1\\.1\\s*产品名称', '产品名称', 'Product\\s*name'],
+      fallbackCategoryPatterns: ['化学品分类', '物料分类', 'Chemical\\s*category'],
+      targetSlotRole: 'SUB_LABEL',
+      targetLabelByChannel: {
+        zh: '中文名称：',
+        en: 'Product Chinese name:'
+      },
+      channelValueKeys: { zh: ['valueCn', 'valueZh'], en: ['valueEn'] },
+      channelOutputAliases: { zh: ['Cn'], en: ['En'] },
+      presetValueKeysByChannel: { zh: ['productNameCn', 'nameCn'], en: ['productNameEn', 'nameEn'] }
+    },
+    noTerminalPunctuationPatterns: [
+      '[°º℃℉]\\s*[A-Za-z]?[)）]?$',
+      '[⁰¹²³⁴⁵⁶⁷⁸⁹]+$'
+    ],
+    multiColDataRoles: ['DATA_ROW', 'MULTI_COL_DATA', 'COMPONENT_ROW', 'OEL_ROW'],
+    multiColRoleClassifier: {
+      componentPattern: '\\b\\d{2,7}-\\d{2}-\\d\\b',
+      componentRole: 'COMPONENT_ROW',
+      defaultDataRole: 'MULTI_COL_DATA',
+      dataRowPatterns: [
+        '\\b\\d{2,7}-\\d{2}-\\d\\b',
+        '^(?:CAS|TWA|STEL|TLV|PEL|OEL|LD50|LC50)\\b',
+        '(?:^|\\s)[<>≤≥~～]?\\d+(?:\\.\\d+)?\\s*%'
+      ]
+    },
+    structuralAuditPolicy: {
+      dominantSequencedRatio: 0.7,
+      minSequencedRetentionRatio: 0.5,
+      minSequencedRowCount: 3
+    },
+    sourceLanguagePolicy: {
+      latinToCjkRatio: 4,
+      minLatinChars: 40,
+      maxCjkResidue: 20,
+      minKanaChars: 2,
+      scriptLanguageHints: [
+        { lang: 'de', pattern: '[äöüßÄÖÜ]', minMatches: 2 },
+        { lang: 'fr', pattern: '[àâæçéèêëîïôœùûüÿÀÂÆÇÉÈÊËÎÏÔŒÙÛÜŸ]', minMatches: 2 }
+      ]
+    },
+    outlinePolicyDefaults: {
+      subLabelAlignWithParentTextStart: true,
+      fullWidthAlign: 'left',
+      seqSeparator: '\t',
+      foldRedundantChildLabel: true,
+      foldSingleValueGroup: true,
+      maxSingleValueFoldChars: 60,
+      splitSemicolonEnumThreshold: 2,
+      codedStatementPatterns: ['^(?:[PH]|EUH)\\d{3}[^\\n]*$'],
+      kvColonByLang: { zh: '：', default: ':' },
+      kvValueSeparatorByLang: { zh: '', default: ' ' }
+    },
+    headerFooterSchema: {
+      dateSlot: {
+        dateFormats: {
+          zh: '{YYYY}年{MM}月{DD}日',
+          en: '{YYYY}-{MM}-{DD}',
+          default: '{YYYY}-{MM}-{DD}'
+        }
+      }
+    }
   };
   const mergeNamedPolicyRules = (baseArr, nextArr) => {
     if (!Array.isArray(nextArr)) return Array.isArray(baseArr) ? baseArr : undefined;
@@ -1266,18 +1670,92 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
     const mergedFoldRules = (mergedPolicy.unmatchedChildFoldRules !== undefined || nextPol.unmatchedChildFoldRules !== undefined)
       ? mergeNamedPolicyRules(mergedPolicy.unmatchedChildFoldRules, nextPol.unmatchedChildFoldRules)
       : undefined;
+    const mergedFormulaRules = (mergedPolicy.formulaSuperSubRules !== undefined || nextPol.formulaSuperSubRules !== undefined)
+      ? mergeNamedPolicyRules(mergedPolicy.formulaSuperSubRules, nextPol.formulaSuperSubRules)
+      : undefined;
+    const mergedHfRules = (mergedPolicy.headerFooterLayoutPolicy?.rules !== undefined || nextPol.headerFooterLayoutPolicy?.rules !== undefined)
+      ? mergeNamedPolicyRules(mergedPolicy.headerFooterLayoutPolicy?.rules, nextPol.headerFooterLayoutPolicy?.rules)
+      : undefined;
     mergedPolicy = {
       ...mergedPolicy,
       ...nextPol,
       ...(mergedFoldRules !== undefined ? { unmatchedChildFoldRules: mergedFoldRules } : {}),
+      ...(mergedFormulaRules !== undefined ? { formulaSuperSubRules: mergedFormulaRules } : {}),
+      ...(mergedPolicy.headerFooterLayoutPolicy || nextPol.headerFooterLayoutPolicy
+        ? {
+            headerFooterLayoutPolicy: {
+              ...(mergedPolicy.headerFooterLayoutPolicy || {}),
+              ...(nextPol.headerFooterLayoutPolicy || {}),
+              ...(mergedHfRules !== undefined ? { rules: mergedHfRules } : {})
+            }
+          }
+        : {}),
+      ...(mergedPolicy.identitySlotPolicies || nextPol.identitySlotPolicies
+        ? { identitySlotPolicies: { ...(mergedPolicy.identitySlotPolicies || {}), ...(nextPol.identitySlotPolicies || {}) } }
+        : {}),
+      ...(mergedPolicy.typographyFallbacks || nextPol.typographyFallbacks
+        ? { typographyFallbacks: { ...(mergedPolicy.typographyFallbacks || {}), ...(nextPol.typographyFallbacks || {}) } }
+        : {}),
       ...(mergedPolicy.outlineAlignment || nextPol.outlineAlignment
         ? { outlineAlignment: { ...(mergedPolicy.outlineAlignment || {}), ...(nextPol.outlineAlignment || {}) } }
         : {}),
       ...(mergedPolicy.conflictResolutions || nextPol.conflictResolutions
         ? { conflictResolutions: { ...(mergedPolicy.conflictResolutions || {}), ...(nextPol.conflictResolutions || {}) } }
         : {}),
+      ...(mergedPolicy.languageFieldSuffixes || nextPol.languageFieldSuffixes
+        ? { languageFieldSuffixes: { ...(mergedPolicy.languageFieldSuffixes || {}), ...(nextPol.languageFieldSuffixes || {}) } }
+        : {}),
+      ...(mergedPolicy.languageChannelAliases || nextPol.languageChannelAliases
+        ? { languageChannelAliases: { ...(mergedPolicy.languageChannelAliases || {}), ...(nextPol.languageChannelAliases || {}) } }
+        : {}),
+      ...(mergedPolicy.localSlotPolicy || nextPol.localSlotPolicy
+        ? {
+            localSlotPolicy: {
+              ...(mergedPolicy.localSlotPolicy || {}),
+              ...(nextPol.localSlotPolicy || {}),
+              targetLabelByChannel: {
+                ...(mergedPolicy.localSlotPolicy?.targetLabelByChannel || {}),
+                ...(nextPol.localSlotPolicy?.targetLabelByChannel || {})
+              }
+            }
+          }
+        : {}),
+      ...(mergedPolicy.scriptConstraints || nextPol.scriptConstraints
+        ? { scriptConstraints: { ...(mergedPolicy.scriptConstraints || {}), ...(nextPol.scriptConstraints || {}) } }
+        : {}),
       ...(mergedPolicy.namingLangLabels || nextPol.namingLangLabels
         ? { namingLangLabels: { ...(mergedPolicy.namingLangLabels || {}), ...(nextPol.namingLangLabels || {}) } }
+        : {}),
+      ...(mergedPolicy.roleAliases || nextPol.roleAliases
+        ? { roleAliases: { ...(mergedPolicy.roleAliases || {}), ...(nextPol.roleAliases || {}) } }
+        : {}),
+      ...(mergedPolicy.outlinePolicyDefaults || nextPol.outlinePolicyDefaults
+        ? { outlinePolicyDefaults: { ...(mergedPolicy.outlinePolicyDefaults || {}), ...(nextPol.outlinePolicyDefaults || {}) } }
+        : {}),
+      ...(mergedPolicy.sourceLanguagePolicy || nextPol.sourceLanguagePolicy
+        ? { sourceLanguagePolicy: { ...(mergedPolicy.sourceLanguagePolicy || {}), ...(nextPol.sourceLanguagePolicy || {}) } }
+        : {}),
+      ...(mergedPolicy.multiColRoleClassifier || nextPol.multiColRoleClassifier
+        ? { multiColRoleClassifier: { ...(mergedPolicy.multiColRoleClassifier || {}), ...(nextPol.multiColRoleClassifier || {}) } }
+        : {}),
+      ...(mergedPolicy.structuralAuditPolicy || nextPol.structuralAuditPolicy
+        ? { structuralAuditPolicy: { ...(mergedPolicy.structuralAuditPolicy || {}), ...(nextPol.structuralAuditPolicy || {}) } }
+        : {}),
+      ...(mergedPolicy.headerFooterSchema || nextPol.headerFooterSchema
+        ? {
+            headerFooterSchema: {
+              ...(mergedPolicy.headerFooterSchema || {}),
+              ...(nextPol.headerFooterSchema || {}),
+              dateSlot: {
+                ...(mergedPolicy.headerFooterSchema?.dateSlot || {}),
+                ...(nextPol.headerFooterSchema?.dateSlot || {}),
+                dateFormats: {
+                  ...(mergedPolicy.headerFooterSchema?.dateSlot?.dateFormats || {}),
+                  ...(nextPol.headerFooterSchema?.dateSlot?.dateFormats || {})
+                }
+              }
+            }
+          }
         : {})
     };
   }

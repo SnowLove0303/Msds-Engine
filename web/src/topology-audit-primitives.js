@@ -30,15 +30,8 @@ const BODY_ROLE_KEYS = Object.freeze([
 // Table-driven structural role normalization rules (pure ECMA-376 OOXML role behaviors)
 const ROLE_PROTOTYPE_RULES = Object.freeze({
   SECTION_HEADER: {
-    isBannerHeader: true,
     lockHeaderVAlignCenter: true,
     keepNextInvariant: true
-  },
-  TABLE_HEADER: {
-    lockGridCenter: true
-  },
-  DATA_ROW: {
-    lockGridCenter: true
   },
   SEQUENCED_LABEL: {
     kvVAlignToCenter: true,
@@ -61,6 +54,53 @@ const ROLE_PROTOTYPE_RULES = Object.freeze({
 
 const JUSTIFY_MODES = new Set(['both', 'distribute']);
 const ARTIFACT_PROTO_STRIP_KEYS = new Set(['cantSplit', 'widthTwips', 'shadingFill', 'u', 'keepLines', 'hasMixedRuns']);
+
+function resolveAuditRoleRule(roleKey, roleAuditRules = null) {
+  if (roleAuditRules && typeof roleAuditRules === 'object') {
+    return roleAuditRules[roleKey] || {};
+  }
+  return ROLE_PROTOTYPE_RULES[roleKey] || {};
+}
+
+function collectAnyCellValues(item = null) {
+  const out = [];
+  if (!item || typeof item !== 'object') return out;
+  if (Array.isArray(item.cells)) out.push(...item.cells);
+  for (const [k, v] of Object.entries(item)) {
+    if (k.startsWith('cells') && Array.isArray(v)) out.push(...v);
+  }
+  return out;
+}
+
+function getAnyItemText(item = null) {
+  if (!item || typeof item !== 'object') return '';
+  if (typeof item.text === 'string' && item.text.trim()) return item.text.trim();
+  for (const [k, v] of Object.entries(item)) {
+    if (k.startsWith('text') && /^[A-Z]/.test(k.slice(4)) && typeof v === 'string' && v.trim()) {
+      return v.trim();
+    }
+  }
+  for (const locKey of ['localized', 'translations']) {
+    const loc = item[locKey];
+    if (!loc || typeof loc !== 'object') continue;
+    for (const entry of Object.values(loc)) {
+      if (entry && typeof entry.text === 'string' && entry.text.trim()) return entry.text.trim();
+    }
+  }
+  return '';
+}
+
+function extractKvTextPair(item = null) {
+  const primary = getAnyItemText(item);
+  let fallback = primary;
+  for (const [k, v] of Object.entries(item || {})) {
+    if (k !== 'text' && k.startsWith('text') && /^[A-Z]/.test(k.slice(4)) && typeof v === 'string' && v.trim() && v.trim() !== primary) {
+      fallback = v.trim();
+      break;
+    }
+  }
+  return { primary, fallback };
+}
 
 function getEffectiveTypoSource(topology = null) {
   return topology?.typographyProfile || topology?.typography || {};
@@ -157,6 +197,12 @@ export function projectAuditRolePrototypes(targetTopology = null, userPolicy = n
   const typoRoles = typo.roles && typeof typo.roles === 'object' ? typo.roles : {};
   const outlinePolicy = targetTopology?.effectiveOutlinePolicy || typo.outlineAlignmentPolicy || {};
   const policyOutlineCfg = normPolicy?.outlineAlignment || {};
+  const roleAuditRules = userPolicy?.roleAuditRules ?? targetTopology?.roleAuditRules ?? null;
+  const rawPreserveRoles = Array.isArray(policyOutlineCfg.preserveFontSizeRoles)
+    ? policyOutlineCfg.preserveFontSizeRoles
+    : (Array.isArray(normPolicy?.preserveFontSizeRoles) ? normPolicy.preserveFontSizeRoles : []);
+  const preserveRoleSet = new Set(rawPreserveRoles.map((r) => normalizeRoleKey(r, r)));
+  const roleAlignDefaults = normPolicy?.roleAlignDefaults || policyOutlineCfg.roleAlignDefaults || outlinePolicy.roleAlignDefaults || {};
   const policyFont = policyOutlineCfg.fontFamily ?? outlinePolicy.fontFamily ?? null;
   const policyFontSize = policyOutlineCfg.fontSize !== undefined && policyOutlineCfg.fontSize !== null
     ? Number(policyOutlineCfg.fontSize)
@@ -168,14 +214,15 @@ export function projectAuditRolePrototypes(targetTopology = null, userPolicy = n
 
   const modalSpacing = electModalBodyLineSpacing(rawProtos, targetTopology?.docDefaults);
   const modalVAlign = electModalBodyVAlign(rawProtos);
-  const fullWidthAlign = outlinePolicy.fullWidthAlign ?? policyOutlineCfg.fullWidthAlign ?? 'left';
-  const seqSeparator = outlinePolicy.seqSeparator ?? typo.seqSeparator ?? '\t';
+  const fullWidthAlign = outlinePolicy.fullWidthAlign ?? policyOutlineCfg.fullWidthAlign ?? null;
+  const seqSeparator = outlinePolicy.seqSeparator ?? typo.seqSeparator ?? null;
 
   const projected = {};
   for (const [rk, rawProto] of Object.entries(rawProtos)) {
     if (!rawProto || typeof rawProto !== 'object') continue;
-    const rule = ROLE_PROTOTYPE_RULES[rk] || {};
-    const isHdr = Boolean(rule.isBannerHeader);
+    const rule = resolveAuditRoleRule(rk, roleAuditRules);
+    const isHdr = Boolean(rule.isBannerHeader || preserveRoleSet.has(rk));
+    const lockGridCenter = Boolean(rule.lockGridCenter || roleAlignDefaults?.[rk] === 'center');
     const mergedRole = typoRoles[rk] || null;
     const next = { ...rawProto };
 
@@ -209,12 +256,14 @@ export function projectAuditRolePrototypes(targetTopology = null, userPolicy = n
 
     if (rule.lockHeaderVAlignCenter && rawProto.vAlign !== undefined && rawProto.vAlign !== null) {
       next.vAlign = 'center';
-    } else if (rule.lockGridCenter) {
+    } else if (lockGridCenter) {
       if (rawProto.align !== undefined && rawProto.align !== null) next.align = 'center';
       if (rawProto.vAlign !== undefined && rawProto.vAlign !== null) next.vAlign = 'center';
     } else {
       if (rawProto.align && JUSTIFY_MODES.has(String(rawProto.align).toLowerCase())) {
-        next.align = fullWidthAlign === 'center' ? 'center' : 'left';
+        if (fullWidthAlign && fullWidthAlign !== 'inherit') {
+          next.align = fullWidthAlign;
+        }
       }
       // Lock 2-col KV vAlign to modal center only for KV-aligned roles, leaving 1-col EXPLANATION untouched
       if (rule.kvVAlignToCenter && rawProto.vAlign === 'top' && modalVAlign === 'center') {
@@ -254,12 +303,12 @@ export function projectAuditRolePrototypes(targetTopology = null, userPolicy = n
  * Strip non-structural per-sample artifacts from stylePrototypes before role equality audit
  * while keeping core font, size, szCs, unbold bCs, bold, and alignment invariants strict.
  */
-export function sanitizeAuditRolePrototypes(protos = null) {
+export function sanitizeAuditRolePrototypes(protos = null, roleAuditRules = null) {
   if (!protos || typeof protos !== 'object') return protos;
   const out = {};
   for (const [rk, proto] of Object.entries(protos)) {
     if (!proto || typeof proto !== 'object') continue;
-    const rule = ROLE_PROTOTYPE_RULES[rk] || {};
+    const rule = resolveAuditRoleRule(rk, roleAuditRules);
     const rest = { ...proto };
     for (const k of ARTIFACT_PROTO_STRIP_KEYS) delete rest[k];
     // CTL bCs flag varies asymmetrically on CJK bold headings/labels, but must stay strict when bold=false
@@ -293,6 +342,9 @@ export function projectAuditTargetTopology(targetTopology = null, userPolicy = n
   const projectedStyles = projectAuditRolePrototypes(effectiveBase, normPolicy);
   return {
     ...effectiveBase,
+    ...(userPolicy?.roleAliases && !effectiveBase?.roleAliases ? { roleAliases: userPolicy.roleAliases } : {}),
+    ...(userPolicy?.multiColRoleClassifier && !effectiveBase?.multiColRoleClassifier ? { multiColRoleClassifier: userPolicy.multiColRoleClassifier } : {}),
+    ...(userPolicy?.languageFieldSuffixes && !effectiveBase?.languageFieldSuffixes ? { languageFieldSuffixes: userPolicy.languageFieldSuffixes } : {}),
     ...(projectedStyles ? { stylePrototypes: projectedStyles } : {})
   };
 }
@@ -310,46 +362,58 @@ function collectSectionContextItems(ctx2Structured = null, sectionNumber = null)
   return { items, unifiedNodes };
 }
 
-function isMultiColDataCellItem(item = null) {
+function isMultiColDataCellItem(item = null, roleAliases = null) {
   const rawRole = String(item?.role || item?.roleParamsKey || '').toUpperCase();
-  const rk = normalizeRoleKey(rawRole);
+  const rk = normalizeRoleKey(rawRole, 'VALUE_LINE', roleAliases);
   if (rk === 'TABLE_HEADER' || rk === 'SECTION_HEADER') return false;
-  if (item?.cellsCn?.[1] || item?.cellsCn?.[2] || item?.cellsEn?.[1] || item?.cellsEn?.[2]) return true;
+  const cells = collectAnyCellValues(item);
+  if (cells.length >= 2 && (cells[1] || cells[2])) return true;
   const gt = String(item?.gridType || '').toLowerCase();
-  const txt = String(item?.textCn || item?.textEn || '').trim();
+  const txt = getAnyItemText(item);
   return gt === 'multi_col' && (rk === 'DATA_ROW' || txt.includes('|'));
 }
 
-function mapUnifiedNodeToGridItem(n = null) {
+function mapUnifiedNodeToGridItem(n = null, roleAuditRules = null, roleAliases = null) {
   if (!n || typeof n !== 'object') return null;
   const rawRole = String(n.roleParam?.roleKey || n.roleParamsKey || n.role || '').toUpperCase();
-  const rk = normalizeRoleKey(rawRole);
+  const rk = normalizeRoleKey(rawRole, 'VALUE_LINE', roleAliases);
   const gt = String(n.gridType || '').toLowerCase();
+  const nodeRule = resolveAuditRoleRule(rk, roleAuditRules);
 
   if (gt === 'full_width' && n.lineIndex !== undefined && n.lineIndex !== null) {
     return { role: 'FULL_WIDTH_STRUCTURED', lineIndex: n.lineIndex };
   }
   if (gt === 'multi_col') {
-    const cells = String(n.textCn || n.textEn || '').split('|').map((s) => s.trim());
-    return { role: rk === 'TABLE_HEADER' ? 'TABLE_HEADER' : 'DATA_ROW', cellsCn: cells, gridType: 'multi_col' };
+    const cells = getAnyItemText(n).split('|').map((s) => s.trim());
+    return { role: rk === 'TABLE_HEADER' ? 'TABLE_HEADER' : 'DATA_ROW', cells, gridType: 'multi_col' };
   }
-  if (gt === 'kv' || Boolean(ROLE_PROTOTYPE_RULES[rk]?.kvVAlignToCenter)) {
+  if (gt === 'kv' || Boolean(nodeRule?.kvVAlignToCenter)) {
+    const { primary } = extractKvTextPair(n);
     return {
       role: rk === 'SEQUENCED_LABEL' ? 'SEQ_LABEL' : rk,
-      labelCn: n.textCn,
-      labelEn: n.textEn,
-      valueCn: n.valueCn || n.textCn
+      labelText: primary,
+      value: String(n.value ?? n.valueText ?? primary)
     };
   }
   if (gt === 'full_width' || rk === 'EXPLANATION') {
-    return { role: 'EXPLANATION', textCn: n.textCn, textEn: n.textEn };
+    return { role: 'EXPLANATION', text: getAnyItemText(n) };
   }
   return null;
 }
 
-function normalizeGridItemsForStrategy(items = [], unifiedNodes = []) {
-  if (items.length > 0) return items;
-  return unifiedNodes.map(mapUnifiedNodeToGridItem).filter(Boolean);
+function normalizeGridItemsForStrategy(items = [], unifiedNodes = [], roleAuditRules = null, roleAliases = null) {
+  if (items.length > 0) {
+    if (!roleAliases || typeof roleAliases !== 'object') return items;
+    return items.map((it) => {
+      if (!it || typeof it !== 'object') return it;
+      const rawRole = String(it.role || it.roleParamsKey || '').toUpperCase();
+      const canonRole = normalizeRoleKey(rawRole, rawRole, roleAliases);
+      return (canonRole && canonRole !== it.role)
+        ? { ...it, role: canonRole, roleParamsKey: it.roleParamsKey || it.role }
+        : it;
+    });
+  }
+  return unifiedNodes.map((n) => mapUnifiedNodeToGridItem(n, roleAuditRules, roleAliases)).filter(Boolean);
 }
 
 function classifyOutputSectionCapabilities(outputSec = null) {
@@ -394,17 +458,42 @@ export function resolveAuditSectionExpectation({
   targetSec = null,
   outputSec = null,
   targetTopology = null,
-  ctx2Structured = null
+  ctx2Structured = null,
+  userPolicy = null
 } = {}) {
   if (!targetSec || typeof targetSec !== 'object') {
     return { expectedLayoutType: null, expectedBorders: null, hasSemanticOutline: false };
   }
 
   const sNum = targetSec.sectionNumber;
+  const effPolicy = userPolicy || ctx2Structured?.userPolicy || null;
   const { items, unifiedNodes } = collectSectionContextItems(ctx2Structured, sNum);
-  const strategyItems = normalizeGridItemsForStrategy(items, unifiedNodes);
+  const targetRoleAuditRules = targetTopology?.roleAuditRules ?? effPolicy?.roleAuditRules ?? null;
+  const targetRoleAliases = effPolicy?.roleAliases
+    ?? targetTopology?.roleAliases
+    ?? targetTopology?.typographyProfile?.roleAliases
+    ?? null;
+  const classifier = effPolicy?.multiColRoleClassifier || targetTopology?.multiColRoleClassifier || null;
+  const multiColRoleSet = classifier
+    ? new Set(
+        [
+          ...(Array.isArray(classifier.roles) ? classifier.roles : []),
+          ...(Array.isArray(classifier.extraRoles) ? classifier.extraRoles : []),
+          classifier.componentRole,
+          classifier.defaultDataRole
+        ]
+          .filter((r) => typeof r === 'string' && r.trim())
+          .map((r) => r.trim().toUpperCase())
+      )
+    : null;
+  const strategyLang = ctx2Structured?.targetLang || ctx2Structured?.sourceLanguage || targetTopology?.language || '';
+  const langSuffixMap = effPolicy?.languageFieldSuffixes
+    || ctx2Structured?.languageFieldSuffixes
+    || targetTopology?.languageFieldSuffixes
+    || null;
+  const strategyItems = normalizeGridItemsForStrategy(items, unifiedNodes, targetRoleAuditRules, targetRoleAliases);
   const hasC2Items = strategyItems.length > 0;
-  const c2HasMultiColData = strategyItems.some((it) => isMultiColDataCellItem(it));
+  const c2HasMultiColData = strategyItems.some((it) => isMultiColDataCellItem(it, targetRoleAliases));
   const c2HasOutline = strategyItems.some((it) => it.role === 'FULL_WIDTH_STRUCTURED');
   const tCaps = targetSec.capabilities || {};
   const obs = classifyOutputSectionCapabilities(outputSec);
@@ -428,7 +517,14 @@ export function resolveAuditSectionExpectation({
 
   let expectedLayoutType = targetSec.layoutType || null;
   if (hasC2Items) {
-    expectedLayoutType = resolveSectionGridStrategy({ tplSec: targetSec, c2Items: strategyItems });
+    expectedLayoutType = resolveSectionGridStrategy({
+      tplSec: targetSec,
+      c2Items: strategyItems,
+      multiColRoleSet,
+      roleAliases: targetRoleAliases,
+      lang: strategyLang,
+      langSuffixMap
+    });
     if (
       !c2HasMultiColData
       && outputSec?.layoutType

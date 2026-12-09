@@ -6,6 +6,10 @@ globalThis.DOMParser = DOMParser;
 globalThis.XMLSerializer = XMLSerializer;
 
 import { writeDeliverableViaEditor } from '../src/legacy/editor-writer.js';
+import { registerL1ConfigProvider } from '../src/template-editor.js';
+import * as userConfigDb from '../src/user-config-db.js';
+
+registerL1ConfigProvider(userConfigDb);
 
 console.log('🧪 开始运行 editor-writer 单元测试...');
 

@@ -9,6 +9,8 @@
 
 export const BORDER_RESOLUTION_TAG = 'ooxml_tc_effective_v2';
 const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+// ECMA-376 WML unit invariant (Category 4): 4 eighths-of-a-point = 0.5pt standard grid border
+const OOXML_STANDARD_BORDER_SZ_EIGHTHS = 4;
 
 export function isExplicitVisibleBorder(border) {
   const val = String(border?.val || '').trim().toLowerCase();
@@ -22,7 +24,7 @@ function normalizeBorderNode(border) {
   const val = rawVal === 'nil' ? 'none' : rawVal;
   return {
     val,
-    sz: val === 'none' ? 0 : (border.sz ?? 4),
+    sz: val === 'none' ? 0 : (border.sz ?? OOXML_STANDARD_BORDER_SZ_EIGHTHS),
     color: border.color || 'auto'
   };
 }
@@ -202,17 +204,17 @@ export function resolveRuntimeTableBorderPolicy({
   const hasVisibleTplInsideV = isExplicitVisibleBorder(tplSec?.borders?.insideV);
   const innerHVal = hasVisibleTplInsideH
     ? tplSec.borders.insideH.val
-    : (standardInsideBorders?.insideH || 'dotted');
+    : (standardInsideBorders?.insideH || 'single');
   const sectionInsideBorders = (!borderlessInnerCols && (hasVisibleTplInsideH || hasVisibleTplInsideV))
     ? {
         ...(standardInsideBorders || {}),
         ...(hasVisibleTplInsideH ? {
           insideH: tplSec.borders.insideH.val,
-          insideHSz: tplSec.borders.insideH.sz ?? standardInsideBorders?.insideHSz ?? 4
+          insideHSz: tplSec.borders.insideH.sz ?? standardInsideBorders?.insideHSz ?? OOXML_STANDARD_BORDER_SZ_EIGHTHS
         } : {}),
         ...(hasVisibleTplInsideV ? {
           insideV: tplSec.borders.insideV.val,
-          insideVSz: tplSec.borders.insideV.sz ?? standardInsideBorders?.insideVSz ?? 4
+          insideVSz: tplSec.borders.insideV.sz ?? standardInsideBorders?.insideVSz ?? OOXML_STANDARD_BORDER_SZ_EIGHTHS
         } : {})
       }
     : standardInsideBorders;
@@ -235,6 +237,8 @@ export function resolveFullWidthRowBorderOptions({
   bodyRows = [],
   rowIndex = 1,
   totalRows = 1,
+  hasExternalTitle = null,
+  outerBorderVal = 'single',
   hasRuntimeOutline = false,
   isExplicitOutlineOp = false,
   standardInsideBorders = null
@@ -245,12 +249,17 @@ export function resolveFullWidthRowBorderOptions({
     hasSemanticOutline: Boolean(hasRuntimeOutline || isExplicitOutlineOp),
     standardInsideBorders
   });
+  const extTitle = hasExternalTitle !== null && hasExternalTitle !== undefined
+    ? Boolean(hasExternalTitle)
+    : Boolean(tplSec?.hasExternalTitle);
+  const bodyStartIdx = extTitle ? 0 : 1;
+  const isFirstBodyRow = rowIndex === bodyStartIdx;
   const isLastRow = rowIndex === Math.max(0, totalRows - 1);
   return {
     borderMode,
     ...(!borderlessInnerCols ? {
-      topBorder: rowIndex === 1 ? 'single' : innerHVal,
-      bottomBorder: isLastRow ? 'single' : innerHVal
+      topBorder: isFirstBodyRow ? outerBorderVal : innerHVal,
+      bottomBorder: isLastRow ? outerBorderVal : innerHVal
     } : {})
   };
 }

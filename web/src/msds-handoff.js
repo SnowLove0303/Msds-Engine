@@ -1,4 +1,5 @@
 import domainPack from './packs/msds-chemical-domain-pack.json' with { type: 'json' };
+import { normalizeSlotLabel } from './annotation-engine.js';
 
 function getHandoffRules(overrideRules = null) {
   if (overrideRules && typeof overrideRules === 'object') return overrideRules;
@@ -120,12 +121,7 @@ for (const [sectionText, groups] of Object.entries(SECTION_ALIAS_GROUPS)) {
 
 const MISSING_VALUE = /^(?:无数据(?:资料)?|暂无数据|no data available|not available)$/i;
 
-export function normalizeSlotLabel(value) {
-  return String(value || '')
-    .replace(/^\s*(?:v\s*)?\d+(?:[.．、]\d+)*(?:[.．、])?\s*/i, '')
-    .replace(/[\s\u3000\t\r\n:：、，,。；;（）()\[\]【】—–\-_/\\]/g, '')
-    .toLowerCase();
-}
+export { normalizeSlotLabel };
 
 export function canonicalSlotId(sectionNumber, label) {
   const source = Number(sectionNumber) === 9 ? String(label || '').replace(/[（(].*$/, '') : label;

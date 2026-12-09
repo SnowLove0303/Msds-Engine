@@ -228,8 +228,8 @@ export function classifyAuditMarkdownLine(line, lintPolicy) {
     return { kind: 'PROSE', isAffirmativeTableRow: false, skipFalsePositiveScan: false };
   }
 
-  const cells = trimmed.slice(1, -1).split('|').map((c) => c.trim()).filter((c) => c.length > 0);
-  if (cells.length === 0) {
+  const cells = trimmed.slice(1, -1).split('|').map((c) => c.trim());
+  if (cells.length === 0 || cells.every((c) => c.length === 0)) {
     return { kind: 'TABLE_ROW', isAffirmativeTableRow: false, skipFalsePositiveScan: false };
   }
 
@@ -320,7 +320,8 @@ export function findMatchingOracleInvariant(text, oracle, { isFailedAssertion = 
   const accusationCaseInsensitive = lintPolicy?.accusationCaseInsensitive === true;
   for (const inv of oracle.invariants) {
     const matchedPhrase = findMatchedTokenWithPolicy(text, inv.forbiddenAccusations, {
-      caseInsensitive: accusationCaseInsensitive
+      caseInsensitive: accusationCaseInsensitive,
+      negationPrefixes: lintPolicy?.negationPrefixes
     });
     if (matchedPhrase) {
       return { invariant: inv, matchedKeyword: matchedPhrase };

@@ -60,6 +60,10 @@ async function run() {
   assert.equal(isTranslatableProseForReverseZh('乳白色液体'), false, 'Chinese text must not be flagged untranslated');
   assert.equal(isTranslatableProseForReverseZh('Milky white liquid'), true, 'English prose must be flagged translatable');
   assert.equal(isTranslatableProseForReverseZh('Acrylic polymer'), true, 'English chemical name must be flagged translatable');
+  assert.equal(isTranslatableProseForReverseZh('WARNING'), true, 'Uppercase English prose word must NOT be swallowed as code');
+  assert.equal(isTranslatableProseForReverseZh('30 days'), true, 'Numeric phrase with regular noun must NOT be swallowed as unit');
+  assert.equal(detectDocumentSourceLanguage({ sections: { 1: { title: '1. Overview', rows: [{ cells: [{ text: 'Bolt' }] }] } } }), 'en', 'Short zero-CJK English document must detect en');
+  assert.equal(detectDocumentSourceLanguage({ sections: { 1: { title: '1. 製品情報', rows: [{ cells: [{ text: '製品名：テスト' }] }] } } }), 'ja', 'Japanese kana document must detect ja');
 
   // 3. splitParallelMultilineCells SSOT + misaligned boundary guard
   const aligned = splitParallelMultilineCells([

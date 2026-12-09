@@ -33,14 +33,55 @@ function normalizeLabelCandidate(raw) {
     .trim();
 }
 
+function getFieldSuffix(lang, langSuffixMap = null) {
+  const norm = String(lang || '').trim().toLowerCase();
+  if (!norm) return '';
+  const mapped = langSuffixMap?.[norm] || langSuffixMap?.[lang];
+  if (mapped) return String(mapped);
+  const base = norm.split(/[-_]/)[0];
+  return base ? base.charAt(0).toUpperCase() + base.slice(1).toLowerCase() : '';
+}
+
+function getChannelField(item, baseKey, lang, langSuffixMap = null) {
+  if (!item || typeof item !== 'object') return '';
+  const norm = String(lang || '').trim().toLowerCase();
+  if (norm) {
+    const loc = item.localized?.[lang] ?? item.localized?.[norm] ?? item.translations?.[lang] ?? item.translations?.[norm];
+    if (loc && typeof loc[baseKey] === 'string' && loc[baseKey]) return loc[baseKey];
+    const byLang = item[`${baseKey}ByLang`]?.[lang] ?? item[`${baseKey}ByLang`]?.[norm];
+    if (typeof byLang === 'string' && byLang) return byLang;
+    const suffix = getFieldSuffix(norm, langSuffixMap);
+    if (suffix && typeof item[`${baseKey}${suffix}`] === 'string' && item[`${baseKey}${suffix}`]) {
+      return item[`${baseKey}${suffix}`];
+    }
+  }
+  if (typeof item[baseKey] === 'string' && item[baseKey]) return item[baseKey];
+  if (typeof item[`${baseKey}Text`] === 'string' && item[`${baseKey}Text`]) return item[`${baseKey}Text`];
+  for (const [k, v] of Object.entries(item)) {
+    if (k.startsWith(baseKey) && k.length > baseKey.length && /^[A-Z]/.test(k.slice(baseKey.length)) && typeof v === 'string' && v.trim()) {
+      return v;
+    }
+  }
+  return '';
+}
+
 function collectItemLabelVariants(item, itemTexts) {
-  const raw = [
-    itemTexts?.label,
-    item?.labelCn,
-    item?.labelEn,
-    item?.labelText,
-    item?.cleanKey
-  ];
+  const raw = [itemTexts?.label, item?.labelText, item?.cleanKey];
+  for (const [k, v] of Object.entries(item || {})) {
+    if (k === 'label' || (k.startsWith('label') && k.length > 5 && /^[A-Z]/.test(k.slice(5)))) {
+      if (typeof v === 'string' && v.trim()) raw.push(v);
+    }
+  }
+  if (item?.labelByLang && typeof item.labelByLang === 'object') {
+    for (const v of Object.values(item.labelByLang)) raw.push(v);
+  }
+  for (const locKey of ['localized', 'translations']) {
+    const locMap = item?.[locKey];
+    if (!locMap || typeof locMap !== 'object') continue;
+    for (const entry of Object.values(locMap)) {
+      if (entry?.label) raw.push(entry.label);
+    }
+  }
   const seen = new Set();
   const out = [];
   for (const cand of raw) {
@@ -94,7 +135,7 @@ function readTplCellText(cell) {
 
 function findParentTplRow(cur, curTexts, tplRegularRows, normAnchorFn, extractSeqFn) {
   const curAnchor = normAnchorFn(curTexts?.label || '');
-  const curAnchorAlt = normAnchorFn(cur?.cleanKey || cur?.labelCn || cur?.labelText || '');
+  const curAnchorAlt = normAnchorFn(cur?.cleanKey || collectItemLabelVariants(cur, curTexts)[0] || '');
   return tplRegularRows.find((r) => {
     const rAnc = normAnchorFn(readTplCellText(r.cells?.[0]));
     return (curAnchor && rAnc === curAnchor) || (curAnchorAlt && rAnc === curAnchorAlt);
@@ -104,8 +145,7 @@ function findParentTplRow(cur, curTexts, tplRegularRows, normAnchorFn, extractSe
 function doesTemplateHaveChildSlot(cand, candTexts, tplRegularRows, normAnchorFn, childAnchorRegexes = []) {
   const anchorCandidates = [
     normAnchorFn(candTexts?.label || ''),
-    normAnchorFn(cand?.labelCn || cand?.labelText || ''),
-    normAnchorFn(cand?.labelEn || '')
+    ...collectItemLabelVariants(cand, candTexts).map((lbl) => normAnchorFn(lbl))
   ].filter(Boolean);
   if (anchorCandidates.some((anc) => tplRegularRows.some((r) => normAnchorFn(readTplCellText(r.cells?.[0])) === anc))) {
     return true;
@@ -171,11 +211,40 @@ export function resolveFoldedChannelValue(parentVal, childVal, compiledRule) {
   return { fold: true, resolvedValue: pTrim, action: 'KEEP_FULL_PARENT_SUPPRESS_CHILD' };
 }
 
-function applyChannelValue(item, lang, resolvedValue) {
-  if (lang === 'en') {
-    return { ...item, valueEn: resolvedValue };
+function applyChannelValue(item, lang, resolvedValue, langSuffixMap = null) {
+  const norm = String(lang || '').trim().toLowerCase();
+  const suffix = getFieldSuffix(norm, langSuffixMap);
+  const next = { ...item };
+  if (suffix) {
+    next[`value${suffix}`] = resolvedValue;
+  } else {
+    next.value = resolvedValue;
   }
-  return { ...item, valueCn: resolvedValue };
+  if (item?.localized && norm && item.localized[norm] && typeof item.localized[norm] === 'object') {
+    next.localized = { ...item.localized, [norm]: { ...item.localized[norm], value: resolvedValue } };
+  }
+  if (item?.valueByLang && norm) {
+    next.valueByLang = { ...item.valueByLang, [norm]: resolvedValue };
+  }
+  return next;
+}
+
+function mergeEmptyParentValuesFromChild(cur, nxt) {
+  const next = { ...cur };
+  for (const [k, v] of Object.entries(nxt || {})) {
+    if ((k === 'value' || k === 'valueText' || (k.startsWith('value') && k.length > 5 && /^[A-Z]/.test(k.slice(5)))) && typeof v === 'string' && v.trim() && !String(next[k] || '').trim()) {
+      next[k] = v;
+    }
+  }
+  if (nxt?.valueByLang && typeof nxt.valueByLang === 'object') {
+    next.valueByLang = { ...(cur.valueByLang || {}) };
+    for (const [l, v] of Object.entries(nxt.valueByLang)) {
+      if (typeof v === 'string' && v.trim() && !String(next.valueByLang[l] || '').trim()) {
+        next.valueByLang[l] = v;
+      }
+    }
+  }
+  return next;
 }
 
 /**
@@ -187,11 +256,13 @@ export function foldUnmatchedChildItems(items, {
   userPolicy = null,
   normAnchorFn = (s) => String(s || '').trim().toLowerCase(),
   extractSeqFn = () => null,
-  getItemTextsFn = (it, l) => ({
-    label: l === 'en' ? (it?.labelEn || '') : (it?.labelCn || it?.labelText || ''),
-    value: l === 'en' ? (it?.valueEn || '') : (it?.valueCn || '')
-  })
+  getItemTextsFn = null
 } = {}) {
+  const langSuffixMap = userPolicy?.languageFieldSuffixes || null;
+  const resolveItemTexts = getItemTextsFn || ((it, l) => ({
+    label: getChannelField(it, 'label', l, langSuffixMap),
+    value: getChannelField(it, 'value', l, langSuffixMap)
+  }));
   const sourceItems = Array.isArray(items) ? items : [];
   const foldEmptySeq = Boolean(userPolicy?.foldEmptySeqParentWithUnmatchedChild);
   const rawRules = Array.isArray(userPolicy?.unmatchedChildFoldRules)
@@ -213,7 +284,7 @@ export function foldUnmatchedChildItems(items, {
   for (let idx = 0; idx < sourceItems.length; idx++) {
     if (consumedIndices.has(idx)) continue;
     let cur = sourceItems[idx];
-    let curTexts = getItemTextsFn(cur, lang);
+    let curTexts = resolveItemTexts(cur, lang);
     let ruleMatchedAndFolded = false;
 
     if (!isNonFoldableItem(cur) && compiledRules.length > 0) {
@@ -232,7 +303,7 @@ export function foldUnmatchedChildItems(items, {
             const cand = sourceItems[j];
             if (!cand || cand.seq || isNonFoldableItem(cand)) break;
 
-            const candTexts = getItemTextsFn(cand, lang);
+            const candTexts = resolveItemTexts(cand, lang);
             const candLabels = collectItemLabelVariants(cand, candTexts);
             if (rule.childAnchorRegexes.length > 0 && !matchesAnyRegex(candLabels, rule.childAnchorRegexes)) {
               continue;
@@ -243,8 +314,8 @@ export function foldUnmatchedChildItems(items, {
 
             const decision = resolveFoldedChannelValue(curTexts?.value, candTexts?.value, rule);
             if (decision.fold) {
-              cur = applyChannelValue(cur, lang, decision.resolvedValue);
-              curTexts = getItemTextsFn(cur, lang);
+              cur = applyChannelValue(cur, lang, decision.resolvedValue, langSuffixMap);
+              curTexts = resolveItemTexts(cur, lang);
               consumedIndices.add(j);
               foldedCount++;
               ruleMatchedAndFolded = true;
@@ -259,7 +330,7 @@ export function foldUnmatchedChildItems(items, {
 
     if (!ruleMatchedAndFolded && foldEmptySeq && idx + 1 < sourceItems.length && !consumedIndices.has(idx + 1)) {
       const nxt = sourceItems[idx + 1];
-      const nxtTexts = getItemTextsFn(nxt, lang);
+      const nxtTexts = resolveItemTexts(nxt, lang);
       const curIsEmptySeqParent = Boolean(
         cur?.seq && !isNonFoldableItem(cur) && !String(curTexts?.value || '').trim()
       );
@@ -273,11 +344,7 @@ export function foldUnmatchedChildItems(items, {
         );
         const nxtHasTplSlot = doesTemplateHaveChildSlot(nxt, nxtTexts, tplRegularRows, normAnchorFn);
         if (curTplRow && !curTplIsEmptyGroupHeader && !nxtHasTplSlot) {
-          cur = {
-            ...cur,
-            valueCn: nxt.valueCn || cur.valueCn,
-            valueEn: nxt.valueEn || cur.valueEn
-          };
+          cur = mergeEmptyParentValuesFromChild(cur, nxt);
           consumedIndices.add(idx + 1);
           foldedCount++;
           appliedRules.push({ ruleId: 'foldEmptySeqParentWithUnmatchedChild', action: 'FOLD_EMPTY_SEQ_PARENT', parentIdx: idx, childIdx: idx + 1 });

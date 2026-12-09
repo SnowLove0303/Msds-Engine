@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -18,7 +19,7 @@ async function main() {
 
   // 2. 测试真实文档识别的 runs.bold / indent / numbering 参数保留
   const sampleDocx = path.resolve(__dirname, '../public/templates/正式模板_MSDS_CN_冠志(1).docx');
-  const universal = await recognizeDocumentUniversal(sampleDocx, { sourceName: 'template_cn.docx' });
+  const universal = await recognizeDocumentUniversal(sampleDocx, { sourceName: 'template_cn.docx', io: fs });
   assert.ok(universal.tables.length > 0, '应识别出表格');
   const firstCellPara = universal.tables[0].rows[0].cells[0].paragraphs[0];
   assert.ok(Array.isArray(firstCellPara.runs), '单元格段落应包含 runs 数组');

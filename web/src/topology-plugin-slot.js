@@ -1,18 +1,16 @@
 /**
- * MSDS-Engine 插拔式模板拓扑槽位管理器 (topology-plugin-slot.js)
+ * 纯 L2 插件化模板拓扑槽位管理器 (topology-plugin-slot.js)
  *
- * 严格隔离通用层与用户数据层：
- * 1. 未载入模板时处于纯净默认状态 (mounted=false, topology=null, profile=null)；
- * 2. mountTemplate(): 一次插拔式载入用户模板，执行识别与 StandardTopology 构建并缓存；
- * 3. getMountedTopology() / getMountedProfile(): 支持构建结果的多次无损复用；
- * 4. unmountTemplate() / resetToDefault(): 拔出模板，彻底清空用户模板数据并恢复至未载入默认状态。
+ * 严格遵循零原生 FS/DB 直连不变量：
+ * 1. 默认接收内存 Buffer 或标准 StandardTopology 对象，纯浏览器/Node 无差别运行；
+ * 2. 如需通过文件路径读写，必须由 L3/L4 调用方通过 { io: fs } 显式注入。
  */
 
-import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { recognizeTemplateTopology, buildTemplateProfile } from './template-topology-recognizer.js';
 
-export function createTopologyPluginSlot() {
+export function createTopologyPluginSlot(slotOptions = {}) {
+  const defaultIo = slotOptions?.io || null;
   let state = {
     mounted: false,
     templateKey: null,
@@ -21,6 +19,23 @@ export function createTopologyPluginSlot() {
     reuseCount: 0,
     topology: null,
     profile: null
+  };
+
+  const resolveBufferFromSource = (source, options = {}) => {
+    if (Buffer.isBuffer(source)) return source;
+    if (source instanceof Uint8Array) return Buffer.from(source);
+    if (typeof source === 'string') {
+      const io = options.io || defaultIo;
+      if (!io || typeof io.readFileSync !== 'function') {
+        throw new Error('[TOPOLOGY_SLOT_IO_REQUIRED] L2 topology slot requires Buffer input or injected { io: fs } for path access.');
+      }
+      const p = String(source || '');
+      if (typeof io.existsSync === 'function' && !io.existsSync(p)) {
+        return null;
+      }
+      return io.readFileSync(p);
+    }
+    return null;
   };
 
   return {
@@ -40,12 +55,11 @@ export function createTopologyPluginSlot() {
     },
 
     async mountTemplate(templateSource, options = {}) {
-      const buf = Buffer.isBuffer(templateSource)
-        ? templateSource
-        : (typeof templateSource === 'string' && fs.existsSync(templateSource) ? fs.readFileSync(templateSource) : null);
+      const buf = resolveBufferFromSource(templateSource, options);
       const sourceSha256 = buf ? crypto.createHash('sha256').update(buf).digest('hex') : null;
+      const recognizeInput = buf || templateSource;
 
-      const topology = await recognizeTemplateTopology(templateSource, options);
+      const topology = await recognizeTemplateTopology(recognizeInput, options);
       const profile = buildTemplateProfile(topology);
 
       state = {
@@ -80,7 +94,7 @@ export function createTopologyPluginSlot() {
     /**
      * 导出标准的、可重复使用的拓扑构建结果对象 (StandardTopology JSON)
      */
-    exportTopologyBundle(outPath = null) {
+    exportTopologyBundle(outPath = null, options = {}) {
       if (!state.mounted || !state.profile) {
         throw new Error('[TOPOLOGY_SLOT_UNMOUNTED] 当前未载入任何用户模板，无法导出标准拓扑结果！');
       }
@@ -102,7 +116,11 @@ export function createTopologyPluginSlot() {
         diagnostics: state.profile.diagnostics || []
       };
       if (outPath) {
-        fs.writeFileSync(outPath, JSON.stringify(bundle, null, 2) + '\n', 'utf8');
+        const io = options?.io || defaultIo;
+        if (!io || typeof io.writeFileSync !== 'function') {
+          throw new Error('[TOPOLOGY_SLOT_IO_REQUIRED] Exporting bundle to a file path requires injected { io: fs }.');
+        }
+        io.writeFileSync(String(outPath), JSON.stringify(bundle, null, 2) + '\n', 'utf8');
       }
       return bundle;
     },
@@ -110,10 +128,15 @@ export function createTopologyPluginSlot() {
     /**
      * 直接挂载已导出的标准拓扑 JSON（无需重复解析 DOCX，支持一次构建多次复用）
      */
-    mountTopologyBundle(bundleOrPath) {
-      const bundle = typeof bundleOrPath === 'string'
-        ? JSON.parse(fs.readFileSync(bundleOrPath, 'utf8'))
-        : bundleOrPath;
+    mountTopologyBundle(bundleOrPath, options = {}) {
+      let bundle = bundleOrPath;
+      if (typeof bundleOrPath === 'string') {
+        const io = options?.io || defaultIo;
+        if (!io || typeof io.readFileSync !== 'function') {
+          throw new Error('[TOPOLOGY_SLOT_IO_REQUIRED] Mounting bundle from a file path requires injected { io: fs }.');
+        }
+        bundle = JSON.parse(io.readFileSync(String(bundleOrPath), 'utf8'));
+      }
       if (!bundle || bundle.kind !== 'MsdsEngineStandardTopology' || !Array.isArray(bundle.sections)) {
         throw new Error('[TOPOLOGY_BUNDLE_INVALID] 非法的 StandardTopology JSON 对象！');
       }

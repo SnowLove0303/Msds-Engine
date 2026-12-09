@@ -4,9 +4,11 @@ import path from 'node:path';
 import fs from 'node:fs';
 import JSZip from 'jszip';
 import { createTopologyPluginSlot } from '../src/topology-plugin-slot.js';
-import { createWorkSession, reshapeTableRows, saveSession } from '../src/template-editor.js';
+import { createWorkSession, reshapeTableRows, saveSession, registerL1ConfigProvider } from '../src/template-editor.js';
 import { applyGlobalTypographyProjection } from '../src/universal-editor-primitives.js';
 import { renderEditorTable } from '../src/render-utils.js';
+
+registerL1ConfigProvider({ getValidTempTopologyCache: () => null, saveTempTopologyCache: () => {} });
 
 async function buildArbitraryDocx(sectionCount = 5) {
   const zip = new JSZip();

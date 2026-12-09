@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   extractContentEntities,
   buildFourLayerAuditMatrix,
@@ -19,7 +20,8 @@ console.log('[PASS] extractContentEntities extracts CAS, H/P codes, and CJK coun
 // 2. Four-layer matrix on real PU-202C source DOCX + temp deliverable copy
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-4layer-'));
 try {
-  const srcDocx = path.resolve('算法训练材料/源文件材料/01-1 单组份水性聚氨酯树脂 PU/PU-202C/PU-202C msds_CN 冠志.docx');
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const srcDocx = path.join(repoRoot, '算法训练材料/源文件材料/01-1 单组份水性聚氨酯树脂 PU/PU-202C/PU-202C msds_CN 冠志.docx');
   const zhOut = path.join(tmpDir, 'PU-202C_ZH_冠志.docx');
   fs.copyFileSync(srcDocx, zhOut);
 
@@ -41,6 +43,7 @@ try {
 
   // 3. Report coverage gate
   fs.writeFileSync(path.join(tmpDir, 'PU-202C_content_audit_report.md'), 'Covered: PU-202C_ZH_冠志.docx');
+  fs.writeFileSync(path.join(tmpDir, 'PU-202C_topology_audit_report.md'), 'Covered: PU-202C_ZH_冠志.docx');
   fs.writeFileSync(path.join(tmpDir, 'PU-202C_final_audit_report.md'), 'Missing filename here');
   const failCov = verifyAuditReportCoverage({ dir: tmpDir, model: 'PU-202C' });
   assert.equal(failCov.ok, false);

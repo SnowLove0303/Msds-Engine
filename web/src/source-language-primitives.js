@@ -7,45 +7,78 @@
  */
 
 const CJK_RE = /[\u4e00-\u9fff]/g;
-const LATIN_RE = /[A-Za-z]/g;
+const KANA_RE = /[\u3040-\u30ff]/g;
+const LATIN_RE = /[A-Za-z\u00C0-\u024F]/g;
 const HAS_CJK_RE = /[\u4e00-\u9fff]/;
 
 export function countScriptChars(text) {
   const s = String(text || '');
   const cjkCount = (s.match(CJK_RE) || []).length;
+  const kanaCount = (s.match(KANA_RE) || []).length;
   const latinCount = (s.match(LATIN_RE) || []).length;
-  return { cjkCount, latinCount };
+  return { cjkCount, kanaCount, latinCount };
 }
 
 /**
- * 基于纯 Unicode 字符集分布自动探测源文档主语种 ('zh' | 'en')。
- * 规则：采样全部章节表格文本，若拉丁字母总量 >= 40 且（零 CJK 或拉丁字母 > CJK*4 且 CJK < 20），判为 'en'；否则 'zh'。
+ * 基于纯 Unicode 字符集分布及可配置 L1 阈值自动探测源文档主语种 ('zh' | 'en' | 'ja')。
  */
-export function detectDocumentSourceLanguage(context1) {
-  if (!context1 || typeof context1 !== 'object') return 'zh';
+export function detectDocumentSourceLanguage(context1, options = {}) {
+  if (!context1 || typeof context1 !== 'object') return options.defaultLanguage || 'zh';
+  const explicitLang = options.explicitLanguage || options.documentLanguage || context1.explicitLanguage || context1.documentLanguage;
+  if (explicitLang) return String(explicitLang).trim().toLowerCase();
+  const pol = options.languageDetectionPolicy || {};
+  const minKana = Number(pol.minKanaChars ?? 2);
+  const latinRatio = Number(pol.latinToCjkRatio ?? 4);
+  const maxCjkResidue = Number(pol.maxCjkResidue ?? 20);
+  const minLatinWithResidue = Number(pol.minLatinChars ?? 40);
+  const rawHints = Array.isArray(pol.scriptLanguageHints) ? pol.scriptLanguageHints : [];
+  const compiledHints = rawHints
+    .filter((h) => h && h.lang && h.pattern)
+    .map((h) => {
+      let re;
+      try {
+        re = new RegExp(String(h.pattern), 'g');
+      } catch (reErr) {
+        throw new Error(`[INVALID_LANGUAGE_PATTERN] 无效的 scriptLanguageHints 正则 "${h.pattern}": ${reErr?.message || reErr}`);
+      }
+      return { lang: String(h.lang).trim().toLowerCase(), re, minMatches: Math.max(1, Number(h.minMatches ?? 1)), matches: 0 };
+    });
+
   let totalCjk = 0;
+  let totalKana = 0;
   let totalLatin = 0;
+  const accumulateText = (text) => {
+    const c = countScriptChars(text);
+    totalCjk += c.cjkCount;
+    totalKana += c.kanaCount;
+    totalLatin += c.latinCount;
+    for (const h of compiledHints) {
+      const m = String(text || '').match(h.re);
+      if (m) h.matches += m.length;
+    }
+  };
   const sections = context1.sections && typeof context1.sections === 'object' ? context1.sections : {};
   for (const sec of Object.values(sections)) {
     if (!sec || typeof sec !== 'object') continue;
-    if (sec.title) {
-      const c = countScriptChars(sec.title);
-      totalCjk += c.cjkCount;
-      totalLatin += c.latinCount;
-    }
+    if (sec.title) accumulateText(sec.title);
     for (const row of (Array.isArray(sec.rows) ? sec.rows : [])) {
       for (const cell of (Array.isArray(row?.cells) ? row.cells : [])) {
-        if (!cell?.text) continue;
-        const c = countScriptChars(cell.text);
-        totalCjk += c.cjkCount;
-        totalLatin += c.latinCount;
+        if (cell?.text) accumulateText(cell.text);
       }
     }
   }
-  if (totalLatin >= 40 && (totalCjk === 0 || (totalLatin > totalCjk * 4 && totalCjk < 20))) {
+  if (!options.binaryZhEnOnly && totalKana >= minKana) {
+    return 'ja';
+  }
+  const isLatinDominant = (totalCjk === 0 && totalLatin > 0)
+    || (totalLatin >= minLatinWithResidue && totalCjk < maxCjkResidue && totalLatin > totalCjk * latinRatio);
+  if (isLatinDominant) {
+    for (const h of compiledHints) {
+      if (h.matches >= h.minMatches) return h.lang;
+    }
     return 'en';
   }
-  return 'zh';
+  return options.defaultLanguage || 'zh';
 }
 
 export function normalizeBilingualLookupKey(text) {
@@ -199,29 +232,42 @@ export function resolveReverseChineseTranslation({
 /**
  * 纯结构判别：英文字符串是否包含需要译为中文的自然语言词（排除纯数值、CAS 号、物理单位、型号编码与标准号代码）
  */
-export function isTranslatableProseForReverseZh(text, { unitTokens = null } = {}) {
+export function isTranslatableProseForReverseZh(text, { unitTokens = null, nonTranslatablePatterns = null } = {}) {
   const raw = String(text || '').trim();
   if (!raw || raw === '—' || HAS_CJK_RE.test(raw)) return false;
 
   let stripped = raw
-    // 剔除纯结构化“数字 + 短量纲符号”表达（L0 数值量纲语法，零具体化学单位硬编码）
-    .replace(/\b\d+(?:[.,\-–—±]\d+)*\s*(?:[a-zA-Z]{1,4}(?:[·./][a-zA-Z0-9³²¹]{1,4})?|%)\b/g, ' ')
-    // 剔除带连字符的型号/标准/编码（如 AA-1234B, XX 123-4）
-    .replace(/\b[A-Z]{1,6}(?:\/[A-Z]{1,4})?(?:[-_\s]+\d[\w.,\-/]*)\b/g, ' ')
-    // 剔除纯大写缩写代码（如 AB, ABC01）
-    .replace(/\b[A-Z]{2,8}\d*\b/g, ' ');
+    // 1. 剥离含复合量纲符号的结构化“数值 + 符号量纲”（如 50-4000 mPa.s、12 kg/m3），绝不误吞 days/eyes 等常规英文单词
+    .replace(/\b\d+(?:[.,\-–—±]\d+)*\s*(?:[a-zA-Z]+(?:[·./\u00B7][a-zA-Z0-9³²¹]+)+|%)\b/g, ' ')
+    // 2a. 剥离连字符/下划线编目码（如 PA-4300F, ISO-9001）
+    .replace(/\b[A-Z]{1,6}(?:\/[A-Z]{1,4})?[-_]+\d[\w.,\-/]*\b/g, ' ')
+    // 2b. 剥离空格分隔的多段标准号（如 EN 374-3, ISO 9001-2015, GB/T 16483-2008），绝不误吞 "CLASS 3"/"PART 2"/"SECTION 2"
+    .replace(/\b[A-Z]{1,6}(?:\/[A-Z]{1,4})?\s+\d+(?:[-./]\d+)+[\w\-/]*\b/g, ' ')
+    .replace(/\b[A-Za-z]+\d+[A-Za-z0-9.\-]*\b/g, ' ')
+    .replace(/\b\d+[A-Za-z]+\b/g, ' ');
 
   if (Array.isArray(unitTokens) && unitTokens.length > 0) {
     const esc = unitTokens.map((u) => String(u).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
     stripped = stripped.replace(new RegExp(`\\b\\d+(?:[.,\\-–—±]\\d+)*\\s*(?:${esc})\\b`, 'gi'), ' ');
   }
+  if (Array.isArray(nonTranslatablePatterns)) {
+    for (const pat of nonTranslatablePatterns) {
+      if (!pat) continue;
+      let patRe;
+      try {
+        patRe = new RegExp(String(pat), 'gi');
+      } catch (patErr) {
+        throw new Error(`[INVALID_LANGUAGE_PATTERN] 无效的 nonTranslatablePatterns 正则 "${pat}": ${patErr?.message || patErr}`);
+      }
+      stripped = stripped.replace(patRe, ' ');
+    }
+  }
 
   stripped = stripped
-    // 剔除所有数字与标点符号
     .replace(/[\d\s.,;:：；+\-–—/<>≤≥±~～%°℃()（）\[\]|'"`]+/g, ' ')
     .trim();
 
-  return /[A-Za-z]{2,}/.test(stripped);
+  return /[A-Za-z\u00C0-\u024F]{2,}/.test(stripped);
 }
 
 /**

@@ -1,4 +1,3 @@
-import fs from 'fs';
 import { JSDOM } from 'jsdom';
 import JSZip from 'jszip';
 import { DOMParser as XmlDomParser } from '@xmldom/xmldom';
@@ -31,7 +30,7 @@ export const STRUCTURE_TYPES = Object.freeze({
 /**
  * 通用一级章节标题识别（零章节数上限、零行业词典硬编码）
  */
-export function detectSectionHeaderUniversal(text) {
+export function detectSectionHeaderUniversal(text, options = {}) {
   if (!text || typeof text !== 'string') return null;
   const clean = text.trim();
   if (/^\s*(?:[vV])?\s*\d+\.\d+/i.test(clean)) return null;
@@ -40,7 +39,10 @@ export function detectSectionHeaderUniversal(text) {
   const secNum = Number(match[1]);
   if (!Number.isFinite(secNum) || secNum < 1) return null;
   const titlePart = match[2].trim();
-  if (!titlePart || titlePart.length > 160) return null;
+  if (!titlePart || titlePart.includes('\n')) return null;
+  const maxLen = Number(options?.maxTitleLength);
+  if (Number.isFinite(maxLen) && maxLen > 0 && titlePart.length > maxLen) return null;
+  if (/[。！？!?]\s+\S/.test(titlePart)) return null;
   return { sectionNumber: secNum, title: `${secNum}. ${titlePart}` };
 }
 
@@ -106,7 +108,9 @@ export function classifyRowStructure(row) {
     const c = cells[0];
     const span = c.properties?.gridSpan || 1;
     const txt = (c.text || '').trim();
-    const isExplanation = txt.length > 0 && txt.length < 80 && /[：:]$/.test(txt);
+    const paraCount = Array.isArray(c.paragraphs) ? c.paragraphs.length : (txt ? txt.split(/\r?\n/).length : 0);
+    const hasBoldSinglePara = Boolean(c.typography?.isBold || (c.paragraphs?.[0]?.runs || []).some((r) => r.bold || r.format?.bold));
+    const isExplanation = !txt || (paraCount <= 1 && !txt.includes('\n') && (hasBoldSinglePara || (span > 1 && c.properties?.shadingFill && c.properties.shadingFill !== 'auto')));
     return {
       type: isExplanation ? STRUCTURE_TYPES.EXPLANATION_ROW : STRUCTURE_TYPES.FULL_WIDTH,
       gridSpan: span
@@ -149,8 +153,8 @@ export function extractStructuralFieldCandidates(rows, tableIndex) {
     } else if (cells.length === 1) {
       const txt = (cells[0]?.text || '').trim();
       for (const line of txt.split(/\r?\n/)) {
-        const m = line.trim().match(/^([^：:\n]{1,80})[：:]\s*(.+)$/);
-        if (m) {
+        const m = line.trim().match(/^([^：:\n]+?)[：:]\s*(.+)$/);
+        if (m && !/^(?:https?|ftp|mailto)$/i.test(m[1].trim())) {
           candidates.push({
             method: 'inline_colon_kv',
             label: m[1].trim(),
@@ -164,7 +168,7 @@ export function extractStructuralFieldCandidates(rows, tableIndex) {
   return candidates;
 }
 
-function parseHeaderFooterXmlPart(xmlText, partName) {
+export function parseHeaderFooterXmlPart(xmlText, partName) {
   const parser = new XmlDomParser();
   const doc = parser.parseFromString(xmlText, 'text/xml');
   const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -187,18 +191,25 @@ function parseHeaderFooterXmlPart(xmlText, partName) {
  * 通用全量无损文档识别器 (L2 Universal Document Recognizer)
  */
 export async function recognizeDocumentUniversal(docxPathOrBuffer, options = {}) {
-  const sourceName = typeof options === 'string' ? options : (options.sourceName || 'source.docx');
+  const opts = typeof options === 'string' ? { sourceName: options } : (options || {});
+  const sourceName = opts.sourceName || 'source.docx';
   let fileBuffer = docxPathOrBuffer;
   if (typeof docxPathOrBuffer === 'string') {
-    if (fs.existsSync(docxPathOrBuffer)) {
-      fileBuffer = await fs.promises.readFile(docxPathOrBuffer);
-    } else {
+    const io = opts.io;
+    if (!io || typeof io.existsSync !== 'function' || (typeof io.readFileSync !== 'function' && typeof io.promises?.readFile !== 'function')) {
+      throw new Error('[IOC_REQUIRED] recognizeDocumentUniversal(stringPath) 需要注入 { io: fs }，或由调用方直接传入 Buffer/Uint8Array');
+    }
+    if (!io.existsSync(docxPathOrBuffer)) {
       throw new Error(`文件不存在: ${docxPathOrBuffer}`);
     }
+    fileBuffer = io.promises?.readFile
+      ? await io.promises.readFile(docxPathOrBuffer)
+      : io.readFileSync(docxPathOrBuffer);
   }
 
   const zip = await JSZip.loadAsync(fileBuffer);
-  const engine = await loadDocx(fileBuffer, sourceName);
+  const ooxmlDomainRules = opts?.ooxmlDomainRules || null;
+  const engine = await loadDocx(fileBuffer, sourceName, ooxmlDomainRules ? { ooxmlDomainRules } : {});
   const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
   const sourceOoxml = {};
@@ -221,8 +232,14 @@ export async function recognizeDocumentUniversal(docxPathOrBuffer, options = {})
   for (const [partName, xmlText] of Object.entries(sourceOoxml)) {
     try {
       parsedXmlDocs[partName] = xmlParser.parseFromString(xmlText, 'text/xml');
-    } catch {
-      // ignore malformed optional part
+    } catch (xmlErr) {
+      const msg = xmlErr?.message || String(xmlErr);
+      console.warn(`[recognition-engine] failed to parse optional XML part ${partName}:`, msg);
+      recognitionWarnings.push({
+        code: 'SOURCE_OPTIONAL_XML_PARSE_FAILED',
+        part: partName,
+        message: msg
+      });
     }
   }
   for (const localName of unsupportedTags) {

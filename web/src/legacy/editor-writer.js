@@ -24,6 +24,7 @@ import {
   deleteRow,
   W_NS
 } from './docx-engine.js';
+import domainPack from '../packs/msds-chemical-domain-pack.json' with { type: 'json' };
 import { applyGlobalTypographyProjection, renderUniversalFullWidthRow } from '../universal-editor-primitives.js';
 import { enforceStructuralTypographyInvariants } from './pipeline-engine.js';
 import { translateChemicalTerm, translateSection3Notes } from '../context-governor.js';
@@ -402,7 +403,8 @@ export async function writeDeliverableViaEditor({
   enableCrossPageBreaksForAllSections(engine);
 
   // 10. 全局排版拓扑自动投影 (Design Tokens、字阶、420/560 dxa 悬挂缩进、S3/S8居中零缩进与化学式上下标)
-  applyGlobalTypographyProjection(engine, isEnglish);
+  const l1Fallbacks = domainPack?.ooxmlDomainRules?.typographyFallbacks || null;
+  applyGlobalTypographyProjection(engine, isEnglish, session.templateProfile?.typographyProfile || null, session.topology?.docDefaults || null, { typographyFallbacks: l1Fallbacks, l1Policy: session.userPolicy || null });
   enforceStructuralTypographyInvariants(engine, isEnglish);
   applyTopologyTypographyLock(session);
 

@@ -2,7 +2,21 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { inspectTemplateSchema, createWorkSession, resolveDefaultTemplate } from '../src/template-editor.js';
+import { inspectTemplateSchema, createWorkSession, resolveDefaultTemplate, registerL1ConfigProvider } from '../src/template-editor.js';
+import * as userConfigDb from '../src/user-config-db.js';
+
+test('template-editor fails closed when l1ConfigProvider is unregistered', async () => {
+  registerL1ConfigProvider(null);
+  try {
+    assert.throws(() => resolveDefaultTemplate('en'), /L1_CONFIG_PROVIDER_UNREGISTERED/);
+    await assert.rejects(() => inspectTemplateSchema('EN_Guanzhi'), /L1_CONFIG_PROVIDER_UNREGISTERED/);
+    await assert.rejects(() => createWorkSession('EN_Guanzhi', os.tmpdir()), /L1_CONFIG_PROVIDER_UNREGISTERED/);
+  } finally {
+    registerL1ConfigProvider(userConfigDb);
+  }
+});
+
+registerL1ConfigProvider(userConfigDb);
 
 test('inspectTemplateSchema and createWorkSession resolve physical EN template path identically', async () => {
   const enPath = resolveDefaultTemplate('en');

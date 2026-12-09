@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { loadDocx } from '../src/legacy/docx-engine.js';
 import { runSmartMatching, applyMatchResultToEditor } from '../src/legacy/smart-matching.js';
+import { extractSourceFacts, collectTemplateSlots, normalizeSlotLabel } from '../src/msds-handoff.js';
 import {
   ReviewSession,
   Annotation,
@@ -17,8 +18,15 @@ import {
   computeCellFingerprint,
   computeContentHash,
   initReviewSession,
+  registerAnnotationExtractors,
   ANNOTATION_SCHEMA_VERSION,
 } from '../src/annotation-engine.js';
+
+registerAnnotationExtractors({
+  extractSourceFacts,
+  collectTemplateSlots,
+  normalizeLabel: normalizeSlotLabel
+});
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.DOMParser = dom.window.DOMParser;

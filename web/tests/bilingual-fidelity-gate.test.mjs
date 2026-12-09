@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { auditBilingualSegmentFidelity } from '../src/context-universal-governor.js';
+import { loadDomainPack } from '../src/context-governor.js';
 import { generateUniversalAuditReport } from '../src/universal-mechanical-audit.js';
+
+const L1_NEGATION = loadDomainPack().sentenceTranslationRules?.negationRules;
 
 test('auditBilingualSegmentFidelity catches omission, exogenous over-translation, and polarity mistranslation', () => {
   const omission = auditBilingualSegmentFidelity('撑开眼睑，冲洗至少10分钟。', 'Hold eyelids open and rinse with water.');
@@ -16,11 +19,14 @@ test('auditBilingualSegmentFidelity catches omission, exogenous over-translation
   assert.equal(over.ok, false);
   assert.ok(over.issues.some((i) => i.ruleId === 'OVER_TRANSLATION_EXOGENOUS'));
 
-  const polarity = auditBilingualSegmentFidelity('禁止催吐，须就医。', 'Induce vomiting and seek medical attention.');
+  const polarityBare = auditBilingualSegmentFidelity('禁止催吐，须就医。', 'Induce vomiting and seek medical attention.');
+  assert.equal(polarityBare.ok, true, 'Bare L2 without injected L1 negationRules must not hardcode Chinese negation checks');
+
+  const polarity = auditBilingualSegmentFidelity('禁止催吐，须就医。', 'Induce vomiting and seek medical attention.', { negationRules: L1_NEGATION });
   assert.equal(polarity.ok, false);
   assert.ok(polarity.issues.some((i) => i.ruleId === 'MISTRANSLATION_POLARITY_LOSS'));
 
-  const clean = auditBilingualSegmentFidelity('禁止催吐，冲洗至少10分钟。', 'Do not induce vomiting; rinse for at least 10 minutes.');
+  const clean = auditBilingualSegmentFidelity('禁止催吐，冲洗至少10分钟。', 'Do not induce vomiting; rinse for at least 10 minutes.', { negationRules: L1_NEGATION });
   assert.equal(clean.ok, true);
 });
 

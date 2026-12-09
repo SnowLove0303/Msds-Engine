@@ -118,7 +118,7 @@ async function main() {
     const sentFail = verifyBilingualSentenceFidelity('第一句指令。第二句指令。', 'Only one sentence.', 'S5');
     assert.equal(sentFail.pass, false);
 
-    // 4. L3 Adapter (governContext + buildStructuredContext2) consuming customDbPath
+    // 4. L2 Pure Governor consuming IoC-injected userGovernance (resolved from L1 customDbPath)
     const sampleCtx1 = cloneFactImmutable({
       modelCode: 'GEN-100',
       productName: '测试样本',
@@ -127,12 +127,12 @@ async function main() {
       physicalProperties: [{ label: '外观', value: '无色透明液体' }, { label: '密度', value: '1.05 克/立方厘米' }],
       sections: {}
     });
-    const governed = governContext(sampleCtx1, { presetId: 'preset_a', targetLang: 'en', customDbPath: dbPath });
+    const governed = governContext(sampleCtx1, { presetId: 'preset_a', targetLang: 'en', userGovernance: resolvedCtx });
     assert.equal(governed.physicalPropertiesEn[0].value, 'Clear colorless liquid (preset_a)');
     assert.equal(governed.userGovernance.presetId, 'preset_a');
     assert.equal(governed.userGovernance.exogenousAudit.ok, true);
 
-    const structured = buildStructuredContext2(sampleCtx1, { presetId: 'preset_a', targetLang: 'en', customDbPath: dbPath });
+    const structured = buildStructuredContext2(sampleCtx1, { presetId: 'preset_a', targetLang: 'en', userGovernance: resolvedCtx });
     assert.equal(structured.userGovernance.presetId, 'preset_a');
     assert.ok(Array.isArray(structured.pendingTranslations));
 
@@ -145,17 +145,31 @@ async function main() {
     );
 
     // 6. Universal Content-Role Policy & Zero-User-Data Cold Start Action Ledger
+    const roleKvNeutral = governByContentRole({
+      role: UNIVERSAL_CONTENT_ROLES.KV_PAIR,
+      label: '嗅觉阀值：',
+      value: '—'
+    });
+    assert.equal(roleKvNeutral.label, '嗅觉阀值');
+    assert.equal(roleKvNeutral.isPrunableEmpty, true);
+
     const roleKv = governByContentRole({
       role: UNIVERSAL_CONTENT_ROLES.KV_PAIR,
       label: '嗅觉阀值：',
-      value: '无数据'
+      value: '无数据',
+      emptyMarkers: ['无数据']
     });
     assert.equal(roleKv.label, '嗅觉阀值');
     assert.equal(roleKv.isPrunableEmpty, true);
 
+    const domainPackForRoleTest = loadDomainPack();
     const roleProse = governByContentRole({
       role: UNIVERSAL_CONTENT_ROLES.PROSE_SENTENCE_BLOCK,
-      value: '操作后彻底清洗身体接触部位\n保持在5-35℃储存'
+      value: '操作后彻底清洗身体接触部位\n保持在5-35℃储存',
+      unitFmtOpts: { channel: 'zh', unitFormattingRules: domainPackForRoleTest.unitFormattingRules },
+      prosePeriodClosingByLocale: domainPackForRoleTest.prosePeriodClosingByLocale,
+      noTerminalPunctuationPatterns: domainPackForRoleTest.noTerminalPunctuationPatterns,
+      languageChannelAliases: domainPackForRoleTest.ooxmlDomainRules?.languageChannelAliases
     });
     assert.ok(roleProse.value.includes('5-35 °C'));
     assert.ok(roleProse.value.includes('操作后彻底清洗身体接触部位。'));
@@ -172,22 +186,27 @@ async function main() {
       ghs: { isHazardous: false },
       components: [{ name: '未知新物质X', cas: '111-76-2', conc: '20%' }],
       sections: {
+        '3': {
+          sectionNumber: 3,
+          title: '3. 成分/组成信息',
+          rows: [
+            { rowIndex: 0, cells: [{ text: '3. 成分/组成信息' }] },
+            { rowIndex: 1, cells: [{ text: '未知新物质X' }, { text: '111-76-2' }, { text: '20%' }] }
+          ]
+        },
         '9': {
           sectionNumber: 9,
           title: '9. 理化特性',
           rows: [
             { rowIndex: 0, cells: [{ text: '9. 理化特性' }] },
-            { rowIndex: 1, cells: [{ text: '嗅觉阀值：' }, { text: '无数据' }] }
+            { rowIndex: 1, cells: [{ text: '嗅觉阀值：' }, { text: '—' }] }
           ]
         }
       }
     });
-    const emptyColdDb = path.join(tmpDir, 'empty_cold_start.db');
     const coldStructured = buildStructuredContext2(coldCtx1, {
-      domainPack: { chemicalDict: {}, standardSectionTitlesEn: {}, standardLabelsEn: {} },
-      customDbPath: emptyColdDb
+      domainPack: { chemicalDict: {}, standardSectionTitlesEn: {}, standardLabelsEn: {} }
     });
-    closeUserConfigDb(emptyColdDb);
     assert.equal(coldStructured.actionLedger.mode, 'COLD_START');
     assert.ok(coldStructured.actionLedger.summary.decisionsCount >= 1);
     assert.ok(coldStructured.actionLedger.fingerprints.cas.includes('111-76-2'));
@@ -207,7 +226,15 @@ async function main() {
     );
     assert.equal(
       classifyContentRoleUniversal({ cells: ['物质A', '111-76-2', '20%'], tableCols: 3 }),
-      UNIVERSAL_CONTENT_ROLES.COMPONENT_ROW
+      UNIVERSAL_CONTENT_ROLES.MULTI_COL_TABLE_ROW
+    );
+    assert.equal(
+      classifyContentRoleUniversal({
+        cells: ['物质A', '111-76-2', '20%'],
+        tableCols: 3,
+        identifierRoleRules: defaultPack.identifierRoleRules
+      }),
+      'COMPONENT_ROW'
     );
     assert.equal(getRoleDisplayZh(UNIVERSAL_CONTENT_ROLES.SEQ_LABEL), '序号键值对');
     const mdText = serializeContext2ToMarkdown(coldStructured);
@@ -224,10 +251,8 @@ async function main() {
       }
     });
     const heteroStructured = buildStructuredContext2(heteroCtx1, {
-      domainPack: { chemicalDict: {}, standardSectionTitlesEn: {}, standardLabelsEn: {} },
-      customDbPath: emptyColdDb
+      domainPack: { chemicalDict: {}, standardSectionTitlesEn: {}, standardLabelsEn: {} }
     });
-    closeUserConfigDb(emptyColdDb);
     assert.equal(Object.keys(heteroStructured.sections).length, 3);
     assert.equal(heteroStructured.validation.coveredSections, 3);
     assert.ok(heteroStructured.actionLedger.fingerprints.cas.includes('50-00-0'));

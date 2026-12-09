@@ -1151,6 +1151,7 @@
           "Type",
           "Value"
         ],
+        "dataRole": "MULTI_COL_DATA",
         "titleEnFallback": "Workplace component control parameters"
       }
     },
@@ -1304,10 +1305,11 @@
     }
   ],
   "sourceExtractionRules": {
-    "multiColTableHeaderPattern": "化学品名称|CAS编号|%\\s*（w\\/w）|Component|CAS|Basis|Type|Value|暴露限值|职业接触限值|MAC|PC-TWA",
+    "multiColTableHeaderPattern": "化学品名称|CAS编号|%\\s*（w\\/w）|\\bComponent\\b|\\bCAS\\b|\\bBasis\\b|\\bType\\b|\\bValue\\b|暴露限值|职业接触限值|\\bMAC\\b|PC-TWA",
     "oelHeaderPattern": "物质|TWA|STEL|限值|OEL|MAC|TLV|PEL|依据|Basis",
     "componentHeaderExcludePattern": "化学品名称|CAS|质量分数|浓度|Component|Concentration",
     "componentNameExcludePattern": "^(?:3\\.\\d.*|化学品名称.*|CAS.*|成分.*|混合物|物质)$",
+    "polymerNotePattern": "聚合物.*分类|不适用",
     "specialHazardPattern": "(?:特殊危害|特别危险性|5\\.3)",
     "multiRowAggregators": [
       {
@@ -1520,10 +1522,231 @@
     }
   ],
   "ooxmlDomainRules": {
+    "headerFooterLayoutPolicy": {
+      "rules": [
+        {
+          "id": "en_balanced_footer_width",
+          "language": "en",
+          "partPattern": "^word\\/footer\\d+\\.xml$",
+          "matchWidthPairDxa": [4984, 4984],
+          "targetColumnWidthsDxa": [7100, 2868],
+          "fontSizeReplaceMap": {
+            "21": "18"
+          }
+        }
+      ]
+    },
+    "formulaSuperSubRules": [
+      { "id": "diatomic_oxides", "pattern": "\\b(CO|H|NO|SO)(2)\\b", "flags": "g", "parts": [{ "group": 1 }, { "group": 2, "vertAlign": "subscript" }] },
+      { "id": "water", "pattern": "\\b(H)(2)(O)\\b", "flags": "g", "parts": [{ "group": 1 }, { "group": 2, "vertAlign": "subscript" }, { "group": 3 }] },
+      { "id": "tox_thresholds", "pattern": "\\b(LD|LC)(50)\\b", "flags": "g", "parts": [{ "group": 1 }, { "group": 2, "vertAlign": "subscript" }] },
+      { "id": "vol_unicode_cube", "pattern": "(cm|m)(³)", "flags": "g", "parts": [{ "group": 1 }, { "literal": "3", "vertAlign": "superscript" }] },
+      { "id": "vol_ascii_cube", "pattern": "\\b(cm|m)(3)\\b", "flags": "g", "parts": [{ "group": 1 }, { "group": 2, "vertAlign": "superscript" }] }
+    ],
+    "identitySlotPolicies": {
+      "entitySlotMatchers": [
+        { "slot": "COMPANY_NAME", "field": "companyName", "patterns": ["供应商名称", "Company\\s*name", "Manufacturer", "Name\\s*of\\s*supplier", "制造商"] },
+        { "slot": "COMPANY_ADDRESS", "field": "address", "patterns": ["供应商地址", "地址", "Address"] },
+        { "slot": "EMERGENCY_TEL", "field": "emergencyPhone", "patterns": ["应急电话", "应急咨询电话", "Emergency\\s*telephone", "Emergency\\s*phone"] },
+        { "slot": "COMPANY_TEL", "field": "tel", "patterns": ["电话", "Telephone", "Phone", "\\bTel\\b"] },
+        { "slot": "COMPANY_FAX", "field": "fax", "patterns": ["传真", "Fax"] }
+      ],
+      "slotTransformPolicy": {
+        "targetLanguages": ["zh"],
+        "clearSourceSlot": true,
+        "clearSourcePatterns": ["产品名称", "Product\\s*name"],
+        "appendModelToTargetSlot": true,
+        "targetSlotPatterns": ["中文名称", "Chinese\\s*name"]
+      }
+    },
+    "localSlotPolicy": {
+      "synthesizeLocalNameWhenMissing": true,
+      "localNameAnchorPattern": "^(?:1\\.2\\s*)?(?:中文名称|产品中文名称|本地品名)[：:]?$",
+      "existingSlotPatterns": ["1\\.2\\s*中文名称", "中文名称", "Chinese\\s*name"],
+      "afterAnchorPatterns": ["1\\.1\\s*产品名称", "产品名称", "Product\\s*name"],
+      "fallbackCategoryPatterns": ["化学品分类", "物料分类", "Chemical\\s*category"],
+      "targetSlotRole": "SUB_LABEL",
+      "targetLabelByChannel": { "zh": "中文名称：", "en": "Product Chinese name:" },
+      "channelValueKeys": { "zh": ["valueCn", "valueZh"], "en": ["valueEn"] },
+      "channelOutputAliases": { "zh": ["Cn"], "en": ["En"] },
+      "presetValueKeysByChannel": { "zh": ["productNameCn", "nameCn"], "en": ["productNameEn", "nameEn"] }
+    },
+    "emptyPlaceholder": "—",
+    "roleAliases": {
+      "COMPONENT_ROW": "DATA_ROW",
+      "OEL_ROW": "DATA_ROW",
+      "MULTI_COL_DATA": "DATA_ROW",
+      "MIGRATED_TO_S2": "MIGRATED"
+    },
+    "typographyFallbacks": {
+      "CN": {
+        "SECTION_HEADER": { "font": "宋体", "asciiFont": "Times New Roman", "sz": "24", "szCs": "24", "sizePt": 12, "bold": true },
+        "SUBHEADER": { "font": "宋体", "asciiFont": "Times New Roman", "sz": "24", "szCs": "24", "sizePt": 12, "bold": true },
+        "LABEL_BOLD": { "font": "宋体", "asciiFont": "Times New Roman", "sz": "24", "szCs": "24", "sizePt": 12, "bold": true },
+        "LABEL_SEQ": { "font": "Times New Roman", "asciiFont": "Times New Roman", "sz": "21", "szCs": "21", "sizePt": 10.5, "bold": true },
+        "LABEL_SEQ_TIER_B": { "font": "Times New Roman", "asciiFont": "Times New Roman", "sz": "19", "szCs": "19", "sizePt": 9.5, "bold": true },
+        "TABLE_VALUE": { "font": "宋体", "asciiFont": "Times New Roman", "sz": "24", "szCs": "24", "sizePt": 12, "bold": false },
+        "TABLE_HEADER": { "font": "宋体", "asciiFont": "Times New Roman", "sz": "24", "szCs": "24", "sizePt": 12, "bold": true },
+        "PREAMBLE": { "font": "宋体", "asciiFont": "Times New Roman", "sz": "24", "szCs": "24", "sizePt": 12, "bold": false }
+      },
+      "EN": {
+        "SECTION_HEADER": { "font": "Arial", "asciiFont": "Arial", "sz": "22", "szCs": "22", "sizePt": 11, "bold": true },
+        "SUBHEADER": { "font": "Arial", "asciiFont": "Arial", "sz": "19", "szCs": "19", "sizePt": 9.5, "bold": true },
+        "LABEL_BOLD": { "font": "Arial", "asciiFont": "Arial", "sz": "19", "szCs": "19", "sizePt": 9.5, "bold": true },
+        "LABEL_SEQ": { "font": "Arial", "asciiFont": "Arial", "sz": "19", "szCs": "19", "sizePt": 9.5, "bold": true },
+        "LABEL_SEQ_TIER_B": { "font": "Arial", "asciiFont": "Arial", "sz": "19", "szCs": "19", "sizePt": 9.5, "bold": true },
+        "TABLE_VALUE": { "font": "Arial", "asciiFont": "Arial", "sz": "19", "szCs": "19", "sizePt": 9.5, "bold": false },
+        "TABLE_HEADER": { "font": "Arial", "asciiFont": "Arial", "sz": "19", "szCs": "19", "sizePt": 9.5, "bold": true },
+        "PREAMBLE": { "font": "Arial", "asciiFont": "Arial", "sz": "19", "szCs": "19", "sizePt": 9.5, "bold": false }
+      }
+    },
+    "imagePlaceholderText": "[象形图]",
+    "excludedRenderRoles": ["MIGRATED", "MIGRATED_TO_S2"],
+    "multiColDataRoles": ["DATA_ROW", "MULTI_COL_DATA", "COMPONENT_ROW", "OEL_ROW"],
+    "languageFieldSuffixes": {
+      "zh": "Cn",
+      "cn": "Cn",
+      "zh-cn": "Cn",
+      "en": "En",
+      "de": "De",
+      "ja": "Ja",
+      "fr": "Fr"
+    },
+    "scriptConstraints": {
+      "en": { "disallowedCharsPattern": "[\\u4e00-\\u9fff]" },
+      "de": { "disallowedCharsPattern": "[\\u4e00-\\u9fff]" },
+      "fr": { "disallowedCharsPattern": "[\\u4e00-\\u9fff]" }
+    },
+    "languageChannelAliases": {
+      "cn": "zh",
+      "zh-cn": "zh",
+      "zh_cn": "zh",
+      "zh-hans": "zh",
+      "chinese": "zh",
+      "en-us": "en",
+      "en_us": "en",
+      "english": "en"
+    },
+    "noTerminalPunctuationPatterns": [
+      "[°º℃℉]\\s*[A-Za-z]?[)）]?$",
+      "[⁰¹²³⁴⁵⁶⁷⁸⁹]+$"
+    ],
+    "fontMetrics": {
+      "sansFontPattern": "\\b(?:arial|helvetica|calibri|segoe|roboto|noto\\s*sans|inter|tahoma|verdana|sans)\\b",
+      "serifDigitRatio": 0.50,
+      "serifDotRatio": 0.25,
+      "sansDigitRatio": 0.556,
+      "sansDotRatio": 0.278
+    },
+    "preserveFontSizeRoles": ["SECTION_HEADER"],
+    "roleAlignDefaults": {
+      "TABLE_HEADER": "center",
+      "DATA_ROW": "center"
+    },
+    "roleAuditRules": {
+      "SECTION_HEADER": { "isBannerHeader": true, "lockHeaderVAlignCenter": true, "keepNextInvariant": true },
+      "TABLE_HEADER": { "lockGridCenter": true },
+      "DATA_ROW": { "lockGridCenter": true },
+      "SEQUENCED_LABEL": { "kvVAlignToCenter": true, "keepSeqSeparator": true },
+      "CHILD_LABEL": { "kvVAlignToCenter": true },
+      "SUB_LABEL": { "kvVAlignToCenter": true },
+      "VALUE": { "kvVAlignToCenter": true, "delegatedRowHeight": true },
+      "VALUE_LINE": { "delegatedRowHeight": true }
+    },
+    "multiColRoleClassifier": {
+      "componentPattern": "\\b\\d{2,7}-\\d{2}-\\d\\b",
+      "componentRole": "COMPONENT_ROW",
+      "defaultDataRole": "MULTI_COL_DATA",
+      "dataRowPatterns": [
+        "\\b\\d{2,7}-\\d{2}-\\d\\b",
+        "^(?:CAS|TWA|STEL|TLV|PEL|OEL|LD50|LC50)\\b",
+        "(?:^|\\s)[<>≤≥~～]?\\d+(?:\\.\\d+)?\\s*%"
+      ]
+    },
+    "sourceLanguagePolicy": {
+      "latinToCjkRatio": 4,
+      "minLatinChars": 40,
+      "maxCjkResidue": 20,
+      "minKanaChars": 2,
+      "scriptLanguageHints": [
+        { "lang": "de", "pattern": "[äöüßÄÖÜ]", "minMatches": 2 },
+        { "lang": "fr", "pattern": "[àâæçéèêëîïôœùûüÿÀÂÆÇÉÈÊËÎÏÔŒÙÛÜŸ]", "minMatches": 2 }
+      ]
+    },
+    "outlinePolicyDefaults": {
+      "subLabelAlignWithParentTextStart": true,
+      "fullWidthAlign": "left",
+      "seqSeparator": "\t",
+      "foldRedundantChildLabel": true,
+      "foldSingleValueGroup": true,
+      "maxSingleValueFoldChars": 60,
+      "splitSemicolonEnumThreshold": 2,
+      "codedStatementPatterns": ["^(?:[PH]|EUH)\\d{3}[^\\n]*$"],
+      "kvColonByLang": { "zh": "：", "default": ":" },
+      "kvValueSeparatorByLang": { "zh": "", "default": " " }
+    },
+    "protectedSectionsForRenumber": [2],
     "noTrailingColonExceptions": [
       "其他危害",
-      "物质或混合物分类"
+      "物质或混合物分类",
+      "其他信息",
+      "Other information",
+      "Additional information"
     ],
+    "headerFooterSchema": {
+      "defaultLanguage": "CN",
+      "defaultVersion": "V1.0",
+      "fallbackTodayDate": true,
+      "enableHeuristicModelFallback": true,
+      "autoReplaceHeaderModelAsPlaceholder": true,
+      "normalizeFooterCellLayout": true,
+      "enFilenamePattern": "_EN_|EN\\b",
+      "enTitlePatterns": ["MATERIAL SAFETY", "SAFETY DATA"],
+      "titleMatchPattern": "物料安全数据表|MATERIAL\\s*SAFETY",
+      "titleLeadingPadding": "  ",
+      "defaultTitles": {
+        "en": "MATERIAL SAFETY DATA SHEET",
+        "zh": "物料安全数据表"
+      },
+      "versionPrefix": "Version",
+      "versionSeparatorEn": ": ",
+      "versionSeparatorZh": "：",
+      "docCodeSuffix": "-MSDS",
+      "docCodePattern": "([A-Za-z0-9_-]+)-MSDS",
+      "companyPatterns": ["有限公司", "Co\\.,\\s*Ltd", "Company", "Technology", "Corporation", "Inc\\.", "GmbH"],
+      "dateSlot": {
+        "labelPatterns": ["修订日期", "生效日期", "编制日期", "发布日期", "Revision\\s*Date", "Date"],
+        "dateExtractPattern": "(\\d{4}\\s*[年\\-\\/.\\s]\\s*\\d{1,2}\\s*[月\\-\\/.\\s]\\s*\\d{1,2}\\s*日?|\\d{4}-\\d{1,2}-\\d{1,2})",
+        "cjkDateDelimiterPattern": "[年月]",
+        "cjkDateSuffixPattern": "日",
+        "prefixStripPattern": "^(?:revision\\s*date|修订日期|编制日期|生效日期|日期)[：:\\s]*",
+        "noisePrefixPattern": "^P(?=(?:修订日期|Revision|Date|\\d))",
+        "formattedPrefixEn": "Revision Date: ",
+        "formattedPrefixZh": "修订日期：",
+        "fallbackDateTemplateZh": "{YYYY}年{MM}月{DD}日",
+        "fallbackDateTemplateEn": "{YYYY}-{MM}-{DD}",
+        "dateFormats": {
+          "zh": "{YYYY}年{MM}月{DD}日",
+          "en": "{YYYY}-{MM}-{DD}",
+          "default": "{YYYY}-{MM}-{DD}"
+        }
+      },
+      "typography": {
+        "zh": { "fontFamily": "楷体_GB2312", "companyFontFamily": "宋体", "titleSize": 44, "versionSize": 18, "modelSize": 36, "companySize": 21, "footerMetaSize": 18, "footerMetaColor": "7F7F7F" },
+        "en": { "fontFamily": "Arial", "companyFontFamily": "Arial", "titleSize": 44, "versionSize": 18, "modelSize": 36, "companySize": 21, "footerMetaSize": 18, "footerMetaColor": "7F7F7F" }
+      },
+      "slots": {
+        "headerTitleParagraphIndex": 0,
+        "headerVersionParagraphIndex": 1,
+        "headerModelTableIndex": 0,
+        "footerEntityRowIndex": 0,
+        "footerEntityColIndex": 0,
+        "footerDateRowIndex": 0,
+        "footerDateColIndex": 1,
+        "footerPageRowIndex": 1,
+        "footerPageColIndex": 1
+      }
+    },
     "searchAliasRules": [
       {
         "pattern": "H(?:316|320|332)\\b",
@@ -1973,6 +2196,18 @@
     12,
     13
   ],
+  "prosePeriodClosingByLocale": {
+    "zh": { "terminal": "。" },
+    "cn": { "terminal": "。" },
+    "ja": { "terminal": "。" },
+    "en": { "terminal": "." },
+    "de": { "terminal": "." },
+    "fr": { "terminal": "." }
+  },
+  "noTerminalPunctuationPatterns": [
+    "[°º℃℉]\\s*[A-Za-z]?[)）]?$",
+    "[⁰¹²³⁴⁵⁶⁷⁸⁹]+$"
+  ],
   "governanceGuards": {
     "unbackedRulingClaimPattern": "(?<![请待需让由未禁止])(?:(?:按|遵照|根据)?用户(?:已|确实|明确|口头|书面)?裁定|已(?:获|经)用户裁定|user\\s+(?:has\\s+)?(?:ruled|confirmed\\s+(?:the\\s+)?ruling|approved\\s+override))",
     "maxOutlineDepth": 6,
@@ -2047,5 +2282,58 @@
       "code": "HISTORICAL_REGULATION_ADVISORY",
       "message": "源文件引用 GB 13690-2009；请核查最新现行版一致性并向用户显式提示。"
     }
-  ]
+  ],
+  "sentenceTranslationRules": {
+    "delimitersByLocale": {
+      "zh": { "pattern": "[。！？\\n]", "requireSpaceAfter": false },
+      "cn": { "pattern": "[。！？\\n]", "requireSpaceAfter": false },
+      "ja": { "pattern": "[。！？\\n]", "requireSpaceAfter": false },
+      "en": { "pattern": "[.!?]", "requireSpaceAfter": true },
+      "de": { "pattern": "[.!?]", "requireSpaceAfter": true },
+      "fr": { "pattern": "[.!?]", "requireSpaceAfter": true }
+    },
+    "cnDelimitersPattern": "[。！？\\n]",
+    "enDelimitersPattern": "[.!?]",
+    "clauseDelimitersPattern": "[，,；;]",
+    "minSubstantiveClauseChars": 2,
+    "maxClauseSplitSentences": 3,
+    "protectedAbbreviations": [
+      { "token": "e.g.", "pattern": "\\be\\.g\\.", "flags": "gi", "placeholder": "__ABBR_EG__" },
+      { "token": "i.e.", "pattern": "\\bi\\.e\\.", "flags": "gi", "placeholder": "__ABBR_IE__" },
+      { "token": "vs.", "pattern": "\\bvs\\.", "flags": "gi", "placeholder": "__ABBR_VS__" },
+      { "token": "approx.", "pattern": "\\bapprox\\.", "flags": "gi", "placeholder": "__ABBR_APPROX__" },
+      { "token": "etc.", "pattern": "\\b(?:etc|ETC)\\.(?!\\s+[A-Z])", "flags": "g", "placeholder": "__ABBR_ETC__" },
+      { "token": "No.", "pattern": "\\bNo\\.(?=\\s*\\d)", "flags": "gi", "placeholder": "__ABBR_NO__" }
+    ],
+    "minBilingualCoverageRatio": 0.6,
+    "negationRules": {
+      "sourcePattern": "(?:禁止|严禁|切勿|不得|不可)",
+      "targetPattern": "\\b(?:no|none|not|never|do\\s+not|don't|prohibit\\w*|forbid\\w*|avoid\\w*|prevent\\w*|ban\\w*|restrict\\w*|without|must\\s+not|shall\\s+not|cannot)\\b"
+    }
+  },
+  "identifierRoleRules": [
+    { "pattern": "\\b\\d{2,7}-\\d{2}-\\d\\b", "role": "COMPONENT_ROW" }
+  ],
+  "roleDisplayMap": {
+    "COMPONENT_ROW": "多列数据行",
+    "OEL_ROW": "接触限值行",
+    "MIGRATED_TO_S2": "跨节迁移项"
+  },
+  "sourcePdfNormalizationRules": {
+    "splitInlineKeyValueInTable": true,
+    "codedLinePatterns": [
+      "^(?:P\\d{3}(?:\\+P\\d{3})*|H\\d{3})[\\s\\t]+",
+      "^[A-Z]{2,6}(?:\\/[A-Z])?\\s+\\d{3,6}"
+    ],
+    "strongIdentifierPatterns": ["\\b(?:\\d{2,7}-\\d{2}-\\d|N\\/A)\\b"],
+    "columnSplitPatterns": ["^(.+?)\\s+(\\d{2,7}-\\d{2}-\\d|N\\/A)\\s+(\\S.*)$"],
+    "nonContinuationPrefixPattern": "^(?:[A-Z]{2,}\\s+\\d+|P\\d{3}(?:\\+P\\d{3})*|H\\d{3})",
+    "trailingPunctuationBreakPattern": "[。；;！!？?]$",
+    "closingBracketKeepPattern": "^[）)】\\]」』等器]"
+  },
+  "structuralAuditPolicy": {
+    "dominantSequencedRatio": 0.7,
+    "minSequencedRetentionRatio": 0.5,
+    "minSequencedRowCount": 3
+  }
 }

@@ -110,10 +110,22 @@ console.log('=== [TEST] Stage A->B Contract Closure & Restructure Null/Grid/Colo
     { rowIndex: 2, lineIndex: null, gridType: 'multi_col', roleParamsKey: 'DATA_ROW', cellsCn: ['丙烯酸聚合物', '商业机密', '>40'], cellsEn: ['Acrylic polymer', 'Trade secret', '>40'] },
     { rowIndex: 3, lineIndex: null, gridType: 'multi_col', roleParamsKey: 'DATA_ROW', cellsCn: ['水', '7732-18-5', '40-50'], cellsEn: ['Water', '7732-18-5', '40-50'] }
   ];
-  const rebuiltS3 = materializeRestructuredRowItems({
+  const blindS3 = materializeRestructuredRowItems({
     existingItems: [],
     submittedNodes: s3Nodes.filter((n) => n && n.lineIndex == null),
     sourceLanguage: 'en'
+  });
+  assert.equal(blindS3[3].role, 'DATA_ROW', 'Without L1 classifier, L2 must remain domain-neutral DATA_ROW');
+
+  const rebuiltS3 = materializeRestructuredRowItems({
+    existingItems: [],
+    submittedNodes: s3Nodes.filter((n) => n && n.lineIndex == null),
+    sourceLanguage: 'en',
+    multiColRoleClassifier: {
+      componentPattern: '\\b\\d{2,7}-\\d{2}-\\d\\b',
+      componentRole: 'COMPONENT_ROW',
+      defaultDataRole: 'MULTI_COL_DATA'
+    }
   });
   assert.equal(rebuiltS3.length, 4);
   assert.equal(rebuiltS3[2].role, 'MULTI_COL_DATA', 'DATA_ROW without CAS must normalize to MULTI_COL_DATA');
@@ -411,6 +423,7 @@ if (fs.existsSync(sampleSource)) {
     const trObj = JSON.parse(fs.readFileSync(stageA.translationsJsonPath, 'utf8'));
     trObj.__review_meta__.allSegmentsReviewed = true;
     fs.writeFileSync(stageA.translationsJsonPath, JSON.stringify(trObj, null, 2), 'utf8');
+    fs.copyFileSync(stageA.context1DraftMdPath, path.join(tmpDir, 'PA-4300F_context1.md'));
 
     // Run Stage B WITHOUT explicit facts.translations (also verifies sibling auto-discovery!)
     const stageB = await produceStandardDeliverables({
@@ -453,8 +466,12 @@ if (fs.existsSync(sampleSource)) {
     { sectionNumber: 5, rowIndex: 5, lineIndex: null, gridType: 'migrated', roleParamsKey: 'MIGRATED_TO_S2', textCn: '已迁移合规备注：无有害释放' }
   ];
 
+  const bomL1Policy = {
+    roleAliases: { MIGRATED_TO_S2: 'MIGRATED' },
+    excludedRenderRoles: ['MIGRATED', 'MIGRATED_TO_S2']
+  };
   assert.equal(
-    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: bomExisting, unifiedNodes: bomCleanNodes }),
+    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: bomExisting, unifiedNodes: bomCleanNodes, userPolicy: bomL1Policy }),
     false,
     'Clean Stage A submission carrying MIGRATED_TO_S2 must NOT falsely trigger restructure'
   );
@@ -470,7 +487,7 @@ if (fs.existsSync(sampleSource)) {
     return copy;
   });
   assert.equal(
-    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: bomExisting, unifiedNodes: legacyDowngradedNodes }),
+    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: bomExisting, unifiedNodes: legacyDowngradedNodes, userPolicy: bomL1Policy }),
     false,
     'Legacy downgraded VALUE_LINE migrated note at matching rowIndex must NOT trigger false restructure'
   );
@@ -480,7 +497,8 @@ if (fs.existsSync(sampleSource)) {
     existingItems: bomExisting,
     submittedNodes: legacyDowngradedNodes,
     sourceLanguage: 'zh',
-    targetLang: 'en'
+    targetLang: 'en',
+    userPolicy: bomL1Policy
   });
   const item51 = rebuiltBom.find((i) => i.cleanKey === '装配类型');
   const item52 = rebuiltBom.find((i) => i.cleanKey === '明细');
@@ -515,7 +533,7 @@ if (fs.existsSync(sampleSource)) {
     { rowIndex: 3, roleParamsKey: 'VALUE_LINE', textCn: '' }
   ];
   assert.equal(
-    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: noCleanKeyExisting, unifiedNodes: [adversarialNodes[0], adversarialNodes[4]] }),
+    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: noCleanKeyExisting, unifiedNodes: [adversarialNodes[0], adversarialNodes[4]], userPolicy: bomL1Policy }),
     true,
     'Empty-textCn existing MIGRATED_TO_S2 must NOT match empty-textCn non-migrated node'
   );
@@ -523,7 +541,8 @@ if (fs.existsSync(sampleSource)) {
     existingItems: noCleanKeyExisting,
     submittedNodes: adversarialNodes,
     sourceLanguage: 'zh',
-    targetLang: 'en'
+    targetLang: 'en',
+    userPolicy: bomL1Policy
   });
   assert.equal(rebuiltAdv[1].seq, null, 'Distinct unnumbered field on same rowIndex without .cleanKey must NOT steal stale 5.1');
   assert.equal(rebuiltAdv[2].seq, '5.2', 'EN-only swapped node must retain 5.2 instead of inheriting row 1 5.1');
@@ -535,7 +554,7 @@ if (fs.existsSync(sampleSource)) {
     n.rowIndex === 5 ? { ...n, roleParamsKey: 'EXPLANATION', gridType: 'full_width' } : n
   );
   assert.equal(
-    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: bomExisting, unifiedNodes: restoredAsExplanationNodes }),
+    isRowSectionRestructuredByAgent({ sectionKey: '5', existingItems: bomExisting, unifiedNodes: restoredAsExplanationNodes, userPolicy: bomL1Policy }),
     true,
     'Changing MIGRATED_TO_S2 role to EXPLANATION must trigger restructure detection'
   );
@@ -543,7 +562,8 @@ if (fs.existsSync(sampleSource)) {
     existingItems: bomExisting,
     submittedNodes: restoredAsExplanationNodes,
     sourceLanguage: 'zh',
-    targetLang: 'en'
+    targetLang: 'en',
+    userPolicy: bomL1Policy
   });
   const expMigRow = rebuiltRestoredExp.find((i) => String(i.textCn || '').includes('无有害释放'));
   assert.equal(expMigRow?.role, 'EXPLANATION', 'Explicit role change from MIGRATED_TO_S2 to EXPLANATION must NOT be reverted');

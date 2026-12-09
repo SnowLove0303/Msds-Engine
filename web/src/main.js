@@ -2682,6 +2682,10 @@ function renderEditorTable(record) {
     topologySection: getEditorTopologySection(record),
     typographyProfile: state.editor.currentTopology?.typographyProfile || null,
     docDefaults: state.editor.currentTopology?.docDefaults || null,
+    defaultSizeHalfPoints: state.editor.engine?.roleStyles?.value?.sizeHalfPoints || state.editor.currentTopology?.docDefaults?.sz || null,
+    labelColMinWidths: { twoCol: '175px', multiCol: '110px' },
+    headerFooterSectionLabels: ['页眉', '页脚'],
+    imagePlaceholderTokens: ['[象形图]', '[Pictogram]']
   });
 }
 

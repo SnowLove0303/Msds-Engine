@@ -4,7 +4,10 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import assert from 'assert';
-import { resolveDefaultTemplate } from '../src/template-editor.js';
+import { resolveDefaultTemplate, registerL1ConfigProvider } from '../src/template-editor.js';
+import * as userConfigDb from '../src/user-config-db.js';
+
+registerL1ConfigProvider(userConfigDb);
 
 async function testMcpTopologicalPrimitives() {
   console.log('========================================================================');

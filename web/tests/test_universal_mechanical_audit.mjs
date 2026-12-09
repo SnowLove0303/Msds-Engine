@@ -13,6 +13,7 @@ import {
   detectTopologyPolicyConflicts,
   auditDeliverableFingerprintsAndRoles,
   auditPdfDeliverables,
+  applyStructuralOutputGuards,
   generateUniversalAuditReport
 } from '../src/universal-mechanical-audit.js';
 
@@ -100,17 +101,50 @@ async function main() {
   assert.ok(badRes.findings.some((f) => f.ruleId === 'TOPO_PARAM_EMPTY_SECTION_ROWS'));
   assert.ok(badRes.findings.some((f) => f.ruleId === 'TOPO_COMPLETENESS_INCOMPLETE'));
 
-  // 2b. Source coverage & PDF physical audit
+  // 2b. Source coverage & PDF physical audit (both Fail-Closed corrupt probe & valid single-page PDF)
   const srcCov = auditSourceContextCoverage({ sourcePath: null, context1: { sections: { 1: {} } } });
   assert.equal(srcCov.ok, true);
-  const tmpPdf = path.join(os.tmpdir(), 'msds-pdf-audit-test.pdf');
-  fs.writeFileSync(tmpPdf, '%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n', 'ascii');
+  const corruptMockPdf = path.join(os.tmpdir(), 'msds-pdf-audit-corrupt.pdf');
+  fs.writeFileSync(corruptMockPdf, '%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n', 'ascii');
+  const buildMinimalValidPdf = (text = 'Valid Sample Text') => {
+    const objs = [
+      '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+      '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+      '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n',
+      `4 0 obj\n<< /Length ${16 + text.length} >>\nstream\nBT /F1 12 Tf 72 720 Td (${text}) Tj ET\nendstream\nendobj\n`,
+      '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n'
+    ];
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    for (const o of objs) {
+      offsets.push(Buffer.byteLength(pdf, 'ascii'));
+      pdf += o;
+    }
+    const xrefPos = Buffer.byteLength(pdf, 'ascii');
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i < offsets.length; i++) {
+      pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+    }
+    pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+    return Buffer.from(pdf, 'ascii');
+  };
+  const validTmpPdf = path.join(os.tmpdir(), 'msds-pdf-audit-valid.pdf');
+  fs.writeFileSync(validTmpPdf, buildMinimalValidPdf('Sample Compliance Report'));
   try {
-    const pdfRes = auditPdfDeliverables([tmpPdf], { pdfConverterUsed: true });
-    assert.equal(pdfRes[0].ok, true);
+    const corruptFail = auditPdfDeliverables([corruptMockPdf], { pdfConverterUsed: true });
+    assert.equal(corruptFail[0].ok, false, 'Fail-Closed must reject unparseable PDF mock when page fill probe enabled');
+    assert.ok(corruptFail[0].findings.some((f) => f.ruleId === 'PDF_PAGE_FILL_PROBE_FAILED'));
+
+    const unapprovedPdf = auditPdfDeliverables([validTmpPdf]);
+    assert.equal(unapprovedPdf[0].ok, false, 'Fail-Closed default must require explicit pdfConverterUsed=true');
+    assert.ok(unapprovedPdf[0].findings.some((f) => f.ruleId === 'PDF_BYPASSED_CONVERTER'));
+
+    const pdfRes = auditPdfDeliverables([validTmpPdf], { pdfConverterUsed: true });
+    assert.equal(pdfRes[0].ok, true, `Valid 1-page PDF audit failed: ${JSON.stringify(pdfRes[0].findings)}`);
     assert.equal(pdfRes[0].hasEofMarker, true);
   } finally {
-    fs.rmSync(tmpPdf, { force: true });
+    fs.rmSync(corruptMockPdf, { force: true });
+    fs.rmSync(validTmpPdf, { force: true });
   }
 
   // 2c. Topology vs User Execution Policy Conflict Detection (Axiom 87)
@@ -234,8 +268,9 @@ async function main() {
   // 2c. Dynamic digit-count sequence tab-stop + compact majority envelope protection
   assert.equal(computeSafeSeqTabStopDxa({ seqText: '2.1', tabStops: { tier2: 420, tier3: 420, tier4: 565 }, seqFontSize: '21' }), 420);
   assert.equal(computeSafeSeqTabStopDxa({ seqText: '10.1', tabStops: { tier2: 420, tier3: 420, tier4: 565 }, seqFontSize: '21' }), 420);
-  assert.equal(computeSafeSeqTabStopDxa({ seqText: '11.10', tabStops: { tier2: 420, tier3: 420 }, seqFontSize: '21' }), 494);
-  assert.equal(computeSafeSeqTabStopDxa({ seqText: '10.1', tabStops: { tier2: 360 }, seqFontSize: '18' }), 360);
+  assert.equal(computeSafeSeqTabStopDxa({ seqText: '11.10', tabStops: { tier2: 420, tier3: 420 }, seqFontSize: '21' }), 500);
+  assert.equal(computeSafeSeqTabStopDxa({ seqText: '10.1', tabStops: { tier2: 360 }, seqFontSize: '18', isSans: true }), 380);
+  assert.equal(computeSafeSeqTabStopDxa({ seqText: '10.1', tabStops: { tier2: 360 }, seqFontSize: '18', isSans: false }), 360);
 
   // 2d. Section-agnostic full-width vs 2-col KV layout strategy routing
   assert.equal(
@@ -372,6 +407,84 @@ async function main() {
     assert.ok(mdContent.includes('拓扑全量参数一致'));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 5. Task 4.1 L1-driven ortho audit invariants (multi-col align, CJK leakage, oral vs inhalation, externalTitle & outline p0)
+  {
+    const euroGridOut = {
+      language: 'de',
+      sections: [
+        {
+          sectionNumber: 1,
+          hasExternalTitle: true,
+          rows: [
+            {
+              rowIndex: 0,
+              cantSplit: false,
+              cells: [
+                { cellIndex: 0, text: 'Prüfpunkt', styleProto: { align: 'left' } },
+                { cellIndex: 1, text: 'Norm', styleProto: { align: 'left' } },
+                { cellIndex: 2, text: 'Ergebnis', styleProto: { align: 'left' } }
+              ]
+            }
+          ]
+        }
+      ]
+    };
+    const euroRes = auditStructureAndLayoutHealth(euroGridOut, { language: 'de', sections: [{ sectionNumber: 1, hasExternalTitle: true }], stylePrototypes: { DATA_ROW: { align: 'left' } } });
+    assert.equal(euroRes.ok, true, `Left-aligned German ext-title multi-col should pass, got: ${JSON.stringify(euroRes.findings)}`);
+
+    const jaOut = {
+      language: 'ja',
+      sections: [{ sectionNumber: 1, rows: [{ rowIndex: 0, cells: [{ text: '1. 製品情報' }] }, { rowIndex: 1, cells: [{ text: '製品名', styleProto: { sz: '20', bold: true, align: 'left' } }, { text: '医療機器A', styleProto: { sz: '20', align: 'left' } }] }] }]
+    };
+    const jaRes = auditStructureAndLayoutHealth(jaOut, { language: 'ja' });
+    assert.equal(jaRes.findings.filter((f) => f.ruleId === 'CJK_LEAKAGE_IN_NON_ZH_DELIVERABLE').length, 0, 'Japanese Kanji deliverable must not trigger false CJK leakage');
+
+    const enWithCnHdr = {
+      language: 'en',
+      sections: [{ sectionNumber: 1, rows: [{ rowIndex: 0, cells: [{ text: '1. 化学品标识' }] }, { rowIndex: 1, cells: [{ text: '中文泄漏文本' }] }] }]
+    };
+    const enLeakRes = auditStructureAndLayoutHealth(enWithCnHdr, { language: 'en' });
+    assert.ok(enLeakRes.findings.some((f) => f.ruleId === 'CJK_LEAKAGE_IN_NON_ZH_DELIVERABLE'), 'English deliverable with leaked CN section header must still trigger CJK leakage');
+
+    const slotSwapOut = {
+      language: 'en',
+      sections: [{
+        sectionNumber: 11,
+        rows: [
+          { rowIndex: 0, cells: [{ text: '11. Toxicological information' }] },
+          { rowIndex: 1, cells: [{ text: '11.3 Acute toxicity (inhalation)' }, { text: 'LD50 rat oral > 2000 mg/kg' }] }
+        ]
+      }]
+    };
+    const slotSwapCtx2 = {
+      targetLang: 'en',
+      sections: {
+        11: {
+          items: [{ role: 'SEQ_LABEL', labelEn: 'Acute toxicity (oral)', valueEn: 'LD50 rat oral > 2000 mg/kg' }]
+        }
+      }
+    };
+    const swapRes = auditStructureAndLayoutHealth(slotSwapOut, { language: 'en' }, slotSwapCtx2);
+    assert.ok(swapRes.findings.some((f) => f.ruleId === 'LABEL_VALUE_SEMANTIC_MISMATCH'), 'Oral vs inhalation slot swap must NOT escape via 0.6 token overlap');
+
+    const decomposedGuard = applyStructuralOutputGuards([{
+      ok: true,
+      findings: [],
+      outputTopology: {
+        sections: [{
+          sectionNumber: 2,
+          layoutType: 'FULL_WIDTH_OUTLINE',
+          rows: [
+            { rowIndex: 0, cells: [{ text: '2. Hazard' }] },
+            { rowIndex: 1, cells: [{ styleProto: { paragraphs: [{ text: '2.1 Classification', bold: true, keepNext: false }, { text: 'Flammable liquid', bold: false }] } }] },
+            { rowIndex: 2, cells: [{ styleProto: { paragraphs: [{ text: '2.2 Label elements', bold: true, keepNext: true }] } }] }
+          ]
+        }]
+      }
+    }]);
+    assert.ok(decomposedGuard[0].findings.some((f) => f.ruleId === 'OUTLINE_HEADING_MISSING_KEEP_NEXT'), 'Decomposed outline p0 empty heading without keepNext must be caught');
   }
 
   console.log('✓ test_universal_mechanical_audit.mjs all assertions passed');

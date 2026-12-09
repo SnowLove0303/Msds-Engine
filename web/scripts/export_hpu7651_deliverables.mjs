@@ -17,6 +17,10 @@ import { recognizeSourceDocx } from '../src/msds-source-semantic-adapter.js';
 import { governContext } from '../src/context-governor.js';
 import { writeDeliverableViaEditor } from '../src/legacy/editor-writer.js';
 import { convertBatchDocxToPdf } from '../src/pdf-converter.js';
+import { registerL1ConfigProvider } from '../src/template-editor.js';
+import * as userConfigDb from '../src/user-config-db.js';
+
+registerL1ConfigProvider(userConfigDb);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

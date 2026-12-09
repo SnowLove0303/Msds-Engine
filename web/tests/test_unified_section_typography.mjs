@@ -10,7 +10,10 @@ if (!globalThis.DOMParser || !globalThis.XMLSerializer) {
 }
 
 import { loadDocx, W_NS } from '../src/legacy/docx-engine.js';
-import { applyGlobalTypographyProjection, MSDS_DESIGN_TOKENS } from '../src/universal-editor-primitives.js';
+import { applyGlobalTypographyProjection } from '../src/universal-editor-primitives.js';
+import fsPack from 'node:fs';
+const domainPack = JSON.parse(fsPack.readFileSync(new URL('../src/packs/msds-chemical-domain-pack.json', import.meta.url), 'utf8'));
+const MSDS_DESIGN_TOKENS = domainPack.ooxmlDomainRules.typographyFallbacks;
 
 async function testUnifiedSectionTypography() {
   console.log('Testing Unified Section Typography across all 16 sections...');
@@ -24,7 +27,7 @@ async function testUnifiedSectionTypography() {
     const engine = await loadDocx(buf);
 
     // 执行全局统一排版投影
-    applyGlobalTypographyProjection(engine, isEn);
+    applyGlobalTypographyProjection(engine, isEn, null, null, { typographyFallbacks: MSDS_DESIGN_TOKENS });
 
     const doc = engine.documentXml;
     const tables = Array.from(doc.getElementsByTagNameNS(W_NS, 'tbl'));

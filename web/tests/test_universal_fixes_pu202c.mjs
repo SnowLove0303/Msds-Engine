@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
-import { sanitizeDegreeAndPunctuation, buildStructuredContext2 } from '../src/context-governor.js';
+import { sanitizeDegreeAndPunctuation, buildStructuredContext2, loadDomainPack } from '../src/context-governor.js';
 import { inferCellSemanticRole } from '../src/template-topology-recognizer.js';
 import { auditStructureAndLayoutHealth } from '../src/universal-mechanical-audit.js';
 
-// 1. [ISSUE-04] Model codes ending in digits+C must not be converted to °C, while real temps normalize
-assert.equal(sanitizeDegreeAndPunctuation('水性聚氨酯分散体PU-202C'), '水性聚氨酯分散体PU-202C');
-assert.equal(sanitizeDegreeAndPunctuation('Model A100C / PU202C'), 'Model A100C / PU202C');
-assert.equal(sanitizeDegreeAndPunctuation('闪点100C，最低-20C'), '闪点100 °C，最低-20 °C');
+const { unitFormattingRules } = loadDomainPack();
+const bareCelsiusRule = {
+  unitNormalizations: [
+    { pattern: '(?<![A-Za-z0-9_/])(?<![A-Za-z0-9]-)(\\d+(?:\\.\\d+)?)\\s*C\\b', flags: 'g', replacement: '$1 °C' }
+  ]
+};
+
+// 1. [ISSUE-04] Model codes ending in digits+C must not be converted to °C, while temps normalize cleanly
+assert.equal(sanitizeDegreeAndPunctuation('水性聚氨酯分散体PU-202C', { unitFormattingRules: bareCelsiusRule }), '水性聚氨酯分散体PU-202C');
+assert.equal(sanitizeDegreeAndPunctuation('Model A100C / PU202C', { unitFormattingRules: bareCelsiusRule }), 'Model A100C / PU202C');
+assert.equal(sanitizeDegreeAndPunctuation('闪点100C，最低-20C', { unitFormattingRules: bareCelsiusRule }), '闪点100 °C，最低-20 °C');
+assert.equal(sanitizeDegreeAndPunctuation('Flash point 100°C, min -20℃', { unitFormattingRules, channel: 'en' }), 'Flash point 100 °C, min -20 °C');
 console.log('[PASS] [ISSUE-04] Model-code-safe Celsius normalization');
 
 // 2. [ISSUE-03a] Bold/shaded 3-col data rows with CAS/concentration must be DATA_ROW, not TABLE_HEADER

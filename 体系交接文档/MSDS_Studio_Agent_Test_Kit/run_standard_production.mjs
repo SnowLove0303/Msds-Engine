@@ -385,7 +385,7 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     const baseName = path.basename(options.source, path.extname(options.source));
     const outDir = options.targetDir ? path.resolve(options.targetDir) : path.resolve(__dirname, 'output', baseName);
     fs.mkdirSync(outDir, { recursive: true });
-    const universal = await recognizeDocumentUniversal(options.source, { sourceName: path.basename(options.source) });
+    const universal = await recognizeDocumentUniversal(options.source, { sourceName: path.basename(options.source), io: fs });
     const md = serializeUniversalToMarkdown(universal);
     const jsonOut = path.join(outDir, `${baseName}_universal_recognition.json`);
     const mdOut = path.join(outDir, `${baseName}_recognition_result.md`);
@@ -406,7 +406,7 @@ MSDS-Studio 唯一标准七步覆写流水线 Runner (Test Kit)
     const baseName = path.basename(tplPath, path.extname(tplPath));
     const outDir = options.targetDir ? path.resolve(options.targetDir) : path.resolve(__dirname, 'output', baseName);
     fs.mkdirSync(outDir, { recursive: true });
-    const slot = createTopologyPluginSlot();
+    const slot = createTopologyPluginSlot({ io: fs });
     await slot.mountTemplate(tplPath, { templateName: path.basename(tplPath) });
     const bundle = slot.exportTopologyBundle();
     const topoOut = path.join(outDir, `${baseName}_built_topology.json`);

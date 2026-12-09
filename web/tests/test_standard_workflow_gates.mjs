@@ -10,9 +10,15 @@ import {
   validateWorkflowRequirements,
   formatDeliverableBaseName,
   runUniversalDeliverableAudit,
-  produceStandardDeliverables
+  produceStandardDeliverables,
+  registerOrchestratorL1Provider
 } from '../src/production-orchestrator.js';
-import { saveNamingPattern, deleteNamingPattern } from '../src/legacy/msds-db.js';
+import * as userConfigDb from '../src/user-config-db.js';
+import JSZip from 'jszip';
+import { recognizeTemplateTopology } from '../src/template-topology-recognizer.js';
+import { buildEffectiveTopology } from '../src/topology-classification-schema.js';
+
+registerOrchestratorL1Provider(userConfigDb);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -76,19 +82,71 @@ async function main() {
       'SPEC-2026_JA'
     );
 
-    const singleAudit = await runUniversalDeliverableAudit({
-      generatedDocxPaths: [CN_TEMPLATE],
-      deliverables: [CN_TEMPLATE],
+    const projectedDocxPath = path.join(tmpDir, 'GATE-TEST_conformal_ja.docx');
+    const cleanZip = await JSZip.loadAsync(fs.readFileSync(CN_TEMPLATE));
+    const docXmlOrig = await cleanZip.file('word/document.xml').async('string');
+    const sectPrMatch = docXmlOrig.match(/<w:sectPr[\s\S]*?<\/w:sectPr>/);
+    const sectPrXml = sectPrMatch ? sectPrMatch[0] : '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>';
+    cleanZip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <w:body>
+    <w:tbl>
+      <w:tblPr>
+        <w:tblW w:w="9781" w:type="dxa"/>
+        <w:tblLayout w:type="fixed"/>
+        <w:tblBorders>
+          <w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+          <w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+          <w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+          <w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+          <w:insideH w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+          <w:insideV w:val="single" w:sz="4" w:space="0" w:color="000000"/>
+        </w:tblBorders>
+        <w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar>
+      </w:tblPr>
+      <w:tblGrid><w:gridCol w:w="3519"/><w:gridCol w:w="6262"/></w:tblGrid>
+      <w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:gridSpan w:val="2"/><w:tcW w:w="9781" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:jc w:val="left"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:b/><w:bCs/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t>1. Device Identification</w:t></w:r></w:p></w:tc></w:tr>
+      <w:tr><w:trPr><w:cantSplit/></w:trPr>
+        <w:tc><w:tcPr><w:tcW w:w="3519" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:jc w:val="left"/><w:tabs><w:tab w:val="left" w:pos="400"/></w:tabs><w:ind w:left="400" w:hanging="400"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:b/><w:bCs/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t>1.1</w:t><w:tab/><w:t>Model:</w:t></w:r></w:p></w:tc>
+        <w:tc><w:tcPr><w:tcW w:w="6262" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:jc w:val="left"/><w:ind w:left="0"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t>SPEC-2026</w:t></w:r></w:p></w:tc>
+      </w:tr>
+    </w:tbl>
+    ${sectPrXml}
+  </w:body>
+</w:document>`);
+    fs.writeFileSync(projectedDocxPath, await cleanZip.generateAsync({ type: 'nodebuffer' }));
+    const tplTopo = await recognizeTemplateTopology(projectedDocxPath, { templateName: path.basename(projectedDocxPath) });
+    const effConformalTopo = buildEffectiveTopology(tplTopo, {});
+
+    const unapprovedAudit = await runUniversalDeliverableAudit({
+      generatedDocxPaths: [projectedDocxPath],
+      deliverables: [projectedDocxPath],
       pdfConverterUsed: false
+    });
+    assert.equal(unapprovedAudit.ok, false, 'Fail-Closed audit must reject missing approveContext2/targetTopology');
+
+    const singleAudit = await runUniversalDeliverableAudit({
+      generatedDocxPaths: [projectedDocxPath],
+      deliverables: [projectedDocxPath],
+      pdfConverterUsed: false,
+      approveContext2: true,
+      targetTopology: effConformalTopo,
+      rawTopology: tplTopo,
+      userPolicy: {}
     });
     assert.equal(singleAudit.ok, true, `Universal single-deliverable audit should pass: ${singleAudit.failures.join(', ')}`);
     assert.equal(singleAudit.docxAudit[0].completeness, '9/9');
 
-    // 6. Reusable user-defined naming patterns (DB + CLI --listNamingPatterns + {date} token)
-    const customPattern = saveNamingPattern({
+    // 6. Reusable user-defined naming patterns (isolated temp L1 DB + CLI --listNamingPatterns + {date} token)
+    const testDbPath = path.join(tmpDir, 'gates_user_config.db');
+    const customPattern = userConfigDb.saveUserNamingPattern({
       name: 'Test Custom Date Format',
       pattern: '{date}_{docId}_{lang}_{preset}',
       description: 'Test reusable naming preset'
+    }, testDbPath);
+    registerOrchestratorL1Provider({
+      ...userConfigDb,
+      listUserNamingPatterns: () => userConfigDb.listUserNamingPatterns(testDbPath)
     });
     try {
       const patterns = await fetchAvailableNamingPatterns();
@@ -109,7 +167,9 @@ async function main() {
       const parsedNp = JSON.parse(listNpRes.stdout);
       assert.ok(parsedNp.count >= 1, 'Kit --listNamingPatterns should list at least 1 pattern');
     } finally {
-      deleteNamingPattern(customPattern.id);
+      registerOrchestratorL1Provider(userConfigDb);
+      userConfigDb.deleteUserNamingPattern(customPattern.id, testDbPath);
+      userConfigDb.closeUserConfigDb(testDbPath);
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

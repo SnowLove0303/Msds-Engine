@@ -6,6 +6,7 @@
  *   node web/scripts/build_template_topology.mjs --template=<模板.docx路径> [--out=<输出.topology.json路径>]
  */
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
 import { createTopologyPluginSlot } from '../src/topology-plugin-slot.js';
@@ -23,7 +24,7 @@ if (!tplArg) {
   process.exit(1);
 }
 
-const slot = createTopologyPluginSlot();
+const slot = createTopologyPluginSlot({ io: fs });
 await slot.mountTemplate(path.resolve(tplArg));
 const bundle = slot.exportTopologyBundle(outArg ? path.resolve(outArg) : null);
 

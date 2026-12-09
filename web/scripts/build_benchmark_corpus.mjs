@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { DatabaseSync } from 'node:sqlite';
-import { normalizeWordBufferToDocx } from '../src/pdf-converter.js';
+import { normalizeWordBufferToDocx } from '../src/source-doc-normalizer.js';
 import { recognizeSourceDocx } from '../src/msds-source-semantic-adapter.js';
 import { recognizeTemplateTopology } from '../src/template-topology-recognizer.js';
 

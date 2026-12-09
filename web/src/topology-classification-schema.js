@@ -16,7 +16,7 @@ export const UNIFIED_ROLE_KEYS = Object.freeze([
   'VALUE_LINE',
   'DATA_ROW',
   'EXPLANATION',
-  'MIGRATED_TO_S2'
+  'MIGRATED'
 ]);
 
 const ROLE_ALIAS_MAP = Object.freeze({
@@ -35,14 +35,12 @@ const ROLE_ALIAS_MAP = Object.freeze({
   VALUE: 'VALUE',
   VALUE_LINE: 'VALUE_LINE',
   DATA_ROW: 'DATA_ROW',
-  COMPONENT_ROW: 'DATA_ROW',
-  OEL_ROW: 'DATA_ROW',
-  MULTI_COL_DATA: 'DATA_ROW',
   EXPLANATION: 'EXPLANATION',
   FULL_WIDTH_STRUCTURED: 'EXPLANATION',
   REGULATION_ITEM: 'EXPLANATION',
   PLAIN_TEXT: 'VALUE_LINE',
-  MIGRATED_TO_S2: 'MIGRATED_TO_S2'
+  MIGRATED: 'MIGRATED',
+  EXCLUDED: 'MIGRATED'
 });
 
 const ROLE_GRID_TYPE_MAP = Object.freeze({
@@ -55,22 +53,61 @@ const ROLE_GRID_TYPE_MAP = Object.freeze({
   VALUE_LINE: 'full_width',
   DATA_ROW: 'multi_col',
   EXPLANATION: 'full_width',
-  MIGRATED_TO_S2: 'migrated'
+  MIGRATED: 'migrated'
 });
 
 /**
- * 将历史或局部角色名归一化为统一拓扑角色键
+ * 将历史或局部角色名归一化为统一拓扑角色键（支持从 L1 策略注入领域角色别名映射 customAliases）
  */
-export function normalizeRoleKey(rawRole, fallback = 'VALUE_LINE') {
+export function normalizeRoleKey(rawRole, fallback = 'VALUE_LINE', customAliases = null) {
   const key = String(rawRole || '').trim().toUpperCase();
+  if (customAliases && typeof customAliases === 'object' && customAliases[key]) {
+    const mapped = String(customAliases[key]).trim().toUpperCase();
+    return ROLE_ALIAS_MAP[mapped] || (UNIFIED_ROLE_KEYS.includes(mapped) ? mapped : mapped);
+  }
   return ROLE_ALIAS_MAP[key] || (UNIFIED_ROLE_KEYS.includes(key) ? key : fallback);
+}
+
+function collectAnyCellFirstText(item) {
+  if (!item || typeof item !== 'object') return '';
+  if (item.cells !== undefined && Array.isArray(item.cells) && item.cells[0] !== undefined) {
+    return String(item.cells[0] || '');
+  }
+  for (const [k, v] of Object.entries(item)) {
+    if (k.startsWith('cells') && Array.isArray(v) && v[0]) return String(v[0]);
+  }
+  if (item.labelText) return String(item.labelText);
+  if (item.text) return String(item.text);
+  for (const [k, v] of Object.entries(item)) {
+    if ((k.startsWith('text') || k.startsWith('label')) && /^[A-Z]/.test(k.slice(k.startsWith('text') ? 4 : 5)) && typeof v === 'string' && v.trim()) {
+      return v;
+    }
+  }
+  for (const locKey of ['localized', 'translations']) {
+    const loc = item[locKey];
+    if (!loc || typeof loc !== 'object') continue;
+    for (const entry of Object.values(loc)) {
+      if (entry?.label) return String(entry.label);
+      if (entry?.text) return String(entry.text);
+    }
+  }
+  return '';
 }
 
 /**
  * 依据模板动态 tabStops 与序号物理宽度包络计算安全制表位（防制表符溢出跳步）
- * 零硬编码：完全基于模板提取的 tabStops.tierA/tierB 与 seqFontSize 计算。
+ * 零硬编码：完全基于模板提取的 tabStops.tierA/tierB、seqFontSize 与显式或 L1 字体度量计算。
  */
-export function computeSafeSeqTabStopDxa({ seqText = '', tabStops = null, seqFontSize = null, seqFontFamily = null, fallbackIndentDxa = null } = {}) {
+export function computeSafeSeqTabStopDxa({
+  seqText = '',
+  tabStops = null,
+  seqFontSize = null,
+  seqFontFamily = null,
+  fallbackIndentDxa = null,
+  isSans = null,
+  sansFontPattern = null,
+  fontMetrics = null
+} = {}) {
   const cleanSeq = String(seqText || '').trim();
   const len = cleanSeq.length;
   const digitCount = cleanSeq.replace(/\D/g, '').length;
@@ -90,9 +127,22 @@ export function computeSafeSeqTabStopDxa({ seqText = '', tabStops = null, seqFon
   const sz = Number(seqFontSize);
   if (!Number.isFinite(sz) || sz <= 0 || len === 0) return baseStop;
   const dotCount = cleanSeq.replace(/\d/g, '').length;
-  const isSans = seqFontFamily ? /arial|helvetica|calibri|sans/i.test(String(seqFontFamily)) : (sz <= 20);
-  const digitRatio = isSans ? 0.556 : 0.50;
-  const dotRatio = isSans ? 0.278 : 0.25;
+  const effectiveMetrics = fontMetrics || tabStops?.fontMetrics || null;
+  const effSansPat = sansFontPattern || effectiveMetrics?.sansFontPattern || null;
+  let resolvedSans = false;
+  if (typeof isSans === 'boolean') {
+    resolvedSans = isSans;
+  } else if (seqFontFamily && effSansPat) {
+    resolvedSans = new RegExp(effSansPat, 'i').test(String(seqFontFamily));
+  } else if (seqFontFamily) {
+    resolvedSans = /\bsans(?:\s*-?serif)?\b/i.test(String(seqFontFamily));
+  }
+  const digitRatio = resolvedSans
+    ? Number(effectiveMetrics?.sansDigitRatio ?? 0.556)
+    : Number(effectiveMetrics?.serifDigitRatio ?? 0.50);
+  const dotRatio = resolvedSans
+    ? Number(effectiveMetrics?.sansDotRatio ?? 0.278)
+    : Number(effectiveMetrics?.serifDotRatio ?? 0.25);
   const minEnvelopeDxa = Math.ceil(((digitCount * digitRatio + dotCount * dotRatio) * (sz / 2) * 20 + 20) / 20) * 20;
   if (baseStop === null) return minEnvelopeDxa;
   if (digitCount >= 4 && baseStop > minEnvelopeDxa + 20) {
@@ -111,7 +161,10 @@ export function resolveDocumentMultiColTabStopDxa({
   tabStops = null,
   seqFontSize = null,
   seqFontFamily = null,
-  fallbackIndentDxa = 0
+  fallbackIndentDxa = 0,
+  isSans = null,
+  sansFontPattern = null,
+  fontMetrics = null
 } = {}) {
   let maxSeqStr = '';
   let resolvedSeqFontFamily = seqFontFamily || null;
@@ -137,8 +190,7 @@ export function resolveDocumentMultiColTabStopDxa({
     for (const it of items) {
       const roleStr = String(it?.role || it?.roleParamsKey || '').toUpperCase();
       if (roleStr === 'EXPLANATION' || roleStr === 'VALUE' || roleStr === 'VALUE_LINE') continue;
-      const rawItemSeq = String(it?.seq || '').trim()
-        || String(it?.cellsCn?.[0] || it?.cellsEn?.[0] || it?.labelText || it?.textCn || it?.textEn || '').trim();
+      const rawItemSeq = String(it?.seq || '').trim() || collectAnyCellFirstText(it).trim();
       const sm = rawItemSeq.match(/^(\d+(?:\.\d+)+)(?:\s|$)/);
       if (sm && sm[1].length > maxSeqStr.length) {
         maxSeqStr = sm[1];
@@ -150,7 +202,10 @@ export function resolveDocumentMultiColTabStopDxa({
     tabStops,
     seqFontSize,
     seqFontFamily: resolvedSeqFontFamily,
-    fallbackIndentDxa
+    fallbackIndentDxa,
+    isSans,
+    sansFontPattern,
+    fontMetrics
   }) || Number(tabStops?.tierA || fallbackIndentDxa || 0);
 }
 
@@ -158,7 +213,15 @@ export function resolveDocumentMultiColTabStopDxa({
  * 从 Template Profile 解析指定角色的统一对象类参数 (TopologyRoleParam)
  */
 export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VALUE_LINE', overrides = {}) {
-  const roleKey = normalizeRoleKey(rawRoleKey);
+  const roleAliases = overrides?.roleAliases
+    || topologyProfile?.roleAliases
+    || topologyProfile?.typography?.roleAliases
+    || topologyProfile?.outlineAlignmentPolicy?.roleAliases
+    || null;
+  const fallbackRole = overrides?.gridType === 'migrated'
+    ? 'MIGRATED'
+    : (overrides?.gridType === 'multi_col' ? 'DATA_ROW' : 'VALUE_LINE');
+  const roleKey = normalizeRoleKey(rawRoleKey, fallbackRole, roleAliases);
   const typo = topologyProfile?.typography || topologyProfile || {};
   const roles = typo.roles || {};
   const policy = typo.outlineAlignmentPolicy || {};
@@ -189,7 +252,8 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
   const isOutlineContext = overrides.isOutline !== undefined ? Boolean(overrides.isOutline) : (overrides.gridType === 'full_width');
   const hasSeqParent = overrides.hasSequencedParent !== false;
   const stepDxa = Number(policy.indentStepDxa);
-  const dynamicTwoCharDxa = Math.round(Number(typo.labelFontSize || typo.valueFontSize || 21) * 10 * 2);
+  const rawBaseFontSz = Number(typo.labelFontSize || typo.valueFontSize);
+  const dynamicTwoCharDxa = Number.isFinite(rawBaseFontSz) && rawBaseFontSz > 0 ? Math.round(rawBaseFontSz * 10 * 2) : 0;
   const safeStepDxa = (Number.isFinite(stepDxa) && stepDxa > 0) ? stepDxa : dynamicTwoCharDxa;
 
   let indentDxa = (roleKey === 'SEQUENCED_LABEL' && Number.isFinite(Number(overrides.hierarchyLevel)) && tierIndex !== null && Number.isFinite(Number(tiers[tierIndex])))
@@ -266,6 +330,8 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
       : (Number.isFinite(parsedLabelSz) && parsedLabelSz > 0 ? Math.round(parsedLabelSz * 10) : null))
     : null;
 
+  const roleAlignDefaults = policy.roleAlignDefaults || typo.roleAlignDefaults || null;
+
   return {
     roleKey,
     gridType: overrides.gridType || ROLE_GRID_TYPE_MAP[roleKey] || null,
@@ -283,7 +349,7 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
     boldLabel,
     boldValue,
     expectedBold,
-    align: overrides.align ?? ((roleKey === 'TABLE_HEADER' || roleKey === 'DATA_ROW') ? 'center' : (mapping.align ?? fontRefProto?.align ?? null)),
+    align: overrides.align ?? mapping.align ?? fontRefProto?.align ?? roleAlignDefaults?.[roleKey] ?? null,
     fontFamily: fontRefProto?.font ?? typo.fontFamily ?? null,
     fontSize: resolvedFontSize
   };
@@ -292,15 +358,26 @@ export function resolveUnifiedRoleParam(topologyProfile = null, rawRoleKey = 'VA
 /**
  * 构建统一的分类标注节点 (UnifiedClassificationNode)
  */
-export function buildUnifiedClassificationNode(rawNode = {}, topologyProfile = null) {
-  const roleKey = normalizeRoleKey(rawNode.roleParamsKey || rawNode.role || rawNode.outlineRole);
+export function buildUnifiedClassificationNode(rawNode = {}, topologyProfile = null, options = {}) {
+  const roleAliases = options?.roleAliases
+    || topologyProfile?.roleAliases
+    || topologyProfile?.typography?.roleAliases
+    || topologyProfile?.outlineAlignmentPolicy?.roleAliases
+    || null;
+  const rawRoleStr = rawNode.roleParamsKey || rawNode.role || rawNode.outlineRole;
+  const fallbackRole = rawNode.gridType === 'migrated'
+    ? 'MIGRATED'
+    : (rawNode.gridType === 'multi_col' ? 'DATA_ROW' : 'VALUE_LINE');
+  const roleKey = normalizeRoleKey(rawRoleStr, fallbackRole, roleAliases);
   const roleParam = resolveUnifiedRoleParam(topologyProfile, roleKey, {
     gridType: rawNode.gridType,
     hierarchyLevel: rawNode.hierarchyLevel,
     boldLabel: rawNode.boldLabel,
-    boldValue: rawNode.boldValue
+    boldValue: rawNode.boldValue,
+    roleAliases
   });
 
+  const nodeText = String(rawNode.text ?? collectAnyCellFirstText(rawNode));
   return {
     sectionNumber: rawNode.sectionNumber ?? null,
     rowIndex: rawNode.rowIndex ?? null,
@@ -313,7 +390,7 @@ export function buildUnifiedClassificationNode(rawNode = {}, topologyProfile = n
     hierarchyLevel: roleParam.hierarchyLevel,
     boldLabel: roleParam.boldLabel,
     boldValue: roleParam.boldValue,
-    textCn: String(rawNode.textCn ?? rawNode.text ?? ''),
+    text: nodeText,
     roleParam
   };
 }
@@ -327,8 +404,11 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
   const base = rawTopology && typeof rawTopology === 'object' ? JSON.parse(JSON.stringify(rawTopology)) : {};
   const typo = base.typographyProfile || base.typography || {};
   const rawOutline = typo.outlineAlignmentPolicy || {};
+  const l1OutlineDefaults = (l1Policy && typeof l1Policy === 'object' && l1Policy.outlinePolicyDefaults && typeof l1Policy.outlinePolicyDefaults === 'object')
+    ? l1Policy.outlinePolicyDefaults
+    : {};
   const policyOutline = (l1Policy && typeof l1Policy === 'object')
-    ? (l1Policy.outlineAlignment || l1Policy)
+    ? { ...l1OutlineDefaults, ...(l1Policy.outlineAlignment || l1Policy) }
     : {};
 
   const hasPolicyFontSize = policyOutline.fontSize !== undefined && policyOutline.fontSize !== null && Number.isFinite(Number(policyOutline.fontSize));
@@ -374,6 +454,8 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
     ?? rawOutline.maxOutlineDepth;
   const effectiveOutline = {
     ...rawOutline,
+    ...(policyOutline.fullWidthAlign !== undefined ? { fullWidthAlign: policyOutline.fullWidthAlign } : {}),
+    ...(policyOutline.seqSeparator !== undefined ? { seqSeparator: policyOutline.seqSeparator } : {}),
     ...(alignMode !== null ? { alignMode } : {}),
     ...(multiColKvAlignMode !== null ? { multiColKvAlignMode } : {}),
     ...(fullWidthAlignMode !== null ? { fullWidthAlignMode } : {}),
@@ -401,6 +483,7 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
         }
       : { outlineContainerVAlign: 'top' }),
     provenance: {
+      fontSize: hasPolicyFontSize ? 'overridden_by_policy' : ((typo.valueFontSize ?? typo.labelFontSize) !== undefined ? 'from_template' : 'unset'),
       alignMode: hasPolicyAlign ? 'overridden_by_policy' : (rawOutline.alignMode !== undefined ? 'from_template' : 'unset'),
       multiColKvAlignMode: hasPolicyKvAlign ? 'overridden_by_policy' : (rawOutline.multiColKvAlignMode !== undefined ? 'from_template' : 'unset'),
       fullWidthAlignMode: hasPolicyFwAlign ? 'overridden_by_policy' : (rawOutline.fullWidthAlignMode !== undefined ? 'from_template' : 'unset'),
@@ -410,25 +493,51 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
     }
   };
 
+  const preserveRolesCfg = Array.isArray(policyOutline.preserveFontSizeRoles)
+    ? policyOutline.preserveFontSizeRoles
+    : (Array.isArray(l1Policy?.preserveFontSizeRoles) ? l1Policy.preserveFontSizeRoles : []);
+  const roleAliases = (l1Policy?.roleAliases && typeof l1Policy.roleAliases === 'object')
+    ? l1Policy.roleAliases
+    : (rawTopology?.roleAliases || null);
+  const preserveFontSizeSet = new Set(preserveRolesCfg.map((r) => normalizeRoleKey(r, r, roleAliases)));
+  const mergedFontMetrics = l1Policy?.fontMetrics || policyOutline.fontMetrics || typo.fontMetrics || null;
+  const mergedRoleAlignDefaults = l1Policy?.roleAlignDefaults || policyOutline.roleAlignDefaults || typo.roleAlignDefaults || null;
+
   const mergedRoles = typo.roles && typeof typo.roles === 'object'
     ? Object.fromEntries(
         Object.entries(typo.roles).map(([rk, rv]) => {
           if (!rv || typeof rv !== 'object') return [rk, rv];
-          const isHdrRole = rk === 'SECTION_HEADER';
+          const preserveRoleSz = Boolean(rv.preserveFontSize || rv.isBannerHeader || preserveFontSizeSet.has(rk));
           return [
             rk,
             {
               ...rv,
               ...(policyOutline.fontFamily ? { font: policyOutline.fontFamily, asciiFont: policyOutline.fontFamily } : {}),
-              ...(!isHdrRole && hasPolicyFontSize ? { sz: String(fontSize) } : {})
+              ...(!preserveRoleSz && hasPolicyFontSize ? { sz: String(fontSize) } : {})
             }
           ];
         })
       )
     : typo.roles;
 
+  const mergedTabStops = (safeTierA !== null || safeTierB !== null || mergedFontMetrics)
+    ? {
+        ...(typo.tabStops || {}),
+        ...(safeTierA !== null ? { tierA: safeTierA } : {}),
+        ...(safeTierB !== null ? { tierB: safeTierB } : {}),
+        ...(mergedFontMetrics ? { fontMetrics: mergedFontMetrics } : {})
+      }
+    : typo.tabStops;
+
+  const mergedOutlineFinal = {
+    ...effectiveOutline,
+    ...(mergedRoleAlignDefaults ? { roleAlignDefaults: mergedRoleAlignDefaults } : {})
+  };
+
   const mergedTypo = {
     ...typo,
+    ...(roleAliases ? { roleAliases } : {}),
+    ...(policyOutline.seqSeparator !== undefined ? { seqSeparator: policyOutline.seqSeparator } : {}),
     ...(policyOutline.fontFamily ? {
       fontFamily: policyOutline.fontFamily,
       asciiFontFamily: policyOutline.fontFamily,
@@ -442,16 +551,19 @@ export function buildEffectiveTopology(rawTopology = null, l1Policy = {}) {
       valueFontSize: String(fontSize),
       seqFontSize: String(fontSize)
     } : {}),
+    ...(mergedFontMetrics ? { fontMetrics: mergedFontMetrics } : {}),
+    ...(mergedRoleAlignDefaults ? { roleAlignDefaults: mergedRoleAlignDefaults } : {}),
     ...(mergedRoles ? { roles: mergedRoles } : {}),
-    ...(safeTierA !== null || safeTierB !== null ? { tabStops: { ...(typo.tabStops || {}), ...(safeTierA !== null ? { tierA: safeTierA } : {}), ...(safeTierB !== null ? { tierB: safeTierB } : {}) } } : {}),
-    outlineAlignmentPolicy: effectiveOutline
+    ...(mergedTabStops ? { tabStops: mergedTabStops } : {}),
+    outlineAlignmentPolicy: mergedOutlineFinal
   };
 
   return {
     ...base,
+    ...(roleAliases ? { roleAliases } : {}),
     typography: mergedTypo,
     typographyProfile: mergedTypo,
-    effectiveOutlinePolicy: effectiveOutline
+    effectiveOutlinePolicy: mergedOutlineFinal
   };
 }
 
@@ -493,14 +605,34 @@ export function resolveOutlineAllowedIndents({
   );
   const stepDxa = Number(typographyProfile?.outlineAlignmentPolicy?.indentStepDxa || 0);
   const tierABase = Number(typographyProfile?.tabStops?.tierA);
-  const maxDepth = Math.max(
-    2,
-    Number(typographyProfile?.outlineAlignmentPolicy?.maxOutlineDepth || effectiveOutlinePolicy?.maxOutlineDepth || 6)
-  );
+  const secList = Array.isArray(sections) ? sections : [];
+  let observedMaxDepth = 0;
+  for (const sec of secList) {
+    for (const it of (sec?.items || [])) {
+      const lvl = Number(it?.hierarchyLevel);
+      if (Number.isFinite(lvl) && lvl > observedMaxDepth) observedMaxDepth = lvl;
+      for (const ln of (it?.lines || [])) {
+        const subLvl = Number(ln?.hierarchyLevel);
+        if (Number.isFinite(subLvl) && subLvl > observedMaxDepth) observedMaxDepth = subLvl;
+      }
+    }
+    for (const row of (sec?.rows || [])) {
+      for (const cl of (row?.cells || [])) {
+        for (const p of (cl?.styleProto?.paragraphs || [])) {
+          const pLvl = Number(p?.hierarchyLevel);
+          if (Number.isFinite(pLvl) && pLvl > observedMaxDepth) observedMaxDepth = pLvl;
+        }
+      }
+    }
+  }
+  const tierCount = Array.isArray(typographyProfile?.outlineAlignmentPolicy?.indentTiersDxa)
+    ? typographyProfile.outlineAlignmentPolicy.indentTiersDxa.length
+    : (Array.isArray(typographyProfile?.tiers) ? typographyProfile.tiers.length : 0);
+  const configuredDepth = Number(typographyProfile?.outlineAlignmentPolicy?.maxOutlineDepth || effectiveOutlinePolicy?.maxOutlineDepth || 0);
+  const maxDepth = Math.max(2, configuredDepth > 0 ? configuredDepth : Math.max(observedMaxDepth, tierCount));
   if (stepDxa <= 0) {
     return Array.from(allowed).sort((a, b) => a - b);
   }
-  const secList = Array.isArray(sections) ? sections : [];
   if (secList.length > 0) {
     for (const sec of secList) {
       if (sectionHasSequencedParent(sec) && Number.isFinite(tierABase) && tierABase > 0) {

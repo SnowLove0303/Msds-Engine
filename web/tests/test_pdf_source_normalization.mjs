@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
-import { normalizeWordBufferToDocx, convertDocxToPdf, isPdfConverterAvailable } from '../src/pdf-converter.js';
+import { normalizeWordBufferToDocx } from '../src/source-doc-normalizer.js';
+import { convertDocxToPdf, isPdfConverterAvailable } from '../src/pdf-converter.js';
+import domainPack from '../src/packs/msds-chemical-domain-pack.json' with { type: 'json' };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,7 +25,10 @@ async function run() {
   const samplePdf = path.resolve(__dirname, '../../算法训练材料/源文件材料/01-1 单组份水性聚氨酯树脂 PU/PU-1008/PU-1008 MSDS 冠志.pdf');
   if (fs.existsSync(samplePdf)) {
     const pdfBuf = fs.readFileSync(samplePdf);
-    const res = await normalizeWordBufferToDocx(pdfBuf, path.basename(samplePdf), { preferPyMuPdf: true });
+    const res = await normalizeWordBufferToDocx(pdfBuf, path.basename(samplePdf), {
+      preferPyMuPdf: true,
+      sourcePdfNormalizationRules: domainPack?.sourcePdfNormalizationRules || null
+    });
     assert.equal(res.convertedFrom, 'pdf', 'Should report convertedFrom === pdf');
     assert.ok(res.fileName.endsWith('.docx'), 'Should normalize extension to .docx');
     assert.ok(res.buffer.length > 1000 && res.buffer[0] === 0x50 && res.buffer[1] === 0x4B, 'Output must be valid OOXML ZIP buffer');

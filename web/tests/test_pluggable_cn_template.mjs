@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createTopologyPluginSlot } from '../src/topology-plugin-slot.js';
@@ -7,7 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const CN_TPL_PATH = path.resolve(__dirname, '../public/templates/正式模板_MSDS_CN_冠志(1).docx');
 
-const slot = createTopologyPluginSlot();
+const slot = createTopologyPluginSlot({ io: fs });
 
 // 1. 初始状态：绝对未载入用户模板
 assert.equal(slot.isMounted(), false);

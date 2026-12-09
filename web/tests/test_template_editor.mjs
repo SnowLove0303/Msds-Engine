@@ -7,8 +7,12 @@ import {
   clearTemplateValues,
   writeCellValueToSession,
   formatSection9LaserTabs,
-  saveSession
+  saveSession,
+  registerL1ConfigProvider
 } from '../src/template-editor.js';
+import * as userConfigDb from '../src/user-config-db.js';
+
+registerL1ConfigProvider(userConfigDb);
 
 async function runTest() {
   console.log('=== Testing Template Editor ===');

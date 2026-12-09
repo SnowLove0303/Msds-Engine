@@ -1,43 +1,68 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
 import { planAuditTargets, verifyAuditContract } from '../src/audit-planner.js';
 
 async function runTest() {
-  console.log('=== Testing Audit Planner ===');
+  console.log('=== Testing Audit Planner (L1-Driven + Fail-Closed PDF Probe) ===');
 
-  const model = 'PU-218A';
+  const model = 'SAMPLE-L1-218';
+  const expectedFiles = [`SPEC_${model}_CN.docx`, `SPEC_${model}_EN.docx`, `SPEC_${model}_CN.pdf`, `SPEC_${model}_EN.pdf`];
   const mockFacts = {
     modelCode: model,
-    ghs: {
-      isHazardous: true,
-      signalWord: '危险',
-      categories: ['急性毒性4', '皮肤腐蚀3']
-    },
-    toxicology: {
-      paradigm: 'PARADIGM_2_STANDARD_SLOTS'
-    }
+    isHazardous: true
   };
 
-  // 1. 生成前置审计目标契约
-  const contract = planAuditTargets(model, mockFacts);
-  console.log('Audit contract planned for:', contract.modelCode);
-  console.log('Expected files:', contract.targets.global.expectedFiles.length);
-  console.log('Section 2 full-width expected:', contract.targets.section2.isFullWidth);
-  console.log('Section 9 expected rows:', contract.targets.section9.expectedRowsCount);
-  console.log('Section 11 expected rows:', contract.targets.section11.expectedRowsCount);
+  // 1. 生成前置审计目标契约（通过 L1 策略与 EffectiveTopology 注入）
+  const contract = planAuditTargets(model, mockFacts, {
+    expectedFiles,
+    effectiveTopology: {
+      pageFormat: { pageSize: { heightDxa: 16838 }, margins: { topDxa: 1440, bottomDxa: 1440 } }
+    },
+    l1Policy: {
+      auditExpectations: {
+        sections: {
+          '2': { isFullWidth: true },
+          '9': { expectedRowsCount: 12 },
+          '11': { expectedRowsCount: 6 }
+        }
+      }
+    }
+  });
+  assert.equal(contract.modelCode, model);
+  assert.equal(contract.targets.global.expectedFiles.length, 4);
+  assert.equal(contract.targets.sections['2'].isFullWidth, true);
+  assert.equal(contract.targets.sections['9'].expectedRowsCount, 12);
+  assert.ok(contract.targets.global.pageFillPolicy.topMarginRatio > 0.05 && contract.targets.global.pageFillPolicy.topMarginRatio < 0.12);
+  assert.ok(contract.targets.global.pageFillPolicy.bottomLimitRatio > 0.90);
 
-  if (contract.targets.global.expectedFiles.length !== 8) {
-    throw new Error('Expected 8 files in contract');
-  }
+  // 2. 校验临时交付目录（注入 IoC pdfBlankPageInspector）
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-audit-planner-'));
+  try {
+    for (const f of expectedFiles) fs.writeFileSync(path.join(tmpDir, f), 'stub');
 
-  // 2. 校验已生成的真实交付目录
-  const targetDir = 'F:/App Location/Guanzhi Tong/Skill/MSDS-Engine/算法训练材料/TDS MSDS 重写版/01-1 单组份水性聚氨酯树脂 PU/PU-218A';
-  const verifyRes = await verifyAuditContract(targetDir, contract);
+    const observedBands = [];
+    const verifyRes = await verifyAuditContract(tmpDir, contract, {
+      deliverablePattern: `^SPEC_${model}_.+\\.(docx|pdf)$`,
+      pdfBlankPageInspector: async (_pdfPath, bands) => {
+        observedBands.push(bands);
+        return { available: true, pageFills: [{ page: 1, fillRatio: 0.72, blockCount: 4 }] };
+      }
+    });
+    assert.equal(verifyRes.success, true, `Unexpected failures: ${JSON.stringify(verifyRes.failures)}`);
+    assert.equal(observedBands.length, 2);
+    assert.equal(observedBands[0].topMarginRatio, contract.targets.global.pageFillPolicy.topMarginRatio);
 
-  console.log('Verification passes:', verifyRes.passes.length);
-  console.log('Verification failures:', verifyRes.failCount);
-
-  if (!verifyRes.success) {
-    console.error('Failures:', verifyRes.failures);
-    throw new Error('Audit contract verification failed');
+    // 3. Fail-Closed: PDF inspector unavailable must FAIL audit instead of skipping silently
+    const failClosedRes = await verifyAuditContract(tmpDir, contract, {
+      deliverablePattern: `^SPEC_${model}_.+\\.(docx|pdf)$`,
+      pdfBlankPageInspector: async () => ({ available: false, errors: ['mock renderer offline'] })
+    });
+    assert.equal(failClosedRes.success, false, 'Fail-Closed must reject unavailable PDF probe');
+    assert.ok(failClosedRes.failures.some((f) => f.msg.includes('Fail-Closed')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
   console.log('🎉 Audit Planner Test PASSED (Exit Code 0)');
