@@ -3,6 +3,9 @@ import {
   governByContentRole,
   closeProseTerminalPunctuation,
   normalizeOutlineLines,
+  createLabelMappingResolver,
+  resolveLabelMappingOptions,
+  normalizeCleanKey,
   discoverMatchingPolicies,
   UNIVERSAL_OPERATORS
 } from '../context-universal-governor.js';
@@ -58,6 +61,7 @@ function appendParagraphStreamParadigmItems({
   STANDARD_SECTION_TITLE_EN,
   resolveEn,
   parseSeqLabel,
+  mapRowSeqInfo,
   items,
   editorOps
 }) {
@@ -246,7 +250,7 @@ function appendParagraphStreamParadigmItems({
       if (S11_DROP_HEADING_RE && (S11_DROP_HEADING_RE.test(c0) || S11_DROP_HEADING_RE.test(c1))) {
         continue;
       }
-      const seqInfo = parseSeqLabel(c0);
+      const seqInfo = mapRowSeqInfo ? mapRowSeqInfo(parseSeqLabel(c0)) : parseSeqLabel(c0);
       const isSingle = (r.cells || []).length === 1 || (!c0 && c1) || (Boolean(c0) && !c1 && !seqInfo.isSeq);
       if (isSingle) {
         const txt = c0 || c1;
@@ -330,6 +334,29 @@ export function buildStructuredSectionRows(ctx) {
   } = ctx;
   const items = [];
   const consumedRowIndices = new Set();
+  const rowLabelMapOpts = resolveLabelMappingOptions({ l1Policy, userGov, activePackRoot, sourceLanguage });
+  const rowLabelResolver = createLabelMappingResolver(userGov?.labelMappings || [], String(s), rowLabelMapOpts);
+  const mapRowSeqInfo = (seqInfoObj) => {
+    const res = rowLabelResolver.resolve(seqInfoObj.label);
+    if (!res.matched || !res.label) return seqInfoObj;
+    const parsedTarget = parseSeqLabel(res.label);
+    if (parsedTarget.isSeq) {
+      return {
+        ...seqInfoObj,
+        isSeq: true,
+        seq: parsedTarget.seq,
+        label: parsedTarget.label,
+        cleanKey: parsedTarget.cleanKey,
+        indentDxa: seqInfoObj.indentDxa ?? parsedTarget.indentDxa
+      };
+    }
+    if (res.label === seqInfoObj.label) return seqInfoObj;
+    return {
+      ...seqInfoObj,
+      label: res.label,
+      cleanKey: normalizeCleanKey(res.label)
+    };
+  };
   const matchedStreamParadigm = resolveMatchedParagraphStreamParadigm(allRawLinesForSection, l1Policy, activePackRoot);
   const multiColClassifier = activePackRoot?.ooxmlDomainRules?.multiColRoleClassifier
     || activePackRoot?.multiColRoleClassifier
@@ -375,8 +402,8 @@ export function buildStructuredSectionRows(ctx) {
         const nonEmptyCells3 = (r.cells || []).map((c) => (c.text || '').trim()).filter(Boolean);
         if (nonEmptyCells3.length === 1 && (r.cells || []).length >= 3 && (!compHeaderExclRe || !compHeaderExclRe.test(full))) {
           const c0 = nonEmptyCells3[0];
-          const seqInfo = parseSeqLabel(c0);
-          if (seqInfo.isSeq || /[：:]$/.test(c0)) {
+          const seqInfo = mapRowSeqInfo(parseSeqLabel(c0));
+          if (seqInfo.isSeq || /[：:]$/.test(seqInfo.label)) {
             const lblEnBase = translateChemicalTerm(seqInfo.label.replace(/[：:]/g, ''), activePackRoot);
             const defaultLblEn = seqInfo.seq ? `${seqInfo.seq} ${lblEnBase}:` : `${lblEnBase}:`;
             items.push({
@@ -438,8 +465,9 @@ export function buildStructuredSectionRows(ctx) {
         }
         const c0 = r.cells?.[0]?.text?.trim() || '';
         const c1 = r.cells?.[1]?.text?.trim() || '';
-        const seqInfo = parseSeqLabel(c0);
-        const lblEn = seqInfo.seq ? `${seqInfo.seq} ${translateChemicalTerm(seqInfo.label.replace(/[：:]/g, ''))}:` : translateChemicalTerm(seqInfo.label);
+        const seqInfo = mapRowSeqInfo(parseSeqLabel(c0));
+        const stdLbl = activePackRoot.standardLabelsEn?.[seqInfo.cleanKey] || translateChemicalTerm(seqInfo.label.replace(/[：:]/g, ''), activePackRoot);
+        const lblEn = seqInfo.seq ? `${seqInfo.seq} ${stdLbl}:` : (/[：:]$/.test(seqInfo.label) ? `${stdLbl}:` : stdLbl);
         items.push({
           rowIndex: r.rowIndex,
           role: seqInfo.isSeq ? 'SEQ_LABEL' : 'SUB_LABEL',
@@ -468,6 +496,7 @@ export function buildStructuredSectionRows(ctx) {
         STANDARD_SECTION_TITLE_EN,
         resolveEn,
         parseSeqLabel,
+        mapRowSeqInfo,
         items,
         editorOps
       });
@@ -559,12 +588,12 @@ export function buildStructuredSectionRows(ctx) {
             }
           }
           if (transformed) continue;
-          const seqInfo = parseSeqLabel(c0);
+          const seqInfo = mapRowSeqInfo(parseSeqLabel(c0));
           // 通用单列伪 KV 拆解：当双列 KV 语境中出现单列 "短标签：\n正文" 时，拆解升格为标准 2_COL_KV
           const rawC0Lines = c0.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
           const hasTwoColKvSibling = rows.some(sr => (sr.cells || []).length >= 2 && (sr.cells?.[1]?.text || '').trim().length > 0);
           if (hasTwoColKvSibling && rawC0Lines.length >= 2 && /^[^：:\n]{1,24}[：:]$/.test(rawC0Lines[0]) && !/^(?:https?|ftp):$/i.test(rawC0Lines[0])) {
-            const headInfo = parseSeqLabel(rawC0Lines[0]);
+            const headInfo = mapRowSeqInfo(parseSeqLabel(rawC0Lines[0]));
             const valCn = sanitizeDegreeAndPunctuation(rawC0Lines.slice(1).join('\n'), unitFmtOpts);
             const lblEnBase = STANDARD_LABEL_EN[headInfo.cleanKey] || translateChemicalTerm(headInfo.label.replace(/[：:]/g, ''));
             const defaultLblEn = headInfo.seq ? `${headInfo.seq} ${lblEnBase}:` : `${lblEnBase}:`;
@@ -686,7 +715,7 @@ export function buildStructuredSectionRows(ctx) {
           }
 
           for (const pair of kvPairs) {
-            const seqInfo = parseSeqLabel(pair.rawLbl);
+            const seqInfo = mapRowSeqInfo(parseSeqLabel(pair.rawLbl));
             const rawLookupVal = sanitizeDegreeAndPunctuation(pair.rawVal, unitFmtOpts);
             let cleanValCn = rawLookupVal;
             const proseSections = Array.isArray(l1Policy?.prosePeriodClosingSections)

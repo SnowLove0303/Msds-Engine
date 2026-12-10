@@ -9,6 +9,10 @@ import {
   classifyOutlineHierarchy,
   detectUniversalSectionAnomalies,
   applyLabelMappingsAndParentRestore,
+  createLabelMappingResolver,
+  filterActiveLabelMappings,
+  normalizeLabelMappingKey,
+  resolveLabelMappingOptions,
   discoverMatchingPolicies,
   UNIVERSAL_OPERATORS
 } from '../context-universal-governor.js';
@@ -122,11 +126,11 @@ export function buildPreOutlineSectionItems(ctx) {
       }
 
       const s2Policy = userGov?.policy?.section2OutlinePolicy || l1Policy?.section2OutlinePolicy || null;
-      const s2Mappings = (userGov?.labelMappings || []).filter((m) => !m.sectionHint || String(m.sectionHint) === '2');
+      const s2Mappings = filterActiveLabelMappings(userGov?.labelMappings || [], String(s));
       const parentTitlesEnMap = s2Policy?.parentTitlesEn || {};
       const parentTitleEnToCn = {};
       for (const [cnTitle, enTitle] of Object.entries(parentTitlesEnMap)) {
-        const nkEn = String(enTitle || '').replace(/^\d+(?:\.\d+)*[\s\t]*/, '').replace(/[：:\s]/g, '').toLowerCase();
+        const nkEn = normalizeLabelMappingKey(enTitle);
         if (nkEn) parentTitleEnToCn[nkEn] = cnTitle;
         if (enTitle) parentTitleEnToCn[String(enTitle).trim()] = cnTitle;
       }
@@ -179,8 +183,9 @@ export function buildPreOutlineSectionItems(ctx) {
         const reclassStrategy = options?.reclassificationStrategy || userGov?.policy?.contentReclassification || null;
         const reclassifiedS2 = applyContentReclassificationStrategy(s2Lines, reclassStrategy, { isEnglish: isEnSource });
         const consolidatedReclassS2 = consolidateOutlineNoteBlocks(reclassifiedS2, s2NoteRules);
-        const labelMappedS2 = applyLabelMappingsAndParentRestore(consolidatedReclassS2, userGov?.labelMappings || [], '2', {
-          sourceLanguage,
+        const s2LabelMapOpts = resolveLabelMappingOptions({ l1Policy, userGov, activePackRoot, sourceLanguage });
+        const labelMappedS2 = applyLabelMappingsAndParentRestore(consolidatedReclassS2, userGov?.labelMappings || [], String(s), {
+          ...s2LabelMapOpts,
           conditionalParentPatterns: (s2HierarchyHints.nestedChildParentPairs || []).map((p) => p.parentRe)
         });
         const combinedPreservePattern = [
@@ -236,21 +241,24 @@ export function buildPreOutlineSectionItems(ctx) {
 
         // 动态消费 L1 user_label_mappings 与 section2OutlinePolicy（双语结构同构，EN/CN 严格隔离映射）
         if (s2Policy || s2Mappings.length > 0) {
-          const normKey = (s) => String(s || '').replace(/^\d+(?:\.\d+)*[\s\t]*/, '').replace(/[：:\s]/g, '').toLowerCase();
+          const normKey = normalizeLabelMappingKey;
+          const localizedParentTitlesForChannel = (sourceLanguage && s2Policy?.parentTitlesByLang?.[sourceLanguage])
+            || (isEnSource && parentTitlesEnMap && Object.keys(parentTitlesEnMap).length > 0 ? parentTitlesEnMap : null);
+          const hasLocalizedParentTable = Boolean(localizedParentTitlesForChannel && Object.keys(localizedParentTitlesForChannel).length > 0);
           const parentMatchesText = (pt, candidate) => {
             const nk = normKey(candidate);
             if (!nk) return false;
             if (nk === normKey(pt)) return true;
-            const enTitle = parentTitlesEnMap[pt];
-            return Boolean(enTitle && nk === normKey(enTitle));
+            const localTitle = localizedParentTitlesForChannel?.[pt] || parentTitlesEnMap[pt];
+            return Boolean(localTitle && nk === normKey(localTitle));
           };
+          const s2GroupingMapOpts = hasLocalizedParentTable
+            ? { ...s2LabelMapOpts, allowedSourceLanguages: null, skipSourceLanguages: null }
+            : s2LabelMapOpts;
+          const s2MapResolver = createLabelMappingResolver(s2Mappings, String(s), s2GroupingMapOpts);
           const matchMapping = (lineText) => {
             const headPart = String(lineText || '').split(/[：:]/)[0];
-            const k = normKey(headPart);
-            return s2Mappings.find((m) => {
-              const cands = [m.sourceLabel, ...(Array.isArray(m.aliases) ? m.aliases : [])].map(normKey).filter(Boolean);
-              return cands.includes(k);
-            }) || null;
+            return s2MapResolver.match(headPart);
           };
           const transformed = [];
           for (const lineRaw of effectiveS2Lines) {
@@ -259,7 +267,7 @@ export function buildPreOutlineSectionItems(ctx) {
             const hit = matchMapping(lineStr);
             if (hit) {
               if (/^\d+\.\d+/.test(lineStr) && hit.parentGroup && parentMatchesText(hit.parentGroup, lineStr)) {
-                const emitParent = isEnSource ? (parentTitlesEnMap[hit.parentGroup] || lineStr) : hit.parentGroup;
+                const emitParent = localizedParentTitlesForChannel ? (localizedParentTitlesForChannel[hit.parentGroup] || lineStr) : hit.parentGroup;
                 transformed.push({ text: emitParent, group: hit.parentGroup, isParent: true });
                 continue;
               }
@@ -271,8 +279,8 @@ export function buildPreOutlineSectionItems(ctx) {
               }
               if (hit.targetRole === 'SEQUENCED_LABEL' && hit.targetLabel) {
                 const kvBody = lineStr.match(/^[^：:]+[：:]\s*(.+)$/)?.[1] || '';
-                const localizedTarget = isEnSource
-                  ? (parentTitlesEnMap[hit.targetLabel] || resolveEn(hit.targetLabel, lineStr))
+                const localizedTarget = localizedParentTitlesForChannel
+                  ? (localizedParentTitlesForChannel[hit.targetLabel] || (isEnSource ? resolveEn(hit.targetLabel, lineStr) : lineStr))
                   : hit.targetLabel;
                 const hasColonTarget = /[：:]$/.test(localizedTarget);
                 const colonSep = isEnSource ? ': ' : '：';
@@ -298,7 +306,7 @@ export function buildPreOutlineSectionItems(ctx) {
             transformed.push({ text: lineStr, group: null, isParent: /^\d+\.\d+/.test(lineStr) });
           }
 
-          if (s2Policy?.useLabelMappingsGrouping && Array.isArray(s2Policy.parentOrder) && s2Policy.parentOrder.length > 0) {
+          if (!s2MapResolver.skipped && s2Policy?.useLabelMappingsGrouping && Array.isArray(s2Policy.parentOrder) && s2Policy.parentOrder.length > 0) {
             const topOrderNormSet = new Map(s2Policy.parentOrder.map((p) => [normKey(p), p]));
             const resolveTopBucketKey = (rawGroup) => {
               if (!rawGroup) return s2Policy.parentOrder[0];
@@ -358,7 +366,7 @@ export function buildPreOutlineSectionItems(ctx) {
               );
               if (!hasInlineValuedTopParent) {
                 const topHeadingText = standaloneTopParents[0]?.text
-                  || (isEnSource ? (parentTitlesEnMap[bKey] || resolveEn(bKey, bKey)) : bKey);
+                  || (localizedParentTitlesForChannel ? (localizedParentTitlesForChannel[bKey] || (isEnSource ? resolveEn(bKey, bKey) : bKey)) : bKey);
                 groupedLines.push(topHeadingText);
               }
               const emittedSubGroups = new Set();
@@ -382,7 +390,7 @@ export function buildPreOutlineSectionItems(ctx) {
                       (p) => p?.parentRe instanceof RegExp && (p.parentRe.test(rawSubHdr) || p.parentRe.test(normSubStem))
                     );
                     if (!alreadyHasSubHdr && normKey(e.text) !== subNorm && !isConditionalSubHdr) {
-                      groupedLines.push(isEnSource ? (parentTitlesEnMap[e.subGroup] || resolveEn(e.subGroup, e.subGroup)) : e.subGroup);
+                      groupedLines.push(localizedParentTitlesForChannel ? (localizedParentTitlesForChannel[e.subGroup] || (isEnSource ? resolveEn(e.subGroup, e.subGroup) : e.subGroup)) : e.subGroup);
                     }
                   }
                 } else {
@@ -439,7 +447,7 @@ export function buildPreOutlineSectionItems(ctx) {
         contentPolicyReviews.push(...seqAnomalies);
       }
       const reverseParentTitleCn = (text) => {
-        const nk = String(text || '').replace(/^\d+(?:\.\d+)*[\s\t]*/, '').replace(/[：:\s]/g, '').toLowerCase();
+        const nk = normalizeLabelMappingKey(text);
         return parentTitleEnToCn[String(text || '').trim()] || parentTitleEnToCn[nk] || null;
       };
       const cnAnnotated = effectiveS2Lines.map((l, idx) => {

@@ -1,0 +1,1123 @@
+{
+  "generatedAt": "2026-12-10T02:00:42.311Z",
+  "sourceNotionDb": "collection://405003b6-8bec-8079-91cb-000be89c2adc",
+  "totalModels": 62,
+  "models": [
+    {
+      "model": "PU-202C",
+      "categoryCode": "01-1",
+      "categoryName": "单组份水性聚氨酯树脂 PU",
+      "categoryFull": "01-1 单组份水性聚氨酯树脂 PU",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8127aadfd429392e5c11",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-202C",
+      "latestMtimeIso": "2026-12-04T09:24:19.685Z",
+      "sourcePath": "算法训练材料/源文件材料/01-1 单组份水性聚氨酯树脂 PU/PU-202C/PU-202C msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-202C/PU-202C msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-202C/PU-202C msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-202C/PU-202C msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-202C/PU-202C msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PU-218A",
+      "categoryCode": "01-1",
+      "categoryName": "单组份水性聚氨酯树脂 PU",
+      "categoryFull": "01-1 单组份水性聚氨酯树脂 PU",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8191b8caf5a2008ba9e7",
+      "deliverableDir": "体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PU-218A",
+      "latestMtimeIso": "2026-12-07T05:00:44.714Z",
+      "sourcePath": "算法训练材料/源文件材料/01-1 单组份水性聚氨酯树脂 PU/PU-218A/PU-218A msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PU-218A/PU-218A msds_CN 冠志.docx",
+        "CN_GUOCAI": "体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PU-218A/PU-218A msds_CN 国彩.docx",
+        "EN_GUANZHI": "体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PU-218A/PU-218A msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "体系交接文档/MSDS_Studio_Agent_Test_Kit/output/PU-218A/PU-218A msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PU-1004",
+      "categoryCode": "01-1",
+      "categoryName": "单组份水性聚氨酯树脂 PU",
+      "categoryFull": "01-1 单组份水性聚氨酯树脂 PU",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81d18b1ced8bcc10e708",
+      "deliverableDir": "test-outputs/pu-1004-blind",
+      "latestMtimeIso": "2026-12-03T06:41:07.823Z",
+      "sourcePath": "算法训练材料/源文件材料/01-1 单组份水性聚氨酯树脂 PU/PU-1004/PU-1004 msds_CN 冠志.doc",
+      "sourceKind": "source_doc_converted",
+      "files": {
+        "CN_GUANZHI": "test-outputs/pu-1004-blind/PU-1004_ZH_冠志.docx",
+        "CN_GUOCAI": "test-outputs/pu-1004-blind/PU-1004_ZH_国彩.docx",
+        "EN_GUANZHI": "test-outputs/pu-1004-blind/PU-1004_EN_Guanzhi.docx",
+        "EN_GUOCAI": "test-outputs/pu-1004-blind/PU-1004_EN_Guocai.docx"
+      }
+    },
+    {
+      "model": "PU-1008",
+      "categoryCode": "01-1",
+      "categoryName": "单组份水性聚氨酯树脂 PU",
+      "categoryFull": "01-1 单组份水性聚氨酯树脂 PU",
+      "notionScore": 1,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8186a096fca4f9ece2d6",
+      "deliverableDir": "output/PU-1008",
+      "latestMtimeIso": "2026-12-03T06:18:55.038Z",
+      "sourcePath": "算法训练材料/源文件材料/01-1 单组份水性聚氨酯树脂 PU/PU-1008/PU-1008 MSDS 冠志.pdf",
+      "sourceKind": "source_pdf_converted",
+      "files": {
+        "CN_GUANZHI": "output/PU-1008/PU-1008_ZH_冠志.docx",
+        "CN_GUOCAI": "output/PU-1008/PU-1008_ZH_国彩.docx",
+        "EN_GUANZHI": "output/PU-1008/PU-1008_EN_Guanzhi.docx",
+        "EN_GUOCAI": "output/PU-1008/PU-1008_EN_Guocai.docx"
+      }
+    },
+    {
+      "model": "PU-2346A",
+      "categoryCode": "01-1",
+      "categoryName": "单组份水性聚氨酯树脂 PU",
+      "categoryFull": "01-1 单组份水性聚氨酯树脂 PU",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/41b003b68bec81868787cc13d126a028",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-2346A",
+      "latestMtimeIso": "2026-11-10T08:46:58.637Z",
+      "sourcePath": "算法训练材料/源文件材料/01-1 单组份水性聚氨酯树脂 PU/PU-2346A/PU-2346A/中文版/PU-2346A msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-2346A/PU-2346A msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-2346A/PU-2346A msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-2346A/PU-2346A msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-2346A/PU-2346A msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PU-6013Bio",
+      "categoryCode": "01-1",
+      "categoryName": "单组份水性聚氨酯树脂 PU",
+      "categoryFull": "01-1 单组份水性聚氨酯树脂 PU",
+      "notionScore": 2,
+      "notionUrl": "https://app.notion.com/p/41b003b68bec814e917bcc3034ee35ad",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6013Bio",
+      "latestMtimeIso": "2026-11-17T02:42:02.841Z",
+      "sourcePath": "算法训练材料/源文件材料/01-1 单组份水性聚氨酯树脂 PU/PU-6013Bio/PU-6013Bio msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6013Bio/PU-6013BIO msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6013Bio/PU-6013BIO msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6013Bio/PU-6013BIO msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6013Bio/PU-6013BIO msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PU-6088",
+      "categoryCode": "01-1",
+      "categoryName": "单组份水性聚氨酯树脂 PU",
+      "categoryFull": "01-1 单组份水性聚氨酯树脂 PU",
+      "notionScore": 6,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8112a06ef2caca19dbfd",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6088",
+      "latestMtimeIso": "2026-12-04T06:59:51.521Z",
+      "sourcePath": "算法训练材料/源文件材料/01-1 单组份水性聚氨酯树脂 PU/PU-6088/PU-6088 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6088/PU-6088 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6088/PU-6088 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6088/PU-6088 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6088/PU-6088 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PU-6088E",
+      "categoryCode": "01-1",
+      "categoryName": "单组份水性聚氨酯树脂 PU",
+      "categoryFull": "01-1 单组份水性聚氨酯树脂 PU",
+      "notionScore": 4,
+      "notionUrl": "https://app.notion.com/p/41b003b68bec815eae9bfd689f739aca",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6088E",
+      "latestMtimeIso": "2026-12-04T06:59:01.621Z",
+      "sourcePath": "算法训练材料/源文件材料/01-1 单组份水性聚氨酯树脂 PU/PU-6088E/PU-6088E msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6088E/PU-6088E msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6088E/PU-6088E msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6088E/PU-6088E msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-1 单组份水性聚氨酯树脂 PU/PU-6088E/PU-6088E msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "HPU-7651",
+      "categoryCode": "01-2",
+      "categoryName": "水性羟基聚氨酯树脂 HPU",
+      "categoryFull": "01-2 水性羟基聚氨酯树脂 HPU",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec815fae8bda969db95ba8",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7651",
+      "latestMtimeIso": "2026-11-26T02:23:29.629Z",
+      "sourcePath": "算法训练材料/源文件材料/01-2 水性羟基聚氨酯树脂 HPU/HPU-7651/HPU-7651 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7651/HPU-7651 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7651/HPU-7651 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7651/HPU-7651 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7651/HPU-7651 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "HPU-7660",
+      "categoryCode": "01-2",
+      "categoryName": "水性羟基聚氨酯树脂 HPU",
+      "categoryFull": "01-2 水性羟基聚氨酯树脂 HPU",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81599bc0f7281fc05427",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7660",
+      "latestMtimeIso": "2026-11-26T02:25:31.478Z",
+      "sourcePath": "算法训练材料/源文件材料/01-2 水性羟基聚氨酯树脂 HPU/HPU-7660/HPU-7660 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7660/HPU-7660 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7660/HPU-7660 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7660/HPU-7660 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7660/HPU-7660 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "HPU-7700",
+      "categoryCode": "01-2",
+      "categoryName": "水性羟基聚氨酯树脂 HPU",
+      "categoryFull": "01-2 水性羟基聚氨酯树脂 HPU",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81f5ba24c4cf1fdb037b",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7700",
+      "latestMtimeIso": "2026-11-26T02:27:26.249Z",
+      "sourcePath": "算法训练材料/源文件材料/01-2 水性羟基聚氨酯树脂 HPU/HPU-7700/HPU-7700 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7700/HPU-7700 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7700/HPU-7700 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7700/HPU-7700 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7700/HPU-7700 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "HPU-7710",
+      "categoryCode": "01-2",
+      "categoryName": "水性羟基聚氨酯树脂 HPU",
+      "categoryFull": "01-2 水性羟基聚氨酯树脂 HPU",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81dba7e1f99672dad98b",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7710",
+      "latestMtimeIso": "2026-11-26T02:29:21.905Z",
+      "sourcePath": "算法训练材料/源文件材料/01-2 水性羟基聚氨酯树脂 HPU/HPU-7710/HPU-7710 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7710/HPU-7710 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7710/HPU-7710 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7710/HPU-7710 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7710/HPU-7710 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "HPU-7711A",
+      "categoryCode": "01-2",
+      "categoryName": "水性羟基聚氨酯树脂 HPU",
+      "categoryFull": "01-2 水性羟基聚氨酯树脂 HPU",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81cebff0df55c4dc0c86",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7711A",
+      "latestMtimeIso": "2026-11-26T02:31:16.218Z",
+      "sourcePath": "算法训练材料/源文件材料/01-2 水性羟基聚氨酯树脂 HPU/HPU-7711A/HPU-7711A msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7711A/HPU-7711A msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7711A/HPU-7711A msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7711A/HPU-7711A msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7711A/HPU-7711A msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "HPU-7790",
+      "categoryCode": "01-2",
+      "categoryName": "水性羟基聚氨酯树脂 HPU",
+      "categoryFull": "01-2 水性羟基聚氨酯树脂 HPU",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81a2abbbfc7f13969f07",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7790",
+      "latestMtimeIso": "2026-11-26T02:33:05.746Z",
+      "sourcePath": "算法训练材料/源文件材料/01-2 水性羟基聚氨酯树脂 HPU/HPU-7790/HPU-7790 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7790/HPU-7790 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7790/HPU-7790 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7790/HPU-7790 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/01-2 水性羟基聚氨酯树脂 HPU/HPU-7790/HPU-7790 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-3615",
+      "categoryCode": "02-1",
+      "categoryName": "单组份水性丙烯酸乳液 PA",
+      "categoryFull": "02-1 单组份水性丙烯酸乳液 PA",
+      "notionScore": 4,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8167a006d1b2b26ad7dd",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3615",
+      "latestMtimeIso": "2026-11-17T02:50:44.860Z",
+      "sourcePath": "算法训练材料/源文件材料/02-1 单组份水性丙烯酸乳液 PA/PA-3615/PA-3615 MSDS（冠志）_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3615/PA-3615 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3615/PA-3615 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3615/PA-3615 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3615/PA-3615 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-3653",
+      "categoryCode": "02-1",
+      "categoryName": "单组份水性丙烯酸乳液 PA",
+      "categoryFull": "02-1 单组份水性丙烯酸乳液 PA",
+      "notionScore": 1,
+      "notionUrl": "https://app.notion.com/p/41c003b68bec81a9b603cfe1a481750e",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3653",
+      "latestMtimeIso": "2026-11-18T14:03:58.145Z",
+      "sourcePath": "算法训练材料/源文件材料/02-1 单组份水性丙烯酸乳液 PA/PA-3653/PA-3653 MSDS（冠志）_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3653/PA-3653 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3653/PA-3653 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3653/PA-3653 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3653/PA-3653 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-3654",
+      "categoryCode": "02-1",
+      "categoryName": "单组份水性丙烯酸乳液 PA",
+      "categoryFull": "02-1 单组份水性丙烯酸乳液 PA",
+      "notionScore": 1,
+      "notionUrl": "https://app.notion.com/p/41c003b68bec81d9a4d2e62977ddcf42",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3654",
+      "latestMtimeIso": "2026-11-19T07:28:37.788Z",
+      "sourcePath": "算法训练材料/源文件材料/02-1 单组份水性丙烯酸乳液 PA/PA-3654/PA-3654 MSDS（冠志）_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3654/PA-3654 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3654/PA-3654 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3654/PA-3654 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-3654/PA-3654 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4850",
+      "categoryCode": "02-1",
+      "categoryName": "单组份水性丙烯酸乳液 PA",
+      "categoryFull": "02-1 单组份水性丙烯酸乳液 PA",
+      "notionScore": 4,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec818698ade17a8fe3ce7d",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4850",
+      "latestMtimeIso": "2026-12-01T01:24:10.376Z",
+      "sourcePath": "算法训练材料/源文件材料/02-1 单组份水性丙烯酸乳液 PA/PA-4850/PA-4850 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4850/PA-4850 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4850/PA-4850 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4850/PA-4850 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4850/PA-4850 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4853",
+      "categoryCode": "02-1",
+      "categoryName": "单组份水性丙烯酸乳液 PA",
+      "categoryFull": "02-1 单组份水性丙烯酸乳液 PA",
+      "notionScore": 6,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81a7b816f4fff41514aa",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4853",
+      "latestMtimeIso": "2026-12-09T09:40:20.514Z",
+      "sourcePath": "算法训练材料/源文件材料/02-1 单组份水性丙烯酸乳液 PA/PA-4853/PA-4853 msds_CN 冠志.doc",
+      "sourceKind": "source_doc_converted",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4853/PA-4853 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4853/PA-4853 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4853/PA-4853 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4853/PA-4853 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4862",
+      "categoryCode": "02-1",
+      "categoryName": "单组份水性丙烯酸乳液 PA",
+      "categoryFull": "02-1 单组份水性丙烯酸乳液 PA",
+      "notionScore": 4,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8172acfeccc19e31e07c",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4862",
+      "latestMtimeIso": "2026-11-27T02:32:02.105Z",
+      "sourcePath": "算法训练材料/源文件材料/02-1 单组份水性丙烯酸乳液 PA/PA-4862/PA-4862 msds_EN Guocai.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4862/PA-4862 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4862/PA-4862 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4862/PA-4862 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4862/PA-4862 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4864",
+      "categoryCode": "02-1",
+      "categoryName": "单组份水性丙烯酸乳液 PA",
+      "categoryFull": "02-1 单组份水性丙烯酸乳液 PA",
+      "notionScore": 4,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec811fa374d4e3d5e0fd5b",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4864",
+      "latestMtimeIso": "2026-11-27T02:33:49.085Z",
+      "sourcePath": "算法训练材料/源文件材料/02-1 单组份水性丙烯酸乳液 PA/PA-4864/PA-4864 msds_EN Guocai.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4864/PA-4864 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4864/PA-4864 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4864/PA-4864 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4864/PA-4864 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4000",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec816ea4bdefb1f5473b2b",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4000",
+      "latestMtimeIso": "2026-12-09T09:41:49.798Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4000/PA-4000 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4000/PA-4000 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4000/PA-4000 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4000/PA-4000 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4000/PA-4000 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4006",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8144baf7e0cc72e24f23",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4006",
+      "latestMtimeIso": "2026-11-24T09:38:25.097Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4006/PA-4006 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4006/PA-4006 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4006/PA-4006 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4006/PA-4006 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4006/PA-4006 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4771",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8181b046cd13960f86f9",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4771",
+      "latestMtimeIso": "2026-11-24T09:44:51.689Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4771/PA-4771 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4771/PA-4771 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4771/PA-4771 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4771/PA-4771 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4771/PA-4771 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4772",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec812d9679d1f7f59f96b4",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4772",
+      "latestMtimeIso": "2026-11-25T00:47:19.975Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4772/PA-4772 msds_EN Guocai.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4772/PA-4772 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4772/PA-4772 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4772/PA-4772 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4772/PA-4772 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4778",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81b7b346c46e3b32d58a",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4778",
+      "latestMtimeIso": "2026-11-25T01:19:14.069Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4778/PA-4778 msds_CN冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4778/PA-4778 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4778/PA-4778 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4778/PA-4778 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4778/PA-4778 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4800",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8159b05dd7173e386f74",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4800",
+      "latestMtimeIso": "2026-11-25T01:25:39.418Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4800/PA-4800msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4800/PA-4800 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4800/PA-4800 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4800/PA-4800 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4800/PA-4800 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4804T",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81659cb4fb4c2f333cb7",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4804T",
+      "latestMtimeIso": "2026-11-25T01:27:09.790Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4804T/PA-4804Tmsds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4804T/PA-4804T msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4804T/PA-4804T msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4804T/PA-4804T msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4804T/PA-4804T msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4807",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81e1b746dbeb44af2c56",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4807",
+      "latestMtimeIso": "2026-11-25T01:28:48.308Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4807/PA-4807 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4807/PA-4807 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4807/PA-4807 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4807/PA-4807 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4807/PA-4807 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4808",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81f2ab55e67816ce9a7c",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4808",
+      "latestMtimeIso": "2026-11-25T01:30:25.789Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4808/PA-4808msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4808/PA-4808 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4808/PA-4808 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4808/PA-4808 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4808/PA-4808 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4812",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81939047fdc02737834a",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4812",
+      "latestMtimeIso": "2026-11-25T01:31:56.755Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4812/PA-4812 msds_CN冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4812/PA-4812 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4812/PA-4812 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4812/PA-4812 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4812/PA-4812 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4816",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec811c8901cd78871e6d4e",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4816",
+      "latestMtimeIso": "2026-11-25T01:33:32.286Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4816/PA-4816 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4816/PA-4816 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4816/PA-4816 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4816/PA-4816 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4816/PA-4816 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4817",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81ee8f53ed15aaf90302",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4817",
+      "latestMtimeIso": "2026-11-25T01:35:08.089Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4817/PA-4817msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4817/PA-4817 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4817/PA-4817 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4817/PA-4817 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4817/PA-4817 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4819",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8162ad86c37a6d7f86fe",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4819",
+      "latestMtimeIso": "2026-11-25T01:36:41.169Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4819/PA-4819 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4819/PA-4819 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4819/PA-4819 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4819/PA-4819 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4819/PA-4819 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4835",
+      "categoryCode": "02-2",
+      "categoryName": "水性羟基丙烯酸乳液 PA",
+      "categoryFull": "02-2 水性羟基丙烯酸乳液 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8194b013dd6445658c74",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4835",
+      "latestMtimeIso": "2026-11-25T01:38:47.794Z",
+      "sourcePath": "算法训练材料/源文件材料/02-2 水性羟基丙烯酸乳液 PA/PA-4835/PA-4835 msds-CN-冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4835/PA-4835 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4835/PA-4835 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4835/PA-4835 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-2 水性羟基丙烯酸乳液 PA/PA-4835/PA-4835 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4840",
+      "categoryCode": "02-4",
+      "categoryName": "水溶性丙烯酸树脂 PA",
+      "categoryFull": "02-4 水溶性丙烯酸树脂 PA",
+      "notionScore": 4,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec815ea70cf99b0e8b85cd",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4840",
+      "latestMtimeIso": "2026-11-27T06:28:44.975Z",
+      "sourcePath": "算法训练材料/源文件材料/02-4 水溶性丙烯酸树脂 PA/PA-4840/PA-4840 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4840/PA-4840 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4840/PA-4840 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4840/PA-4840 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4840/PA-4840 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4902",
+      "categoryCode": "02-4",
+      "categoryName": "水溶性丙烯酸树脂 PA",
+      "categoryFull": "02-4 水溶性丙烯酸树脂 PA",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81838cd3c332c58a9feb",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4902",
+      "latestMtimeIso": "2026-11-27T09:05:08.866Z",
+      "sourcePath": "算法训练材料/源文件材料/02-4 水溶性丙烯酸树脂 PA/PA-4902/PA-4902msds_CN 冠志___源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4902/PA-4902 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4902/PA-4902 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4902/PA-4902 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4902/PA-4902 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4910",
+      "categoryCode": "02-4",
+      "categoryName": "水溶性丙烯酸树脂 PA",
+      "categoryFull": "02-4 水溶性丙烯酸树脂 PA",
+      "notionScore": 6,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec812db112cb1a7b750da5",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4910",
+      "latestMtimeIso": "2026-11-27T04:19:51.773Z",
+      "sourcePath": "算法训练材料/源文件材料/02-4 水溶性丙烯酸树脂 PA/PA-4910/PA-4910 msds_CN 冠志.doc",
+      "sourceKind": "source_doc_converted",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4910/PA-4910 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4910/PA-4910 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4910/PA-4910 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4910/PA-4910 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4911",
+      "categoryCode": "02-4",
+      "categoryName": "水溶性丙烯酸树脂 PA",
+      "categoryFull": "02-4 水溶性丙烯酸树脂 PA",
+      "notionScore": 4,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81729715e7a2daa1ef32",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4911",
+      "latestMtimeIso": "2026-11-27T05:50:42.843Z",
+      "sourcePath": "算法训练材料/源文件材料/02-4 水溶性丙烯酸树脂 PA/PA-4911/PA-4911 msds_CN 冠志.doc",
+      "sourceKind": "source_doc_converted",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4911/PA-4911 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4911/PA-4911 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4911/PA-4911 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4911/PA-4911 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4913",
+      "categoryCode": "02-4",
+      "categoryName": "水溶性丙烯酸树脂 PA",
+      "categoryFull": "02-4 水溶性丙烯酸树脂 PA",
+      "notionScore": 4,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec811ab2f4dd1142833c11",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4913",
+      "latestMtimeIso": "2026-11-27T02:55:37.580Z",
+      "sourcePath": "算法训练材料/源文件材料/02-4 水溶性丙烯酸树脂 PA/PA-4913/PA-4913 msds_CN 冠志.doc",
+      "sourceKind": "source_doc_converted",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4913/PA-4913 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4913/PA-4913 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4913/PA-4913 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4913/PA-4913 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4914",
+      "categoryCode": "02-4",
+      "categoryName": "水溶性丙烯酸树脂 PA",
+      "categoryFull": "02-4 水溶性丙烯酸树脂 PA",
+      "notionScore": 4,
+      "notionUrl": "https://app.notion.com/p/41b003b68bec8177b22ccc86b72c5cbc",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4914",
+      "latestMtimeIso": "2026-12-09T09:38:47.715Z",
+      "sourcePath": "算法训练材料/源文件材料/02-4 水溶性丙烯酸树脂 PA/PA-4914/PA-4914 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4914/PA-4914 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4914/PA-4914 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4914/PA-4914 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-4 水溶性丙烯酸树脂 PA/PA-4914/PA-4914 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "EP-1404",
+      "categoryCode": "04-1",
+      "categoryName": "水性环氧树脂 EP",
+      "categoryFull": "04-1 水性环氧树脂 EP",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/41b003b68bec8140be40c45ab10efd0f",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1404",
+      "latestMtimeIso": "2026-11-11T05:33:20.748Z",
+      "sourcePath": "算法训练材料/源文件材料/04-1 水性环氧树脂 EP/EP-1404/EP-1404 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1404/EP-1404 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1404/EP-1404 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1404/EP-1404 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1404/EP-1404 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "EP-1505",
+      "categoryCode": "04-1",
+      "categoryName": "水性环氧树脂 EP",
+      "categoryFull": "04-1 水性环氧树脂 EP",
+      "notionScore": 1,
+      "notionUrl": "https://app.notion.com/p/41b003b68bec81408c30d05bcd4e4f50",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1505",
+      "latestMtimeIso": "2026-11-06T07:36:08.982Z",
+      "sourcePath": "算法训练材料/源文件材料/04-1 水性环氧树脂 EP/EP-1505/EP-1505 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1505/EP-1505 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1505/EP-1505 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1505/EP-1505 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1505/EP-1505 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "EP-1704",
+      "categoryCode": "04-1",
+      "categoryName": "水性环氧树脂 EP",
+      "categoryFull": "04-1 水性环氧树脂 EP",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8142babee92325bfaca7",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1704",
+      "latestMtimeIso": "2026-11-06T07:35:21.521Z",
+      "sourcePath": "算法训练材料/源文件材料/04-1 水性环氧树脂 EP/EP-1704/EP-1704 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1704/EP-1704 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1704/EP-1704 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1704/EP-1704 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1704/EP-1704 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "EP-1736",
+      "categoryCode": "04-1",
+      "categoryName": "水性环氧树脂 EP",
+      "categoryFull": "04-1 水性环氧树脂 EP",
+      "notionScore": 1,
+      "notionUrl": "https://app.notion.com/p/41b003b68bec8121a794fd67320afdf3",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1736",
+      "latestMtimeIso": "2026-11-06T07:34:27.374Z",
+      "sourcePath": "算法训练材料/源文件材料/04-1 水性环氧树脂 EP/EP-1736/EP-1736 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1736/EP-1736 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1736/EP-1736 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1736/EP-1736 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1736/EP-1736 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "EP-1737",
+      "categoryCode": "04-1",
+      "categoryName": "水性环氧树脂 EP",
+      "categoryFull": "04-1 水性环氧树脂 EP",
+      "notionScore": 1,
+      "notionUrl": "https://app.notion.com/p/41b003b68bec815c9977e8744c712278",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1737",
+      "latestMtimeIso": "2026-11-06T07:37:35.859Z",
+      "sourcePath": "算法训练材料/源文件材料/04-1 水性环氧树脂 EP/EP-1737/EP-1737 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1737/EP-1737 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1737/EP-1737 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1737/EP-1737 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-1 水性环氧树脂 EP/EP-1737/EP-1737 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "EC-1802",
+      "categoryCode": "04-2",
+      "categoryName": "水性环氧固化剂 EC",
+      "categoryFull": "04-2 水性环氧固化剂 EC",
+      "notionScore": 1,
+      "notionUrl": "https://app.notion.com/p/41b003b68bec81109f61cc0bb34ddf1f",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1802",
+      "latestMtimeIso": "2026-11-06T03:13:00.911Z",
+      "sourcePath": "算法训练材料/源文件材料/04-2 水性环氧固化剂 EC/EC-1802/EC-1802 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1802/EC-1802 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1802/EC-1802 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1802/EC-1802 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1802/EC-1802 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "EC-1803",
+      "categoryCode": "04-2",
+      "categoryName": "水性环氧固化剂 EC",
+      "categoryFull": "04-2 水性环氧固化剂 EC",
+      "notionScore": 1,
+      "notionUrl": "https://app.notion.com/p/41b003b68bec81e6b539dcf2a824301c",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1803",
+      "latestMtimeIso": "2026-11-06T03:13:47.359Z",
+      "sourcePath": "算法训练材料/源文件材料/04-2 水性环氧固化剂 EC/EC-1803/EC-1803 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1803/EC-1803 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1803/EC-1803 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1803/EC-1803 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1803/EC-1803 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "EC-1804",
+      "categoryCode": "04-2",
+      "categoryName": "水性环氧固化剂 EC",
+      "categoryFull": "04-2 水性环氧固化剂 EC",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8136b21ee49f41053d96",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1804",
+      "latestMtimeIso": "2026-11-05T08:27:49.777Z",
+      "sourcePath": "算法训练材料/源文件材料/04-2 水性环氧固化剂 EC/EC-1804/EC-1804 msds_CN 冠志(1)_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1804/EC-1804 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1804/EC-1804 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1804/EC-1804 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1804/EC-1804 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "EC-1848",
+      "categoryCode": "04-2",
+      "categoryName": "水性环氧固化剂 EC",
+      "categoryFull": "04-2 水性环氧固化剂 EC",
+      "notionScore": 2,
+      "notionUrl": "https://app.notion.com/p/41b003b68bec815eaca9c3bb8c573306",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1848",
+      "latestMtimeIso": "2026-11-18T07:09:26.985Z",
+      "sourcePath": "算法训练材料/源文件材料/04-2 水性环氧固化剂 EC/EC-1848/EC-1848 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1848/EC-1848 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1848/EC-1848 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1848/EC-1848 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1848/EC-1848 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "OS-9547 PGDA80",
+      "categoryCode": "06-1",
+      "categoryName": "水分散型异氰酸酯固化剂 OS",
+      "categoryFull": "06-1 水分散型异氰酸酯固化剂 OS",
+      "notionScore": 4,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8118a97cdb7a5914f866",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/06-1 水分散型异氰酸酯固化剂 OS/OS-9547 PGDA80",
+      "latestMtimeIso": "2026-11-04T03:06:40.623Z",
+      "sourcePath": "算法训练材料/源文件材料/06-1 水分散型异氰酸酯固化剂 OS/OS-9547 PGDA80/OS-9547 PGDA80 msds_CN 冠志_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-1 水分散型异氰酸酯固化剂 OS/OS-9547 PGDA80/OS-9547 PGDA80 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-1 水分散型异氰酸酯固化剂 OS/OS-9547 PGDA80/OS-9547 PGDA80 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-1 水分散型异氰酸酯固化剂 OS/OS-9547 PGDA80/OS-9547 PGDA80 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-1 水分散型异氰酸酯固化剂 OS/OS-9547 PGDA80/OS-9547 PGDA80 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "OS-8000",
+      "categoryCode": "06-3",
+      "categoryName": "水性聚碳化二亚胺交联剂 OS",
+      "categoryFull": "06-3 水性聚碳化二亚胺交联剂 OS",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec811db7c7db18e1772655",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8000",
+      "latestMtimeIso": "2026-11-24T04:22:43.299Z",
+      "sourcePath": "算法训练材料/源文件材料/06-3 水性聚碳化二亚胺交联剂 OS/OS-8000/OS-8000 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8000/OS-8000 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8000/OS-8000 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8000/OS-8000 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8000/OS-8000 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "OS-8030",
+      "categoryCode": "06-3",
+      "categoryName": "水性聚碳化二亚胺交联剂 OS",
+      "categoryFull": "06-3 水性聚碳化二亚胺交联剂 OS",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81e2b578e309446e8009",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8030",
+      "latestMtimeIso": "2026-11-24T04:24:19.302Z",
+      "sourcePath": "算法训练材料/源文件材料/06-3 水性聚碳化二亚胺交联剂 OS/OS-8030/OS-8030 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8030/OS-8030 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8030/OS-8030 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8030/OS-8030 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8030/OS-8030 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "OS-8501",
+      "categoryCode": "06-3",
+      "categoryName": "水性聚碳化二亚胺交联剂 OS",
+      "categoryFull": "06-3 水性聚碳化二亚胺交联剂 OS",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec8144b9b3c26f44a098ef",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8501",
+      "latestMtimeIso": "2026-11-24T04:25:53.857Z",
+      "sourcePath": "算法训练材料/源文件材料/06-3 水性聚碳化二亚胺交联剂 OS/OS-8501/OS-8501 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8501/OS-8501 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8501/OS-8501 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8501/OS-8501 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8501/OS-8501 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "OS-8503",
+      "categoryCode": "06-3",
+      "categoryName": "水性聚碳化二亚胺交联剂 OS",
+      "categoryFull": "06-3 水性聚碳化二亚胺交联剂 OS",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec816798caf2b689333501",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503",
+      "latestMtimeIso": "2026-11-24T07:28:26.254Z",
+      "sourcePath": "算法训练材料/源文件材料/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503/OS-8503 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503/OS-8503 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503/OS-8503 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503/OS-8503 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503/OS-8503 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "OS-8503DMM",
+      "categoryCode": "06-3",
+      "categoryName": "水性聚碳化二亚胺交联剂 OS",
+      "categoryFull": "06-3 水性聚碳化二亚胺交联剂 OS",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/41c003b68bec81aa90d3cc02a6ac6600",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503DMM",
+      "latestMtimeIso": "2026-11-24T07:30:08.141Z",
+      "sourcePath": "算法训练材料/源文件材料/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503DMM/OS-8503DMM MSDS（冠志）_源文件留存.docx",
+      "sourceKind": "raw_backup_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503DMM/OS-8503DMM msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503DMM/OS-8503DMM msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503DMM/OS-8503DMM msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-3 水性聚碳化二亚胺交联剂 OS/OS-8503DMM/OS-8503DMM msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "BEK-750",
+      "categoryCode": "07",
+      "categoryName": "水性助剂 OS等",
+      "categoryFull": "07 水性助剂 OS等",
+      "notionScore": 2,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81959be0c113538a63e9",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/07 水性助剂 OS等/BEK-750",
+      "latestMtimeIso": "2026-12-09T09:06:36.450Z",
+      "sourcePath": "算法训练材料/源文件材料/07 水性助剂 OS等/BEK-750/BEK-750 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/07 水性助剂 OS等/BEK-750/BEK-750 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/07 水性助剂 OS等/BEK-750/BEK-750 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/07 水性助剂 OS等/BEK-750/BEK-750 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/07 水性助剂 OS等/BEK-750/BEK-750 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "OS-1400",
+      "categoryCode": "07",
+      "categoryName": "水性助剂 OS等",
+      "categoryFull": "07 水性助剂 OS等",
+      "notionScore": 4,
+      "notionUrl": "https://app.notion.com/p/40f003b68bec81378b03e42d13a224bb",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/07 水性助剂 OS等/OS-1400",
+      "latestMtimeIso": "2026-12-09T08:45:56.171Z",
+      "sourcePath": "算法训练材料/源文件材料/07 水性助剂 OS等/OS-1400/OS-1400 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/07 水性助剂 OS等/OS-1400/OS-1400 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/07 水性助剂 OS等/OS-1400/OS-1400 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/07 水性助剂 OS等/OS-1400/OS-1400 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/07 水性助剂 OS等/OS-1400/OS-1400 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "EC-1840",
+      "categoryCode": "04-2",
+      "categoryName": "水性环氧固化剂 EC",
+      "categoryFull": "04-2 水性环氧固化剂 EC",
+      "notionScore": 8,
+      "notionUrl": "https://app.notion.com/p/424003b68bec81809421dc99056ec308",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1840",
+      "latestMtimeIso": "2026-11-26T08:26:27.663Z",
+      "sourcePath": "算法训练材料/源文件材料/04-2 水性环氧固化剂 EC/EC-1840/EC-1840 msds_CN 冠志.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1840/EC-1840 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1840/EC-1840 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1840/EC-1840 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/04-2 水性环氧固化剂 EC/EC-1840/EC-1840 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4601",
+      "categoryCode": "02-1",
+      "categoryName": "单组份水性丙烯酸乳液 PA",
+      "categoryFull": "02-1 单组份水性丙烯酸乳液 PA",
+      "notionScore": 0,
+      "notionUrl": "https://app.notion.com/p/425003b68bec81bd842fe40383f8be74",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4601",
+      "latestMtimeIso": "2026-11-27T08:17:00.584Z",
+      "sourcePath": "算法训练材料/源文件材料/02-1 单组份水性丙烯酸乳液 PA/PA-4601/PA-4601MSDS（冠志）.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4601/PA-4601 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4601/PA-4601 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4601/PA-4601 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4601/PA-4601 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "PA-4941",
+      "categoryCode": "02-1",
+      "categoryName": "单组份水性丙烯酸乳液 PA",
+      "categoryFull": "02-1 单组份水性丙烯酸乳液 PA",
+      "notionScore": 0,
+      "notionUrl": "https://app.notion.com/p/425003b68bec810ca07cf2cb4439f7b2",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4941",
+      "latestMtimeIso": "2026-11-27T08:17:15.341Z",
+      "sourcePath": "算法训练材料/源文件材料/02-1 单组份水性丙烯酸乳液 PA/PA-4941/PA-4941MSDS（冠志）.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4941/PA-4941 msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4941/PA-4941 msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4941/PA-4941 msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/02-1 单组份水性丙烯酸乳液 PA/PA-4941/PA-4941 msds_EN Guocai.docx"
+      }
+    },
+    {
+      "model": "BL-8128S",
+      "categoryCode": "06-2",
+      "categoryName": "水性封闭型异氰酸酯固化剂 BL",
+      "categoryFull": "06-2 水性封闭型异氰酸酯固化剂 BL",
+      "notionScore": 6,
+      "notionUrl": "https://app.notion.com/p/42a003b68bec815ea153f924b81131eb",
+      "deliverableDir": "算法训练材料/TDS MSDS 重写版/Word/06-2 水性封闭型异氰酸酯固化剂 BL/BL-8128S",
+      "latestMtimeIso": "2026-12-02T01:53:08.852Z",
+      "sourcePath": "算法训练材料/源文件材料/06-2 水性封闭型异氰酸酯固化剂 BL/BL-8128S/BL-8128S msds_CN 国彩.docx",
+      "sourceKind": "source_docx",
+      "files": {
+        "CN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-2 水性封闭型异氰酸酯固化剂 BL/BL-8128S/BL-8128S msds_CN 冠志.docx",
+        "CN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-2 水性封闭型异氰酸酯固化剂 BL/BL-8128S/BL-8128S msds_CN 国彩.docx",
+        "EN_GUANZHI": "算法训练材料/TDS MSDS 重写版/Word/06-2 水性封闭型异氰酸酯固化剂 BL/BL-8128S/BL-8128S msds_EN Guanzhi.docx",
+        "EN_GUOCAI": "算法训练材料/TDS MSDS 重写版/Word/06-2 水性封闭型异氰酸酯固化剂 BL/BL-8128S/BL-8128S msds_EN Guocai.docx"
+      }
+    }
+  ]
+}

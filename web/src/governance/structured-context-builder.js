@@ -8,6 +8,8 @@ import {
   detectPunctuationMixedIssues,
   detectUniversalSectionAnomalies,
   discoverMatchingPolicies,
+  splitLabelSequencePrefix,
+  normalizeCleanKey,
   sanitizeDegreeAndPunctuation as sanitizeUniversalDegreeAndPunctuation
 } from '../context-universal-governor.js';
 import { computeSafeSeqTabStopDxa } from '../topology-classification-schema.js';
@@ -192,19 +194,17 @@ export function buildStructuredContext2(context1, options = {}) {
 
   const getRawRows = (s) => context1.sections?.[s]?.rows || context1.sections?.[String(s)]?.rows || [];
 
-  // 辅助：提取并清洗序号（缩进由 templateTopology.tabStops 动态计算，零 420/560 硬编码）
+  // 辅助：提取并清洗序号（委托 SSOT splitLabelSequencePrefix，支持多级 9.1 / 9.1.2 与无空格英汉连写 3.2Ingredient，缩进由 tabStops 动态计算）
   const parseSeqLabel = (rawText) => {
     const t = String(rawText || '').trim();
-    const m = t.match(/^(\d+\.\d+)[.\s\t]*(.*)$/);
-    if (m) {
-      const seq = m[1];
-      const body = m[2].replace(/^[.\s\t]+/, '').trim();
+    const { seqPrefix, stem } = splitLabelSequencePrefix(t);
+    if (seqPrefix && /^\d+(?:\.\d+)+$/.test(seqPrefix) && stem) {
       const defaultColon = isEnSource ? ':' : '：';
-      const label = body.endsWith('：') || body.endsWith(':') ? body : `${body}${defaultColon}`;
-      const dynIndent = tplTabStops ? computeSafeSeqTabStopDxa({ seqText: seq, tabStops: tplTabStops }) : null;
-      return { isSeq: true, seq, label, cleanKey: label.replace(/[：:\s]/g, ''), indentDxa: dynIndent };
+      const label = stem.endsWith('：') || stem.endsWith(':') ? stem : `${stem}${defaultColon}`;
+      const dynIndent = tplTabStops ? computeSafeSeqTabStopDxa({ seqText: seqPrefix, tabStops: tplTabStops }) : null;
+      return { isSeq: true, seq: seqPrefix, label, cleanKey: normalizeCleanKey(label), indentDxa: dynIndent };
     }
-    return { isSeq: false, seq: null, label: t, cleanKey: t.replace(/[：:\s]/g, ''), indentDxa: tplTabStops?.tierA || null };
+    return { isSeq: false, seq: null, label: t, cleanKey: normalizeCleanKey(t), indentDxa: tplTabStops?.tierA || null };
   };
 
   const rawSectionKeys = Object.keys(context1.sections || {})

@@ -1,5 +1,6 @@
 import { sanitizeDegreeAndPunctuation } from './unit-rule-ops.js';
 import { normalizeRoleKey } from '../topology-classification-schema.js';
+import { resolveChannelMapEntry, canonicalizeLocaleCode } from '../channel-symbol-primitives.js';
 import {
   prunePromotedParentEmptyValues,
   parseOutlineKv,
@@ -554,9 +555,8 @@ export function detectPunctuationMixedIssues(text, options = {}) {
  */
 export function detectCompoundRegisteredLabels(text, labelMappings = [], sectionHint = '') {
   const raw = String(text || '').trim();
-  const mappings = Array.isArray(labelMappings) ? labelMappings.filter((m) => m && m.enabled !== false) : [];
-  if (!raw || mappings.length < 2) return [];
-  const activeMappings = mappings.filter((m) => !m.sectionHint || !sectionHint || String(m.sectionHint) === String(sectionHint));
+  if (!raw || !Array.isArray(labelMappings) || labelMappings.length < 2) return [];
+  const activeMappings = filterActiveLabelMappings(labelMappings, sectionHint);
   if (activeMappings.length < 2) return [];
 
   const aliasEntries = [];
@@ -679,29 +679,205 @@ export function detectUniversalSectionAnomalies(lines = [], sectionNumber = null
   return anomalies;
 }
 
+const LABEL_SEQ_PREFIX_RE = /^(\d+(?:\.\d+)+|\d+[.、])(?:([.\s\t]+)|(?=[A-Z][a-z]{2,}|[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]))(.*)$/;
+
+/**
+ * 剥离前导显式序号前缀（多段 X.Y / X.Y.Z 或带定界符的 1. / 1、），避免误伤 10% / 50 mg/kg / 2-Phase / 3.5mm 等数值量词前缀。
+ */
+export function splitLabelSequencePrefix(text = '') {
+  const raw = String(text || '').trim();
+  if (!raw) return { seqPrefix: '', separator: '', stem: '' };
+  const m = raw.match(LABEL_SEQ_PREFIX_RE);
+  if (!m) return { seqPrefix: '', separator: '', stem: raw };
+  return {
+    seqPrefix: m[1] || '',
+    separator: m[2] || '',
+    stem: (m[3] || '').trim()
+  };
+}
+
+/**
+ * 保留大小写的词条键清洗（剥离全半角冒号与空白含全角空格 \u3000，供区分大小写词典查表复用）。
+ */
+export function normalizeCleanKey(text = '') {
+  return String(text || '').replace(/[：:\s\u3000]/g, '');
+}
+
+/**
+ * 统一标签归一化键（剥离显式序号前缀、全半角冒号/分号与空白含全角空格 \u3000 并小写）
+ */
+export function normalizeLabelMappingKey(text = '') {
+  const { stem } = splitLabelSequencePrefix(text);
+  return normalizeCleanKey(stem).replace(/[；;]/g, '').toLowerCase();
+}
+
+/**
+ * 统一按 sectionHint 过滤已启用的 L1 标签映射条目：
+ * sectionHint 为空或 'any'（忽略大小写）的条目视为全局条目，否则严格匹配对应 sectionHint。
+ */
+export function filterActiveLabelMappings(labelMappings = [], sectionHint = '') {
+  const mappings = Array.isArray(labelMappings)
+    ? labelMappings.filter((m) => m && m.enabled !== false && m.enabled !== 0)
+    : [];
+  const secStr = sectionHint !== undefined && sectionHint !== null ? String(sectionHint).trim() : '';
+  return mappings.filter((m) => {
+    const mh = m.sectionHint !== undefined && m.sectionHint !== null ? String(m.sectionHint).trim() : '';
+    if (!mh || mh.toLowerCase() === 'any') return true;
+    return Boolean(secStr && mh === secStr);
+  });
+}
+
+/**
+ * SSOT 构造表驱动标签映射解析器的通道与语言选项：
+ * 统一合并 L1 / userGov / activePackRoot 的部分 outlinePolicyDefaults 与 aliases，
+ * 并严格仅从 L1 / userGov 读取 allowed/skip sourceLanguage 策略（不从 domain pack 注入）。
+ */
+export function resolveLabelMappingOptions({
+  l1Policy = null,
+  userGov = null,
+  activePackRoot = null,
+  sourceLanguage = ''
+} = {}) {
+  const packDefaults = activePackRoot?.ooxmlDomainRules?.outlinePolicyDefaults || {};
+  const userDefaults = userGov?.policy?.outlinePolicyDefaults || {};
+  const l1Defaults = l1Policy?.outlinePolicyDefaults || {};
+  const mergedKvColonByLang = (packDefaults.kvColonByLang || userDefaults.kvColonByLang || l1Defaults.kvColonByLang)
+    ? {
+        ...(packDefaults.kvColonByLang || {}),
+        ...(userDefaults.kvColonByLang || {}),
+        ...(l1Defaults.kvColonByLang || {})
+      }
+    : null;
+  const mergedLangAliases = (
+    activePackRoot?.ooxmlDomainRules?.languageChannelAliases
+    || userGov?.policy?.languageChannelAliases
+    || l1Policy?.languageChannelAliases
+  )
+    ? {
+        ...(activePackRoot?.ooxmlDomainRules?.languageChannelAliases || {}),
+        ...(userGov?.policy?.languageChannelAliases || {}),
+        ...(l1Policy?.languageChannelAliases || {})
+      }
+    : null;
+  const pickExplicit = (topL1, topGov, defL1, defGov) => {
+    if (topL1 !== undefined) return topL1;
+    if (topGov !== undefined) return topGov;
+    if (defL1 !== undefined) return defL1;
+    if (defGov !== undefined) return defGov;
+    return null;
+  };
+  return {
+    sourceLanguage: sourceLanguage || '',
+    kvColonByLang: mergedKvColonByLang,
+    languageChannelAliases: mergedLangAliases,
+    allowedSourceLanguages: pickExplicit(
+      l1Policy?.labelMappingAllowedSourceLanguages,
+      userGov?.policy?.labelMappingAllowedSourceLanguages,
+      l1Defaults?.labelMappingAllowedSourceLanguages,
+      userDefaults?.labelMappingAllowedSourceLanguages
+    ),
+    skipSourceLanguages: pickExplicit(
+      l1Policy?.labelMappingSkipSourceLanguages,
+      userGov?.policy?.labelMappingSkipSourceLanguages,
+      l1Defaults?.labelMappingSkipSourceLanguages,
+      userDefaults?.labelMappingSkipSourceLanguages
+    )
+  };
+}
+
+function isMappingChannelSkipped(options = {}) {
+  const aliases = options?.languageChannelAliases || null;
+  const rawLang = String(options?.sourceLanguage || '').trim();
+  const normLang = canonicalizeLocaleCode(rawLang, aliases);
+  const baseLang = rawLang.toLowerCase().split(/[-_]/)[0];
+  const matchesList = (list) => list.some((entry) => {
+    const canon = canonicalizeLocaleCode(entry, aliases);
+    const low = String(entry || '').trim().toLowerCase();
+    return Boolean((normLang && canon && normLang === canon) || (baseLang && low && baseLang === low));
+  });
+
+  if (Array.isArray(options?.skipSourceLanguages) && options.skipSourceLanguages.length > 0 && rawLang) {
+    if (matchesList(options.skipSourceLanguages)) return true;
+  }
+  if (Array.isArray(options?.allowedSourceLanguages) && options.allowedSourceLanguages.length > 0) {
+    if (!rawLang || !matchesList(options.allowedSourceLanguages)) return true;
+  }
+  return false;
+}
+
+/**
+ * SSOT 表驱动标签映射索引器与解析器（零业务词、零固定语种或章节字面量）：
+ * 统一服务大纲段落还原 (`applyLabelMappingsAndParentRestore`)、行级查表 (`resolveRowLabelMapping`)
+ * 与双语同构识别，支持注入 `skipSourceLanguages`、`allowedSourceLanguages`、`kvColon` 与 `kvColonByLang`。
+ */
+export function createLabelMappingResolver(labelMappings = [], sectionHint = '', options = {}) {
+  const activeMappings = filterActiveLabelMappings(labelMappings, sectionHint);
+  const skipped = isMappingChannelSkipped(options);
+  const lookup = new Map();
+  if (!skipped && activeMappings.length > 0) {
+    for (const m of activeMappings) {
+      const keys = [m.sourceLabel, ...(Array.isArray(m.aliases) ? m.aliases : [])].filter(Boolean);
+      for (const k of keys) {
+        const nk = normalizeLabelMappingKey(k);
+        if (nk && !lookup.has(nk)) lookup.set(nk, m);
+      }
+    }
+  }
+  const explicitColon = options?.kvColon !== undefined && options?.kvColon !== null ? String(options.kvColon) : null;
+  const resolvedChannelColon = explicitColon ?? (
+    options?.kvColonByLang && options?.sourceLanguage
+      ? resolveChannelMapEntry(options.kvColonByLang, options.sourceLanguage, options?.languageChannelAliases || null, null)
+      : null
+  );
+  const kvColon = resolvedChannelColon ? String(resolvedChannelColon) : null;
+
+  const match = (rawLabel = '') => {
+    if (skipped || lookup.size === 0) return null;
+    const candKey = normalizeLabelMappingKey(rawLabel);
+    return candKey ? (lookup.get(candKey) || null) : null;
+  };
+
+  const resolve = (rawLabel = '') => {
+    const raw = String(rawLabel || '').trim();
+    if (!raw || skipped || lookup.size === 0) return { matched: false, label: raw, mapping: null };
+    const hit = match(raw);
+    if (!hit || !hit.targetLabel) return { matched: false, label: raw, mapping: null };
+
+    const { seqPrefix, separator: rawSeqSep } = splitLabelSequencePrefix(raw);
+    const targetRaw = String(hit.targetLabel).trim();
+    const { seqPrefix: targetSeqPrefix } = splitLabelSequencePrefix(targetRaw);
+    const targetHasSeq = Boolean(targetSeqPrefix);
+    const targetStem = targetRaw.replace(/[：:]+$/, '');
+    const rawHasColon = /[：:]$/.test(raw);
+    const targetTrailingColon = targetRaw.match(/[：:]+$/)?.[0]?.slice(0, 1) || '';
+    const rawTrailingColon = raw.match(/[：:]+$/)?.[0]?.slice(0, 1) || '';
+    const colonToUse = (rawHasColon || targetTrailingColon)
+      ? (kvColon || targetTrailingColon || rawTrailingColon)
+      : '';
+    const formattedStem = `${targetStem}${colonToUse}`;
+    let outLabel = formattedStem;
+    if (seqPrefix && !targetHasSeq) {
+      const sep = /\t/.test(rawSeqSep) ? '\t' : (rawSeqSep || !/[.、]$/.test(seqPrefix) ? ' ' : '');
+      outLabel = `${seqPrefix}${sep}${formattedStem}`;
+    }
+    return { matched: true, label: outLabel, targetStem, mapping: hit };
+  };
+
+  return { skipped, kvColon, activeMappings, lookup, match, resolve };
+}
+
 /**
  * 依据 L1 user_label_mappings 执行非标标签归一化与缺失父级分组补全
- * (L2 零硬编码：完全消费外部数据库映射规则，不内置任何业务词)
+ * (L2 零硬编码：完全消费外部数据库映射规则，不内置任何业务词或语种默认表)
  */
 export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [], sectionHint = '', options = {}) {
   const list = Array.isArray(lines) ? lines : [];
-  const skipLangs = Array.isArray(options?.skipSourceLanguages)
-    ? options.skipSourceLanguages.map((l) => String(l).toLowerCase())
-    : [];
-  const srcLang = String(options?.sourceLanguage || '').toLowerCase();
-  const baseSrcLang = srcLang.split(/[-_]/)[0];
-  if (srcLang && (skipLangs.includes(srcLang) || skipLangs.includes(baseSrcLang))) return list;
-  if (!Array.isArray(options?.skipSourceLanguages) && baseSrcLang === 'en') return list;
-  const kvColon = options?.kvColon || ((baseSrcLang === 'zh' || baseSrcLang === 'cn' || !baseSrcLang) ? '：' : ':');
+  if (!list.length) return list;
+  const resolver = createLabelMappingResolver(labelMappings, sectionHint, options);
+  if (resolver.skipped || resolver.activeMappings.length === 0) return list;
+
   const maxLabelLen = Number(options?.maxLabelLength ?? 45);
-  const mappings = Array.isArray(labelMappings) ? labelMappings.filter((m) => m && m.enabled !== false) : [];
-  if (!list.length || !mappings.length) return list;
-
-  const activeMappings = mappings.filter((m) => !m.sectionHint || !sectionHint || String(m.sectionHint) === String(sectionHint));
-  if (!activeMappings.length) return list;
-
-  const normKey = (s) => String(s || '').replace(/[：:；;\s]/g, '').toLowerCase();
-  const normBase = (s) => String(s || '').replace(/^\d+(?:\.\d+)*[\s\t]*/, '').replace(/[：:；;\s]/g, '').toLowerCase();
+  const normBase = (s) => normalizeLabelMappingKey(s);
   const conditionalParentPatterns = Array.isArray(options?.conditionalParentPatterns) ? options.conditionalParentPatterns : [];
   const isConditionalParentGroup = (pg) => {
     if (!pg || conditionalParentPatterns.length === 0) return false;
@@ -709,14 +885,6 @@ export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [
     const stemPg = normalizeHeadingStem(rawPg);
     return conditionalParentPatterns.some((re) => re instanceof RegExp && (re.test(rawPg) || re.test(stemPg)));
   };
-  const lookup = new Map();
-  for (const m of activeMappings) {
-    const keys = [m.sourceLabel, ...(Array.isArray(m.aliases) ? m.aliases : [])].filter(Boolean);
-    for (const k of keys) {
-      const nk = normKey(k);
-      if (nk && !lookup.has(nk)) lookup.set(nk, m);
-    }
-  }
 
   const out = [];
   let activeParentGroup = '';
@@ -724,8 +892,8 @@ export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [
     const line = String(raw || '').trim();
     if (!line) continue;
     const sepMatch = line.match(new RegExp(`^([^：:；;]{1,${maxLabelLen}}?)([：:；;])\\s*(.*)$`));
-    const candKey = sepMatch ? normKey(sepMatch[1]) : normKey(line);
-    const matched = lookup.get(candKey) || null;
+    const headPart = sepMatch ? sepMatch[1] : line;
+    const matched = resolver.match(headPart);
     if (matched) {
       const hasVal = Boolean(sepMatch && (sepMatch[3] || '').trim());
       if (!hasVal && matched.parentGroup && normBase(line) === normBase(matched.parentGroup)) {
@@ -743,10 +911,12 @@ export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [
         activeParentGroup = matched.parentGroup;
       }
       const val = sepMatch ? (sepMatch[3] || '').trim() : '';
-      const targetLbl = matched.targetLabel;
-      const hasColon = /[：:]$/.test(targetLbl);
-      out.push(val ? `${hasColon ? targetLbl : `${targetLbl}${kvColon}`}${val}` : targetLbl);
-      if (!val && !matched.parentGroup) activeParentGroup = targetLbl;
+      const resolvedLbl = resolver.resolve(val ? `${headPart}${sepMatch[2]}` : line).label;
+      const sepColon = (sepMatch?.[2] && /[：:]/.test(sepMatch[2])) ? sepMatch[2] : '';
+      const targetColon = resolver.kvColon || (String(matched.targetLabel || '').match(/[：:]$/)?.[0] || sepColon || ':');
+      const finalLbl = /[：:]$/.test(resolvedLbl) ? resolvedLbl : `${resolvedLbl}${val ? targetColon : ''}`;
+      out.push(val ? `${finalLbl}${val}` : resolvedLbl);
+      if (!val && !matched.parentGroup) activeParentGroup = resolvedLbl;
     } else {
       if (sepMatch && !sepMatch[3]) activeParentGroup = line;
       else if (/^\d+\.\d+/.test(line) && !sepMatch) activeParentGroup = line;
@@ -754,4 +924,12 @@ export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [
     }
   }
   return out;
+}
+
+/**
+ * 表驱动行级标签归一查表原语（委托 SSOT `createLabelMappingResolver`）：
+ * 仅依据注入的 labelMappings 标准化单行标签文本，严格保留原有前导分级序号与冒号形态。
+ */
+export function resolveRowLabelMapping(rawLabel = '', labelMappings = [], sectionHint = '', options = {}) {
+  return createLabelMappingResolver(labelMappings, sectionHint, options).resolve(rawLabel);
 }

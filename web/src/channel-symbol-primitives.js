@@ -154,7 +154,7 @@ export function resolveChannelMapEntry(mapOrObj = null, channel = null, channelA
     ? normalizeChannelKey(channelAliases[norm])
     : norm;
   const base = aliased ? aliased.split(/[-_]/)[0] : '';
-  const candidates = [norm, aliased, base, '*'].filter(Boolean);
+  const candidates = [norm, aliased, base, '*', 'default'].filter(Boolean);
   for (const key of candidates) {
     if (Object.prototype.hasOwnProperty.call(mapOrObj, key) && mapOrObj[key] !== undefined) {
       return mapOrObj[key];

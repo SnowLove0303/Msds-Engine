@@ -622,7 +622,7 @@ export function initUserConfigSchema(db) {
         maxSingleValueFoldChars: 60,
         splitSemicolonEnumThreshold: 2,
         codedStatementPatterns: ['^(?:[PH]|EUH)\\d{3}[^\\n]*$'],
-        kvColonByLang: { zh: '：', default: ':' },
+        kvColonByLang: { zh: '：', ja: '：', default: ':' },
         kvValueSeparatorByLang: { zh: '', default: ' ' }
       };
       glbChanged = true;
@@ -630,7 +630,7 @@ export function initUserConfigSchema(db) {
       parsedGlb.outlinePolicyDefaults = {
         seqSeparator: '\t',
         codedStatementPatterns: ['^(?:[PH]|EUH)\\d{3}[^\\n]*$'],
-        kvColonByLang: { zh: '：', default: ':' },
+        kvColonByLang: { zh: '：', ja: '：', default: ':' },
         kvValueSeparatorByLang: { zh: '', default: ' ' },
         ...parsedGlb.outlinePolicyDefaults
       };
@@ -1632,7 +1632,7 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
       maxSingleValueFoldChars: 60,
       splitSemicolonEnumThreshold: 2,
       codedStatementPatterns: ['^(?:[PH]|EUH)\\d{3}[^\\n]*$'],
-      kvColonByLang: { zh: '：', default: ':' },
+      kvColonByLang: { zh: '：', ja: '：', default: ':' },
       kvValueSeparatorByLang: { zh: '', default: ' ' }
     },
     headerFooterSchema: {
