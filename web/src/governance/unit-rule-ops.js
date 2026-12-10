@@ -8,8 +8,11 @@ import {
   buildUnitSpacingRegex,
   applyDeclarativeUnitNormalizations,
   resolveChannelUnitPolicy,
-  resolveChannelMapEntry
+  resolveChannelMapEntry,
+  resolveDisallowedScriptRegex,
+  canonicalizeLocaleCode
 } from '../channel-symbol-primitives.js';
+import { splitLabelSequencePrefix } from '../outline-parity-primitives.js';
 
 export { normalizeHeadingStem, consolidateOutlineNoteBlocks, buildOutlineGroupHierarchyHints };
 
@@ -120,12 +123,102 @@ export function createPendingGapCollector() {
   };
 }
 
+function interpolatePatternTemplate(template, match, normalizeDash = false, resolveGroupFn = null) {
+  let unresolvedGroup = false;
+  const getGroup = (idx) => {
+    let g = match[idx] === undefined || match[idx] === null ? '' : String(match[idx]).trim();
+    if (normalizeDash && g) g = g.replace(/[－−–]/g, '-');
+    if (g && typeof resolveGroupFn === 'function') {
+      const resolved = resolveGroupFn(g, idx);
+      if (typeof resolved === 'string' && resolved.trim()) {
+        g = resolved.trim();
+      } else if (/\p{L}/u.test(g)) {
+        unresolvedGroup = true;
+      }
+    }
+    return g;
+  };
+  const out = String(template).replace(/\$\{(\d+):?\+([^}]*)\}|\$(\d+)/g, (_full, condIdxStr, body, plainIdxStr) => {
+    if (plainIdxStr !== undefined) return getGroup(Number(plainIdxStr));
+    const g = getGroup(Number(condIdxStr));
+    if (!g) return '';
+    return body.replace(/\$(\d+)/g, (_m2, subIdx) => getGroup(Number(subIdx)));
+  });
+  if (unresolvedGroup) return null;
+  return out.replace(/[ \t]{2,}/g, ' ').trim();
+}
+
 /**
- * 4 级优先级翻译解析器：
+ * 执行声明式 L1 参数化翻译模式规则（零硬编码：全由外部注入 patternTranslationRules 驱动，非法正则 Fail-Closed）。
+ */
+export function applyPatternTranslationRules(text, patternRules = [], options = {}) {
+  const raw = String(text ?? '').trim();
+  if (!raw || !Array.isArray(patternRules) || patternRules.length === 0) return null;
+  const aliases = options?.languageChannelAliases || null;
+  const targetCh = options?.targetLang ? canonicalizeLocaleCode(options.targetLang, aliases) : '';
+  const activeRules = patternRules
+    .filter((r) => r && r.enabled !== false)
+    .sort((a, b) => Number(b.priority ?? 0) - Number(a.priority ?? 0));
+
+  for (const rule of activeRules) {
+    if (!rule.pattern || rule.template === undefined || rule.template === null) {
+      throw new Error(`[PATTERN_TM_CONFIG_ERROR] Invalid patternTranslationRule missing pattern or template: ${rule.id || 'unnamed'}`);
+    }
+    if (rule.targetLang && rule.targetLang !== '*' && targetCh) {
+      if (canonicalizeLocaleCode(rule.targetLang, aliases) !== targetCh) continue;
+    }
+    const flags = typeof rule.flags === 'string' && rule.flags.trim() ? rule.flags.trim() : 'i';
+    let re;
+    try {
+      re = new RegExp(String(rule.pattern), flags);
+    } catch (reErr) {
+      throw new Error(`[PATTERN_TM_CONFIG_ERROR] Invalid regex in rule "${rule.id || rule.pattern}": ${reErr?.message || reErr}`);
+    }
+    const groupResolver = (rule.resolveGroups === true && typeof options?.resolveCaptureFn === 'function')
+      ? options.resolveCaptureFn
+      : null;
+    if (flags.includes('g') || rule.global === true) {
+      const testRe = new RegExp(re.source, flags.replace(/g/g, ''));
+      if (!testRe.test(raw)) continue;
+      const gRe = flags.includes('g') ? re : new RegExp(re.source, `${flags}g`);
+      let failedResolve = false;
+      const replaced = raw.replace(
+        gRe,
+        (...args) => {
+          const hasNamed = args.length >= 4 && typeof args[args.length - 1] === 'object' && args[args.length - 1] !== null;
+          const captureArgs = hasNamed ? args.slice(0, -3) : args.slice(0, -2);
+          const piece = interpolatePatternTemplate(rule.template, captureArgs, Boolean(rule.normalizeDash), groupResolver);
+          if (piece === null) {
+            failedResolve = true;
+            return args[0];
+          }
+          return piece;
+        }
+      ).trim();
+      if (!failedResolve && replaced && replaced !== raw) {
+        return { text: replaced, ruleId: rule.id || null };
+      }
+      continue;
+    }
+    const m = raw.match(re);
+    if (m) {
+      const rendered = interpolatePatternTemplate(rule.template, m, Boolean(rule.normalizeDash), groupResolver);
+      if (rendered) {
+        return { text: rendered, ruleId: rule.id || null };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * 4 级优先级 + 声明式参数模板 + 原子组合翻译解析器：
  * 1. runtimeOverrides (byKey / exact / noColon)
  * 2. userTmMap (来自 SQLite user_config.db)
  * 3. domainPackMap (可选行业/标准词库包)
- * 4. fallbackText 或记录 PENDING_TRANSLATION 缺口
+ * 4. patternRules (声明式 L1 正则与占位模板插值)
+ * 5. 原子组合拆译（多行 \n / 主冒号 KV / 句末分句：全片段均干净消解且无禁用脚本残留才提交）
+ * 6. fallbackText 或记录 PENDING_TRANSLATION 缺口
  */
 export function resolveTranslationWithPriority({
   sourceText,
@@ -134,6 +227,15 @@ export function resolveTranslationWithPriority({
   runtimeTranslations = null,
   userTmMap = null,
   domainPackMap = null,
+  patternRules = null,
+  scriptConstraints = null,
+  languageChannelAliases = null,
+  disallowScriptRe = null,
+  sentenceSplitPattern = null,
+  kvSplitFallback = true,
+  multilineFallback = true,
+  sentenceFallback = true,
+  compositionalDepth = 0,
   fallbackText = null,
   pendingCollector = null,
   section = null,
@@ -156,6 +258,19 @@ export function resolveTranslationWithPriority({
   const rtByKey = rt.byKey && typeof rt.byKey === 'object' ? rt.byKey : {};
   const utm = userTmMap && typeof userTmMap === 'object' ? userTmMap : {};
   const dpk = domainPackMap && typeof domainPackMap === 'object' ? domainPackMap : {};
+  const effectiveDisallowRe = disallowScriptRe instanceof RegExp
+    ? disallowScriptRe
+    : resolveDisallowedScriptRegex(effectiveChannel, scriptConstraints, null);
+  const isCleanTarget = (str) => {
+    const s = String(str || '').trim();
+    if (!s) return false;
+    return effectiveDisallowRe ? !effectiveDisallowRe.test(s) : true;
+  };
+  const isSafePassthrough = (str) => {
+    const s = String(str || '').trim();
+    if (!s) return false;
+    return effectiveDisallowRe ? !effectiveDisallowRe.test(s) : !/\p{L}/u.test(s);
+  };
 
   if (keyHint && rtByKey[keyHint]) {
     return { text: healTargetSpacing(rtByKey[keyHint], healOpts), source: 'runtime_key', status: 'RESOLVED' };
@@ -194,6 +309,7 @@ export function resolveTranslationWithPriority({
   const rawNormNoSeq = rawNorm.replace(/^\d+(?:\.\d+)+/, '');
   const rawLoose = normLooseLookupKey(raw);
   const rawLooseNoSeq = rawLoose.replace(/^\d+(?:\.\d+)+/, '');
+  const rawSeq = raw.match(/^(\d+(?:\.\d+)+)/)?.[1] || '';
   const findNormalized = (dict) => {
     const entries = Object.entries(dict).filter(
       ([k, v]) => v && typeof v === 'string' && k !== '__review_meta__' && k !== 'byKey'
@@ -202,9 +318,9 @@ export function resolveTranslationWithPriority({
       const kn = normLookupKey(k);
       if (!kn) continue;
       if (kn === rawNorm) return v;
-      const kHasSeq = /^\d+(?:\.\d+)+/.test(k);
-      const rawHasSeq = /^\d+(?:\.\d+)+/.test(raw);
-      if (rawNormNoSeq.length >= 2 && kHasSeq !== rawHasSeq && kn.replace(/^\d+(?:\.\d+)+/, '') === rawNormNoSeq) {
+      const kSeq = k.match(/^(\d+(?:\.\d+)+)/)?.[1] || '';
+      const seqCompatible = !kSeq || !rawSeq || kSeq === rawSeq;
+      if (rawNormNoSeq.length >= 2 && kSeq !== rawSeq && seqCompatible && kn.replace(/^\d+(?:\.\d+)+/, '') === rawNormNoSeq) {
         return v;
       }
     }
@@ -213,7 +329,9 @@ export function resolveTranslationWithPriority({
         const kl = normLooseLookupKey(k);
         if (!kl) continue;
         if (isSubstantiveLooseKey(rawLoose) && kl === rawLoose) return v;
-        if (isSubstantiveLooseKey(rawLooseNoSeq) && kl.replace(/^\d+(?:\.\d+)+/, '') === rawLooseNoSeq) return v;
+        const kSeq = k.match(/^(\d+(?:\.\d+)+)/)?.[1] || '';
+        const seqCompatible = !kSeq || !rawSeq || kSeq === rawSeq;
+        if (seqCompatible && isSubstantiveLooseKey(rawLooseNoSeq) && kl.replace(/^\d+(?:\.\d+)+/, '') === rawLooseNoSeq) return v;
       }
     }
     return null;
@@ -222,6 +340,153 @@ export function resolveTranslationWithPriority({
   for (const [dict, src] of [[rt, 'runtime_norm'], [utm, 'user_db_norm'], [dpk, 'domain_pack_norm']]) {
     const matched = findNormalized(dict);
     if (matched) return { text: healTargetSpacing(matched, healOpts), source: src, status: 'RESOLVED' };
+  }
+
+  // 4. 声明式 L1 参数化模式插值
+  if (Array.isArray(patternRules) && patternRules.length > 0) {
+    const patMatch = applyPatternTranslationRules(raw, patternRules, {
+      targetLang: effectiveChannel,
+      languageChannelAliases,
+      resolveCaptureFn: (capText) => {
+        if (compositionalDepth >= 2) return null;
+        const sub = resolveTranslationWithPriority({
+          sourceText: capText,
+          targetLang,
+          runtimeTranslations: rt,
+          userTmMap: utm,
+          domainPackMap: dpk,
+          patternRules,
+          scriptConstraints,
+          languageChannelAliases,
+          disallowScriptRe: effectiveDisallowRe,
+          sentenceSplitPattern,
+          kvSplitFallback,
+          multilineFallback,
+          sentenceFallback,
+          compositionalDepth: compositionalDepth + 1,
+          fallbackText: null,
+          pendingCollector: null,
+          unitFmtOpts,
+          unitFormattingRules,
+          userUnitFormattingRules
+        });
+        return sub.status === 'RESOLVED' ? sub.text : null;
+      }
+    });
+    if (patMatch && isCleanTarget(patMatch.text)) {
+      return { text: healTargetSpacing(patMatch.text, healOpts), source: 'pattern_rule', status: 'RESOLVED' };
+    }
+  }
+
+  // 5. 原子组合拆译（严禁半残混译）
+  if (compositionalDepth < 2) {
+    const resolveSubSegment = (subRaw) => resolveTranslationWithPriority({
+      sourceText: subRaw,
+      targetLang,
+      runtimeTranslations: rt,
+      userTmMap: utm,
+      domainPackMap: dpk,
+      patternRules,
+      scriptConstraints,
+      languageChannelAliases,
+      disallowScriptRe: effectiveDisallowRe,
+      sentenceSplitPattern,
+      kvSplitFallback,
+      multilineFallback,
+      sentenceFallback,
+      compositionalDepth: compositionalDepth + 1,
+      fallbackText: null,
+      pendingCollector: null,
+      unitFmtOpts,
+      unitFormattingRules,
+      userUnitFormattingRules
+    });
+
+    if (multilineFallback && compositionalDepth === 0 && raw.includes('\n')) {
+      const subLines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (subLines.length >= 2) {
+        const resolvedLines = [];
+        let anyResolved = false;
+        let allClean = true;
+        for (const sl of subLines) {
+          const subRes = resolveSubSegment(sl);
+          if (subRes.status === 'RESOLVED' && isCleanTarget(subRes.text)) {
+            resolvedLines.push(subRes.text);
+            anyResolved = true;
+          } else if (isSafePassthrough(sl)) {
+            resolvedLines.push(healTargetSpacing(sl, healOpts));
+          } else {
+            allClean = false;
+            break;
+          }
+        }
+        if (allClean && anyResolved) {
+          return { text: healTargetSpacing(resolvedLines.join('\n'), healOpts), source: 'compositional_multiline', status: 'RESOLVED' };
+        }
+      }
+    }
+
+    if (kvSplitFallback && !raw.includes('\n')) {
+      const kv = parseOutlineKv(raw, { maxLabelChars: 45, maxNumericPrefixDigits: 4 });
+      if (kv && kv.value) {
+        const leftSrc = `${kv.rawLabel.trim()}${kv.colon}`;
+        const leftRes = resolveSubSegment(leftSrc);
+        if (leftRes.status === 'RESOLVED' && isCleanTarget(leftRes.text)) {
+          const rightRes = resolveSubSegment(kv.value);
+          let rightOut = null;
+          if (rightRes.status === 'RESOLVED' && isCleanTarget(rightRes.text)) {
+            rightOut = rightRes.text;
+          } else if (isSafePassthrough(kv.value)) {
+            rightOut = healTargetSpacing(kv.value, healOpts);
+          }
+          if (rightOut) {
+            let leftOut = leftRes.text.trim();
+            const { seqPrefix } = splitLabelSequencePrefix(leftSrc);
+            if (seqPrefix && /^\d+(?:\.\d+)+$/.test(seqPrefix) && !leftOut.startsWith(seqPrefix)) {
+              leftOut = `${seqPrefix} ${leftOut}`;
+            }
+            const joined = /[：:]$/.test(leftOut)
+              ? `${leftOut}${leftOut.endsWith('：') ? '' : ' '}${rightOut}`
+              : `${leftOut}: ${rightOut}`;
+            return { text: healTargetSpacing(joined, healOpts), source: 'compositional_kv', status: 'RESOLVED' };
+          }
+        }
+      }
+    }
+
+    if (sentenceFallback && compositionalDepth === 0 && !raw.includes('\n')) {
+      let splitRe;
+      if (sentenceSplitPattern) {
+        if (sentenceSplitPattern instanceof RegExp) {
+          splitRe = sentenceSplitPattern;
+        } else {
+          try {
+            splitRe = new RegExp(String(sentenceSplitPattern), 'u');
+          } catch (reErr) {
+            throw new Error(`[PATTERN_TM_CONFIG_ERROR] Invalid sentenceSplitPattern: ${reErr?.message || reErr}`);
+          }
+        }
+      } else {
+        splitRe = /(?<=[。！？!?])\s*/u;
+      }
+      const sentences = raw.split(splitRe).map((x) => x.trim()).filter(Boolean);
+      if (sentences.length >= 2) {
+        const resolvedSents = [];
+        let allSentsResolved = true;
+        for (const sent of sentences) {
+          const subRes = resolveSubSegment(sent);
+          if (subRes.status === 'RESOLVED' && isCleanTarget(subRes.text)) {
+            resolvedSents.push(subRes.text);
+          } else {
+            allSentsResolved = false;
+            break;
+          }
+        }
+        if (allSentsResolved) {
+          return { text: healTargetSpacing(resolvedSents.join(' '), healOpts), source: 'compositional_sentence', status: 'RESOLVED' };
+        }
+      }
+    }
   }
 
   if (fallbackText !== null && fallbackText !== undefined && String(fallbackText).trim() !== '') {

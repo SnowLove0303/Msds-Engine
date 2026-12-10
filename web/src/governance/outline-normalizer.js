@@ -515,11 +515,15 @@ export function projectColonTextToTopologyRow(text, targetGridType = '2_COL_KV',
 
 
 
+function stripProtectedColonSpans(line) {
+  return String(line || '')
+    .replace(/\b(?:https?|ftp):\/\/[^\s\u3000；。！？!?：，、（）()【】]*/gi, ' ')
+    .replace(/(?<![A-Za-z0-9_.])\d{1,4}(?::\d{1,4})+(?![A-Za-z0-9_.])/g, ' ');
+}
+
 export function countStructuredKvColonBoundaries(line, options = {}) {
   const maxLabelLen = Number(options?.maxLabelLength ?? 45);
-  const sanitized = String(line || '')
-    .replace(/\b(?:https?|ftp):\/\//gi, ' ')
-    .replace(/\b\d{1,4}:\d{1,4}(?::\d{1,4})?\b/g, ' ');
+  const sanitized = stripProtectedColonSpans(line);
   const matches = sanitized.match(new RegExp(`(?:^|[\\s。；;！？!?])[^：:\\r\\n。；;！？!?]{1,${maxLabelLen}}[：:]`, 'g')) || [];
   return matches.length;
 }
@@ -546,8 +550,9 @@ export function detectPunctuationMixedIssues(text, options = {}) {
     }
   }
   const firstLine = lines[0] || s;
-  const kv = firstLine.match(new RegExp(`^([^：:]{1,${maxLabelLen}}?)([：:])\\s*(.*)$`));
-  if (kv && !/[。；！？!?]/.test(kv[1]) && !/^(?:https?|ftp)$/i.test(kv[1].trim()) && !/^\d{1,2}$/.test(kv[1].trim())) {
+  const kvInspectLine = stripProtectedColonSpans(firstLine);
+  const kv = kvInspectLine.match(new RegExp(`^([^：:]{1,${maxLabelLen}}?)([：:])\\s*(.*)$`));
+  if (kv && kv[1].trim().length > 0 && !/[。；！？!?]/.test(kv[1]) && !/^(?:https?|ftp)$/i.test(kv[1].trim()) && !/^\d{1,4}$/.test(kv[1].trim())) {
     const explicitColon = options?.expectedColon || null;
     if (explicitColon) {
       if (kv[2] !== explicitColon) {
@@ -564,7 +569,24 @@ export function detectPunctuationMixedIssues(text, options = {}) {
     return issues;
   }
   const semiKv = firstLine.match(new RegExp(`^([^：:；;。！？!?\\n]{1,${maxSemiLabelLen}})([；;])\\s*(.+)$`));
-  if (semiKv && semiKv[3].length >= minSemiValueLen) {
+  let nonKvSemiRe = null;
+  if (options?.nonKvSemicolonHeadPattern) {
+    if (options.nonKvSemicolonHeadPattern instanceof RegExp) {
+      nonKvSemiRe = options.nonKvSemicolonHeadPattern;
+    } else {
+      try {
+        nonKvSemiRe = new RegExp(String(options.nonKvSemicolonHeadPattern), 'i');
+      } catch (err) {
+        throw new Error(`[OUTLINE_NORMALIZER_CONFIG_ERROR] Invalid L1 nonKvSemicolonHeadPattern: ${err?.message || err}`);
+      }
+    }
+  }
+  if (
+    semiKv
+    && semiKv[3].length >= minSemiValueLen
+    && !/[=<>≤≥≈~～＜＞＝≧≦]/.test(semiKv[1])
+    && !(nonKvSemiRe && nonKvSemiRe.test(semiKv[1].trim()))
+  ) {
     issues.push({ type: 'CANDIDATE_KV_WITH_SEMICOLON', structural: false, expected: options?.expectedColon || '：', actual: semiKv[2], candidateLabel: semiKv[1].trim(), text: firstLine });
   }
   return issues;

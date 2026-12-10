@@ -2223,7 +2223,7 @@
   "postPhraseFormatRules": [
     {
       "id": "temp_bounds_zh_to_en",
-      "pattern": "温度不可高于\\s*([+\\-－−–]?\\d+)\\s*(?:°C|℃|C)?[，,]?\\s*温度不可低于\\s*([+\\-－−–]?\\d+)\\s*(?:°C|℃|C)?[。.]?",
+      "pattern": "(?:避免)?温度(?:不?可)?高于\\s*([+\\-－−–]?\\d+(?:\\.\\d+)?)\\s*(?:°C|℃|C)?[，,]?\\s*(?:温度)?(?:不?可)?低于\\s*([+\\-－−–]?\\d+(?:\\.\\d+)?)\\s*(?:°C|℃|C)?[。.]?",
       "flags": "gi",
       "normalizeDash": true,
       "replacement": "Temperature must not exceed $1°C and must not fall below $2°C."
@@ -2398,5 +2398,115 @@
     "dominantSequencedRatio": 0.7,
     "minSequencedRetentionRatio": 0.5,
     "minSequencedRowCount": 3
-  }
+  },
+  "patternTranslationRules": [
+    {
+      "id": "pat_approx_at_condition",
+      "targetLang": "en",
+      "priority": 95,
+      "pattern": "^约\\s*([<>≤≥~～]?\\s*\\d+(?:[.,]\\d+)*(?:\\s+[A-Za-zµμΩ/³²¹°℃%·*+^0-9-]+|[A-Za-zµμΩ/³²¹°℃%·*+^-][A-Za-zµμΩ/³²¹°℃%·*+^0-9-]*)?)\\s*在\\s*([-+－−–]?\\d+(?:[.,]\\d+)*\\s*(?:°C|℃|C|K))$",
+      "flags": "i",
+      "template": "Approx. $1 at $2",
+      "normalizeDash": true
+    },
+    {
+      "id": "pat_approx_quantity",
+      "targetLang": "en",
+      "priority": 90,
+      "pattern": "^约\\s*([<>≤≥~～]?\\s*\\d+(?:[.,]\\d+)*(?:\\s*[-－−–~～]\\s*\\d+(?:[.,]\\d+)*)?(?:\\s+[A-Za-zµμΩ/³²¹°℃%·*+^0-9-]+|[A-Za-zµμΩ/³²¹°℃%·*+^-][A-Za-zµμΩ/³²¹°℃%·*+^0-9-]*)?)$",
+      "flags": "i",
+      "template": "Approx. $1",
+      "normalizeDash": true
+    },
+    {
+      "id": "pat_temp_storage_bounds",
+      "targetLang": "en",
+      "priority": 90,
+      "pattern": "^(?:避免)?温度(?:不?可)?高于\\s*([+\\-－−–]?\\d+(?:\\.\\d+)?)\\s*(?:°C|℃|C)?[，,]?\\s*(?:温度)?(?:不?可)?低于\\s*([+\\-－−–]?\\d+(?:\\.\\d+)?)\\s*(?:°C|℃|C)?[。.]?$",
+      "flags": "i",
+      "template": "Temperature must not exceed $1 °C and must not fall below $2 °C.",
+      "normalizeDash": true
+    },
+    {
+      "id": "pat_ghs_pict_with_component",
+      "targetLang": "en",
+      "priority": 60,
+      "pattern": "^GHS-?象形图\\s+(.+)$",
+      "flags": "i",
+      "template": "GHS Pictograms: $1",
+      "resolveGroups": true
+    },
+    {
+      "id": "pat_ph_percent_aqueous_label",
+      "targetLang": "en",
+      "priority": 85,
+      "pattern": "^(?:(\\d+(?:\\.\\d+)?)\\s*)?pH值?\\s*[（(]\\s*(\\d+(?:\\.\\d+)?)%\\s*水溶液\\s*[)）][：:]?$",
+      "flags": "i",
+      "template": "${1:+$1 }pH ($2% aqueous solution):"
+    },
+    {
+      "id": "pat_ghs_flammable_liquid_cat",
+      "targetLang": "en",
+      "priority": 80,
+      "pattern": "^易燃液体[，,]?\\s*(?:类别|类型)\\s*([1-4][A-B]?)(?:\\s*[（(]([A-Z]{1,3}\\d{3}[+A-Z0-9]*)[)）])?[。.]?$",
+      "flags": "i",
+      "template": "Flammable liquids, Category $1${2:+ ($2)}"
+    },
+    {
+      "id": "pat_ghs_acute_oral_cat",
+      "targetLang": "en",
+      "priority": 80,
+      "pattern": "^急性毒性[，,(（\\s]*经口[)）,，\\s]*(?:类别|类型)\\s*([1-5][A-B]?)(?:\\s*[（(]([A-Z]{1,3}\\d{3}[+A-Z0-9]*)[)）])?[。.]?$",
+      "flags": "i",
+      "template": "Acute toxicity, Oral, Category $1${2:+ ($2)}"
+    },
+    {
+      "id": "pat_ghs_acute_dermal_cat",
+      "targetLang": "en",
+      "priority": 80,
+      "pattern": "^急性毒性[，,(（\\s]*经皮[)）,，\\s]*(?:类别|类型)\\s*([1-5][A-B]?)(?:\\s*[（(]([A-Z]{1,3}\\d{3}[+A-Z0-9]*)[)）])?[。.]?$",
+      "flags": "i",
+      "template": "Acute toxicity, Dermal, Category $1${2:+ ($2)}"
+    },
+    {
+      "id": "pat_ghs_acute_inhal_cat",
+      "targetLang": "en",
+      "priority": 80,
+      "pattern": "^急性毒性[，,(（\\s]*(?:吸入性?|呼吸)[)）,，\\s]*(?:类别|类型)\\s*([1-5][A-B]?)(?:\\s*[（(]([A-Z]{1,3}\\d{3}[+A-Z0-9]*)[)）])?[。.]?$",
+      "flags": "i",
+      "template": "Acute toxicity, Inhalation, Category $1${2:+ ($2)}"
+    },
+    {
+      "id": "pat_ghs_skin_corr_irrit_cat",
+      "targetLang": "en",
+      "priority": 80,
+      "pattern": "^(?:皮肤腐蚀\\s*/\\s*刺激|腐蚀\\s*/\\s*刺激皮肤)[，,]?\\s*(?:类别|类型)\\s*([1-3][A-C]?)(?:\\s*[（(]([A-Z]{1,3}\\d{3}[+A-Z0-9]*)[)）])?[。.]?$",
+      "flags": "i",
+      "template": "Skin corrosion/irritation, Category $1${2:+ ($2)}"
+    },
+    {
+      "id": "pat_ghs_eye_damage_irrit_cat",
+      "targetLang": "en",
+      "priority": 80,
+      "pattern": "^严重(?:眼损伤|损伤)\\s*/\\s*(?:眼刺激性?|刺激眼睛)[，,]?\\s*(?:类别|类型)\\s*([1-2][A-B]?)(?:\\s*[（(]([A-Z]{1,3}\\d{3}[+A-Z0-9]*)[)）])?[。.]?$",
+      "flags": "i",
+      "template": "Serious eye damage/eye irritation, Category $1${2:+ ($2)}"
+    },
+    {
+      "id": "pat_ghs_stot_single_cat",
+      "targetLang": "en",
+      "priority": 80,
+      "pattern": "^特异性靶器官(?:系统)?毒性[\\s（(]*(?:一次|一次性)接触[\\s)）]*[，,]?\\s*(?:类别|类型)\\s*([1-3])(?:\\s*[（(]([A-Z]{1,3}\\d{3}[+A-Z0-9]*)[)）])?[。.]?$",
+      "flags": "i",
+      "template": "Specific target organ toxicity (single exposure), Category $1${2:+ ($2)}"
+    },
+    {
+      "id": "pat_ghs_stot_repeat_cat",
+      "targetLang": "en",
+      "priority": 80,
+      "pattern": "^特异性靶器官(?:系统)?毒性[\\s（(]*(?:反复|重复)接触[\\s)）]*[，,]?\\s*(?:类别|类型)\\s*([1-3])(?:\\s*[（(]([A-Z]{1,3}\\d{3}[+A-Z0-9]*)[)）])?[。.]?$",
+      "flags": "i",
+      "template": "Specific target organ toxicity (repeated exposure), Category $1${2:+ ($2)}"
+    }
+  ]
 }

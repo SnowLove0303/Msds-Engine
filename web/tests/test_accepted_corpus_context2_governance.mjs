@@ -10,13 +10,16 @@ import {
   resolveRowLabelMapping,
   applyLabelMappingsAndParentRestore,
   detectCompoundRegisteredLabels,
+  detectPunctuationMixedIssues,
+  resolveTranslationWithPriority,
+  applyPatternTranslationRules,
   splitLabelSequencePrefix,
   normalizeOutlineLines,
   classifyOutlineHierarchy,
   normalizeHeadingStem,
   applyGovernancePolicyToText
 } from '../src/context-universal-governor.js';
-import { buildStructuredContext2 } from '../src/context-governor.js';
+import { buildStructuredContext2, loadDomainPack } from '../src/context-governor.js';
 import { computeL1GuidanceManifest } from '../src/agent-handshake-protocol.js';
 import { runCorpusMonitor } from '../scripts/monitor_accepted_corpus.mjs';
 import {
@@ -636,13 +639,156 @@ console.log('=== [TEST] Accepted 62-Model Corpus & Context 2 Governance Enrichme
   assert.equal(s15Glued.length, 1, 'Expected S15 sibling labels to trigger COMPOUND_SIBLING_LABELS_UNSPLIT');
 
   const tm = listUserTranslationMemory({ enabledOnly: true }, cfgPath);
-  assert.ok(tm.length >= 120, `Expected enriched TM >= 120 entries, got ${tm.length}`);
+  assert.ok(tm.length >= 170, `Expected enriched TM >= 170 entries, got ${tm.length}`);
   const tmBySrc = new Map(tm.map((r) => [r.sourceText, r]));
   assert.equal(tmBySrc.get('信号词：')?.priority, 95, 'Existing user TM priority must remain untouched');
   assert.ok(tmBySrc.has('喷涂过程中要求有呼吸防护设备。'), 'Expected corpus-mined S8 TM entry');
+  assert.ok(tmBySrc.has('根据GHS不属于危险物'), 'Expected 22-model consensus S2 entry');
 
   const manifest = computeL1GuidanceManifest({ classificationExamples: examples, labelMappings });
   assert.ok(manifest.digest && manifest.examplesCount >= 11 && manifest.labelMappingsCount >= 90);
+  closeUserConfigDb();
+}
+
+// 2b. [ISSUE-01/02/05/06/07] Generic L0 Punctuation/Comparator Guards & Parametric Pattern/Compositional TM
+{
+  // L0 mathematical ratio & URI protection vs genuine mixed colons
+  assert.deepEqual(detectPunctuationMixedIssues('7-9 （按1:10的比例用水稀释）'), []);
+  assert.deepEqual(detectPunctuationMixedIssues('Mix ratio 3:5 at 12:30'), []);
+  assert.deepEqual(detectPunctuationMixedIssues('Ref https://example.com:8443/v1:ok'), []);
+  assert.deepEqual(detectPunctuationMixedIssues('12:30:00:24 帧'), []);
+  assert.deepEqual(detectPunctuationMixedIssues('https://a.b : 备注'), []);
+  assert.deepEqual(detectPunctuationMixedIssues('https://example.com：备注'), []);
+  assert.equal(detectPunctuationMixedIssues('参考：https://example.com；来源：内部').find((r) => r.type === 'COMPOUND_MULTI_KV_LINE')?.type, 'COMPOUND_MULTI_KV_LINE');
+  assert.equal(detectPunctuationMixedIssues('爆炸上限（丙二醇甲醚醋酸酯）[％(V/V)]:7.0%')[0]?.type, 'PUNCTUATION_MIXED_COLON');
+  assert.equal(detectPunctuationMixedIssues('Voltage: 12伏')[0]?.type, 'PUNCTUATION_MIXED_COLON');
+  assert.equal(detectPunctuationMixedIssues('Boiling point：100 °C')[0]?.type, 'PUNCTUATION_MIXED_COLON');
+
+  // L0 comparative predicate guard on CANDIDATE_KV_WITH_SEMICOLON + L1 nonKvSemicolonHeadPattern
+  assert.deepEqual(detectPunctuationMixedIssues('厚度≥0.4 mm；穿透时间≥480 min'), []);
+  assert.deepEqual(detectPunctuationMixedIssues('厚度＞0.4 mm；穿透时间＞480 min'), []);
+  assert.deepEqual(detectPunctuationMixedIssues('Voltage>=5V; Current<=2A'), []);
+  assert.deepEqual(detectPunctuationMixedIssues('Note Clause; detailed guidance text here', { nonKvSemicolonHeadPattern: '^Note Clause$' }), []);
+  assert.equal(detectPunctuationMixedIssues('闪点；闭杯大于60摄氏度')[0]?.type, 'CANDIDATE_KV_WITH_SEMICOLON');
+  assert.equal(detectPunctuationMixedIssues('毒性：无资料；刺激性：无资料')[0]?.type, 'COMPOUND_MULTI_KV_LINE');
+
+  // Blind parametric pattern TM + targetLang isolation + Fail-Closed invalid regex + empty no-op + ReDoS & interpolation safety
+  const blindRules = [
+    { id: 'en_mass', targetLang: 'en', pattern: '^Mass\\s+([0-9.]+)\\s*kg$', template: 'Mass: $1 kg' },
+    { id: 'de_mass', targetLang: 'de', pattern: '^Mass\\s+([0-9.]+)\\s*kg$', template: 'Gewicht: $1 kg' }
+  ];
+  assert.equal(applyPatternTranslationRules('Mass 4.2 kg', []), null);
+  assert.equal(applyPatternTranslationRules('Mass 4.2 kg', blindRules, { targetLang: 'en' })?.text, 'Mass: 4.2 kg');
+  assert.equal(applyPatternTranslationRules('Mass 4.2 kg', blindRules, { targetLang: 'de' })?.text, 'Gewicht: 4.2 kg');
+  assert.throws(() => applyPatternTranslationRules('x', [{ pattern: '[unclosed', template: 'y' }]), /PATTERN_TM_CONFIG_ERROR/);
+  const singlePassRes = applyPatternTranslationRules('Tag foo $2 | bar', [
+    { id: 'single_pass', targetLang: 'en', pattern: '^Tag\\s+(.+?)\\s*\\|\\s*(.+)$', template: '${1:+Head $1} -> $2' }
+  ], { targetLang: 'en' });
+  assert.equal(singlePassRes?.text, 'Head foo $2 -> bar');
+  const globalSliceRes = applyPatternTranslationRules('Prefix val10', [
+    { id: 'global_oob', targetLang: 'en', pattern: '(val\\d+)', flags: 'ig', template: '$1[$2]' }
+  ], { targetLang: 'en' });
+  assert.equal(globalSliceRes?.text, 'Prefix val10[]');
+
+  // Compositional KV, multiline, sentence split & strict atomic cleanliness rejection
+  const realGov = resolveUserGovernanceContext({ targetLang: 'en', readOnly: true });
+  const domainPack = loadDomainPack();
+  assert.ok(Array.isArray(realGov.policy.patternTranslationRules) && realGov.policy.patternTranslationRules.length >= 13);
+
+  const unseenCtx2 = buildStructuredContext2({
+    modelCode: 'UNSEEN-VAR-01',
+    ghs: { isHazardous: false },
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. 危险性概述',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. 危险性概述' }] },
+          {
+            rowIndex: 1,
+            cells: [{ text: '2.1 物质或混合物的分类\nGHS分类：根据GHS不属于危险物\n易燃液体，类别3\n2.2 标签要素\nGHS-象形图：[象形图]\n废弃处置：P501 将本品或其容器送至有资质的废物处理厂处置。\nGHS-象形图 丙二醇甲醚' }]
+          }
+        ]
+      },
+      9: {
+        sectionNumber: 9,
+        title: '9. 理化特性',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '9. 理化特性' }] },
+          { rowIndex: 1, cells: [{ text: '9.3pH值（5%水溶液）：' }, { text: '7-9 （按1:10的比例用水稀释）' }] },
+          { rowIndex: 2, cells: [{ text: '9.10 饱和蒸气压：' }, { text: '约95 hPa在40℃' }] },
+          { rowIndex: 3, cells: [{ text: '9.11 相对密度：' }, { text: '约1.08 g/cm³' }] }
+        ]
+      },
+      14: {
+        sectionNumber: 14,
+        title: '14. 运输信息',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '14. 运输信息' }] },
+          { rowIndex: 1, cells: [{ text: '14.4 用户特殊注意事项：' }, { text: '非危险货物。\n避免温度高于+35℃，温度不可低于+5℃。\n远离食物、酸和碱。' }] }
+        ]
+      }
+    }
+  }, {
+    sourceLanguage: 'zh',
+    targetLang: 'en',
+    targetLanguages: ['zh', 'en'],
+    userGovernance: realGov,
+    domainPack
+  });
+
+  const s2OutLines = unseenCtx2.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines?.map((l) => l.textEn) || [];
+  assert.ok(s2OutLines.some((l) => l.includes('GHS Classification: Not classified as a hazardous chemical according to GHS.')), `Expected compositional S2 GHS line, got ${JSON.stringify(s2OutLines)}`);
+  assert.ok(s2OutLines.some((l) => l.includes('Flammable liquids, Category 3')), `Expected dynamic GHS category rule, got ${JSON.stringify(s2OutLines)}`);
+  assert.ok(s2OutLines.some((l) => l.includes('GHS pictograms: [Pictogram]')), `Expected compositional pictogram line, got ${JSON.stringify(s2OutLines)}`);
+  assert.ok(s2OutLines.some((l) => l.includes('Disposal: P501 Dispose of contents/container')), `Expected compositional P501 line, got ${JSON.stringify(s2OutLines)}`);
+  assert.ok(s2OutLines.some((l) => l.includes('GHS Pictograms: 1-Methoxy-2-propanol')), `Expected resolveGroups pictogram+chemical line, got ${JSON.stringify(s2OutLines)}`);
+
+  const s9Items = unseenCtx2.sections['9'].items;
+  assert.equal(s9Items[1].labelEn, '9.3 pH (5% aqueous solution):');
+  assert.equal(s9Items[2].valueEn, 'Approx. 95 hPa at 40 °C');
+  assert.equal(s9Items[3].valueEn, 'Approx. 1.08 g/cm³');
+  assert.equal((unseenCtx2.contentPolicyReviews || []).filter((r) => r.sectionNumber === 9 && r.type === 'PUNCTUATION_MIXED_COLON').length, 0);
+
+  const s14NoteValEn = unseenCtx2.sections['14'].items[1].valueEn;
+  assert.ok(s14NoteValEn.includes('Not classified as dangerous goods.') && s14NoteValEn.includes('Temperature must not exceed +35 °C and must not fall below +5 °C.') && s14NoteValEn.includes('Keep away from food, acids and bases.'), `Expected multiline S14 composition, got ${s14NoteValEn}`);
+
+  // Atomic counter-examples: partial unknown halves/sentences must NOT emit half-translated output
+  const partialKv = resolveTranslationWithPriority({
+    sourceText: 'GHS分类：未入库未知测试词条',
+    userTmMap: realGov.tmMap,
+    scriptConstraints: realGov.policy.scriptConstraints
+  });
+  assert.equal(partialKv.status, 'PENDING_TRANSLATION');
+  const partialSent = resolveTranslationWithPriority({
+    sourceText: '若意外吞食，不要催吐，立即就医。未入库测试尾句。',
+    userTmMap: realGov.tmMap,
+    scriptConstraints: realGov.policy.scriptConstraints
+  });
+  assert.equal(partialSent.status, 'PENDING_TRANSLATION');
+  const partialGroup = resolveTranslationWithPriority({
+    sourceText: 'GHS-象形图 未入库未知化学品',
+    userTmMap: realGov.tmMap,
+    patternRules: realGov.policy.patternTranslationRules,
+    scriptConstraints: realGov.policy.scriptConstraints
+  });
+  assert.equal(partialGroup.status, 'PENDING_TRANSLATION');
+
+  // Unequal explicit sequence prefix guard: tm['2.3 其他危险'] must NOT resolve '2.5 其他危险：无'
+  const mismatchedSeqRes = resolveTranslationWithPriority({
+    sourceText: '2.5 其他危险：无',
+    userTmMap: { '2.3 其他危险': '2.3 Other hazards', '无': 'None' },
+    scriptConstraints: realGov.policy.scriptConstraints
+  });
+  assert.equal(mismatchedSeqRes.status, 'PENDING_TRANSLATION');
+
+  // ReDoS linear-time bound on pat_approx_* with 20,000-digit input (< 50 ms)
+  const redosStart = Date.now();
+  assert.equal(applyPatternTranslationRules(`约${'1'.repeat(20000)} 在 40K!`, realGov.policy.patternTranslationRules, { targetLang: 'en' }), null);
+  assert.equal(applyPatternTranslationRules(`约${'1.1'.repeat(4000)}!`, realGov.policy.patternTranslationRules, { targetLang: 'en' }), null);
+  assert.ok(Date.now() - redosStart < 50, 'Pattern translation rules must evaluate 20k-char mismatch in <50ms');
+  assert.equal(applyPatternTranslationRules('约 3,300 mg/kg', realGov.policy.patternTranslationRules, { targetLang: 'en' })?.text, 'Approx. 3,300 mg/kg');
+  assert.equal(applyPatternTranslationRules('约130hPa在50℃', realGov.policy.patternTranslationRules, { targetLang: 'en' })?.text, 'Approx. 130hPa at 50℃');
   closeUserConfigDb();
 }
 
@@ -688,11 +834,13 @@ console.log('=== [TEST] Accepted 62-Model Corpus & Context 2 Governance Enrichme
   assert.equal(monSummary.repoDbCheck.acceptedCount, 248);
   assert.equal(monSummary.corpusDbCheck.modelsCount, 62);
   assert.equal(monSummary.corpusDbCheck.documentsCount, 310);
-  assert.ok(monSummary.configDbCheck.tmCount >= 120);
+  assert.ok(monSummary.configDbCheck.tmCount >= 170);
   assert.equal(monSummary.replay.replayedModels, 2);
   assert.equal(monSummary.replay.ok, 2);
   assert.equal(monSummary.replay.err, 0);
   assert.equal(monSummary.replay.s2MixedColonCount, 0, 'Expected 0 S2:PUNCTUATION_MIXED_COLON in replayed CN DOCX models');
+  const semiWarnings = (monSummary.replay.reviewBreakdown || []).find(([k]) => k === 'S8:CANDIDATE_KV_WITH_SEMICOLON')?.[1] || 0;
+  assert.equal(semiWarnings, 0, 'Expected 0 S8:CANDIDATE_KV_WITH_SEMICOLON false positives');
 
   // Verify strict read-only --configDb opening (chmod 0444) + --limit 0 + invalid threshold fail-fast
   const tmpRoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-mon-ro-'));

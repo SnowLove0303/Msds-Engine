@@ -1,0 +1,14 @@
+## 1. `[ISSUE-01]` & `[ISSUE-02]` L2 L0-Syntax Punctuation & Comparator Guards
+- [x] 1.1 Refactor `web/src/governance/outline-normalizer.js` to extract shared `stripProtectedColonSpans` (URIs + `\b\d{1,4}:\d{1,4}(?::\d{1,4})?\b` mathematical ratios/timestamps) consumed by both `countStructuredKvColonBoundaries` and `detectPunctuationMixedIssues`, clearing `1:10` S9 false positives while preserving real mixed colons (e.g. `]:7.0%`).
+- [x] 1.2 Guard `CANDIDATE_KV_WITH_SEMICOLON` in `detectPunctuationMixedIssues` against heads containing L0 relational comparison operators (`[=<>≤≥≈~～]`) or L1 `nonKvSemicolonHeadPattern`, eliminating all 171 S8 glove-spec false positives while preserving `COMPOUND_MULTI_KV_LINE` and genuine semicolon-typo KV alerts.
+
+## 2. `[ISSUE-05]` & `[ISSUE-06]` L2 Parametric Pattern TM & Atomic Compositional Fallback
+- [x] 2.1 Implement `applyPatternTranslationRules` (declarative regex + `$1..$N` / `${k:+...}` template interpolation + optional `normalizeDash`, Fail-Closed regex validation, empty `{}` no-op) and atomic compositional fallback (multi-line `\n`, `parseOutlineKv` KV split, terminal sentence split with `resolveDisallowedScriptRegex` cleanliness gate) inside `resolveTranslationWithPriority` in `web/src/governance/unit-rule-ops.js`.
+- [x] 2.2 Thread L1 `patternTranslationRules` and `disallowedScriptRe` cleanly from `structured-context-builder.js` into `resolveEn` (covering all `structured-context-outline.js` `SUB_LABEL_KV` and `structured-context-rows.js` paths uniformly) and merge caller `patternTranslationRules` via `mergeNamedPolicyRules` in `web/src/user-config-db.js`.
+
+## 3. `[ISSUE-07]` Consensus L1 Pattern & Atomic TM Enrichment
+- [x] 3.1 Enrich L1 `web/data/user_config.db` (`ugp_global_msds_standard.patternTranslationRules` + consensus `>= 4`-model atomic phrases in `user_translation_memory`, preserving priority ordering & existing entries) and align `web/src/packs/msds-chemical-domain-pack.json` parametric/P-statement rules without adding product-specific or fixed-numeric literals.
+
+## 4. Verification, Independent OrthoAudit & Full Release Closure
+- [x] 4.1 Expand `web/tests/test_accepted_corpus_context2_governance.mjs` with blind & chemical tests for `[ISSUE-01]`, `[ISSUE-02]`, `[ISSUE-05]`, `[ISSUE-06]`, and `[ISSUE-07]`, verifying unseen numeric values (`约1.08 g/cm³`), compositional KV (`Spannung：24V`, `GHS分类：...`), partial untranslated rejection, `1:10` / `≥` immunity, and empty `{}` no-op.
+- [x] 4.2 Run `npm run corpus:monitor` (62/62 models), pass independent `pro` `/ortho-audit` (`VERDICT: APPROVED`), verify `<= 51,200 B` L2 sizes & zero-diff frozen modules/`msds_repo.db`/`benchmark_corpus.db`, run `npm run lint`, `npm run test:regression`, `test_zero_hardcoding_e2e.mjs`, `npm run build`, ps-hub guards, Kit repack, Docker rebuild + live API verification, `CHANGELOG.md` update, `openspec archive --yes` + `--strict` validate, and push dual branches.

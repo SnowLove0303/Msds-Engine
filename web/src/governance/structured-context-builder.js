@@ -65,6 +65,33 @@ export function buildStructuredContext2(context1, options = {}) {
   const pendingGapCollector = createPendingGapCollector();
   const rawTrans = options?.translations && typeof options.translations === 'object' ? options.translations : {};
   const activePackRoot = loadDomainPack(options?.domainPack);
+  const mergedDomainPackMap = {
+    ...(activePackRoot.transportMap || {}),
+    ...(activePackRoot.chemicalDict || {}),
+    ...tm
+  };
+  const rawPatternRuleCandidates = [
+    ...(Array.isArray(options?.userPolicy?.patternTranslationRules) ? options.userPolicy.patternTranslationRules : []),
+    ...(options?.userPolicy !== userGov?.policy && Array.isArray(userGov?.policy?.patternTranslationRules) ? userGov.policy.patternTranslationRules : []),
+    ...(Array.isArray(activePackRoot?.patternTranslationRules) ? activePackRoot.patternTranslationRules : [])
+  ];
+  const seenPatIds = new Set();
+  const mergedPatternRules = rawPatternRuleCandidates.filter((r) => {
+    if (!r || typeof r !== 'object') return false;
+    const rid = String(r.id || '').trim();
+    if (!rid) return true;
+    if (seenPatIds.has(rid)) return false;
+    seenPatIds.add(rid);
+    return true;
+  });
+  const activeScriptConstraints = options?.userPolicy?.scriptConstraints
+    || userGov?.policy?.scriptConstraints
+    || activePackRoot?.scriptConstraints
+    || null;
+  const builderLangAliases = options?.userPolicy?.languageChannelAliases
+    || userGov?.policy?.languageChannelAliases
+    || activePackRoot?.ooxmlDomainRules?.languageChannelAliases
+    || null;
   const userUnitFmtRules = options?.userPolicy?.unitFormattingRules || userGov?.policy?.unitFormattingRules || null;
   const baseUnitFmtOpts = {
     unitTokens: activePackRoot.unitFormattingRules?.unitTokens || null,
@@ -118,7 +145,10 @@ export function buildStructuredContext2(context1, options = {}) {
       targetLang: 'en',
       runtimeTranslations: rawTrans,
       userTmMap: userGov.tmMap,
-      domainPackMap: tm,
+      domainPackMap: mergedDomainPackMap,
+      patternRules: mergedPatternRules,
+      scriptConstraints: activeScriptConstraints,
+      languageChannelAliases: builderLangAliases,
       fallbackText: fallbackEn,
       pendingCollector: pendingGapCollector,
       unitFormattingRules: activePackRoot.unitFormattingRules || null,
@@ -439,10 +469,6 @@ export function buildStructuredContext2(context1, options = {}) {
   const targetLangs = Array.isArray(options?.targetLanguages) && options.targetLanguages.length
     ? options.targetLanguages
     : (options?.targetLang ? [options.targetLang] : ['zh', 'en']);
-  const builderLangAliases = options?.userPolicy?.languageChannelAliases
-    || userGov?.policy?.languageChannelAliases
-    || activePackRoot?.ooxmlDomainRules?.languageChannelAliases
-    || null;
   const canonBuilderLangs = targetLangs.map((l) => canonicalizeLocaleCode(l, builderLangAliases));
   const wantsEn = canonBuilderLangs.includes('en');
   const wantsZh = canonBuilderLangs.includes('zh');
@@ -710,7 +736,11 @@ export function buildStructuredContext2(context1, options = {}) {
         ? (item.lines || []).map((sub) => ({ slot: `S${s}:L${sub.lineIndex}`, text: isEnSource ? sub.textEn : sub.textCn }))
         : [{ slot: `S${s}:R${item.rowIndex}`, text: isEnSource ? (item.textEn || item.valueEn || '') : (item.textCn || item.valueCn || '') }];
       for (const entry of texts) {
-        for (const iss of detectPunctuationMixedIssues(entry.text)) {
+        for (const iss of detectPunctuationMixedIssues(entry.text, {
+          nonKvSemicolonHeadPattern: l1Policy?.punctuationPolicy?.nonKvSemicolonHeadPattern
+            || activePackRoot?.punctuationPolicy?.nonKvSemicolonHeadPattern
+            || null
+        })) {
           contentPolicyReviews.push({ sectionNumber: Number(s), slot: entry.slot, ...iss });
         }
       }

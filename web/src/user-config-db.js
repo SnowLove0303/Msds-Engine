@@ -1689,11 +1689,15 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
     const mergedHfRules = (mergedPolicy.headerFooterLayoutPolicy?.rules !== undefined || nextPol.headerFooterLayoutPolicy?.rules !== undefined)
       ? mergeNamedPolicyRules(mergedPolicy.headerFooterLayoutPolicy?.rules, nextPol.headerFooterLayoutPolicy?.rules)
       : undefined;
+    const mergedPatternTranslationRules = (mergedPolicy.patternTranslationRules !== undefined || nextPol.patternTranslationRules !== undefined)
+      ? mergeNamedPolicyRules(mergedPolicy.patternTranslationRules, nextPol.patternTranslationRules)
+      : undefined;
     mergedPolicy = {
       ...mergedPolicy,
       ...nextPol,
       ...(mergedFoldRules !== undefined ? { unmatchedChildFoldRules: mergedFoldRules } : {}),
       ...(mergedFormulaRules !== undefined ? { formulaSuperSubRules: mergedFormulaRules } : {}),
+      ...(mergedPatternTranslationRules !== undefined ? { patternTranslationRules: mergedPatternTranslationRules } : {}),
       ...(mergedPolicy.headerFooterLayoutPolicy || nextPol.headerFooterLayoutPolicy
         ? {
             headerFooterLayoutPolicy: {
