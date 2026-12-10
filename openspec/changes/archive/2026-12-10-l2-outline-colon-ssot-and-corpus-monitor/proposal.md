@@ -1,0 +1,21 @@
+# Change: L2 Channel Colon SSOT Hardening, Cross-Locale Sequence Splitting & Automated Corpus Monitor
+
+## Why
+Live `Context 1 -> Context 2` replay across all `62` accepted Notion MSDS models (`task-18015`, `task-18028`, `task-18060`) and the Round 2 independent `/ortho-audit` non-blocking findings (`f07f67a1`) surfaced three clean universal L2 engineering gaps plus one operational automation need:
+1. **`[ISSUE-01]` (`S2:PUNCTUATION_MIXED_COLON` 215 false regressions on CN source docs)**: During bilingual CN+EN generation (`targetLang: 'en'`), `resolveUserGovernanceContext({ targetLang: 'en' })` sets `userGov.policy.punctuationPolicy.normalizeColon = 'en'`, while `structured-context-outline.js` passes that target-scoped `userGov.policy` directly into `applyGovernancePolicyToText` for Chinese `textCn` lines—overwriting valid fullwidth `：` colons to ASCII `:` right before `detectPunctuationMixedIssues` flags mixed punctuation. Furthermore, `unit-rule-ops.js:272-278` hardcodes `'zh'` / `'en'` / `'：'` / `':'` branches instead of resolving channel colons/separators via SSOT L1 maps (`kvColonByLang` / `kvValueSeparatorByLang`), and `normalizeOutlineLines` / `structured-context-outline.js:285` do not carry channel colon options across post-folding passes.
+2. **`[ISSUE-02]` (`parentTitlesByLang` channel resolution & `skipSourceLanguages` precedence)**: `structured-context-outline.js:245` indexes `parentTitlesByLang?.[sourceLanguage]` by raw bracket lookup instead of SSOT `resolveChannelMapEntry`, and line `256` clears `skipSourceLanguages: null` alongside `allowedSourceLanguages: null`, overriding explicit channel opt-outs (`labelMappingSkipSourceLanguages`).
+3. **`[ISSUE-03]` (Unicode non-ASCII sticky heading sequences)**: `LABEL_SEQ_PREFIX_RE` in `outline-normalizer.js:682` uses `[A-Z][a-z]{2,}`, missing sticky accented Unicode headings (`1.2État`, `1.2Überblick`) while immune to lowercase/short-unit prefixes (`3.5mm`, `3.5MPa`, `2.5D`).
+4. **`REQ-04` (Automated Read-Only Corpus Monitoring Entrypoint)**: Preserve the 62-model continuous rule-library polishing workflow as a deterministic, parameterized, read-only CLI & `npm run corpus:monitor` entrypoint outputting telemetry and Markdown reports (`web/data/accepted_corpus_monitor_report.md`) without mutating DBs or deliverables.
+
+## What Changes
+- **RTM & Atomic Issue Traceability**:
+  - `REQ-01` / `[ISSUE-01]`: Parameterize channel-scoped colon & separator normalization across `unit-rule-ops.js` (`applyGovernancePolicyToText`), `outline-normalizer.js` (`normalizeOutlineLines`), and `structured-context-outline.js` (`buildPreOutlineSectionItems`, resolving `sourceLanguage` via SSOT `resolveChannelMapEntry` instead of target-scoped `punctuationPolicy.normalizeColon`).
+  - `REQ-02` / `[ISSUE-02]`: Resolve `parentTitlesByLang` via `resolveChannelMapEntry` (respecting aliases & BCP-47 subtags) and preserve explicit `skipSourceLanguages` opt-out while continuing to allow `parentTitlesByLang` grouping under default `allowedSourceLanguages`.
+  - `REQ-03` / `[ISSUE-03]`: Generalize `LABEL_SEQ_PREFIX_RE` uppercase sticky word lookahead from ASCII `[A-Z][a-z]{2,}` to Unicode `/u` `\p{Lu}\p{Ll}{2,}`.
+  - `REQ-04` (Automated Entrypoint): Add `web/scripts/monitor_accepted_corpus.mjs` + root/web `npm run corpus:monitor` script supporting configurable `--manifest`, `--repoDb`, `--corpusDb`, `--configDb`, `--reportPath`, `--limit`, `--onlyDocx`, and optional fail thresholds (`--maxErrorModels`, `--maxRedWarnings`), plus unit & integration tests.
+
+## Impact
+- **L2 Pure Engine (`web/src/governance/`)**: `unit-rule-ops.js`, `outline-normalizer.js`, `structured-context-outline.js` (all pure, zero business/locale literals, strictly `< 50 KB`).
+- **L4 Scripts / Config / Docs (`web/scripts/`, `package.json`)**: `web/scripts/monitor_accepted_corpus.mjs`, `package.json`, `web/package.json`.
+- **Tests (`web/tests/`)**: Extended `web/tests/test_accepted_corpus_context2_governance.mjs` + new/integrated CLI monitor verification.
+- **Unchanged / Frozen Assets**: Zero changes to `template-editor.js`, `ooxml-io.js`, `template-topology-recognizer.js`, `topology-matcher.js`, `universal-mechanical-audit.js`, `production-orchestrator.js`, `user_config.db` benchmark rows, or any template/deliverable binaries.

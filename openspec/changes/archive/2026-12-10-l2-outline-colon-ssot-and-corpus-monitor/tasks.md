@@ -1,0 +1,12 @@
+## 1. L2 Channel Colon SSOT & Sequence Primitives (`[ISSUE-01]`..`[ISSUE-03]`)
+- [x] 1.1 Refactor `applyGovernancePolicyToText` in `web/src/governance/unit-rule-ops.js` to resolve colon/separator strictly from injected `kvColon` / `kvColonByLang` / `kvValueSeparatorByLang` / `punctuationPolicy` via SSOT `resolveChannelMapEntry` (zero `'zh'`/`'en'`/`'：'`/`':'` hardcoding, preserving URLs, numeric times, trailing value colons, and empty-policy no-op).
+- [x] 1.2 Thread optional channel colon & value separator into `normalizeOutlineLines` (`web/src/governance/outline-normalizer.js`) and generalize `LABEL_SEQ_PREFIX_RE` to `\p{Lu}\p{Ll}{2,}` with `/u` (`[ISSUE-03]`) while keeping `3.5mm`/`3.5MPa`/`2.5D`/`10%`/`50 mg/kg`/`2-Phase` intact.
+- [x] 1.3 Wire `buildPreOutlineSectionItems` in `web/src/governance/structured-context-outline.js` to pass `sourceLanguage`-scoped colon policy cleanly into `applyGovernancePolicyToText`, `normalizeOutlineLines`, and post-grouping passes (`[ISSUE-01]`), resolve `parentTitlesByLang`/`parentTitlesEn` via `resolveChannelMapEntry` without wildcard leakage, and preserve explicit `skipSourceLanguages` opt-out (`[ISSUE-02]`).
+
+## 2. Automated Corpus Monitor Entrypoint (`REQ-04`)
+- [x] 2.1 Implement parameterized read-only `web/scripts/monitor_accepted_corpus.mjs` checking manifest integrity, DB counts (`msds_repo.db`, `benchmark_corpus.db`, `user_config.db`), and live `Context 1 -> Context 2` telemetry (`S2:PUNCTUATION_MIXED_COLON`, `RED_WARNING`, top uncovered TM gaps), emitting JSON + `web/data/accepted_corpus_monitor_report.md`.
+- [x] 2.2 Register `"corpus:monitor"` scripts in root `package.json` and `web/package.json`.
+
+## 3. Verification, OrthoAudit & Release Closure
+- [x] 3.1 Expand `web/tests/test_accepted_corpus_context2_governance.mjs` to test `[ISSUE-01]`–`[ISSUE-03]` (CN->EN `S2` colon preservation, URL/time protection, empty-policy blind guard, `en-US`/`fr-FR` `parentTitlesByLang`, explicit `skipSourceLanguages`, `1.2État`/`1.2Überblick` sticky Unicode, `corpus:monitor` `--limit 2 --onlyDocx --json` smoke + DB read-only invariant).
+- [x] 3.2 Run `npm run corpus:monitor` across all 62 accepted models verifying dramatic drop in `S2:PUNCTUATION_MIXED_COLON` (from 215), pass independent `pro` `/ortho-audit`, run full `npm run lint`, `npm run test:regression`, `test_zero_hardcoding_e2e.mjs`, `npm run build`, ps-hub guards, Kit repack (`npm run kit:pack`), Docker `--build` verification, OpenSpec `--strict` archive, `CHANGELOG.md` update, and dual-branch push.

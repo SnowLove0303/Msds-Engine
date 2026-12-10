@@ -1,16 +1,24 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 import {
   resolveRowLabelMapping,
   applyLabelMappingsAndParentRestore,
-  detectCompoundRegisteredLabels
-} from '../src/governance/outline-normalizer.js';
+  detectCompoundRegisteredLabels,
+  splitLabelSequencePrefix,
+  normalizeOutlineLines,
+  classifyOutlineHierarchy,
+  normalizeHeadingStem,
+  applyGovernancePolicyToText
+} from '../src/context-universal-governor.js';
 import { buildStructuredContext2 } from '../src/context-governor.js';
 import { computeL1GuidanceManifest } from '../src/agent-handshake-protocol.js';
+import { runCorpusMonitor } from '../scripts/monitor_accepted_corpus.mjs';
 import {
   listUserClassificationExamples,
   listUserLabelMappings,
@@ -268,6 +276,328 @@ console.log('=== [TEST] Accepted 62-Model Corpus & Context 2 Governance Enrichme
   assert.equal(s9SubItem.labelCn, '外观：', 'T4: 3-level seq must not leak trailing .2 into labelCn');
   assert.equal(s9Item.labelCn, '外观：');
   assert.equal(s9Item.labelEn, 'Appearance:');
+
+  // 1h. [ISSUE-01] Channel-scoped outline colon & URL/empty-policy safety
+  assert.equal(
+    applyGovernancePolicyToText('Ref: https://example.com/a:b', { punctuationPolicy: { normalizeColon: 'zh' } }, { kvColon: '：', kvValueSeparator: '' }),
+    'Ref：https://example.com/a:b',
+    'ISSUE-01: Must only normalize primary KV boundary colon and preserve URL inner colons'
+  );
+  assert.equal(
+    applyGovernancePolicyToText('https://example.com/12:30', { punctuationPolicy: { normalizeColon: 'zh' } }, { kvColon: '：', kvValueSeparator: '' }),
+    'https://example.com/12:30',
+    'ISSUE-01: Standalone URL must never have scheme colon converted'
+  );
+  assert.equal(
+    applyGovernancePolicyToText('12:30:00', { punctuationPolicy: { normalizeColon: 'zh' } }, { kvColon: '：', kvValueSeparator: '' }),
+    '12:30:00',
+    'ISSUE-01: Numeric time string must remain untouched'
+  );
+  assert.equal(
+    applyGovernancePolicyToText('Raw Label: Value', {}, {}),
+    'Raw Label: Value',
+    'ISSUE-01: Empty blind policy must not mutate colons'
+  );
+  assert.deepEqual(
+    normalizeOutlineLines(['信号词:', '危险'], { kvColon: '：', kvValueSeparator: '' }),
+    ['信号词：危险'],
+    'ISSUE-01: normalizeOutlineLines Pass 2 folding respects injected channel kvColon and empty separator'
+  );
+
+  // CN source + targetLang='en' hybrid policy MUST keep fullwidth Chinese colons in S2 outline (0 PUNCTUATION_MIXED_COLON)
+  const cnTargetEnCtx2 = buildStructuredContext2({
+    modelCode: 'CN-S2-COLON-01',
+    ghs: { isHazardous: true, signalWord: '危险', categories: ['Cat 4 (H332)'] },
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. 危险性概述',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. 危险性概述' }] },
+          { rowIndex: 1, cells: [{ text: '2.1 GHS危险性类别：\n急性毒性，类别4（H332）\nGHS-象形图:\n[象形图]\n信号词:\n危险' }] }
+        ]
+      }
+    }
+  }, {
+    sourceLanguage: 'zh',
+    targetLang: 'en',
+    targetLanguages: ['zh', 'en'],
+    userGovernance: realUserGovForJa
+  });
+  const s2ColonLines = cnTargetEnCtx2.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines?.map((l) => l.textCn) || [];
+  assert.ok(s2ColonLines.includes('GHS-象形图：[象形图]'), `ISSUE-01: Expected CN fullwidth colon on GHS-象形图 without ASCII flip, got ${JSON.stringify(s2ColonLines)}`);
+  assert.ok(s2ColonLines.includes('信号词：危险'), `ISSUE-01: Expected CN fullwidth colon on 信号词, got ${JSON.stringify(s2ColonLines)}`);
+  assert.equal((cnTargetEnCtx2.contentPolicyReviews || []).filter((r) => r.sectionNumber === 2 && r.type === 'PUNCTUATION_MIXED_COLON').length, 0);
+
+  // Cross-domain heterogeneous DE calibration SOP under targetLang='zh'
+  const deCalPreOutlinePolicy = [
+    { id: 'de_cal_pre_outline', stage: 'pre_outline', match: { allowedSections: [2], excludeMultiCol: true }, op: 'text_replace_and_split', params: {} }
+  ];
+  const deCalSop = buildStructuredContext2({
+    modelCode: 'DE-SOP-01',
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. Kalibrierung',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. Kalibrierung' }] },
+          { rowIndex: 1, cells: [{ text: '2.1 Bedingungen：50% RH' }] }
+        ]
+      }
+    }
+  }, {
+    sourceLanguage: 'de',
+    targetLang: 'zh',
+    userGovernance: {
+      tmMap: {},
+      fieldMappings: [],
+      labelMappings: [],
+      policy: {
+        l1Policies: deCalPreOutlinePolicy,
+        punctuationPolicy: { normalizeColon: 'zh' },
+        outlinePolicyDefaults: { kvColonByLang: { zh: '：', de: ':', default: ':' }, kvValueSeparatorByLang: { zh: '', default: ' ' } }
+      }
+    }
+  });
+  const deCalLines = deCalSop.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines?.map((l) => l.textCn) || [];
+  assert.ok(deCalLines.includes('2.1 Bedingungen: 50% RH'), `ISSUE-01: German channel must resolve ":" + " ", got ${JSON.stringify(deCalLines)}`);
+
+  // 1i. [ISSUE-02] Regional subtags ('en-US' / 'fr-FR'), non-wildcard isolation & explicit skipSourceLanguages opt-out
+  const enUsGrouped = buildStructuredContext2({
+    modelCode: 'EN-US-01',
+    ghs: { isHazardous: true },
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. Hazards Identification',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. Hazards Identification' }] },
+          { rowIndex: 1, cells: [{ text: 'Hazard statements: Irritating to skin.' }] }
+        ]
+      }
+    }
+  }, {
+    sourceLanguage: 'en-US',
+    userGovernance: realUserGovForJa
+  });
+  const enUsLines = enUsGrouped.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines?.map((l) => l.textEn) || [];
+  assert.ok(enUsLines.some((t) => /^2\.3\s+Hazard statements$/i.test(t)), `ISSUE-02: en-US must match parentTitlesEn cleanly, got ${JSON.stringify(enUsLines)}`);
+
+  const frFrGrouped = buildStructuredContext2({
+    modelCode: 'FR-FR-01',
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. Dangers',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. Dangers' }] },
+          { rowIndex: 1, cells: [{ text: 'Mentions de danger: Irritant' }] }
+        ]
+      }
+    }
+  }, {
+    sourceLanguage: 'fr-FR',
+    userGovernance: {
+      tmMap: {},
+      fieldMappings: [],
+      labelMappings: [
+        { id: 'fr_h', sectionHint: '2', sourceLabel: '危险', aliases: ['Mentions de danger'], targetLabel: '危险性说明：', parentGroup: '2.3 P_SRC', targetRole: 'SUB_LABEL', enabled: true }
+      ],
+      policy: {
+        l1Policies: [
+          { id: 'fr_s2_pre_outline', stage: 'pre_outline', match: { allowedSections: [2], excludeMultiCol: true }, op: 'text_replace_and_split', params: {} }
+        ],
+        labelMappingAllowedSourceLanguages: ['zh'],
+        section2OutlinePolicy: {
+          useLabelMappingsGrouping: true,
+          parentOrder: ['2.3 P_SRC'],
+          parentTitlesByLang: { FR: { '2.3 P_SRC': '2.3 Mentions de danger FR' }, '*': { '2.3 P_SRC': '2.3 WILDCARD' } }
+        }
+      }
+    }
+  });
+  const frFrLines = frFrGrouped.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines?.map((l) => l.textCn) || [];
+  assert.ok(frFrLines.includes('2.3 Mentions de danger FR'), `ISSUE-02: fr-FR must resolve FR parent table, got ${JSON.stringify(frFrLines)}`);
+
+  const koWildcardGuard = buildStructuredContext2({
+    modelCode: 'KO-WILDCARD-01',
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. 유해성·위험성',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. 유해성·위험성' }] },
+          { rowIndex: 1, cells: [{ text: '위험·유해성 문구: 없음' }] }
+        ]
+      }
+    }
+  }, {
+    sourceLanguage: 'ko',
+    userGovernance: {
+      tmMap: {},
+      fieldMappings: [],
+      labelMappings: [
+        { id: 'ko_h', sectionHint: '2', sourceLabel: '危险', aliases: ['위험·유해성 문구'], targetLabel: '危险性说明：', parentGroup: '2.3 P_SRC', targetRole: 'SUB_LABEL', enabled: true }
+      ],
+      policy: {
+        l1Policies: [
+          { id: 'ko_s2_pre_outline', stage: 'pre_outline', match: { allowedSections: [2], excludeMultiCol: true }, op: 'text_replace_and_split', params: {} }
+        ],
+        section2OutlinePolicy: {
+          useLabelMappingsGrouping: true,
+          parentOrder: ['2.3 P_SRC'],
+          parentTitlesByLang: { '*': { '2.3 P_SRC': '2.3 WILDCARD' }, default: { '2.3 P_SRC': '2.3 DEFAULT' } }
+        }
+      }
+    }
+  });
+  const koLines = koWildcardGuard.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines?.map((l) => l.textCn) || [];
+  assert.ok(!koLines.includes('2.3 WILDCARD') && !koLines.includes('2.3 DEFAULT'), `ISSUE-02: Unknown locale must NOT hijack wildcard/default parent titles, got ${JSON.stringify(koLines)}`);
+
+  const explicitSkipEn = buildStructuredContext2({
+    modelCode: 'SKIP-EN-01',
+    ghs: { isHazardous: true },
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. Hazards',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. Hazards' }] },
+          { rowIndex: 1, cells: [{ text: 'Hazard statements: None' }] }
+        ]
+      }
+    }
+  }, {
+    sourceLanguage: 'en',
+    userGovernance: {
+      ...realUserGovForJa,
+      policy: {
+        ...realUserGovForJa.policy,
+        labelMappingSkipSourceLanguages: ['en']
+      }
+    }
+  });
+  const skipEnLines = explicitSkipEn.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines?.map((l) => l.textEn) || [];
+  assert.ok(!skipEnLines.some((t) => /^2\.3\s+Hazard statements$/i.test(t)), `ISSUE-02: Explicit skipSourceLanguages=['en'] must suppress S2 grouping even with parentTitlesEn, got ${JSON.stringify(skipEnLines)}`);
+
+  // Partial parentTitlesByLang SEQUENCED_LABEL fallback probes (fr-FR & en-US): zero body duplication & zero CJK/ZH colon leak
+  const frPartialTable = buildStructuredContext2({
+    modelCode: 'FR-PARTIAL-01',
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. Dangers',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. Dangers' }] },
+          { rowIndex: 1, cells: [{ text: 'Autres dangers: Aucun' }] }
+        ]
+      }
+    }
+  }, {
+    sourceLanguage: 'fr-FR',
+    userGovernance: {
+      tmMap: {},
+      fieldMappings: [],
+      labelMappings: [
+        { id: 'fr_seq_missing', sectionHint: '2', sourceLabel: '2.5 其他危险', aliases: ['Autres dangers'], targetLabel: '2.5 其他危险', targetRole: 'SEQUENCED_LABEL', enabled: true }
+      ],
+      policy: {
+        l1Policies: [
+          { id: 'fr_partial_pre', stage: 'pre_outline', match: { allowedSections: [2], excludeMultiCol: true }, op: 'text_replace_and_split', params: {} }
+        ],
+        labelMappingAllowedSourceLanguages: ['zh'],
+        section2OutlinePolicy: {
+          useLabelMappingsGrouping: true,
+          parentOrder: ['2.5 其他危险'],
+          parentTitlesByLang: { fr: { '2.3 其他': '2.3 Autres' } }
+        }
+      }
+    }
+  });
+  const frPartialLines = frPartialTable.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines?.map((l) => l.textCn) || [];
+  assert.ok(
+    frPartialLines.includes('Autres dangers: Aucun') && !frPartialLines.some((l) => l.includes('Aucun：') || l.includes('其他危险')),
+    `OrthoAudit CRITICAL: fr-FR partial parentTitlesByLang must not duplicate body or leak ZH colon/label, got ${JSON.stringify(frPartialLines)}`
+  );
+
+  const enUsPartialTable = buildStructuredContext2({
+    modelCode: 'EN-US-PARTIAL-01',
+    sections: {
+      2: {
+        sectionNumber: 2,
+        title: '2. Hazards Identification',
+        rows: [
+          { rowIndex: 0, cells: [{ text: '2. Hazards Identification' }] },
+          { rowIndex: 1, cells: [{ text: '2.6 Extra notes: None' }] }
+        ]
+      }
+    }
+  }, {
+    sourceLanguage: 'en-US',
+    userGovernance: {
+      tmMap: {},
+      fieldMappings: [],
+      labelMappings: [
+        { id: 'en_seq_missing', sectionHint: '2', sourceLabel: '2.6 附加说明', aliases: ['2.6 Extra notes'], targetLabel: '2.6 附加说明', targetRole: 'SEQUENCED_LABEL', enabled: true }
+      ],
+      policy: {
+        l1Policies: [
+          { id: 'en_us_partial_pre', stage: 'pre_outline', match: { allowedSections: [2], excludeMultiCol: true }, op: 'text_replace_and_split', params: {} }
+        ],
+        labelMappingAllowedSourceLanguages: ['zh'],
+        section2OutlinePolicy: {
+          useLabelMappingsGrouping: true,
+          parentOrder: ['2.6 附加说明'],
+          parentTitlesByLang: { EN: { '2.3 其他': '2.3 Other EN' } }
+        }
+      }
+    }
+  });
+  const enUsPartialCn = enUsPartialTable.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines?.map((l) => l.textCn) || [];
+  const enUsPartialEn = enUsPartialTable.sections['2'].items.find((i) => i.role === 'FULL_WIDTH_STRUCTURED')?.lines?.map((l) => l.textEn) || [];
+  assert.ok(
+    enUsPartialEn.includes('2.6 Extra notes: None') && !enUsPartialCn.some((l) => l.includes('None: None') || l.includes('附加说明')),
+    `OrthoAudit CRITICAL: en-US partial parentTitlesByLang must not duplicate body or leak CJK, got cn=${JSON.stringify(enUsPartialCn)} en=${JSON.stringify(enUsPartialEn)}`
+  );
+
+  // 1j. [ISSUE-03] Unicode accented sticky heading sequence splitting + outline SSOT & unit prefix immunity
+  assert.deepEqual(splitLabelSequencePrefix('1.2État physique:'), { seqPrefix: '1.2', separator: '', stem: 'État physique:' });
+  assert.deepEqual(splitLabelSequencePrefix('1.2Überblick:'), { seqPrefix: '1.2', separator: '', stem: 'Überblick:' });
+  assert.equal(resolveRowLabelMapping('1.2État physique:', [{ id: 'fr_12', sectionHint: '9', sourceLabel: 'État physique', targetLabel: 'État physique :', enabled: true }], '9').label, '1.2 État physique :');
+  assert.equal(normalizeHeadingStem('1.2État physique:'), 'état physique');
+  assert.equal(normalizeHeadingStem('3.5mm Thickness:'), '3.5mm thickness');
+  assert.deepEqual(splitLabelSequencePrefix('3.5mm Thickness'), { seqPrefix: '', separator: '', stem: '3.5mm Thickness' });
+  assert.deepEqual(splitLabelSequencePrefix('3.5MPa Pressure'), { seqPrefix: '', separator: '', stem: '3.5MPa Pressure' });
+  assert.deepEqual(splitLabelSequencePrefix('2.5D Display'), { seqPrefix: '', separator: '', stem: '2.5D Display' });
+
+  assert.deepEqual(
+    normalizeOutlineLines(['1.2État physique', 'État physique: Liquide']),
+    ['1.2\tÉtat physique: Liquide'],
+    'OrthoAudit SSOT: normalizeOutlineLines Pass 1 must fold Unicode accented sticky heading'
+  );
+  assert.deepEqual(
+    normalizeOutlineLines(['3.5mm Thickness:', '2 mm']),
+    ['3.5mm Thickness: 2 mm'],
+    'OrthoAudit SSOT: normalizeOutlineLines must treat 3.5mm as non-sequence KV heading and fold short value'
+  );
+  const hierSticky = classifyOutlineHierarchy(['1.2État physique:', '1.2Überblick:', '3.5mm Thickness: 2 mm', '2.5D Display: IPS']);
+  assert.equal(hierSticky[0].outlineRole, 'PARENT_HEADER');
+  assert.equal(hierSticky[1].outlineRole, 'PARENT_HEADER');
+  assert.equal(hierSticky[2].outlineRole, 'KV_INLINE');
+  assert.equal(hierSticky[2].hierarchyLevel, 1);
+  assert.equal(hierSticky[3].outlineRole, 'KV_INLINE');
+  assert.equal(hierSticky[3].hierarchyLevel, 1);
+
+  assert.deepEqual(
+    applyLabelMappingsAndParentRestore(
+      ['Temp / Hum: 50% RH'],
+      [{ id: 'c_blind_ws', sectionHint: '1', sourceLabel: 'Temp / Hum', targetLabel: 'Ambient Conditions:', enabled: true }],
+      '1',
+      {}
+    ),
+    ['Ambient Conditions: 50% RH'],
+    'OrthoAudit MAJOR: Blind {} applyLabelMappingsAndParentRestore must preserve value separator whitespace'
+  );
 }
 
 // 2. Verify L1 user_config.db Enrichments & Cross-Section Sibling Label Compound Detection
@@ -306,7 +636,7 @@ console.log('=== [TEST] Accepted 62-Model Corpus & Context 2 Governance Enrichme
   assert.equal(s15Glued.length, 1, 'Expected S15 sibling labels to trigger COMPOUND_SIBLING_LABELS_UNSPLIT');
 
   const tm = listUserTranslationMemory({ enabledOnly: true }, cfgPath);
-  assert.ok(tm.length >= 85, `Expected enriched TM >= 85 entries, got ${tm.length}`);
+  assert.ok(tm.length >= 120, `Expected enriched TM >= 120 entries, got ${tm.length}`);
   const tmBySrc = new Map(tm.map((r) => [r.sourceText, r]));
   assert.equal(tmBySrc.get('信号词：')?.priority, 95, 'Existing user TM priority must remain untouched');
   assert.ok(tmBySrc.has('喷涂过程中要求有呼吸防护设备。'), 'Expected corpus-mined S8 TM entry');
@@ -346,6 +676,61 @@ console.log('=== [TEST] Accepted 62-Model Corpus & Context 2 Governance Enrichme
   assert.equal(modelCnt, 62, 'Expected all 62 models in benchmark_corpus.db');
   assert.equal(docCnt, 310, 'Expected 62 x 5 roles = 310 docs in benchmark_corpus.db');
   assert.ok(fs.existsSync(path.join(WEB_DIR, 'data', 'benchmark_corpus_analysis.md')), 'Report markdown must exist');
+}
+
+// 4. [REQ-04] Automated Read-Only Corpus Monitor Smoke & DB Invariant Verification
+{
+  const monSummary = await runCorpusMonitor({ onlyDocx: true, limit: 2, reportPath: false });
+  assert.equal(monSummary.ok, true);
+  assert.equal(monSummary.manifestCheck.totalModels, 62);
+  assert.equal(monSummary.manifestCheck.missingFiles.length, 0);
+  assert.equal(monSummary.repoDbCheck.benchmarkCount, 4);
+  assert.equal(monSummary.repoDbCheck.acceptedCount, 248);
+  assert.equal(monSummary.corpusDbCheck.modelsCount, 62);
+  assert.equal(monSummary.corpusDbCheck.documentsCount, 310);
+  assert.ok(monSummary.configDbCheck.tmCount >= 120);
+  assert.equal(monSummary.replay.replayedModels, 2);
+  assert.equal(monSummary.replay.ok, 2);
+  assert.equal(monSummary.replay.err, 0);
+  assert.equal(monSummary.replay.s2MixedColonCount, 0, 'Expected 0 S2:PUNCTUATION_MIXED_COLON in replayed CN DOCX models');
+
+  // Verify strict read-only --configDb opening (chmod 0444) + --limit 0 + invalid threshold fail-fast
+  const tmpRoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'msds-mon-ro-'));
+  const roConfigCopy = path.join(tmpRoDir, 'user_config_ro.db');
+  try {
+    fs.copyFileSync(path.join(WEB_DIR, 'data', 'user_config.db'), roConfigCopy);
+    const statBefore = fs.statSync(roConfigCopy);
+    fs.chmodSync(roConfigCopy, 0o444);
+    const roSummary = await runCorpusMonitor({ configDb: roConfigCopy, limit: 0, reportPath: false });
+    assert.equal(roSummary.replay.replayedModels, 0, '--limit 0 must replay 0 models cleanly');
+    assert.ok(roSummary.configDbCheck.tmCount >= 120);
+    const roGov = resolveUserGovernanceContext({ targetLang: 'en', readOnly: true }, roConfigCopy);
+    assert.ok(Object.keys(roGov.tmMap).length >= 100);
+    const statAfter = fs.statSync(roConfigCopy);
+    assert.equal(statAfter.size, statBefore.size, 'Read-only configDb must remain byte-unchanged');
+
+    const limitZeroCli = execFileSync(
+      process.execPath,
+      [path.join(WEB_DIR, 'scripts', 'monitor_accepted_corpus.mjs'), '--limit', '0', '--noReport', '--maxMixedColons', '0'],
+      { cwd: REPO_ROOT, encoding: 'utf8' }
+    );
+    assert.equal(JSON.parse(limitZeroCli).replay.replayedModels, 0);
+
+    let failedInvalidFlag = false;
+    try {
+      execFileSync(
+        process.execPath,
+        [path.join(WEB_DIR, 'scripts', 'monitor_accepted_corpus.mjs'), '--limit', '0', '--noReport', '--maxErrorModels', 'abc'],
+        { cwd: REPO_ROOT, encoding: 'utf8', stdio: 'pipe' }
+      );
+    } catch (e) {
+      failedInvalidFlag = e.status !== 0;
+    }
+    assert.ok(failedInvalidFlag, 'CLI must fail fast on non-numeric threshold flag');
+  } finally {
+    try { fs.chmodSync(roConfigCopy, 0o644); } catch {}
+    fs.rmSync(tmpRoDir, { recursive: true, force: true });
+  }
 }
 
 console.log('TEST_ACCEPTED_CORPUS_CONTEXT2_GOVERNANCE_PASS');

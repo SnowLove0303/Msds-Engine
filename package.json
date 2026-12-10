@@ -12,6 +12,7 @@
     "lint:grounding": "npm run lint:grounding --prefix web",
     "lint": "npm run lint --prefix web",
     "test:regression": "npm run test:regression --prefix web",
+    "corpus:monitor": "node web/scripts/monitor_accepted_corpus.mjs",
     "kit:pack": "node scripts/package_standard_kit.mjs",
     "update:win": "powershell -ExecutionPolicy Bypass -File scripts/update.ps1",
     "update:linux": "bash scripts/update.sh"

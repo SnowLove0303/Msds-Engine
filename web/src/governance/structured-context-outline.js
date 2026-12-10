@@ -1,4 +1,5 @@
 import { normalizeRoleKey } from '../topology-classification-schema.js';
+import { resolveChannelMapEntry, canonicalizeLocaleCode } from '../channel-symbol-primitives.js';
 import {
   applyGovernancePolicyToText,
   normalizeHeadingStem,
@@ -144,16 +145,40 @@ export function buildPreOutlineSectionItems(ctx) {
         ? l1Policy.noteConsolidationRules
         : (Array.isArray(activePackRoot.noteConsolidationRules) ? activePackRoot.noteConsolidationRules : []);
       const s2HierarchyHints = buildOutlineGroupHierarchyHints(s2Mappings, s2NoteRules);
+      const s2LabelMapOpts = resolveLabelMappingOptions({ l1Policy, userGov, activePackRoot, sourceLanguage });
+      const isCanonicalEnSource = canonicalizeLocaleCode(sourceLanguage, s2LabelMapOpts.languageChannelAliases) === 'en';
+      const hasExplicitColonPolicy = Boolean(
+        l1Policy?.punctuationPolicy?.normalizeColon
+        || userGov?.policy?.punctuationPolicy?.normalizeColon
+        || l1Policy?.punctuationPolicy?.kvColonByLang
+        || userGov?.policy?.punctuationPolicy?.kvColonByLang
+        || l1Policy?.outlinePolicyDefaults?.kvColonByLang
+        || userGov?.policy?.outlinePolicyDefaults?.kvColonByLang
+      );
+      const s2ChannelColon = hasExplicitColonPolicy && sourceLanguage
+        ? resolveChannelMapEntry(s2LabelMapOpts.kvColonByLang, sourceLanguage, s2LabelMapOpts.languageChannelAliases, null)
+        : null;
+      const s2ChannelValueSep = hasExplicitColonPolicy && sourceLanguage && s2LabelMapOpts.kvValueSeparatorByLang
+        ? resolveChannelMapEntry(s2LabelMapOpts.kvValueSeparatorByLang, sourceLanguage, s2LabelMapOpts.languageChannelAliases, null)
+        : null;
+      const s2ColonTextOpts = {
+        sourceLanguage,
+        kvColonByLang: hasExplicitColonPolicy ? s2LabelMapOpts.kvColonByLang : null,
+        kvValueSeparatorByLang: hasExplicitColonPolicy ? s2LabelMapOpts.kvValueSeparatorByLang : null,
+        languageChannelAliases: s2LabelMapOpts.languageChannelAliases,
+        ...(s2ChannelColon ? { kvColon: String(s2ChannelColon) } : {}),
+        ...(s2ChannelValueSep !== null && s2ChannelValueSep !== undefined ? { kvValueSeparator: String(s2ChannelValueSep) } : {})
+      };
       if (agentClassification && agentClassification.length > 0) {
         const expandedCls = agentClassification.flatMap((c) =>
           Array.isArray(c?.lines) && c.lines.length > 0 ? c.lines : [c]
         );
-        effectiveS2Lines = expandedCls.map(c => applyGovernancePolicyToText(String(c.textCn || c.text || '').trim(), userGov?.policy)).filter(Boolean);
+        effectiveS2Lines = expandedCls.map(c => applyGovernancePolicyToText(String(c.textCn || c.text || '').trim(), userGov?.policy, s2ColonTextOpts)).filter(Boolean);
         if (allRawLinesForSection.length > 0 && effectiveS2Lines.length === 0) {
           throw new Error(`[CONTEXT2_S2_EMPTY_BLOCKED] Section ${s} 源文含 ${allRawLinesForSection.length} 行，但 classification 过滤后为空，严禁静默清空！`);
         }
         outlineClassified = expandedCls.map((c, idx) => {
-          const txt = applyGovernancePolicyToText(String(c.textCn || c.text || '').trim(), userGov?.policy);
+          const txt = applyGovernancePolicyToText(String(c.textCn || c.text || '').trim(), userGov?.policy, s2ColonTextOpts);
           const normRole = normalizeRoleKey(c.roleParamsKey || (Number(c.hierarchyLevel) === 0 ? 'SEQUENCED_LABEL' : (c.boldLabel ? 'SUB_LABEL' : 'VALUE_LINE')));
           const codedPatSrc = normRules?.codedStatementPattern;
           const codedStmtRe = codedPatSrc ? new RegExp(codedPatSrc, 'i') : /^[A-Z]{1,4}\d{3}(?:\s*\+\s*[A-Z]{1,4}\d{3})*(?=\s|\p{L})/iu;
@@ -183,9 +208,9 @@ export function buildPreOutlineSectionItems(ctx) {
         const reclassStrategy = options?.reclassificationStrategy || userGov?.policy?.contentReclassification || null;
         const reclassifiedS2 = applyContentReclassificationStrategy(s2Lines, reclassStrategy, { isEnglish: isEnSource });
         const consolidatedReclassS2 = consolidateOutlineNoteBlocks(reclassifiedS2, s2NoteRules);
-        const s2LabelMapOpts = resolveLabelMappingOptions({ l1Policy, userGov, activePackRoot, sourceLanguage });
         const labelMappedS2 = applyLabelMappingsAndParentRestore(consolidatedReclassS2, userGov?.labelMappings || [], String(s), {
           ...s2LabelMapOpts,
+          ...(s2ChannelValueSep !== null && s2ChannelValueSep !== undefined ? { kvValueSeparator: String(s2ChannelValueSep) } : {}),
           conditionalParentPatterns: (s2HierarchyHints.nestedChildParentPairs || []).map((p) => p.parentRe)
         });
         const combinedPreservePattern = [
@@ -199,12 +224,14 @@ export function buildPreOutlineSectionItems(ctx) {
         const outlinePolicy = {
           ...(options?.outlinePolicy || userGov?.policy?.outlineAlignment || {}),
           ...(combinedPreservePattern ? { preserveHangingLabelPattern: `^(?:${combinedPreservePattern})$` } : {}),
+          ...(s2ChannelColon ? { kvColon: String(s2ChannelColon) } : {}),
+          ...(s2ChannelValueSep !== null && s2ChannelValueSep !== undefined ? { kvValueSeparator: String(s2ChannelValueSep) } : {}),
           emptyValueMarkers: Array.isArray(l1Policy?.emptyValueMarkers) && l1Policy.emptyValueMarkers.length > 0
             ? l1Policy.emptyValueMarkers
             : (activePackRoot.emptyValueMarkers || [])
         };
         effectiveS2Lines = normalizeOutlineLines(labelMappedS2, outlinePolicy)
-          .map((l) => applyGovernancePolicyToText(l, userGov?.policy));
+          .map((l) => applyGovernancePolicyToText(l, userGov?.policy, s2ColonTextOpts));
 
         // 注入从 Section 3 迁移的附注（若存在迁移附注且机械无法确定其精确父级归位，标红交由 Agent 裁决）
         const migratedRawLines = [];
@@ -220,7 +247,7 @@ export function buildPreOutlineSectionItems(ctx) {
         }
         const consolidatedMigrated = consolidateOutlineNoteBlocks(migratedRawLines, s2NoteRules);
         const normalizedMigrated = normalizeOutlineLines(consolidatedMigrated, outlinePolicy)
-          .map((l) => applyGovernancePolicyToText(l, userGov?.policy));
+          .map((l) => applyGovernancePolicyToText(l, userGov?.policy, s2ColonTextOpts));
         const migratedExtraLines = [];
         for (const x of normalizedMigrated) {
           if (!effectiveS2Lines.includes(x)) {
@@ -242,9 +269,25 @@ export function buildPreOutlineSectionItems(ctx) {
         // 动态消费 L1 user_label_mappings 与 section2OutlinePolicy（双语结构同构，EN/CN 严格隔离映射）
         if (s2Policy || s2Mappings.length > 0) {
           const normKey = normalizeLabelMappingKey;
-          const localizedParentTitlesForChannel = (sourceLanguage && s2Policy?.parentTitlesByLang?.[sourceLanguage])
-            || (isEnSource && parentTitlesEnMap && Object.keys(parentTitlesEnMap).length > 0 ? parentTitlesEnMap : null);
-          const hasLocalizedParentTable = Boolean(localizedParentTitlesForChannel && Object.keys(localizedParentTitlesForChannel).length > 0);
+          const hasExplicitEnParentTitles = Boolean(
+            s2Policy?.parentTitlesByLang
+            && typeof s2Policy.parentTitlesByLang === 'object'
+            && Object.keys(s2Policy.parentTitlesByLang).some((k) => k.trim().toLowerCase() === 'en')
+          );
+          const parentTitlesChannelMap = {
+            ...(s2Policy?.parentTitlesByLang && typeof s2Policy.parentTitlesByLang === 'object' ? s2Policy.parentTitlesByLang : {}),
+            ...(Object.keys(parentTitlesEnMap).length > 0 && !hasExplicitEnParentTitles ? { en: parentTitlesEnMap } : {})
+          };
+          const cleanParentTitlesMap = Object.fromEntries(
+            Object.entries(parentTitlesChannelMap).filter(([k]) => k !== '*' && k.toLowerCase() !== 'default')
+          );
+          const resolvedParentTable = (sourceLanguage && Object.keys(cleanParentTitlesMap).length > 0)
+            ? resolveChannelMapEntry(cleanParentTitlesMap, sourceLanguage, s2LabelMapOpts.languageChannelAliases, null)
+            : null;
+          const localizedParentTitlesForChannel = (resolvedParentTable && typeof resolvedParentTable === 'object' && Object.keys(resolvedParentTable).length > 0)
+            ? resolvedParentTable
+            : null;
+          const hasLocalizedParentTable = Boolean(localizedParentTitlesForChannel);
           const parentMatchesText = (pt, candidate) => {
             const nk = normKey(candidate);
             if (!nk) return false;
@@ -253,7 +296,7 @@ export function buildPreOutlineSectionItems(ctx) {
             return Boolean(localTitle && nk === normKey(localTitle));
           };
           const s2GroupingMapOpts = hasLocalizedParentTable
-            ? { ...s2LabelMapOpts, allowedSourceLanguages: null, skipSourceLanguages: null }
+            ? { ...s2LabelMapOpts, allowedSourceLanguages: null }
             : s2LabelMapOpts;
           const s2MapResolver = createLabelMappingResolver(s2Mappings, String(s), s2GroupingMapOpts);
           const matchMapping = (lineText) => {
@@ -278,17 +321,43 @@ export function buildPreOutlineSectionItems(ctx) {
                 continue;
               }
               if (hit.targetRole === 'SEQUENCED_LABEL' && hit.targetLabel) {
-                const kvBody = lineStr.match(/^[^：:]+[：:]\s*(.+)$/)?.[1] || '';
-                const localizedTarget = localizedParentTitlesForChannel
-                  ? (localizedParentTitlesForChannel[hit.targetLabel] || (isEnSource ? resolveEn(hit.targetLabel, lineStr) : lineStr))
-                  : hit.targetLabel;
-                const hasColonTarget = /[：:]$/.test(localizedTarget);
-                const colonSep = isEnSource ? ': ' : '：';
-                const joinedLine = kvBody
-                  ? (hasColonTarget
-                      ? `${localizedTarget} ${kvBody}`
-                      : `${localizedTarget}${colonSep}${kvBody}`)
-                  : localizedTarget;
+                const srcKvMatch = lineStr.match(/^([^：:]+)([：:])(\s*)(.*)$/);
+                const kvBody = srcKvMatch ? srcKvMatch[4].trim() : '';
+                const srcHead = srcKvMatch ? srcKvMatch[1].trim() : lineStr;
+                const mappedParent = localizedParentTitlesForChannel
+                  ? localizedParentTitlesForChannel[hit.targetLabel]
+                  : null;
+                let localizedTarget;
+                if (mappedParent) {
+                  localizedTarget = mappedParent;
+                } else if (localizedParentTitlesForChannel) {
+                  if (isCanonicalEnSource) {
+                    const enResolved = resolveEn(hit.targetLabel, '');
+                    localizedTarget = (enResolved && enResolved !== hit.targetLabel && !/[\u4e00-\u9fff]/.test(enResolved))
+                      ? enResolved
+                      : srcHead;
+                  } else {
+                    localizedTarget = srcHead;
+                  }
+                } else {
+                  localizedTarget = hit.targetLabel;
+                }
+                const targetTrailingColon = localizedTarget.match(/[：:]$/)?.[0] || null;
+                const cleanTarget = localizedTarget.replace(/[：:]$/, '').trimEnd();
+                const effectiveColon = s2ChannelColon || targetTrailingColon || srcKvMatch?.[2] || '';
+                const valJoinSep = s2ChannelValueSep !== null && s2ChannelValueSep !== undefined
+                  ? String(s2ChannelValueSep)
+                  : (srcKvMatch ? srcKvMatch[3] : '');
+                let joinedLine;
+                if (kvBody) {
+                  joinedLine = effectiveColon
+                    ? `${cleanTarget}${effectiveColon}${valJoinSep}${kvBody}`
+                    : `${cleanTarget}${valJoinSep || ' '}${kvBody}`;
+                } else if (mappedParent || !srcKvMatch) {
+                  joinedLine = localizedTarget;
+                } else {
+                  joinedLine = `${cleanTarget}${effectiveColon}`;
+                }
                 transformed.push({ text: joinedLine.trim(), group: hit.targetLabel, isParent: true });
                 continue;
               }
@@ -358,21 +427,25 @@ export function buildPreOutlineSectionItems(ctx) {
               const itemsInGroup = buckets.get(bKey);
               if (!itemsInGroup || itemsInGroup.length === 0) return;
               emittedBuckets.add(bKey);
+              const matchesTopBucketParent = (e) => !e.subGroup && (
+                headingStemMatchesBucket(bKey, e.text)
+                || (e.isParent && normKey(e.group) === normKey(bKey))
+              );
               const standaloneTopParents = itemsInGroup.filter(
-                (e) => !e.subGroup && headingStemMatchesBucket(bKey, e.text) && !hasInlineValueOnHeading(e.text)
+                (e) => matchesTopBucketParent(e) && !hasInlineValueOnHeading(e.text)
               );
               const hasInlineValuedTopParent = itemsInGroup.some(
-                (e) => !e.subGroup && e.isParent && headingStemMatchesBucket(bKey, e.text) && hasInlineValueOnHeading(e.text)
+                (e) => e.isParent && matchesTopBucketParent(e) && hasInlineValueOnHeading(e.text)
               );
               if (!hasInlineValuedTopParent) {
                 const topHeadingText = standaloneTopParents[0]?.text
-                  || (localizedParentTitlesForChannel ? (localizedParentTitlesForChannel[bKey] || (isEnSource ? resolveEn(bKey, bKey) : bKey)) : bKey);
+                  || (localizedParentTitlesForChannel ? (localizedParentTitlesForChannel[bKey] || (isCanonicalEnSource ? resolveEn(bKey, bKey) : bKey)) : bKey);
                 groupedLines.push(topHeadingText);
               }
               const emittedSubGroups = new Set();
               let emittedInlineValuedParent = false;
               for (const e of itemsInGroup) {
-                if (!e.subGroup && headingStemMatchesBucket(bKey, e.text)) {
+                if (matchesTopBucketParent(e)) {
                   if (!hasInlineValueOnHeading(e.text)) continue;
                   if (e.isParent) {
                     if (emittedInlineValuedParent) continue;
@@ -390,7 +463,7 @@ export function buildPreOutlineSectionItems(ctx) {
                       (p) => p?.parentRe instanceof RegExp && (p.parentRe.test(rawSubHdr) || p.parentRe.test(normSubStem))
                     );
                     if (!alreadyHasSubHdr && normKey(e.text) !== subNorm && !isConditionalSubHdr) {
-                      groupedLines.push(localizedParentTitlesForChannel ? (localizedParentTitlesForChannel[e.subGroup] || (isEnSource ? resolveEn(e.subGroup, e.subGroup) : e.subGroup)) : e.subGroup);
+                      groupedLines.push(localizedParentTitlesForChannel ? (localizedParentTitlesForChannel[e.subGroup] || (isCanonicalEnSource ? resolveEn(e.subGroup, e.subGroup) : e.subGroup)) : e.subGroup);
                     }
                   }
                 } else {
@@ -405,7 +478,8 @@ export function buildPreOutlineSectionItems(ctx) {
             for (const bk of buckets.keys()) {
               const cnBare = stripInlineHeadingValue(bk);
               const enTitle = parentTitlesEnMap[bk] ? stripInlineHeadingValue(parentTitlesEnMap[bk]) : '';
-              for (const cand of [cnBare, enTitle]) {
+              const chTitle = localizedParentTitlesForChannel?.[bk] ? stripInlineHeadingValue(localizedParentTitlesForChannel[bk]) : '';
+              for (const cand of [cnBare, enTitle, chTitle]) {
                 const k = String(cand || '').replace(/[：:\s]/g, '').toLowerCase();
                 if (k) exactParentKeys.add(k);
               }
@@ -430,9 +504,11 @@ export function buildPreOutlineSectionItems(ctx) {
                 .join('|')
                 .replace(/(.+)/, '^(?:$1)[：:]?$') || outlinePolicy?.preserveHangingLabelPattern
             };
-            effectiveS2Lines = normalizeOutlineLines(groupedLines, groupNormPolicy);
+            effectiveS2Lines = normalizeOutlineLines(groupedLines, groupNormPolicy)
+              .map((l) => applyGovernancePolicyToText(l, userGov?.policy, s2ColonTextOpts));
           } else {
-            effectiveS2Lines = normalizeOutlineLines(transformed.map((e) => e.text), outlinePolicy);
+            effectiveS2Lines = normalizeOutlineLines(transformed.map((e) => e.text), outlinePolicy)
+              .map((l) => applyGovernancePolicyToText(l, userGov?.policy, s2ColonTextOpts));
           }
         }
 
@@ -455,11 +531,11 @@ export function buildPreOutlineSectionItems(ctx) {
         const legacyRole = meta.outlineRole === 'PARENT_HEADER'
           ? 'PARENT_HEADER'
           : (meta.boldLabel ? 'SUB_LABEL_KV' : 'VALUE_LINE');
-        const lineTextEn = (isEnSource && !/[\u4e00-\u9fff]/.test(l))
+        const lineTextEn = (isCanonicalEnSource && !/[\u4e00-\u9fff]/.test(l))
           ? applyEnCleanupRules(l)
           : resolveEn(l, parentTitlesEnMap[l] || translateChemicalTerm(l), `S2:L${idx + 1}`);
         let lineTextCn = l;
-        if (isEnSource) {
+        if (isCanonicalEnSource) {
           if (/[\u4e00-\u9fff]/.test(l)) {
             lineTextCn = l;
           } else {

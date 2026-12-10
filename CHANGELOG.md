@@ -1,5 +1,16 @@
 # MSDS Engine 变更与演进日志 (CHANGELOG)
 
+## [2026-12-10 L2 通道冒号与 Unicode 序号 SSOT 下沉及 62 型号已验收语料自动化体检接入]
+- **变更单**：`openspec/changes/2026-12-10-l2-outline-colon-ssot-and-corpus-monitor`（`[ISSUE-01]`..`[ISSUE-03]` / `REQ-01..REQ-04`）
+- **L2 核心原语下沉与跨层净零硬编码修复（经独立 `pro` `/ortho-audit` 复审 `APPROVED`）**：
+  - **`[ISSUE-01]` 通道冒号与分隔符 SSOT**：在 [`web/src/governance/unit-rule-ops.js`](web/src/governance/unit-rule-ops.js) 抽出 `resolveGovernanceColonOptions` 并改造 `applyGovernancePolicyToText` 委托 [`parseOutlineKv`](web/src/outline-parity-primitives.js) 解析主冒号边界（移除硬编码语种/冒号字面量，显式 `sourceLanguage: ""` 不串用目标 `punctMode`，保护 URL/时间与空策略 `{}` 无感透传）；在 [`web/src/governance/outline-normalizer.js`](web/src/governance/outline-normalizer.js) 与 [`web/src/governance/structured-context-outline.js`](web/src/governance/structured-context-outline.js) 按源通道统一解析 `s2ChannelColon` 与 `s2ChannelValueSep`，修复 `SEQUENCED_LABEL` 在局部 `parentTitlesByLang` 下的正文重复与硬编码冒号回退，并调整 `emitBucket` 的 `matchesTopBucketParent` 避免重复发出源键标题；62 型号全量 `S2:PUNCTUATION_MIXED_COLON` 告警由 **215** 降至 **0**；
+  - **`[ISSUE-02]` 父级标题表非通配严格查找**：在 `structured-context-outline.js` 将 `parentTitlesByLang` 直接下标索引改为经 `resolveChannelMapEntry` 的精确/区域规范化查找（剔除 `*`/`default` 通配防止陌生语种被劫持，支持大小写不敏感 `EN`、`en-US`/`fr-FR`、`exactParentKeys` 含本地化标题，并保留显式 `skipSourceLanguages` 优先级）；
+  - **`[ISSUE-03]` Unicode 序号 SSOT 收敛**：将 `LABEL_SEQ_PREFIX_RE`、`splitLabelSequencePrefix`、`parseMultiSegmentSeqHeading`（`\p{Lu}\p{Ll}{2,}`）与 `normalizeHeadingStem` 统一收口于 [`web/src/outline-parity-primitives.js`](web/src/outline-parity-primitives.js)，全面消解 `outline-normalizer.js` 中 `1.2État physique:`/`1.2Überblick:` 漏切分与 `3.5mm`/`3.5MPa`/`2.5D` 计量前缀误切。
+- **L4 自动化规则库体检入口与只读契约保障 (`REQ-04`)**：
+  - 在 [`web/src/user-config-db.js`](web/src/user-config-db.js) 为 `resolveUserGovernanceContext` 与 `listUser*` 查询新增 `{ readOnly: true }` 原生只读通道；
+  - 新增只读巡检脚本 [`web/scripts/monitor_accepted_corpus.mjs`](web/scripts/monitor_accepted_corpus.mjs) 并在根/子 [`package.json`](package.json) 注册 `npm run corpus:monitor`（参数化清单/三库/阈值门禁 `--limit 0..N` / `--onlyDocx` / `--noReport` / `--maxErrorModels` / `--maxRedWarnings` / `--maxMixedColons`），产出 [`web/data/accepted_corpus_monitor_report.md`](web/data/accepted_corpus_monitor_report.md)；
+  - 全量 `62` 型号实测回放 `62/62` 成功（`err: 0`、`S2:PUNCTUATION_MIXED_COLON: 0`）；`npm run lint`、`test_accepted_corpus_context2_governance.mjs`、`test_universal_outline_and_ulm.mjs`、`test_universal_outline_s1_s8_parity.mjs`、`test_zero_hardcoding_e2e.mjs`、`npm run test:regression`、`npm run build`、ps-hub 守卫、Kit 重打包、Docker 重构与线上 REST API、`npx openspec validate --all --strict` 全部通过。
+
 ## [2026-12-10 62 型号已验收历史语料全量入库、对照分析与 Context 2 通用内容治理闭环]
 - **变更单**：`openspec/changes/2026-12-10-accepted-corpus-context2-governance`（`REQ-01..REQ-04`）
 - **已验收语料入库与对照分析（豁免历史旧版拓扑，聚焦源文 vs 产出内容治理）**：

@@ -1233,8 +1233,8 @@ function mapTmRow(r) {
   };
 }
 
-export function listUserTranslationMemory({ scopeType = null, scopeId = null, targetLang = null, enabledOnly = false } = {}, customDbPath = null) {
-  const db = getUserConfigDb(customDbPath);
+export function listUserTranslationMemory({ scopeType = null, scopeId = null, targetLang = null, enabledOnly = false, db: customDb = null } = {}, customDbPath = null) {
+  const db = customDb || getUserConfigDb(customDbPath);
   const clauses = [];
   const params = [];
   if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
@@ -1307,8 +1307,8 @@ function mapFieldMappingRow(r) {
   };
 }
 
-export function listUserFieldMappings({ scopeType = null, scopeId = null, enabledOnly = false } = {}, customDbPath = null) {
-  const db = getUserConfigDb(customDbPath);
+export function listUserFieldMappings({ scopeType = null, scopeId = null, enabledOnly = false, db: customDb = null } = {}, customDbPath = null) {
+  const db = customDb || getUserConfigDb(customDbPath);
   const clauses = [];
   const params = [];
   if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
@@ -1372,8 +1372,8 @@ function mapPolicyRow(r) {
   };
 }
 
-export function listUserGovernancePolicies({ scopeType = null, scopeId = null } = {}, customDbPath = null) {
-  const db = getUserConfigDb(customDbPath);
+export function listUserGovernancePolicies({ scopeType = null, scopeId = null, db: customDb = null } = {}, customDbPath = null) {
+  const db = customDb || getUserConfigDb(customDbPath);
   const clauses = [];
   const params = [];
   if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
@@ -1437,8 +1437,8 @@ function mapLabelMappingRow(r) {
   };
 }
 
-export function listUserLabelMappings({ scopeType = null, scopeId = null, sectionHint = null, enabledOnly = false } = {}, customDbPath = null) {
-  const db = getUserConfigDb(customDbPath);
+export function listUserLabelMappings({ scopeType = null, scopeId = null, sectionHint = null, enabledOnly = false, db: customDb = null } = {}, customDbPath = null) {
+  const db = customDb || getUserConfigDb(customDbPath);
   const clauses = [];
   const params = [];
   if (scopeType) { clauses.push('scope_type = ?'); params.push(String(scopeType)); }
@@ -1496,11 +1496,26 @@ export function deleteUserLabelMapping(id, customDbPath = null) {
 /**
  * 按作用域优先级 (global < template < preset) 合并用户治理资产
  */
-export function resolveUserGovernanceContext({ presetId = null, templateId = null, targetLang = 'en' } = {}, customDbPath = null) {
-  const tmRows = listUserTranslationMemory({ targetLang, enabledOnly: true }, customDbPath);
-  const mappingRows = listUserFieldMappings({ enabledOnly: true }, customDbPath);
-  const labelMappingRows = listUserLabelMappings({ enabledOnly: true }, customDbPath);
-  const policyRows = listUserGovernancePolicies({}, customDbPath);
+export function resolveUserGovernanceContext({ presetId = null, templateId = null, targetLang = 'en', readOnly = false } = {}, customDbPath = null) {
+  const roDb = readOnly
+    ? new DatabaseSync(path.resolve(customDbPath || DEFAULT_DB_PATH), { readOnly: true })
+    : null;
+  let tmRows;
+  let mappingRows;
+  let labelMappingRows;
+  let policyRows;
+  let classificationExamples;
+  try {
+    tmRows = listUserTranslationMemory({ targetLang, enabledOnly: true, db: roDb }, customDbPath);
+    mappingRows = listUserFieldMappings({ enabledOnly: true, db: roDb }, customDbPath);
+    labelMappingRows = listUserLabelMappings({ enabledOnly: true, db: roDb }, customDbPath);
+    policyRows = listUserGovernancePolicies({ db: roDb }, customDbPath);
+    classificationExamples = listUserClassificationExamples({ enabledOnly: true, db: roDb }, customDbPath);
+  } finally {
+    if (roDb) {
+      try { roDb.close(); } catch (closeErr) { console.warn('[user-config-db] roDb close error:', closeErr?.message || closeErr); }
+    }
+  }
 
   const scopeRank = (row) => {
     if (row.scopeType === 'preset' && presetId && row.scopeId === presetId) return 4;
@@ -1522,8 +1537,6 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
   const labelMappings = labelMappingRows
     .filter((r) => scopeRank(r) > 0)
     .sort((a, b) => scopeRank(b) - scopeRank(a));
-
-  const classificationExamples = listUserClassificationExamples({ enabledOnly: true }, customDbPath);
 
   let mergedPolicy = {
     entitySlotMatchers: [
@@ -1865,8 +1878,8 @@ function mapClassificationExampleRow(r) {
   };
 }
 
-export function listUserClassificationExamples({ category = null, sectionHint = null, enabledOnly = true } = {}, customDbPath = null) {
-  const db = getUserConfigDb(customDbPath);
+export function listUserClassificationExamples({ category = null, sectionHint = null, enabledOnly = true, db: customDb = null } = {}, customDbPath = null) {
+  const db = customDb || getUserConfigDb(customDbPath);
   const clauses = [];
   const params = [];
   if (enabledOnly) {

@@ -15,9 +15,34 @@ function compileStrictRegex(pattern, flags = 'i', fieldName = 'regex') {
   }
 }
 
+export const LABEL_SEQ_PREFIX_RE = /^(\d+(?:\.\d+)+|\d+[.、])(?:([.\s\t]+)|(?=\p{Lu}\p{Ll}{2,}|[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]))(.*)$/u;
+
+/**
+ * 剥离前导显式序号前缀（多段 X.Y / X.Y.Z 或带定界符的 1. / 1、），避免误伤 10% / 50 mg/kg / 2-Phase / 3.5mm 等数值量词前缀。
+ */
+export function splitLabelSequencePrefix(text = '') {
+  const raw = String(text || '').trim();
+  if (!raw) return { seqPrefix: '', separator: '', stem: '' };
+  const m = raw.match(LABEL_SEQ_PREFIX_RE);
+  if (!m) return { seqPrefix: '', separator: '', stem: raw };
+  return {
+    seqPrefix: m[1] || '',
+    separator: m[2] || '',
+    stem: (m[3] || '').trim()
+  };
+}
+
+/**
+ * 识别多段显式序号标题（如 2.1 / 1.2État physique:），统一排除 3.5mm / 3.5MPa / 2.5D 等计量前缀。
+ */
+export function parseMultiSegmentSeqHeading(text = '') {
+  const { seqPrefix, separator, stem } = splitLabelSequencePrefix(text);
+  if (!seqPrefix || !stem || !/^\d+(?:\.\d+)+$/.test(seqPrefix)) return null;
+  return { seqPrefix, separator, stem };
+}
+
 export function normalizeHeadingStem(text = '') {
-  return String(text || '')
-    .replace(/^\s*(?:\d+(?:\.\d+)+(?:[.\s\t]+|(?=[A-Za-z\u4e00-\u9fff]))|\d+[.、]\s*)/u, '')
+  return String(splitLabelSequencePrefix(text).stem || '')
     .replace(/[：:。.!?,，\s\u3000]+$/gu, '')
     .replace(/\s+/gu, ' ')
     .trim()
@@ -269,11 +294,20 @@ export function scanAdvisoryPolicies(text = '', sectionNumber = null, advisoryRu
 /**
  * Shared SSOT key:value outline boundary parser (reused by normalization, pruning, and classifier).
  */
-export function parseOutlineKv(line = '', { maxLabelChars = 45 } = {}) {
-  const m = String(line || '').match(new RegExp(`^([^：:]{1,${Number(maxLabelChars) || 45}}?)([：:])\\s*(.*)$`));
+export function parseOutlineKv(line = '', { maxLabelChars = 45, maxNumericPrefixDigits = 2 } = {}) {
+  const raw = String(line || '');
+  const m = raw.match(new RegExp(`^([^：:\\r\\n]{1,${Number(maxLabelChars) || 45}}?)([：:])(\\s*)(.*)$`));
   if (!m) return null;
-  if (/[。；！？!?]/.test(m[1]) || /^(?:https?|ftp)$/i.test(m[1].trim()) || /^\d{1,2}$/.test(m[1].trim())) return null;
-  return { label: m[1].trim(), colon: m[2], value: (m[3] || '').trim() };
+  const trimmedHead = m[1].trim();
+  const numRe = new RegExp(`^\\d{1,${Number(maxNumericPrefixDigits) || 2}}$`);
+  if (/[。；！？!?]/.test(m[1]) || /^(?:https?|ftp)$/i.test(trimmedHead) || numRe.test(trimmedHead)) return null;
+  return {
+    label: trimmedHead,
+    rawLabel: m[1].trimEnd(),
+    colon: m[2],
+    whitespace: m[3] || '',
+    value: (m[4] || '').trim()
+  };
 }
 
 /**
@@ -293,7 +327,7 @@ export function prunePromotedParentEmptyValues(lines = [], options = {}) {
   if (emptySet.size === 0) return list;
 
   const seqRe = compileStrictRegex(
-    options?.seqPattern || '^\\s*(\\d+(?:\\.\\d+)+)(?:[\\s.\\t]+|(?=[A-Za-z\\u4e00-\\u9fff]))(.+)$',
+    options?.seqPattern || '^\\s*(\\d+(?:\\.\\d+)+)(?:[.\\s\\t]+|(?=\\p{Lu}\\p{Ll}{2,}|[\\u4e00-\\u9fff\\u3040-\\u30ff\\uac00-\\ud7af]))(.+)$',
     'u',
     'seqPattern'
   );
@@ -358,8 +392,6 @@ export function prunePromotedParentEmptyValues(lines = [], options = {}) {
   }
   return out;
 }
-
-const OUTLINE_NUMBERED_HEADING_RE = /^\s*\d+(?:\.\d+)+(?:[\s.\t]+|(?=[A-Za-z\u4e00-\u9fff]))/u;
 
 function extractBlockAnchorParts(line, anchorRe) {
   const s = String(line || '').trim();
@@ -513,7 +545,7 @@ export function consolidateOutlineNoteBlocks(lines = [], rules = []) {
       let endIdx = i + 1;
       while (endIdx < current.length) {
         const cand = current[endIdx];
-        if (OUTLINE_NUMBERED_HEADING_RE.test(cand) || Boolean(extractBlockAnchorParts(cand, anchorRe)) || (boundaryRe && boundaryRe.test(cand))) {
+        if (parseMultiSegmentSeqHeading(cand) || Boolean(extractBlockAnchorParts(cand, anchorRe)) || (boundaryRe && boundaryRe.test(cand))) {
           break;
         }
         endIdx++;
@@ -554,7 +586,7 @@ export function buildOutlineGroupHierarchyHints(labelMappings = [], consolidatio
   for (const m of (Array.isArray(labelMappings) ? labelMappings : [])) {
     if (!m || m.enabled === false) continue;
     const rawParent = String(m.parentGroup || '').trim();
-    if (!rawParent || OUTLINE_NUMBERED_HEADING_RE.test(rawParent)) continue;
+    if (!rawParent || parseMultiSegmentSeqHeading(rawParent)) continue;
     const pStem = normalizeHeadingStem(rawParent);
     if (pStem && !containerStems.includes(pStem)) {
       containerStems.push(pStem);

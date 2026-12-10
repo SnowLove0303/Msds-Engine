@@ -1,8 +1,14 @@
-import { normalizeHeadingStem, consolidateOutlineNoteBlocks, buildOutlineGroupHierarchyHints } from '../outline-parity-primitives.js';
+import {
+  normalizeHeadingStem,
+  consolidateOutlineNoteBlocks,
+  buildOutlineGroupHierarchyHints,
+  parseOutlineKv
+} from '../outline-parity-primitives.js';
 import {
   buildUnitSpacingRegex,
   applyDeclarativeUnitNormalizations,
-  resolveChannelUnitPolicy
+  resolveChannelUnitPolicy,
+  resolveChannelMapEntry
 } from '../channel-symbol-primitives.js';
 
 export { normalizeHeadingStem, consolidateOutlineNoteBlocks, buildOutlineGroupHierarchyHints };
@@ -254,10 +260,56 @@ export function applyUserFieldMappings({ slotKey, sectionHint = null, value, use
 
 
 /**
- * 依据 L1 user_governance_policies 纯声明式策略对文本执行受控纠偏与标点归一化
- * (L2 零硬编码：仅消费外部传入的 typoCorrections 映射与 punctuationPolicy，不内置任何业务词)
+ * 依据注入渠道规则解析结构化 KV 主冒号与值分隔符（零 `'zh'`/`'en'`/`'：'`/`':'` 硬编码）
  */
-export function applyGovernancePolicyToText(text, policy = {}) {
+export function resolveGovernanceColonOptions(policy = {}, options = {}) {
+  const explicitColon = options?.kvColon !== undefined && options?.kvColon !== null ? String(options.kvColon) : null;
+  const kvColonMap = options?.kvColonByLang
+    || policy?.punctuationPolicy?.kvColonByLang
+    || policy?.outlinePolicyDefaults?.kvColonByLang
+    || null;
+  const kvValSepMap = options?.kvValueSeparatorByLang
+    || policy?.punctuationPolicy?.kvValueSeparatorByLang
+    || policy?.outlinePolicyDefaults?.kvValueSeparatorByLang
+    || null;
+  const aliases = options?.languageChannelAliases || policy?.languageChannelAliases || null;
+  const punctMode = policy?.punctuationPolicy?.normalizeColon;
+  const hasSourceLangOpt = options
+    && Object.prototype.hasOwnProperty.call(options, 'sourceLanguage')
+    && options.sourceLanguage !== undefined
+    && options.sourceLanguage !== null;
+  const channelKey = hasSourceLangOpt ? String(options.sourceLanguage).trim() : (punctMode || '');
+
+  let targetColon = explicitColon;
+  if (!targetColon && punctMode) {
+    const modeStr = String(punctMode).trim();
+    if (modeStr === ':' || modeStr === '：') {
+      targetColon = modeStr;
+    } else if (kvColonMap && channelKey) {
+      const hit = resolveChannelMapEntry(kvColonMap, channelKey, aliases, null);
+      if (hit) targetColon = String(hit);
+    }
+  }
+  if (!targetColon) return { kvColon: null, kvValueSeparator: null };
+
+  let targetValueSep = options?.kvValueSeparator !== undefined && options?.kvValueSeparator !== null
+    ? String(options.kvValueSeparator)
+    : null;
+  if (targetValueSep === null && kvValSepMap && channelKey) {
+    const hitSep = resolveChannelMapEntry(kvValSepMap, channelKey, aliases, null);
+    if (hitSep !== null && hitSep !== undefined) targetValueSep = String(hitSep);
+  }
+  return {
+    kvColon: targetColon,
+    kvValueSeparator: targetValueSep
+  };
+}
+
+/**
+ * 依据 L1 user_governance_policies 纯声明式策略对文本执行受控纠偏与通道感知边界冒号归一化
+ * (L2 零硬编码：仅消费外部注入的 typoCorrections 与通道冒号策略，不内置任何语种或业务字面量，且保护 URL 与数字时间)
+ */
+export function applyGovernancePolicyToText(text, policy = {}, options = {}) {
   let out = String(text ?? '');
   if (!out || !policy || typeof policy !== 'object') return out;
   const corrections = policy.typoCorrections;
@@ -268,13 +320,16 @@ export function applyGovernancePolicyToText(text, policy = {}) {
       }
     }
   }
-  const punctMode = policy.punctuationPolicy?.normalizeColon;
-  if (punctMode === 'zh') {
-    out = out.replace(/^([^：:\r\n]{1,45}?):(\s*)/, (_, k, sp) => (
-      /^(?:https?|ftp|\d{1,2})$/i.test(k.trim()) ? `${k}:${sp}` : `${k}：${sp}`
-    ));
-  } else if (punctMode === 'en') {
-    out = out.replace(/^([^：:\r\n]{1,45}?)：(\s*)/, '$1: ');
+  const maxLabelLen = Number(options?.maxLabelLength ?? policy?.punctuationPolicy?.maxLabelLength ?? 45);
+  const { kvColon: targetColon, kvValueSeparator: targetValueSep } = resolveGovernanceColonOptions(policy, options);
+  if (targetColon) {
+    const kv = parseOutlineKv(out, { maxLabelChars: maxLabelLen, maxNumericPrefixDigits: 4 });
+    if (kv) {
+      const valSep = kv.value
+        ? (targetValueSep !== null ? targetValueSep : kv.whitespace)
+        : '';
+      out = `${kv.rawLabel}${targetColon}${valSep}${kv.value}`;
+    }
   }
   return out;
 }

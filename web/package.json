@@ -13,6 +13,7 @@
     "lint:audit": "node scripts/lint_audit_false_positives.mjs --self-test",
     "lint": "npm run lint:code && npm run lint:audit",
     "audit:master": "node scripts/run_master_msds_audit.mjs",
+    "corpus:monitor": "node scripts/monitor_accepted_corpus.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:regression": "npm run lint && npm run test:smoke && node tests/test_topology_pagination_and_s11.mjs && node tests/test_universal_outline_s1_s8_parity.mjs && node tests/test_l2_purification_parity_and_heterogeneous.mjs && node tests/test_l3_l1_externalization_parity_and_heterogeneous.mjs && node tests/test_agent_handshake_and_audit_loop.mjs && node tests/test_bidirectional_source_governance.mjs && node tests/test_golden_corpus_benchmark.mjs && node tests/test_stage_ab_e2e_closure.mjs && node tests/bilingual-fidelity-gate.test.mjs && node tests/fingerprint-and-seq-purity.test.mjs && node tests/outline-folding-and-enum.test.mjs && node tests/agent-classification-override.test.mjs && node tests/template-resolver-consistency.test.mjs && node tests/pluggable-reclassification.test.mjs && node tests/test_audit_oracle_matching.mjs",
     "test:annotations": "node tests/test_smart_matching_20_annotations.mjs",

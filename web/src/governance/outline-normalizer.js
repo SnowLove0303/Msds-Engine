@@ -7,8 +7,12 @@ import {
   normalizeHeadingStem,
   resolveDeclaredNestedGroupLevel,
   hasOrphanIndentedChildBeforeParent,
-  scanAdvisoryPolicies
+  scanAdvisoryPolicies,
+  splitLabelSequencePrefix,
+  parseMultiSegmentSeqHeading
 } from '../outline-parity-primitives.js';
+
+export { splitLabelSequencePrefix };
 
 /**
  * L1 可插拔内容重分类算子 (Pluggable Content Reclassification Operator)
@@ -76,19 +80,37 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
   const splitThreshold = Number(policy?.splitSemicolonEnumThreshold ?? 2);
 
   const normLbl = (s) => String(s || '').replace(/[：:\s]/g, '').toLowerCase();
-  const isSeqHeader = (s) => /^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(s);
+  const isSeqHeader = (s) => Boolean(parseMultiSegmentSeqHeading(s));
   const parseKv = (s) => parseOutlineKv(s);
+  const resolvedNormColon = (policy?.kvColon !== undefined && policy?.kvColon !== null)
+    ? String(policy.kvColon)
+    : (policy?.kvColonByLang && policy?.sourceLanguage
+        ? resolveChannelMapEntry(policy.kvColonByLang, policy.sourceLanguage, policy?.languageChannelAliases || null, null)
+        : null);
+  const resolvedNormValSep = (policy?.kvValueSeparator !== undefined && policy?.kvValueSeparator !== null)
+    ? String(policy.kvValueSeparator)
+    : (policy?.kvValueSeparatorByLang && policy?.sourceLanguage
+        ? resolveChannelMapEntry(policy.kvValueSeparatorByLang, policy.sourceLanguage, policy?.languageChannelAliases || null, null)
+        : null);
+  const formatKvPrefix = (colon, hasValue) => {
+    const effColon = resolvedNormColon !== null ? resolvedNormColon : colon;
+    if (!hasValue) return effColon;
+    if (resolvedNormValSep !== null && resolvedNormValSep !== undefined) {
+      return `${effColon}${resolvedNormValSep}`;
+    }
+    return effColon === ':' ? ': ' : effColon;
+  };
 
   // Pass 1: 父子同名标签折叠
   let step1 = [];
   for (let i = 0; i < list.length; i++) {
     const cur = list[i];
-    if (foldRedundant && isSeqHeader(cur) && i + 1 < list.length) {
-      const seqM = cur.match(/^(\d+(?:\.\d+)+)[\s\t]*(.+)$/);
+    const seqParsed = foldRedundant ? parseMultiSegmentSeqHeading(cur) : null;
+    if (seqParsed && i + 1 < list.length) {
       const nextKv = parseKv(list[i + 1]);
-      if (seqM && nextKv && nextKv.value && normLbl(seqM[2]) === normLbl(nextKv.label)) {
-        const sep = nextKv.colon === ':' ? ': ' : nextKv.colon;
-        step1.push(`${seqM[1]}\t${nextKv.label}${sep}${nextKv.value}`);
+      if (nextKv && nextKv.value && normLbl(seqParsed.stem) === normLbl(nextKv.label)) {
+        const sep = formatKvPrefix(nextKv.colon, true);
+        step1.push(`${seqParsed.seqPrefix}\t${nextKv.label}${sep}${nextKv.value}`);
         i++;
         continue;
       }
@@ -109,7 +131,7 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
       const afterIsPlainVal = Boolean(afterNxt && !isSeqHeader(afterNxt) && !parseKv(afterNxt));
       const hasMultiEnum = splitThreshold >= 2 && nxt.split(/[；;]/).map(x => x.trim()).filter(Boolean).length >= splitThreshold;
       if (nxtIsPlainVal && !afterIsPlainVal && !hasMultiEnum && nxt.length <= maxFoldChars) {
-        const sep = curKv.colon === ':' ? ': ' : curKv.colon;
+        const sep = formatKvPrefix(curKv.colon, true);
         step2.push(`${curKv.label}${sep}${nxt}`);
         i++;
         continue;
@@ -133,7 +155,7 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
       if (kv && kv.value) {
         const parts = kv.value.split(/[；;]/).map(x => x.trim()).filter(Boolean);
         if (parts.length >= splitThreshold) {
-          step3.push(`${kv.label}${kv.colon}`);
+          step3.push(`${kv.label}${formatKvPrefix(kv.colon, false)}`);
           step3.push(...parts);
           continue;
         }
@@ -180,7 +202,7 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
   for (const cur of step3) {
     const curKv = !isSeqHeader(cur) ? parseKv(cur) : null;
     if (curKv && curKv.value && exceedsSingleVisualLine(cur, curKv.value)) {
-      step4.push(`${curKv.label}${curKv.colon}`);
+      step4.push(`${curKv.label}${formatKvPrefix(curKv.colon, false)}`);
       step4.push(curKv.value);
     } else {
       step4.push(cur);
@@ -203,7 +225,7 @@ export function normalizeOutlineLines(lines = [], policy = {}) {
 export function classifyOutlineHierarchy(lines = [], options = {}) {
   const overrides = (options?.roleOverrides && typeof options.roleOverrides === 'object') ? options.roleOverrides : {};
   const list = Array.isArray(lines) ? lines : [];
-  const hasSequencedParents = list.some((raw) => /^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(String(raw || '').trim()));
+  const hasSequencedParents = list.some((raw) => Boolean(parseMultiSegmentSeqHeading(raw)));
   const hasNestedParents = Boolean(options?.nestedGroupParents && Object.keys(options.nestedGroupParents).length > 0);
   const hasNestedPairs = Array.isArray(options?.nestedChildParentPairs) && options.nestedChildParentPairs.length > 0;
   const hasHierarchyHints = hasNestedParents || hasNestedPairs;
@@ -250,8 +272,8 @@ export function classifyOutlineHierarchy(lines = [], options = {}) {
       };
     }
 
-    // 1. 序号父标题信号 (如 "2.1 物质或混合物的分类" / "2.2 标签要素：无")
-    if (/^\d+(?:\.\d+)+(?:\s+|(?=[A-Za-z\u4e00-\u9fff]))/.test(line)) {
+    // 1. 序号父标题信号 (如 "2.1 物质或混合物的分类" / "2.2 标签要素：无" / "1.2État physique:")
+    if (parseMultiSegmentSeqHeading(line)) {
       hasSeenActiveParent = true;
       currentGroupLevel = 0;
       clearOpenGroups(0);
@@ -679,23 +701,6 @@ export function detectUniversalSectionAnomalies(lines = [], sectionNumber = null
   return anomalies;
 }
 
-const LABEL_SEQ_PREFIX_RE = /^(\d+(?:\.\d+)+|\d+[.、])(?:([.\s\t]+)|(?=[A-Z][a-z]{2,}|[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]))(.*)$/;
-
-/**
- * 剥离前导显式序号前缀（多段 X.Y / X.Y.Z 或带定界符的 1. / 1、），避免误伤 10% / 50 mg/kg / 2-Phase / 3.5mm 等数值量词前缀。
- */
-export function splitLabelSequencePrefix(text = '') {
-  const raw = String(text || '').trim();
-  if (!raw) return { seqPrefix: '', separator: '', stem: '' };
-  const m = raw.match(LABEL_SEQ_PREFIX_RE);
-  if (!m) return { seqPrefix: '', separator: '', stem: raw };
-  return {
-    seqPrefix: m[1] || '',
-    separator: m[2] || '',
-    stem: (m[3] || '').trim()
-  };
-}
-
 /**
  * 保留大小写的词条键清洗（剥离全半角冒号与空白含全角空格 \u3000，供区分大小写词典查表复用）。
  */
@@ -740,12 +745,37 @@ export function resolveLabelMappingOptions({
 } = {}) {
   const packDefaults = activePackRoot?.ooxmlDomainRules?.outlinePolicyDefaults || {};
   const userDefaults = userGov?.policy?.outlinePolicyDefaults || {};
+  const userPunct = userGov?.policy?.punctuationPolicy || {};
   const l1Defaults = l1Policy?.outlinePolicyDefaults || {};
-  const mergedKvColonByLang = (packDefaults.kvColonByLang || userDefaults.kvColonByLang || l1Defaults.kvColonByLang)
+  const l1Punct = l1Policy?.punctuationPolicy || {};
+  const mergedKvColonByLang = (
+    packDefaults.kvColonByLang
+    || userDefaults.kvColonByLang
+    || userPunct.kvColonByLang
+    || l1Defaults.kvColonByLang
+    || l1Punct.kvColonByLang
+  )
     ? {
         ...(packDefaults.kvColonByLang || {}),
         ...(userDefaults.kvColonByLang || {}),
-        ...(l1Defaults.kvColonByLang || {})
+        ...(userPunct.kvColonByLang || {}),
+        ...(l1Defaults.kvColonByLang || {}),
+        ...(l1Punct.kvColonByLang || {})
+      }
+    : null;
+  const mergedKvValueSepByLang = (
+    packDefaults.kvValueSeparatorByLang
+    || userDefaults.kvValueSeparatorByLang
+    || userPunct.kvValueSeparatorByLang
+    || l1Defaults.kvValueSeparatorByLang
+    || l1Punct.kvValueSeparatorByLang
+  )
+    ? {
+        ...(packDefaults.kvValueSeparatorByLang || {}),
+        ...(userDefaults.kvValueSeparatorByLang || {}),
+        ...(userPunct.kvValueSeparatorByLang || {}),
+        ...(l1Defaults.kvValueSeparatorByLang || {}),
+        ...(l1Punct.kvValueSeparatorByLang || {})
       }
     : null;
   const mergedLangAliases = (
@@ -769,6 +799,7 @@ export function resolveLabelMappingOptions({
   return {
     sourceLanguage: sourceLanguage || '',
     kvColonByLang: mergedKvColonByLang,
+    kvValueSeparatorByLang: mergedKvValueSepByLang,
     languageChannelAliases: mergedLangAliases,
     allowedSourceLanguages: pickExplicit(
       l1Policy?.labelMappingAllowedSourceLanguages,
@@ -830,6 +861,13 @@ export function createLabelMappingResolver(labelMappings = [], sectionHint = '',
       : null
   );
   const kvColon = resolvedChannelColon ? String(resolvedChannelColon) : null;
+  const explicitValSep = options?.kvValueSeparator !== undefined && options?.kvValueSeparator !== null ? String(options.kvValueSeparator) : null;
+  const resolvedValSep = explicitValSep ?? (
+    options?.kvValueSeparatorByLang && options?.sourceLanguage
+      ? resolveChannelMapEntry(options.kvValueSeparatorByLang, options.sourceLanguage, options?.languageChannelAliases || null, null)
+      : null
+  );
+  const kvValueSeparator = resolvedValSep !== null && resolvedValSep !== undefined ? String(resolvedValSep) : null;
 
   const match = (rawLabel = '') => {
     if (skipped || lookup.size === 0) return null;
@@ -863,7 +901,7 @@ export function createLabelMappingResolver(labelMappings = [], sectionHint = '',
     return { matched: true, label: outLabel, targetStem, mapping: hit };
   };
 
-  return { skipped, kvColon, activeMappings, lookup, match, resolve };
+  return { skipped, kvColon, kvValueSeparator, activeMappings, lookup, match, resolve };
 }
 
 /**
@@ -891,11 +929,11 @@ export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [
   for (const raw of list) {
     const line = String(raw || '').trim();
     if (!line) continue;
-    const sepMatch = line.match(new RegExp(`^([^：:；;]{1,${maxLabelLen}}?)([：:；;])\\s*(.*)$`));
+    const sepMatch = line.match(new RegExp(`^([^：:；;]{1,${maxLabelLen}}?)([：:；;])(\\s*)(.*)$`));
     const headPart = sepMatch ? sepMatch[1] : line;
     const matched = resolver.match(headPart);
     if (matched) {
-      const hasVal = Boolean(sepMatch && (sepMatch[3] || '').trim());
+      const hasVal = Boolean(sepMatch && (sepMatch[4] || '').trim());
       if (!hasVal && matched.parentGroup && normBase(line) === normBase(matched.parentGroup)) {
         if (normBase(activeParentGroup) !== normBase(matched.parentGroup)) {
           out.push(matched.parentGroup);
@@ -910,15 +948,18 @@ export function applyLabelMappingsAndParentRestore(lines = [], labelMappings = [
         }
         activeParentGroup = matched.parentGroup;
       }
-      const val = sepMatch ? (sepMatch[3] || '').trim() : '';
+      const val = sepMatch ? (sepMatch[4] || '').trim() : '';
       const resolvedLbl = resolver.resolve(val ? `${headPart}${sepMatch[2]}` : line).label;
       const sepColon = (sepMatch?.[2] && /[：:]/.test(sepMatch[2])) ? sepMatch[2] : '';
       const targetColon = resolver.kvColon || (String(matched.targetLabel || '').match(/[：:]$/)?.[0] || sepColon || ':');
       const finalLbl = /[：:]$/.test(resolvedLbl) ? resolvedLbl : `${resolvedLbl}${val ? targetColon : ''}`;
-      out.push(val ? `${finalLbl}${val}` : resolvedLbl);
+      const valSep = val
+        ? (resolver.kvValueSeparator !== null ? resolver.kvValueSeparator : (sepMatch?.[3] ?? ''))
+        : '';
+      out.push(val ? `${finalLbl}${valSep}${val}` : resolvedLbl);
       if (!val && !matched.parentGroup) activeParentGroup = resolvedLbl;
     } else {
-      if (sepMatch && !sepMatch[3]) activeParentGroup = line;
+      if (sepMatch && !(sepMatch[4] || '').trim()) activeParentGroup = line;
       else if (/^\d+\.\d+/.test(line) && !sepMatch) activeParentGroup = line;
       out.push(line);
     }
