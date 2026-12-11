@@ -1,6 +1,6 @@
 # 已验收历史成品规则库监控与 Context 2 实测体检报告
 
-- **生成时间**：`2026-12-10T06:29:44.495Z`
+- **生成时间**：`2026-12-11T02:09:50.369Z`
 - **清单路径**：`web/data/accepted_corpus_manifest.json`
 - **回放模式**：`all-formats (docx/doc/pdf)`
 

@@ -1374,6 +1374,8 @@
     "componentNameExcludePattern": "^(?:3\\.\\d.*|化学品名称.*|CAS.*|成分.*|混合物|物质)$",
     "polymerNotePattern": "聚合物.*分类|不适用",
     "specialHazardPattern": "(?:特殊危害|特别危险性|5\\.3)",
+    "multiLineOutlineTriggerPattern": "GHS|物质或混合物|危险|Hazards|Classification",
+    "codedLineIgnorePattern": "^[PH]\\d{3}",
     "multiRowAggregators": [
       {
         "targetSlot": "exposureControls.ppe.hands",
@@ -1408,7 +1410,153 @@
         "slotId": "acute_toxicity",
         "valuePrefixPattern": "^(?:经口|食入|吞咽|吸入|经皮|皮肤)\\s*[：:]"
       }
-    ]
+    ],
+    "missingValuePattern": "^(?:无数据(?:资料)?|暂无数据|no data available|not available)$",
+    "stripParentheticalSuffixSections": [9],
+    "componentFallbackNamePattern": "^(?:成分|composition)$",
+    "identitySection": 1,
+    "identitySlotId": "product_model",
+    "companyOverlaySlots": ["supplier_name", "supplier_address", "telephone", "fax"],
+    "fixedNoteKeys": ["s11_availability", "s11_reference", "s12_availability", "s12_reference"],
+    "mergeableNoteKeys": ["s11_availability", "s11_reference", "s12_availability", "s12_reference", "s13_disposal_note"],
+    "noteClassificationRules": [
+      { "section": 8, "pattern": "(?:接触限值|职业接触限值|exposure limit)", "flags": "i", "noteKey": "s8_control_parameters", "targetSlot": { "section": 8, "slotId": "engineering_controls" } },
+      { "section": 11, "pattern": "无可用的毒理学研究", "flags": "", "noteKey": "s11_availability" },
+      { "section": 11, "pattern": "(?:类似产品.{0,24}(?:毒理|风险评估|参考数据)|毒理学参考数据|毒理学风险评估)", "flags": "", "noteKey": "s11_reference" },
+      { "section": 12, "pattern": "无可用的生态毒理学研究", "flags": "", "noteKey": "s12_availability" },
+      { "section": 12, "pattern": "(?:类似产品.{0,24}(?:生态|毒理|参考数据)|生态毒理学参考数据)", "flags": "", "noteKey": "s12_reference" },
+      { "section": 16, "pattern": ".*", "flags": "", "noteKey": "s16_disclaimer" },
+      { "section": 15, "pattern": "(?:GB\\/T|\\bGB\\s*\\d|国务院令|法规)", "flags": "i", "noteKey": "s15_regulation", "matchRowSignature": true },
+      { "section": 13, "pattern": "(?:废弃|回收|处置|排放)", "flags": "", "noteKey": "s13_disposal_note" }
+    ],
+    "sectionAliasGroups": {
+      "1": [
+        ["product_model", "产品名称", "product name", "model"],
+        ["chinese_name", "中文名称", "chemical name", "product chinese name"],
+        ["chemical_category", "化学品分类", "化学品类别", "chemical category"],
+        ["recommended_use", "产品使用建议和使用限制", "产品用途", "recommended use", "product use suggestions and restrictions"],
+        ["supplier_name", "供应商名称", "name of supplier", "supplier name"],
+        ["supplier_address", "供应商地址", "supplier address"],
+        ["telephone", "电话", "tel", "telephone"],
+        ["fax", "传真", "fax"]
+      ],
+      "2": [
+        ["ghs_classes", "物质或混合物分类", "ghs分类", "ghs危险性类别", "ghs hazard classification"],
+        ["label_elements", "标签要素", "ghs标签要素", "ghs label elements"],
+        ["pictograms", "ghs象形图", "象形图", "ghs pictograms"],
+        ["signal_word", "信号词", "警告词", "signal word"],
+        ["hazard_statements", "危险性说明", "危险说明", "hazard statements"],
+        ["precautionary_statements", "防范说明", "防范措施", "precautionary statements"],
+        ["physical_chemical_hazards", "物理和化学危险", "物理和化学危害", "physical and chemical hazards"],
+        ["health_hazards", "健康危害", "health hazards"],
+        ["environmental_hazards", "环境危害", "environmental hazards"],
+        ["other_hazards", "其他危害", "其它危害", "other hazards"]
+      ],
+      "3": [
+        ["product_type", "产品类型", "product type"],
+        ["composition", "成分", "化学品名称", "composition", "chemical name"],
+        ["cas_number", "cas编号", "cas号", "cas number"],
+        ["concentration", "含量", "含量%（w/w）", "concentration", "content"]
+      ],
+      "4": [
+        ["general_first_aid", "一般措施", "急救一般措施", "general measures"],
+        ["ingestion", "误服", "食入", "吞咽", "ingestion"],
+        ["eye_contact", "接触眼睛", "眼睛接触", "eye contact"],
+        ["skin_contact", "接触皮肤", "皮肤接触", "skin contact"],
+        ["inhalation", "吸入", "inhalation"]
+      ],
+      "5": [
+        ["suitable_extinguishing_media", "合适的灭火剂", "适合的灭火剂", "suitable extinguishing media"],
+        ["unsuitable_extinguishing_media", "不合适的灭火剂", "不适合的灭火剂", "unsuitable extinguishing media"],
+        ["special_hazards", "物质或混合物的特殊危害", "特殊危害", "special hazards"],
+        ["firefighter_protection", "消防预防措施和保护设备", "消防人员防护", "firefighter protection"]
+      ],
+      "6": [
+        ["personal_precautions", "个人预防措施、应急程序", "个人防护措施", "personal precautions"],
+        ["environmental_precautions", "环境保护措施", "environmental precautions"],
+        ["cleanup_methods", "污染物收集和清除的方法", "清理方法", "methods for cleaning up"]
+      ],
+      "7": [
+        ["safe_handling", "安全操作防范", "安全操作", "precautions for safe handling"],
+        ["safe_storage", "安全储存条件", "安全储存", "conditions for safe storage"]
+      ],
+      "8": [
+        ["exposure_parameters", "控制参数", "暴露限值", "control parameters"],
+        ["respiratory_protection", "呼吸系统防护", "呼吸防护", "respiratory protection"],
+        ["hand_protection", "手部防护", "手部保护", "hand protection"],
+        ["glove_material", "防护手套的合适材料", "合适的手套材料", "suitable glove materials"],
+        ["fkm_glove", "氟化橡胶fkm", "fkm"],
+        ["iir_glove", "丁基橡胶iir", "iir"],
+        ["nbr_glove", "丁腈橡胶nbr", "nbr"],
+        ["recommendation", "建议", "recommendation"],
+        ["eye_protection", "眼睛防护", "眼面部防护", "eye protection"],
+        ["body_protection", "身体防护", "skin and body protection"],
+        ["engineering_controls", "工程控制", "engineering controls"]
+      ],
+      "9": [
+        ["appearance", "外观", "appearance"],
+        ["odor_threshold", "嗅觉阈值", "嗅觉阀值", "气味阈值", "odor threshold"],
+        ["ph", "ph值", "ph"],
+        ["ionicity", "离子性", "ionicity"],
+        ["initial_boiling_point", "初沸点", "initial boiling point"],
+        ["flash_point", "闪点", "flash point"],
+        ["evaporation_rate", "蒸发速率", "evaporation rate"],
+        ["flammability", "可燃性（固态、气态）", "可燃性", "flammability"],
+        ["combustion_value", "燃烧值", "combustion value"],
+        ["relative_vapor_density", "相对蒸气密度", "relative vapor density"],
+        ["density", "密度", "density"],
+        ["water_solubility", "水溶性", "water solubility"],
+        ["surface_tension", "表面张力", "surface tension"],
+        ["octanol_water_partition", "辛醇/水分配系数的对数值", "辛醇/水分配系数对数值", "octanol/water partition coefficient"],
+        ["auto_ignition_temperature", "自燃温度", "auto-ignition temperature"],
+        ["ignition_temperature", "引燃温度", "ignition temperature"],
+        ["decomposition_temperature", "分解温度", "decomposition temperature"],
+        ["viscosity", "动力粘度", "动力黏度", "viscosity"],
+        ["solids_content", "固体含量", "固含量", "solids content"],
+        ["other_information", "其他信息", "其它信息", "other information"]
+      ],
+      "10": [
+        ["chemical_stability", "化学稳定性", "chemical stability"],
+        ["hazardous_decomposition_products", "危险分解产物", "hazardous decomposition products"],
+        ["hazardous_reactions", "可能的危害反应", "危险反应", "hazardous reactions"],
+        ["conditions_to_avoid", "应避免的条件", "避免条件", "conditions to avoid"],
+        ["incompatible_materials", "禁配物", "incompatible materials"]
+      ],
+      "11": [
+        ["acute_toxicity", "急性毒性", "acute toxicity"],
+        ["skin_irritation", "主要皮肤刺激性", "皮肤刺激性", "skin irritation"],
+        ["eye_irritation", "主要眼睛刺激性", "主要粘膜刺激性", "主要黏膜刺激性", "eye irritation", "mucous membrane irritation"],
+        ["sensitization", "致敏性", "皮肤致敏性", "sensitization"],
+        ["mutagenicity", "致突变性", "mutagenicity"],
+        ["carcinogenicity", "致癌性", "carcinogenicity"],
+        ["reproductive_toxicity", "生殖毒性", "reproductive toxicity"],
+        ["stot", "特异性靶器官系统毒性（一次接触/反复接触）", "特异性靶器官毒性", "stot"],
+        ["aspiration_hazard", "吸入危险", "吸入危害", "aspiration hazard"],
+        ["additional_toxicology", "附加信息", "additional information"]
+      ],
+      "12": [
+        ["ecotoxicity", "生态毒性", "ecotoxicity"],
+        ["persistence_degradability", "持久性和降解性", "持久性与降解性", "persistence and degradability"],
+        ["other_adverse_effects", "其他", "其他不利的影响", "其他不利影响", "other adverse effects"]
+      ],
+      "13": [
+        ["disposal_method", "处理方法", "废弃处置", "disposal methods"],
+        ["waste_disposal", "废弃物处理", "waste disposal"]
+      ],
+      "14": [
+        ["road_rail_transport", "公路和铁路运输", "公路/铁路运输", "road/rail transport"],
+        ["sea_transport", "海上运输", "海运", "sea transport"],
+        ["air_transport", "空运", "航空运输", "air transport"],
+        ["special_precautions", "用户特殊注意事项", "特殊防范措施", "special precautions"]
+      ],
+      "15": [
+        ["regulatory_provisions", "其他的规定", "其它的规定", "other provisions"],
+        ["regulations", "法规要求", "符合下列法规要求", "regulations"]
+      ],
+      "16": [
+        ["disclaimer", "其他信息", "免责声明", "disclaimer", "other information"]
+      ]
+    }
   },
   "factualFidelityRules": [
     {
@@ -2508,5 +2656,89 @@
       "flags": "i",
       "template": "Specific target organ toxicity (repeated exposure), Category $1${2:+ ($2)}"
     }
-  ]
+  ],
+  "sourceSectionKeywords": {
+    "1": "(?:标识|供应商|Identification|Supplier)",
+    "2": "(?:危险|概述|标签|Hazard)",
+    "3": "(?:成分|组成|资料|Composition|Ingredient)",
+    "4": "(?:急救|措施|First\\s*aid)",
+    "5": "(?:消防|灭火|Fire)",
+    "6": "(?:泄漏|意外|应急|Accidental|Release)",
+    "7": "(?:操作|处置|储存|Handling|Storage)",
+    "8": "(?:接触|控制|防护|Exposure|Protection)",
+    "9": "(?:理化|物理|特性|Physical|Chemical)",
+    "10": "(?:稳定|反应|Stability|Reactivity)",
+    "11": "(?:毒理|毒性|Toxicological|Toxicity)",
+    "12": "(?:生态|环境|Ecological|Ecology)",
+    "13": "(?:废弃|处理|处置|Disposal)",
+    "14": "(?:运输|Transport)",
+    "15": "(?:法规|法律|Regulatory|Regulations)",
+    "16": "(?:其他|Other)"
+  },
+  "sourceSemanticParserRules": {
+    "section2": {
+      "componentsNotePattern": "(?:请注意以下物质|中和剂|已键合为盐|键合为盐)",
+      "negationCategoryPattern": "^(?:无|无危害|不适用|(?:根据\\s*GHS\\s*)?不属于(?:危害化学品|危险(?:化学)?品|危险物|危险货物)|未分类|非危险(?:品|化学品)?|not\\s*classified(?:\\s*as\\s*hazardous)?|not\\s*a\\s*hazardous\\s*substance(?:\\s*or\\s*mixture)?(?:\\s*according\\s*to\\s*GHS)?|none|n\\/?a)$",
+      "categoryHeaderPattern": "(?:2\\.1\\s*)?(?:GHS危险性类别|GHS\\s*Hazard\\s*Categories|GHS分类|物质或混合物的?分类|危险性类别|Classification of the substance)",
+      "categoryBoundaryPattern": "2\\.2|2\\.3|GHS标签要素|标签要素|信号词|警示词|警告词|危险性说明|危害性说明|象形图|防范说明|Precautionary|P\\d{3}|其他危[害险]|Other\\s*hazards",
+      "categoryPlaceholderPattern": "^(?:分类|详见下文|如下)",
+      "categoryHeaderOnlyPattern": "^(?:物质或混合物分类|GHS分类|危险性类别|CHS危险性类别)[：:]?$",
+      "categoryStopLinePattern": "^(?:防范说明|P\\d{3}|2\\.\\d|其他危[害险])",
+      "pictogramPattern": "(?:象形图|危险象形标记|Pictograms?)[：:\\s]*(.+)",
+      "pictogramIgnoreLinePattern": "^无危险",
+      "pictogramNegationPattern": "^(?:无|None|不适用|Not\\s*applicable|警示性说明)",
+      "pictogramDeferPattern": "^(?:详见|参见|如下)",
+      "signalWordPattern": "(?:信号词|警示词|警告词|Signal\\s*word)[：:\\s]*(危险|警告|无|Danger|Warning|None)",
+      "signalWordNegationPattern": "^(?:无|none)$",
+      "dangerSignalWords": ["危险", "Danger"],
+      "hazardousComponentsPattern": "(?:必须列在标签上的有害成[份分]|列在标签上的有害成[份分])[：:\\s]*(.*)",
+      "hazardStatementsHeaderPattern": "(?:危[险害]性说明|危险陈述|Hazard\\s*statements?)[：:\\s]*",
+      "hazardStatementCodePattern": "(H\\d{3}[a-zA-Z]?)[：:\\s]*([^\\r\\n;；]+)",
+      "hazardStatementIgnorePattern": "^(?:无|None|详见下文|如下)$",
+      "precautionaryHeaderPatterns": {
+        "prevention": "(?:【?预防措施】?|防范说明\\s*[:：]?\\s*预防)",
+        "response": "(?:【?事故响应】?|防范说明\\s*[:：]?\\s*事故响应|响应措施)",
+        "storage": "(?:【?安全(?:储存|存储)】?|防范说明\\s*[:：]?\\s*安全(?:储存|存储)|(?:安全)?(?:储存|存储))[：:]",
+        "disposal": "(?:【?废弃处[置理]】?|防范说明\\s*[:：]?\\s*废弃)"
+      },
+      "otherHazardsPattern": "(?:2\\.3\\s*)?(?:其他危害|物理化学危[险害]|健康危[险害]|环境危[险害]|Other hazards)",
+      "precautionaryStopLinePattern": "^(?:防范说明|GHS标签要素|2\\.\\d)",
+      "precautionaryCodePattern": "(P\\d{3}(?:\\s*\\+\\s*P\\d{3})*)[：:\\s]*([^\\r\\n;；]+)",
+      "precautionaryGroupByPrefix": { "P2": "prevention", "P3": "response", "P4": "storage", "P5": "disposal" },
+      "hazardCodeValidationPattern": "^H\\d{3}"
+    }
+  },
+  "context1MarkdownLabels": {
+    "titleSuffix": "Context 1 原始化学事实与结构形态提取资产",
+    "classificationLabel": "GHS 危害性判定",
+    "hazardousValue": "危险化学品",
+    "nonHazardousValue": "非危险化学品 (未分类 / Non-hazardous)",
+    "hazardousBasis": "Section 2 载明 GHS 危险性分类/警示信息",
+    "nonHazardousBasis": "Section 2 明示非危险品，无象形图/信号词",
+    "categoryFieldLabel": "化学品分类 (Chemical Category)",
+    "classificationFieldLabel": "GHS 危害性分类",
+    "componentsCountLabel": "CAS 组分数量",
+    "componentsSectionTitle": "二、Section 3 组分明细事实表 (Composition Facts)",
+    "propertiesCountLabel": "理化参数项数",
+    "propertiesSectionTitle": "三、Section 9 理化特性提取清单 (Physical Properties)",
+    "casColumnLabel": "CAS 登记号"
+  },
+  "context2MarkdownLabels": {
+    "classificationLabel": "GHS 判定",
+    "hazardousValue": "危险化学品",
+    "nonHazardousValue": "非危险化学品 (未分类)",
+    "exogenousGuardLabel": "Section 2 防外生虚增",
+    "exogenousHazardousText": "保留危险分类与象形图",
+    "exogenousNonHazardousText": "非危品通栏模式，严禁虚增象形图/信号词；已将 S3 聚合物免责与成盐附注迁移归位至 S2",
+    "paradigmLabel": "段落流毒理/多态范式",
+    "attributeLabel": "GHS属性"
+  },
+  "auditDomainTerms": {
+    "identifierLabel": "CAS 编码",
+    "identifierShort": "CAS",
+    "primaryCodeLabel": "H码",
+    "secondaryCodeLabel": "P码",
+    "exogenousMarker": "象形图",
+    "exogenousCodeLabel": "危害编码"
+  }
 }

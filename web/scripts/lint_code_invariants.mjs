@@ -486,8 +486,54 @@ scanLines(path.join(SRC_DIR, 'msds-handoff.js'), [
     pattern: /row\.index\s*>=\s*3\b|sectionNumber\s*===\s*3\b|sectionNumber\s*>\s*16\b/,
     message: 'msds-handoff.js 严禁写死 sectionNumber === 3、row.index >= 3 或 sectionNumber > 16！',
     remediation: '改为消费动态表头行位置与动态章节数上限。'
+  },
+  {
+    id: 'LINT-L3-NO-INLINE-DOMAIN-TABLES',
+    pattern: /(?:const\s+SECTION_ALIAS_GROUPS\b|const\s+MISSING_VALUE\b|section\s*===\s*(?:8|11|12|13|15|16)\s*&&|Number\(sectionNumber\)\s*===\s*9\b|fact\.section\s*===\s*3\b|'s11_availability')/,
+    message: 'msds-handoff.js 严禁内联 SECTION_ALIAS_GROUPS、MISSING_VALUE、固定节号 1/3/9 或附注键名！',
+    remediation: '改为从 L1 domainPack.handoffRules 动态读取。'
   }
 ]);
+
+scanLines(path.join(SRC_DIR, 'governance', 'source-semantic-classifier.js'), [
+  {
+    id: 'LINT-L3-NO-INLINE-SECTION-KEYWORDS',
+    pattern: /const\s+SECTION_KEYWORDS\b/,
+    message: 'source-semantic-classifier.js 严禁内联 SECTION_KEYWORDS 章节词典！',
+    remediation: '改为从 L1 sourceSectionKeywords 动态读取。'
+  }
+]);
+
+scanLines(path.join(SRC_DIR, 'governance', 'source-semantic-parsers.js'), [
+  {
+    id: 'LINT-L3-NO-INLINE-GHS-REGEXES',
+    pattern: /\/(?:[^/\n]*(?:GHS危险性类别|象形图|信号词|不属于|危\[险害\]性说明|请注意以下物质|P\\d\{3\}))[^/\n]*\//,
+    message: 'source-semantic-parsers.js 严禁内联 GHS/化学领域解析正则或重复 componentsNotePattern！',
+    remediation: '改为从 L1 sourceSemanticParserRules 动态编译。'
+  }
+]);
+
+for (const govFile of ['governance/section-pipeline-builders.js', 'governance/context2-markdown.js', 'governance/content-role-policy.js']) {
+  scanLines(path.join(SRC_DIR, govFile), [
+    {
+      id: 'LINT-L2-NO-DOMAIN-DISPLAY-FALLBACKS',
+      pattern: /'非危险货物'|'GHS 判定'|'GHS属性'|非危险品源事实被下游注入了象形图标记|多译外生危害编码/,
+      message: `${govFile} 严禁硬编码化学/危险品默认兜底文案！`,
+      remediation: '改为通过 L1 策略注入或使用领域中立通用描述。'
+    }
+  ]);
+}
+
+for (const auditFile of ['audit/four-layer-content-audit.js', 'error-diagnostics.js', 'orchestrator/stage-audit-runner.js']) {
+  scanLines(path.join(SRC_DIR, auditFile), [
+    {
+      id: 'LINT-L2-NO-DOMAIN-AUDIT-LITERALS',
+      pattern: /CAS 编码|CAS 守恒差集|\| H码=|\| P码=|CAS 缺失/,
+      message: `${auditFile} 严禁硬编码化学专用审计术语标签！`,
+      remediation: '改为通用强标识符标签并支持 L1 domainTerms 覆盖。'
+    }
+  ]);
+}
 
 console.log(`扫描完成。发现违规项: ${violations.length} 项\n`);
 

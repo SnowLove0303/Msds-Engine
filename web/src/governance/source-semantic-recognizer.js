@@ -8,6 +8,7 @@ import {
   extractCellTypography
 } from '../recognition-engine.js';
 import {
+  getSourceExtractionRules,
   getSourceOoxmlDomainRules,
   SEMANTIC_TYPES,
   classifyRowSemanticType,
@@ -49,6 +50,23 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
   }
 
   const ooxmlDomainRules = getSourceOoxmlDomainRules(opts.ooxmlDomainRules);
+  const extractionRules = getSourceExtractionRules(opts.extractionRules);
+  const compileRecRegex = (pat, label) => {
+    if (!pat) return null;
+    if (pat instanceof RegExp) return pat;
+    try {
+      return new RegExp(String(pat), 'i');
+    } catch (err) {
+      throw new Error(`[L1_RULE_CONFIG_ERROR] Invalid ${label}: ${err?.message || err}`);
+    }
+  };
+  const multiLineTriggerRe = compileRecRegex(extractionRules?.multiLineOutlineTriggerPattern, 'multiLineOutlineTriggerPattern');
+  const codedLineIgnoreRe = compileRecRegex(extractionRules?.codedLineIgnorePattern, 'codedLineIgnorePattern');
+  const kwKeysMax = (opts?.sectionKeywords && typeof opts.sectionKeywords === 'object')
+    ? Object.keys(opts.sectionKeywords).reduce((m, k) => Math.max(m, Number(k) || 0), 0)
+    : 0;
+  const maxSections = Math.max(Number(opts?.maxSections || opts?.expectedSectionsCount || 0), kwKeysMax, 0) || 16;
+  const sectionDetectOpts = { sectionKeywords: opts?.sectionKeywords, maxSections };
   const engine = await loadDocx(fileBuffer, sourceName, { ooxmlDomainRules });
   const records = engine.records || [];
 
@@ -155,6 +173,19 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
   // 临时存储 DOM 原始行供专用解析器提取语义，不存入最终输出 facts
   const secRawRowsMap = new Map();
   for (const s of initSectionIds) secRawRowsMap.set(s, []);
+  const ensureSectionBucket = (secNum) => {
+    if (!facts.sections[secNum]) {
+      facts.sections[secNum] = {
+        sectionNumber: secNum,
+        title: null,
+        rowsCount: 0,
+        structureSummary: { twoColumnCount: 0, explanationRowCount: 0, fullWidthCount: 0, multiColumnCount: 0 },
+        rows: []
+      };
+    }
+    if (!secRawRowsMap.has(secNum)) secRawRowsMap.set(secNum, []);
+    return facts.sections[secNum];
+  };
 
   // 1. 遍历并切分记录行，支持单表格中多章节共存及“段落标题+表格/文本”混合拓扑分离
   let currentSecNum = null;
@@ -166,11 +197,11 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
       const pText = (record.text || record.title || '').trim();
       if (!pText) continue;
 
-      const inlineHeader = detectSectionHeaderInText(pText);
+      const inlineHeader = detectSectionHeaderInText(pText, sectionDetectOpts);
       if (inlineHeader) {
         currentSecNum = inlineHeader.sectionNumber;
         currentSecTitle = inlineHeader.title;
-        const targetSec = facts.sections[currentSecNum];
+        const targetSec = ensureSectionBucket(currentSecNum);
         if (!targetSec.title) {
           targetSec.title = currentSecTitle;
         }
@@ -178,8 +209,8 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
       }
 
       // 非标题段落，若处于已激活的章节，将其转化为规范结构行注入事实
-      if (currentSecNum && currentSecNum >= 1 && currentSecNum <= 16) {
-        const targetSec = facts.sections[currentSecNum];
+      if (currentSecNum && currentSecNum >= 1 && currentSecNum <= maxSections) {
+        const targetSec = ensureSectionBucket(currentSecNum);
         const lines = pText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         for (const line of lines) {
           const colonMatch = line.match(/^([^：:]{2,25})[：:](.*)$/);
@@ -233,7 +264,7 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
     }
 
     // B. 表格记录处理 (kind === 'table')
-    if (record.sectionNumber && record.sectionNumber >= 1 && record.sectionNumber <= 16) {
+    if (record.sectionNumber && record.sectionNumber >= 1 && record.sectionNumber <= maxSections) {
       currentSecNum = record.sectionNumber;
       currentSecTitle = record.title || '';
     }
@@ -241,14 +272,14 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
     const rawRows = record.rows || [];
     for (let rIdx = 0; rIdx < rawRows.length; rIdx++) {
       const row = rawRows[rIdx];
-      const inlineHeader = detectSectionHeaderInRow(row);
+      const inlineHeader = detectSectionHeaderInRow(row, sectionDetectOpts);
       if (inlineHeader) {
         currentSecNum = inlineHeader.sectionNumber;
         currentSecTitle = inlineHeader.title;
       }
 
-      if (currentSecNum && currentSecNum >= 1 && currentSecNum <= 16) {
-        const targetSec = facts.sections[currentSecNum];
+      if (currentSecNum && currentSecNum >= 1 && currentSecNum <= maxSections) {
+        const targetSec = ensureSectionBucket(currentSecNum);
         if (!targetSec.title && currentSecTitle) {
           targetSec.title = currentSecTitle;
         }
@@ -269,7 +300,7 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
         ) {
           const c0 = (row.cells?.[0]?.text || '').trim();
           const lines = c0.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-          if (lines.length > 1 && /GHS|物质或混合物|危险|Hazards|Classification/i.test(c0)) {
+          if (lines.length > 1 && multiLineTriggerRe && multiLineTriggerRe.test(c0)) {
             for (let lIdx = 0; lIdx < lines.length; lIdx++) {
               const line = lines[lIdx];
               const mSeq = line.match(/^(\d+\.\d+)[\s\t]*(.*)$/);
@@ -304,7 +335,7 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
               }
 
               const inlineKv = line.match(/^([^：:\n]{1,40}[：:])\s*(.+)$/);
-              if (inlineKv && !/^[PH]\d{3}/i.test(line)) {
+              if (inlineKv && !(codedLineIgnoreRe && codedLineIgnoreRe.test(line))) {
                 targetSec.rows.push({
                   rowIndex: targetSec.rows.length,
                   structureType: STRUCTURE_TYPES.TWO_COLUMN,
@@ -326,7 +357,7 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
                   || /^\d+\.\d+/.test(nextLine)
                   || /[:：]$/.test(nextLine)
                   || /^[^：:\n]{1,40}[：:]\s*\S/.test(nextLine)
-                  || /^[PH]\d{3}/i.test(nextLine)
+                  || Boolean(codedLineIgnoreRe && codedLineIgnoreRe.test(nextLine))
                   || nextLine.length > 80;
                 if (!nextIsIndependentItem) {
                   targetSec.rows.push({
@@ -374,7 +405,7 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
           }
         }
 
-        const semanticMeta = classifyRowSemanticType(row, currentSecNum, targetSec.rows.length);
+        const semanticMeta = classifyRowSemanticType(row, currentSecNum, targetSec.rows.length, opts?.l1Policy || null, { ...sectionDetectOpts, extractionRules });
 
         targetSec.rows.push({
           rowIndex: targetSec.rows.length,
@@ -402,7 +433,7 @@ export async function recognizeSourceDocx(docxPathOrBuffer, sourceNameOrOptions 
     const rawRows = secRawRowsMap.get(s) || [];
     const secData = facts.sections[s];
     const mockRecord = { sectionNumber: s, title: secData.title, rows: rawRows };
-    SECTION_PARSERS[s]?.(mockRecord, facts, engine);
+    SECTION_PARSERS[s]?.(mockRecord, facts, engine, { parserRules: opts?.parserRules, extractionRules });
   }
 
   // 兜底从源文件名推导型号

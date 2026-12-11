@@ -16,7 +16,7 @@ export function auditExogenousInjection(context1, governedOutput) {
   if (!srcHazardous && outHasPic) {
     issues.push({
       code: 'INV-ZERO-EXOGENOUS',
-      message: '非危险品源事实被下游注入了象形图标记'
+      message: '非告警源事实被下游注入了外生标记'
     });
   }
   return { ok: issues.length === 0, issues };
@@ -63,7 +63,7 @@ export const UNIVERSAL_ROLE_DISPLAY_ZH = Object.freeze({
   EXPLANATION: '通栏说明行',
   TABLE_HEADER: '多列表格表头',
   FULL_WIDTH_STRUCTURED: '通栏结构化大块',
-  REGULATION_ITEM: '法规条款行',
+  REGULATION_ITEM: '条款列表行',
   MIGRATED: '跨节迁移项',
   CONCEPT_HIERARCHY: '父子级概念标签',
   PACKED_MULTI_RECORD: '打包多记录格',
@@ -601,7 +601,7 @@ export function auditBilingualSegmentFidelity(cnText = '', enText = '', options 
   const enGhsCodes = strippedEnHead.match(codeRe) || [];
   for (const code of enGhsCodes) {
     if (!cn.includes(code)) {
-      issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `多译外生危害编码: ${code}` });
+      issues.push({ ruleId: 'OVER_TRANSLATION_EXOGENOUS', message: `多译外生强编码: ${code}` });
     }
   }
   const maxShortSrcLen = Number(options?.shortSourceMaxChars ?? 5);

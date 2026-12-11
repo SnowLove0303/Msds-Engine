@@ -121,7 +121,7 @@ export async function runUniversalDeliverableAudit({
             findings: [{
               ruleId: 'CONTENT_CAS_FINGERPRINT_LOSS',
               severity: 'ERROR',
-              message: `[${path.basename(docxPath)}] 最终交付物丢失源文档/Context2 强标识符 (CAS 缺失 ${missingCas.length}/${expectedCas.length}: ${missingCas.join(', ')})`
+              message: `[${path.basename(docxPath)}] 最终交付物丢失源文档/Context2 强标识符 (${docUserPolicy?.auditDomainTerms?.identifierShort || connectedPolicy?.auditDomainTerms?.identifierShort || userPolicy?.auditDomainTerms?.identifierShort || '标识编码'} 缺失 ${missingCas.length}/${expectedCas.length}: ${missingCas.join(', ')})`
             }]
           }
         : { ok: true, skipped: false, fingerprintCheck: { ok: true, missingCas: [], missingNumbers: [] }, findings: [] };

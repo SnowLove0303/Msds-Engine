@@ -1,21 +1,22 @@
 import { getRoleDisplayZh } from '../context-universal-governor.js';
 
-export function serializeContext2ToMarkdown(ctx2) {
+export function serializeContext2ToMarkdown(ctx2, options = {}) {
   const esc = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ↵ ');
   const v = ctx2.validation || {};
   const srcLang = ctx2.sourceLanguage || v.sourceLanguage || 'zh';
+  const mdLabels = ctx2.markdownLabels || options?.markdownLabels || {};
   const lines = [];
   lines.push(`# ${ctx2.modelCode} Context 2 结构化标注与覆写治理资产`);
   lines.push('');
   lines.push(`> **生成时间**：${ctx2.generatedAt}`);
   lines.push(`> **数据阶段**：\`${ctx2.stage}\` (100% 溯源 Context 1，源语种=\`${srcLang}\`，已启用标准化表格拓扑 + 双向翻译守恒门禁)`);
-  lines.push(`> **产品型号**：\`${ctx2.modelCode}\` | **GHS 判定**：${ctx2.isHazardous ? '危险化学品' : '非危险化学品 (未分类)'}`);
+  lines.push(`> **产品型号**：\`${ctx2.modelCode}\` | **${mdLabels.classificationLabel || '主分类判定'}**：${ctx2.isHazardous ? (mdLabels.hazardousValue || '受控分类') : (mdLabels.nonHazardousValue || '未分类/常规')}`);
   lines.push('');
   lines.push('## 一、 全局治理与英文翻译门禁摘要');
   lines.push(`- **Section 1 品名/分类**：\`${ctx2.governedModel?.cn?.productName || ctx2.modelCode}\` / \`${ctx2.governedModel?.cn?.chemicalClassification || '—'}\` （EN: \`${ctx2.governedModel?.en?.productName || '—'}\`）`);
-  lines.push(`- **Section 2 防外生虚增**：${ctx2.isHazardous ? '保留危险分类与象形图' : '非危品通栏模式，严禁虚增象形图/信号词；已将 S3 聚合物免责与成盐附注迁移归位至 S2'}`);
+  lines.push(`- **${mdLabels.exogenousGuardLabel || '防外生虚增校验'}**：${ctx2.isHazardous ? (mdLabels.exogenousHazardousText || '保留主分类与标记') : (mdLabels.exogenousNonHazardousText || '通栏无分级模式，严禁外生虚增；已对齐跨节迁移附注')}`);
   const paradigmItem = Object.values(ctx2.sections || {}).flatMap((sec) => sec?.items || []).find((i) => i?.paradigm);
-  lines.push(`- **段落流毒理/多态范式**：\`${paradigmItem?.paradigm || 'STANDARD_SLOTS'}\``);
+  lines.push(`- **${mdLabels.paradigmLabel || '段落流多态范式'}**：\`${paradigmItem?.paradigm || 'STANDARD_SLOTS'}\``);
   lines.push(`- **全量逐句英译门禁**：${v.untranslatedCount === 0 ? '✅ 0 中文残留 (`isValid=true`)' : `❌ 尚有 **${v.untranslatedCount}** 项含中文待 Agent 逐句补译 (\`isValid=false\`，严禁跳过进入写盘)`}`);
   lines.push(`- **编辑器调度意图总数**：${ctx2.editorOps.length} 项（全章节前置值格清零 + 动态拓扑渲染 + 激光标尺投影）`);
 

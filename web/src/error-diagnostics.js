@@ -17,13 +17,14 @@ function trimPreview(val, maxLen = 160) {
  * @param {object} context2
  * @returns {Array<object>}
  */
-export function collectContext2Diagnostics(context2) {
+export function collectContext2Diagnostics(context2, options = {}) {
   const v = context2?.validation || {};
   if (v.isValid) return [];
 
   const diagnostics = [];
   const docId = context2?.modelCode || context2?.documentId || 'DOCUMENT';
   const targetLang = context2?.targetLanguage || context2?.language || 'en';
+  const idLabel = options?.domainTerms?.identifierLabel || context2?.domainTerms?.identifierLabel || '强标识符';
   const transHint = `请在 ${docId}_context2_translations.json 中对应源文键修正或补全译文`;
 
   if ((v.emptySectionsCount || 0) > 0) {
@@ -67,7 +68,7 @@ export function collectContext2Diagnostics(context2) {
       reason: '源文档与 Context 2 核心事实指纹守恒校验未通过',
       cnSource: '',
       currentValue: '',
-      remedyHint: '核查数值、CAS 编码或关键事实在 Context 2 治理过程中是否被意外修改或丢失'
+      remedyHint: `核查数值、${idLabel}或关键事实在 Context 2 治理过程中是否被意外修改或丢失`
     });
   }
 
@@ -109,10 +110,10 @@ export function collectContext2Diagnostics(context2) {
       sectionNumber: c.sectionNumber ?? null,
       slotId: c.slotId || (c.rowIndex != null ? `R${c.rowIndex}` : null),
       role: c.role || null,
-      reason: c.message || c.reason || `CAS 编码守恒异常 (${c.missingCas || c.cas || '?'})`,
+      reason: c.message || c.reason || `${idLabel}守恒异常 (${c.missingCas || c.cas || '?'})`,
       cnSource: c.cnSource || '',
       currentValue: c.currentEn || '',
-      remedyHint: '核对 Context 2 组分 CAS 编码与源文完全一致'
+      remedyHint: `核对 Context 2 明细条目${idLabel}与源文完全一致`
     });
   }
 

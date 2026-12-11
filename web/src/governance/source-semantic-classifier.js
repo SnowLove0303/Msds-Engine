@@ -7,6 +7,7 @@ const __adapterFilename = fileURLToPath(import.meta.url);
 const __adapterDirname = path.dirname(__adapterFilename);
 let _cachedExtractionRules = null;
 let _cachedOoxmlDomainRules = null;
+let _cachedSectionKeywords = null;
 export function loadAdapterDomainPack() {
   try {
     const packPath = path.join(__adapterDirname, '..', 'packs', 'msds-chemical-domain-pack.json');
@@ -17,6 +18,22 @@ export function loadAdapterDomainPack() {
     console.warn('[msds-source-semantic-adapter] failed to load L1 domain pack:', err?.message || err);
   }
   return {};
+}
+export function getSourceSectionKeywords(overrideKeywords = null) {
+  if (overrideKeywords && typeof overrideKeywords === 'object') return overrideKeywords;
+  if (_cachedSectionKeywords) return _cachedSectionKeywords;
+  const pack = loadAdapterDomainPack();
+  _cachedSectionKeywords = pack.sourceSectionKeywords || {};
+  return _cachedSectionKeywords;
+}
+function compileL1Regex(pattern, flags = 'i', label = 'rule') {
+  if (!pattern) return null;
+  if (pattern instanceof RegExp) return pattern;
+  try {
+    return new RegExp(String(pattern), flags);
+  } catch (err) {
+    throw new Error(`[L1_RULE_CONFIG_ERROR] Invalid regex for ${label}: ${err?.message || err}`);
+  }
 }
 export function getSourceExtractionRules(overrideRules = null) {
   if (overrideRules && typeof overrideRules === 'object') return overrideRules;
@@ -105,7 +122,7 @@ export const SEMANTIC_TYPES = Object.freeze({
  * 多维特征行语义分类器 (Multidimensional Row Semantic Classifier)
  * 依据加粗、冒号、序号模式、列数与句式多维特征精准判别行属性，杜绝将说明行或值误判为标签
  */
-export function classifyRowSemanticType(row, secNum, rowIndex = 0, l1Policy = null) {
+export function classifyRowSemanticType(row, secNum, rowIndex = 0, l1Policy = null, options = {}) {
   const cells = row.cells || [];
   const cellCount = cells.length;
   const c0Text = (cells[0]?.text || '').trim();
@@ -114,7 +131,7 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0, l1Policy = nu
   const adapterRules = l1Policy?.sourceAdapterRules || {};
 
   // 1. 章节大标题 (支持容差前缀 v1. 匹配；rowIndex === 0 带章节序号时一律识别为章节标题)
-  const headerMatch = detectSectionHeaderInRow(row);
+  const headerMatch = detectSectionHeaderInRow(row, options);
   if (headerMatch) {
     return {
       rowType: SEMANTIC_TYPES.SECTION_HEADER,
@@ -131,8 +148,8 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0, l1Policy = nu
   }
 
   // 2. 表头行 (消费 L1 sourceExtractionRules.multiColTableHeaderPattern，零内置业务词)
-  const extRules = getSourceExtractionRules();
-  const multiHdrRe = extRules.multiColTableHeaderPattern ? new RegExp(extRules.multiColTableHeaderPattern, 'i') : null;
+  const extRules = getSourceExtractionRules(options?.extractionRules || l1Policy?.sourceExtractionRules || null);
+  const multiHdrRe = compileL1Regex(extRules.multiColTableHeaderPattern, 'i', 'multiColTableHeaderPattern');
   if (cellCount >= 3 && multiHdrRe && multiHdrRe.test(fullText)) {
     return {
       rowType: SEMANTIC_TYPES.TABLE_HEADER,
@@ -291,25 +308,6 @@ export function classifyRowSemanticType(row, secNum, rowIndex = 0, l1Policy = nu
   };
 }
 
-const SECTION_KEYWORDS = {
-  1: /(?:标识|供应商|Identification|Supplier)/i,
-  2: /(?:危险|概述|标签|Hazard)/i,
-  3: /(?:成分|组成|资料|Composition|Ingredient)/i,
-  4: /(?:急救|措施|First\s*aid)/i,
-  5: /(?:消防|灭火|Fire)/i,
-  6: /(?:泄漏|意外|应急|Accidental|Release)/i,
-  7: /(?:操作|处置|储存|Handling|Storage)/i,
-  8: /(?:接触|控制|防护|Exposure|Protection)/i,
-  9: /(?:理化|物理|特性|Physical|Chemical)/i,
-  10: /(?:稳定|反应|Stability|Reactivity)/i,
-  11: /(?:毒理|毒性|Toxicological|Toxicity)/i,
-  12: /(?:生态|环境|Ecological|Ecology)/i,
-  13: /(?:废弃|处理|处置|Disposal)/i,
-  14: /(?:运输|Transport)/i,
-  15: /(?:法规|法律|Regulatory|Regulations)/i,
-  16: /(?:其他|Other)/i
-};
-
 /**
  * 判定一段文本是否为一级章节大标题 (如 "1. 化学品及企业标识" 或 "1. Identification")
  */
@@ -326,11 +324,16 @@ export function detectSectionHeaderInText(text, options = {}) {
   const match = clean.match(/^\s*(?:[vV])?\s*(\d{1,2})[\.、\s]+(.*)$/);
   if (!match) return null;
 
+  const kwMap = getSourceSectionKeywords(options?.sectionKeywords);
+  const maxSection = Number(options?.maxSections || 0)
+    || Object.keys(kwMap).reduce((m, k) => Math.max(m, Number(k) || 0), 0)
+    || 16;
   const secNum = Number(match[1]);
-  if (secNum < 1 || secNum > 16) return null;
+  if (secNum < 1 || secNum > maxSection) return null;
 
   const titlePart = match[2].trim();
-  const kw = SECTION_KEYWORDS[secNum];
+  const rawKw = kwMap[secNum] ?? kwMap[String(secNum)] ?? null;
+  const kw = compileL1Regex(rawKw, 'i', `sourceSectionKeywords[${secNum}]`);
   if (kw && kw.test(titlePart)) {
     const cleanTitle = `${secNum}. ${titlePart}`;
     return { sectionNumber: secNum, title: cleanTitle };
@@ -341,9 +344,9 @@ export function detectSectionHeaderInText(text, options = {}) {
 /**
  * 判定某一行是否为内嵌在表格中的新章节标题行
  */
-export function detectSectionHeaderInRow(row) {
+export function detectSectionHeaderInRow(row, options = {}) {
   if (!row.cells || row.cells.length === 0) return null;
   const firstCellText = (row.cells[0]?.text || '').trim();
-  return detectSectionHeaderInText(firstCellText);
+  return detectSectionHeaderInText(firstCellText, options);
 }
 

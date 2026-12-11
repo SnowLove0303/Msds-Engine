@@ -1,10 +1,48 @@
 import { extractCellTypography } from '../recognition-engine.js';
 import {
+  loadAdapterDomainPack,
   getSourceExtractionRules,
   decomposeCellPairToFacts,
   matchAnyL1Pattern,
   extractMultiParagraphCellPairs
 } from './source-semantic-classifier.js';
+
+let _cachedParserRules = null;
+let _cachedContext1MdLabels = null;
+
+function getParserRules(overrideRules = null) {
+  if (overrideRules && typeof overrideRules === 'object') return overrideRules;
+  if (_cachedParserRules) return _cachedParserRules;
+  _cachedParserRules = loadAdapterDomainPack()?.sourceSemanticParserRules || {};
+  return _cachedParserRules;
+}
+
+function getContext1MarkdownLabels(overrideLabels = null) {
+  if (overrideLabels && typeof overrideLabels === 'object') return overrideLabels;
+  if (_cachedContext1MdLabels) return _cachedContext1MdLabels;
+  _cachedContext1MdLabels = loadAdapterDomainPack()?.context1MarkdownLabels || {};
+  return _cachedContext1MdLabels;
+}
+
+function compileParserRegex(pattern, flags = 'i', label = 'parserRule') {
+  if (!pattern) return null;
+  if (pattern instanceof RegExp) {
+    if (flags && !pattern.flags.includes(flags)) {
+      return new RegExp(pattern.source, `${pattern.flags}${flags}`);
+    }
+    return pattern;
+  }
+  try {
+    return new RegExp(String(pattern), flags);
+  } catch (err) {
+    throw new Error(`[L1_RULE_CONFIG_ERROR] Invalid regex for ${label}: ${err?.message || err}`);
+  }
+}
+
+function patternSource(pat) {
+  if (!pat) return '';
+  return pat instanceof RegExp ? pat.source : String(pat);
+}
 
 // -------------------------------------------------------------
 // 16 章节专用深度解析子系统
@@ -51,7 +89,52 @@ function parseSection1(record, facts) {
   }
 }
 
-function parseSection2(record, facts, engine) {
+function parseSection2(record, facts, engine, options = {}) {
+  const s2Rules = getParserRules(options?.parserRules)?.section2 || {};
+  const componentsNoteRe = compileParserRegex(s2Rules.componentsNotePattern, 'i', 'section2.componentsNotePattern');
+  const negationCategoryRe = compileParserRegex(s2Rules.negationCategoryPattern, 'i', 'section2.negationCategoryPattern');
+  const categoryHeaderRe = compileParserRegex(s2Rules.categoryHeaderPattern, 'i', 'section2.categoryHeaderPattern');
+  const categoryHeaderStripRe = compileParserRegex(
+    s2Rules.categoryHeaderPattern ? `.*(?:${patternSource(s2Rules.categoryHeaderPattern)})[：:\\s]*` : null,
+    'i',
+    'section2.categoryHeaderStripPattern'
+  );
+  const categoryBoundaryRe = compileParserRegex(s2Rules.categoryBoundaryPattern, 'i', 'section2.categoryBoundaryPattern');
+  const categoryPlaceholderRe = compileParserRegex(s2Rules.categoryPlaceholderPattern, 'i', 'section2.categoryPlaceholderPattern');
+  const categoryHeaderOnlyRe = compileParserRegex(s2Rules.categoryHeaderOnlyPattern, 'i', 'section2.categoryHeaderOnlyPattern');
+  const categoryStopLineRe = compileParserRegex(s2Rules.categoryStopLinePattern, 'i', 'section2.categoryStopLinePattern');
+  const pictogramRe = compileParserRegex(s2Rules.pictogramPattern, 'i', 'section2.pictogramPattern');
+  const pictogramIgnoreLineRe = compileParserRegex(s2Rules.pictogramIgnoreLinePattern, 'i', 'section2.pictogramIgnoreLinePattern');
+  const pictogramNegationRe = compileParserRegex(s2Rules.pictogramNegationPattern, 'i', 'section2.pictogramNegationPattern');
+  const pictogramDeferRe = compileParserRegex(s2Rules.pictogramDeferPattern, 'i', 'section2.pictogramDeferPattern');
+  const signalWordRe = compileParserRegex(s2Rules.signalWordPattern, 'i', 'section2.signalWordPattern');
+  const signalWordNegationRe = compileParserRegex(s2Rules.signalWordNegationPattern, 'i', 'section2.signalWordNegationPattern');
+  const dangerSignalWords = Array.isArray(s2Rules.dangerSignalWords) ? s2Rules.dangerSignalWords : [];
+  const hazardousComponentsRe = compileParserRegex(s2Rules.hazardousComponentsPattern, 'i', 'section2.hazardousComponentsPattern');
+  const hazardStatementsHeaderRe = compileParserRegex(s2Rules.hazardStatementsHeaderPattern, 'i', 'section2.hazardStatementsHeaderPattern');
+  const hazardStatementsHeaderStripRe = compileParserRegex(
+    s2Rules.hazardStatementsHeaderPattern ? `.*(?:${patternSource(s2Rules.hazardStatementsHeaderPattern)})` : null,
+    'i',
+    'section2.hazardStatementsHeaderStripPattern'
+  );
+  const hazardStatementCodeRe = compileParserRegex(s2Rules.hazardStatementCodePattern, 'g', 'section2.hazardStatementCodePattern');
+  const hazardStatementIgnoreRe = compileParserRegex(s2Rules.hazardStatementIgnorePattern, 'i', 'section2.hazardStatementIgnorePattern');
+  const otherHazardsRe = compileParserRegex(s2Rules.otherHazardsPattern, 'i', 'section2.otherHazardsPattern');
+  const precautionaryStopLineRe = compileParserRegex(s2Rules.precautionaryStopLinePattern, 'i', 'section2.precautionaryStopLinePattern');
+  const precautionaryCodeRe = compileParserRegex(s2Rules.precautionaryCodePattern, 'g', 'section2.precautionaryCodePattern');
+  const precGroupMap = s2Rules.precautionaryGroupByPrefix && typeof s2Rules.precautionaryGroupByPrefix === 'object'
+    ? s2Rules.precautionaryGroupByPrefix
+    : {};
+  const hazardCodeValidationRe = compileParserRegex(s2Rules.hazardCodeValidationPattern, 'i', 'section2.hazardCodeValidationPattern');
+  const precHeaders = s2Rules.precautionaryHeaderPatterns || {};
+  const precEntries = ['prevention', 'response', 'storage', 'disposal']
+    .map((group) => [
+      group,
+      compileParserRegex(precHeaders[group], 'i', `section2.precautionaryHeaderPatterns.${group}`),
+      compileParserRegex(precHeaders[group] ? `.*(?:${patternSource(precHeaders[group])})[：:\\s]*` : null, 'i', `section2.precautionaryHeaderStrip.${group}`)
+    ])
+    .filter(([, re]) => Boolean(re));
+
   const rawLines = [];
   for (const row of record.rows || []) {
     for (const cell of row.cells || []) {
@@ -62,7 +145,7 @@ function parseSection2(record, facts, engine) {
             const line = l.trim();
             if (line) {
               rawLines.push(line);
-              if (/(?:请注意以下物质|中和剂|已键合为盐|键合为盐)/i.test(line)) {
+              if (componentsNoteRe && componentsNoteRe.test(line)) {
                 if (!facts.componentsNotes) facts.componentsNotes = [];
                 if (!facts.componentsNotes.includes(line)) facts.componentsNotes.push(line);
               }
@@ -73,7 +156,7 @@ function parseSection2(record, facts, engine) {
     }
   }
 
-  // 0. 检查是否包含 Drawing 象形图节点
+  // 0. 检查是否包含 Drawing 节点
   let drawingCount = 0;
   for (const row of record.rows || []) {
     for (const cell of row.cells || []) {
@@ -100,13 +183,13 @@ function parseSection2(record, facts, engine) {
     disposal: []
   };
 
-  const isNegationCategory = (cat) => /^(?:无|无危害|不适用|(?:根据\s*GHS\s*)?不属于(?:危害化学品|危险(?:化学)?品|危险物|危险货物)|未分类|非危险(?:品|化学品)?|not\s*classified(?:\s*as\s*hazardous)?|not\s*a\s*hazardous\s*substance(?:\s*or\s*mixture)?(?:\s*according\s*to\s*GHS)?|none|n\/?a)$/i.test((cat || '').trim());
+  const isNegationCategory = (cat) => Boolean(negationCategoryRe && negationCategoryRe.test((cat || '').trim()));
 
   for (const line of rawLines) {
-    if (/(?:2\.1\s*)?(?:GHS危险性类别|GHS\s*Hazard\s*Categories|GHS分类|物质或混合物的?分类|危险性类别|Classification of the substance)/i.test(line)) {
+    if (categoryHeaderRe && categoryHeaderRe.test(line)) {
       inGhsCategories = true;
-      const afterColon = line.replace(/.*(?:GHS危险性类别|GHS\s*Hazard\s*Categories|GHS分类|物质或混合物的?分类|危险性类别|Classification of the substance)[：:\s]*/i, '').trim();
-      if (afterColon && !/^(?:分类|详见下文|如下)/i.test(afterColon)) {
+      const afterColon = categoryHeaderStripRe ? line.replace(categoryHeaderStripRe, '').trim() : '';
+      if (afterColon && !(categoryPlaceholderRe && categoryPlaceholderRe.test(afterColon))) {
         const cats = afterColon.split(/[；;、\n]+/).map(s => s.trim()).filter(Boolean);
         for (const c of cats) {
           if (c && !isNegationCategory(c) && !facts.ghs.categories.includes(c)) {
@@ -118,11 +201,11 @@ function parseSection2(record, facts, engine) {
     }
 
     if (inGhsCategories) {
-      if (/2\.2|2\.3|GHS标签要素|标签要素|信号词|警示词|警告词|危险性说明|危害性说明|象形图|防范说明|Precautionary|P\d{3}|其他危[害险]|Other\s*hazards/i.test(line)) {
+      if (categoryBoundaryRe && categoryBoundaryRe.test(line)) {
         inGhsCategories = false;
       } else {
-        if (!/^(?:物质或混合物分类|GHS分类|危险性类别|CHS危险性类别)[：:]?$/i.test(line)) {
-          if (!/^(?:防范说明|P\d{3}|2\.\d|其他危[害险])/i.test(line)) {
+        if (!(categoryHeaderOnlyRe && categoryHeaderOnlyRe.test(line))) {
+          if (!(categoryStopLineRe && categoryStopLineRe.test(line))) {
             const cats = line.split(/[；;、\n]+/).map(s => s.trim()).filter(Boolean);
             for (const c of cats) {
               if (c && !isNegationCategory(c) && !facts.ghs.categories.includes(c)) {
@@ -134,49 +217,47 @@ function parseSection2(record, facts, engine) {
       }
     }
 
-    if (/(?:象形图|危险象形标记|Pictograms?)[：:\s]*(.+)/i.test(line) && !/^无危险/i.test(line)) {
-      const picText = line.replace(/.*(?:象形图|危险象形标记|Pictograms?)[：:\s]*/i, '').trim();
-      if (/^(?:无|None|不适用|Not\s*applicable|警示性说明)/i.test(picText)) {
+    if (pictogramRe && pictogramRe.test(line) && !(pictogramIgnoreLineRe && pictogramIgnoreLineRe.test(line))) {
+      const picMatch = line.match(pictogramRe);
+      const picText = picMatch ? (picMatch.slice(1).find((g) => g !== undefined) || '').trim() : '';
+      if (pictogramNegationRe && pictogramNegationRe.test(picText)) {
         facts.ghs.hasPictograms = false;
         facts.ghs.pictogramCount = 0;
-      } else if (picText && !/^(?:详见|参见|如下)/i.test(picText)) {
+      } else if (picText && !(pictogramDeferRe && pictogramDeferRe.test(picText))) {
         facts.ghs.hasPictograms = true;
         if (facts.ghs.pictogramCount === 0) facts.ghs.pictogramCount = 1;
       }
     }
 
-    if (/(?:信号词|警示词|警告词|Signal\s*word)[：:\s]*(危险|警告|无|Danger|Warning|None)/i.test(line)) {
-      const match = line.match(/(?:信号词|警示词|警告词|Signal\s*word)[：:\s]*(危险|警告|无|Danger|Warning|None)/i);
-      if (match) {
+    if (signalWordRe && signalWordRe.test(line)) {
+      const match = line.match(signalWordRe);
+      if (match && match[1]) {
         const sw = match[1].trim();
-        facts.ghs.signalWord = /^(?:无|none)$/i.test(sw) ? null : sw;
+        facts.ghs.signalWord = (signalWordNegationRe && signalWordNegationRe.test(sw)) ? null : sw;
       }
     }
 
-    // 标签有害成分识别 (如: 必须列在标签上的有害成份：2-丁氧基乙醇)
-    if (/(?:必须列在标签上的有害成[份分]|列在标签上的有害成[份分])[：:\s]*(.*)/i.test(line)) {
-      const match = line.match(/(?:必须列在标签上的有害成[份分]|列在标签上的有害成[份分])[：:\s]*(.*)/i);
-      if (match && match[1].trim()) {
+    if (hazardousComponentsRe && hazardousComponentsRe.test(line)) {
+      const match = line.match(hazardousComponentsRe);
+      if (match && match[1] && match[1].trim()) {
         facts.ghs.hazardousComponentsOnLabel = match[1].trim();
       }
     }
 
-    // 危险性说明提取 (支持有 H 码及无 H 码非危/描述性陈述)
     const cleanHText = (code, rawTxt, fullLine) => {
       let t = (rawTxt || '').replace(/^[)）\]】\s]+|[)）\]】\s]+$/g, '').trim();
       if (!t && fullLine) {
         const stripped = fullLine.replace(/\(H\d{3}[a-zA-Z]?\)/g, '').replace(/H\d{3}[a-zA-Z]?/g, '').replace(/^[)）\]】\s]+|[)）\]】\s]+$/g, '').trim();
-        if (stripped && !/^(?:GHS|CHS|危险性类别|分类)[：:\s]*$/i.test(stripped) && !/(?:类别\s*\d|分类)/i.test(stripped)) {
+        if (stripped && !(categoryHeaderOnlyRe && categoryHeaderOnlyRe.test(stripped))) {
           t = stripped;
         }
       }
-      // 严格遵循 Context 1 零虚构公理：若源文仅载明 H 码而无叙述文本，保持为空字符串，交由 Context 2 治理层按需补全
       return t;
     };
 
-    if (/(?:危[险害]性说明|危险陈述|Hazard\s*statements?)[：:\s]*/i.test(line)) {
-      const hContent = line.replace(/.*(?:危[险害]性说明|危险陈述|Hazard\s*statements?)[：:\s]*/i, '').trim();
-      const hMatches = Array.from(hContent.matchAll(/(H\d{3}[a-zA-Z]?)[：:\s]*([^\r\n;；]+)/g));
+    if (hazardStatementsHeaderRe && hazardStatementsHeaderRe.test(line)) {
+      const hContent = hazardStatementsHeaderStripRe ? line.replace(hazardStatementsHeaderStripRe, '').trim() : '';
+      const hMatches = hazardStatementCodeRe ? Array.from(hContent.matchAll(new RegExp(hazardStatementCodeRe.source, hazardStatementCodeRe.flags))) : [];
       if (hMatches.length > 0) {
         for (const m of hMatches) {
           const code = m[1];
@@ -185,11 +266,11 @@ function parseSection2(record, facts, engine) {
             facts.ghs.hazardStatements.push({ code, text });
           }
         }
-      } else if (hContent && !/^(?:无|None|详见下文|如下)$/i.test(hContent)) {
+      } else if (hContent && !(hazardStatementIgnoreRe && hazardStatementIgnoreRe.test(hContent))) {
         facts.ghs.hazardStatements.push({ code: null, text: hContent });
       }
-    } else {
-      const hMatches = line.matchAll(/(H\d{3}[a-zA-Z]?)[：:\s]*([^\r\n;；]+)/g);
+    } else if (hazardStatementCodeRe) {
+      const hMatches = line.matchAll(new RegExp(hazardStatementCodeRe.source, hazardStatementCodeRe.flags));
       for (const m of hMatches) {
         const code = m[1];
         const text = cleanHText(code, m[2], line);
@@ -199,30 +280,19 @@ function parseSection2(record, facts, engine) {
       }
     }
 
-    // 防范说明分组指示
-    if (/(?:【?预防措施】?|防范说明\s*[:：]?\s*预防)/i.test(line)) {
-      currentPGroup = 'prevention';
-      const afterHdr = line.replace(/.*(?:【?预防措施】?|防范说明\s*[:：]?\s*预防)[：:\s]*/i, '').trim();
-      if (afterHdr) prosePrecautionary.prevention.push(afterHdr);
-      continue;
-    } else if (/(?:【?事故响应】?|防范说明\s*[:：]?\s*事故响应|响应措施)/i.test(line)) {
-      currentPGroup = 'response';
-      const afterHdr = line.replace(/.*(?:【?事故响应】?|防范说明\s*[:：]?\s*事故响应|响应措施)[：:\s]*/i, '').trim();
-      if (afterHdr) prosePrecautionary.response.push(afterHdr);
-      continue;
-    } else if (/(?:【?安全(?:储存|存储)】?|防范说明\s*[:：]?\s*安全(?:储存|存储)|(?:安全)?(?:储存|存储))[：:]/i.test(line)) {
-      currentPGroup = 'storage';
-      const afterHdr = line.replace(/.*(?:【?安全(?:储存|存储)】?|防范说明\s*[:：]?\s*安全(?:储存|存储)|(?:安全)?(?:储存|存储))[：:\s]*/i, '').trim();
-      if (afterHdr) prosePrecautionary.storage.push(afterHdr);
-      continue;
-    } else if (/(?:【?废弃处[置理]】?|防范说明\s*[:：]?\s*废弃)/i.test(line)) {
-      currentPGroup = 'disposal';
-      const afterHdr = line.replace(/.*(?:【?废弃处[置理]】?|防范说明\s*[:：]?\s*废弃)[：:\s]*/i, '').trim();
-      if (afterHdr) prosePrecautionary.disposal.push(afterHdr);
-      continue;
+    let matchedPrecHeader = false;
+    for (const [group, hdrRe, stripRe] of precEntries) {
+      if (hdrRe.test(line)) {
+        currentPGroup = group;
+        const afterHdr = stripRe ? line.replace(stripRe, '').trim() : '';
+        if (afterHdr) prosePrecautionary[group].push(afterHdr);
+        matchedPrecHeader = true;
+        break;
+      }
     }
+    if (matchedPrecHeader) continue;
 
-    if (/(?:2\.3\s*)?(?:其他危害|物理化学危[险害]|健康危[险害]|环境危[险害]|Other hazards)/i.test(line)) {
+    if (otherHazardsRe && otherHazardsRe.test(line)) {
       currentPGroup = null;
       if (!facts.ghs.otherHazards) facts.ghs.otherHazards = [];
       if (Array.isArray(facts.ghs.otherHazards)) {
@@ -233,28 +303,27 @@ function parseSection2(record, facts, engine) {
       continue;
     }
 
-    const pMatches = Array.from(line.matchAll(/(P\d{3}(?:\s*\+\s*P\d{3})*)[：:\s]*([^\r\n;；]+)/g));
+    const pMatches = precautionaryCodeRe ? Array.from(line.matchAll(new RegExp(precautionaryCodeRe.source, precautionaryCodeRe.flags))) : [];
     if (pMatches.length > 0) {
       for (const pm of pMatches) {
         const codeClean = pm[1].replace(/\s+/g, '');
-        const item = { code: codeClean, text: pm[2].trim() };
+        const item = { code: codeClean, text: (pm[2] || '').trim() };
         const prefix = codeClean.slice(0, 2);
+        const mappedGroup = precGroupMap[prefix] || null;
         let targetGroup = currentPGroup;
-        if (!targetGroup || (prefix === 'P5' && targetGroup !== 'disposal') || (prefix === 'P4' && targetGroup !== 'storage') || (prefix === 'P3' && targetGroup !== 'response') || (prefix === 'P2' && targetGroup !== 'prevention')) {
-          if (prefix === 'P2') targetGroup = 'prevention';
-          else if (prefix === 'P3') targetGroup = 'response';
-          else if (prefix === 'P4') targetGroup = 'storage';
-          else if (prefix === 'P5') targetGroup = 'disposal';
-          else targetGroup = 'prevention';
+        if (!targetGroup || (mappedGroup && targetGroup !== mappedGroup)) {
+          targetGroup = mappedGroup || 'prevention';
         }
-        facts.ghs.precautionaryStatements[targetGroup].push(item);
+        if (facts.ghs.precautionaryStatements[targetGroup]) {
+          facts.ghs.precautionaryStatements[targetGroup].push(item);
+        }
       }
-    } else if (currentPGroup && line && !/^(?:防范说明|GHS标签要素|2\.\d)/i.test(line)) {
+    } else if (currentPGroup && line && !(precautionaryStopLineRe && precautionaryStopLineRe.test(line))) {
       prosePrecautionary[currentPGroup].push(line);
     }
   }
 
-  // 若未检测到任何 P 编码，则激活散文后备解析器将收集到的中文句子分流填入四大组
+  // 若未检测到任何编码，则激活散文后备解析器将收集到的句子分流填入四大组
   const totalPCoded = Object.values(facts.ghs.precautionaryStatements).reduce((sum, arr) => sum + arr.length, 0);
   if (totalPCoded === 0) {
     for (const group of ['prevention', 'response', 'storage', 'disposal']) {
@@ -270,33 +339,33 @@ function parseSection2(record, facts, engine) {
     }
   }
 
-  // 严格依据 GHS 标准二分判定是否为危险品
   const hasValidCategories = facts.ghs.categories.length > 0;
-  const hasValidHCodes = facts.ghs.hazardStatements.some(h => h.code && /^H\d{3}/i.test(h.code));
-  const hasDangerSignal = facts.ghs.signalWord === '危险' || facts.ghs.signalWord === 'Danger';
+  const hasValidHCodes = facts.ghs.hazardStatements.some(h => h.code && (!hazardCodeValidationRe || hazardCodeValidationRe.test(h.code)));
+  const hasDangerSignal = dangerSignalWords.includes(facts.ghs.signalWord);
   const hasPictograms = facts.ghs.hasPictograms;
 
   facts.ghs.isHazardous = Boolean(hasValidCategories || hasValidHCodes || hasDangerSignal || hasPictograms);
 }
 
-function parseSection3(record, facts) {
+function parseSection3(record, facts, _engine, options = {}) {
+  const s2NotePattern = getParserRules(options?.parserRules)?.section2?.componentsNotePattern || null;
+  const compNoteRe = compileParserRegex(s2NotePattern, 'i', 'section2.componentsNotePattern');
+  const extRules3 = getSourceExtractionRules(options?.extractionRules);
+  const compHdrExclRe = compileParserRegex(extRules3.componentHeaderExcludePattern, 'i', 'componentHeaderExcludePattern');
+  const compNameExclRe = compileParserRegex(extRules3.componentNameExcludePattern, 'i', 'componentNameExcludePattern');
   const rows = record.rows || [];
   for (const row of rows) {
     const cells = row.cells.map(c => (c.text || '').trim());
     const full = cells.join(' ');
 
-    // 检查成分表下方的特殊附注（如成盐中和剂说明），即使为单列或合并单元格也必须抽取
-    if (/(?:请注意以下物质|中和剂|已键合为盐|键合为盐)/i.test(full)) {
+    // 检查成分表下方的特殊附注（复用 L1 componentsNotePattern，SSOT 零重复）
+    if (compNoteRe && compNoteRe.test(full)) {
       if (!facts.componentsNotes) facts.componentsNotes = [];
       if (!facts.componentsNotes.includes(full)) {
         facts.componentsNotes.push(full);
       }
       continue;
     }
-
-    const extRules3 = getSourceExtractionRules();
-    const compHdrExclRe = extRules3.componentHeaderExcludePattern ? new RegExp(extRules3.componentHeaderExcludePattern, 'i') : null;
-    const compNameExclRe = extRules3.componentNameExcludePattern ? new RegExp(extRules3.componentNameExcludePattern, 'i') : null;
 
     if (cells.length < 2) continue;
     if (compHdrExclRe && compHdrExclRe.test(full) && cells.length >= 3) {
@@ -374,7 +443,9 @@ function parseSection4(record, facts) {
   }
 }
 
-function parseSection5(record, facts) {
+function parseSection5(record, facts, _engine, options = {}) {
+  const specialHazardPat = getSourceExtractionRules(options?.extractionRules).specialHazardPattern;
+  const specialHazardRe = compileParserRegex(specialHazardPat, 'i', 'specialHazardPattern');
   for (const row of record.rows || []) {
     const c0 = (row.cells[0]?.text || '').trim();
     const c1 = (row.cells[1]?.text || '').trim();
@@ -392,8 +463,7 @@ function parseSection5(record, facts) {
       facts.fireFighting.media = val;
     }
 
-    const specialHazardPat = getSourceExtractionRules().specialHazardPattern;
-    if (specialHazardPat && new RegExp(specialHazardPat, 'i').test(c0)) {
+    if (specialHazardRe && specialHazardRe.test(c0)) {
       facts.fireFighting.specialHazards = val;
       facts.fireFighting.hazards = val;
     } else if (!c0 && c1 && facts.fireFighting.specialHazards) {
@@ -429,7 +499,7 @@ function parseSection7(record, facts) {
   }
 }
 
-function parseSection8(record, facts) {
+function parseSection8(record, facts, _engine, options = {}) {
   for (const row of record.rows || []) {
     // 1. 递归检查单元格挂载的嵌套子表格 (如 PA-4914 嵌套限值表)
     for (const cell of row.cells || []) {
@@ -505,12 +575,12 @@ function parseSection8(record, facts) {
   }
 
   // 3. 通用多行区间聚合状态机（消费 L1 sourceExtractionRules.multiRowAggregators，零硬编码起止词）
-  const aggregators = getSourceExtractionRules().multiRowAggregators || [];
+  const aggregators = getSourceExtractionRules(options?.extractionRules).multiRowAggregators || [];
   for (const agg of aggregators) {
     if (!agg?.startPattern || !agg?.targetSlot) continue;
-    const startRe = new RegExp(agg.startPattern, 'i');
-    const stopRe = agg.stopPattern ? new RegExp(agg.stopPattern, 'i') : null;
-    const exclRe = agg.excludeSelfPattern ? new RegExp(agg.excludeSelfPattern, 'i') : null;
+    const startRe = compileParserRegex(agg.startPattern, 'i', `multiRowAggregators[${agg.targetSlot}].startPattern`);
+    const stopRe = compileParserRegex(agg.stopPattern, 'i', `multiRowAggregators[${agg.targetSlot}].stopPattern`);
+    const exclRe = compileParserRegex(agg.excludeSelfPattern, 'i', `multiRowAggregators[${agg.targetSlot}].excludeSelfPattern`);
     let active = false;
     const collected = [];
     for (const row of record.rows || []) {
@@ -731,35 +801,38 @@ function parseSection16(record, facts) {
 /**
  * 将识别 facts 对象原生序列化为标准 Context 1 Markdown 资产
  */
-export function serializeFactsToMarkdown(facts) {
-  const model = facts.modelCode || 'MSDS';
+export function serializeFactsToMarkdown(facts, options = {}) {
+  const lbls = getContext1MarkdownLabels(options?.markdownLabels);
+  const model = facts.modelCode || 'DOC';
   const srcName = facts.sourceName || '未命名源文件';
   const prodName = facts.productName || '未知品名';
   const category = facts.productType || facts.category || facts.productName || '—';
-  const isHaz = facts.ghs?.isHazardous ? '危险化学品' : '非危险化学品 (未分类 / Non-hazardous)';
+  const hazVal = lbls.hazardousValue || '受控/警戒分类';
+  const nonHazVal = lbls.nonHazardousValue || '常规/未分类';
+  const isHaz = facts.ghs?.isHazardous ? hazVal : nonHazVal;
 
-  let md = '# ' + model + ' Context 1 原始化学事实与结构形态提取资产\n\n';
+  let md = `# ${model} ${lbls.titleSuffix || 'Context 1 结构化事实与拓扑形态提取资产'}\n\n`;
   md += '> **生成时间**：' + (facts.recognizedAt || new Date().toISOString()) + '\n';
   md += '> **输入源文件**：`' + srcName + '`\n';
   md += '> **提取特征指纹**：型号 `' + model + '` | 品名 `' + prodName + '`\n';
-  md += '> **GHS 危害性判定**：' + isHaz + '\n\n';
+  md += `> **${lbls.classificationLabel || '主分类判定'}**：${isHaz}\n\n`;
 
   md += '## 一、核心元数据清单 (Metadata)\n\n';
   md += '| 属性字段 | 提取事实值 | 判定依据 |\n';
   md += '| :--- | :--- | :--- |\n';
   const hazBasis = facts.ghs?.isHazardous
-    ? 'Section 2 载明 GHS 危险性分类/警示信息'
-    : 'Section 2 明示非危险品，无象形图/信号词';
+    ? (lbls.hazardousBasis || '主分类节载明分级/警示信息')
+    : (lbls.nonHazardousBasis || '未载明告警分级或标记');
   md += '| **产品型号 (Model Code)** | `' + model + '` | Section 1 行 1 匹配提取 |\n';
-  md += '| **产品中文品名 (Product Name)** | `' + prodName + '` | Section 1 行 2 匹配提取 |\n';
-  md += '| **化学品分类 (Chemical Category)** | `' + category + '` | Section 1 匹配提取 |\n';
-  md += '| **GHS 危害性分类** | **' + isHaz + '** | ' + hazBasis + ' |\n';
-  md += '| **CAS 组分数量** | ' + (facts.components?.length || 0) + ' 个组分 | Section 3 表格提取 |\n';
-  md += '| **理化参数项数** | ' + (facts.physicalProperties?.length || 0) + ' 项原始指标 | Section 9 提取 |\n\n';
+  md += '| **产品名称 (Product Name)** | `' + prodName + '` | Section 1 行 2 匹配提取 |\n';
+  md += `| **${lbls.categoryFieldLabel || '领域分类 (Category)'}** | \`${category}\` | Section 1 匹配提取 |\n`;
+  md += `| **${lbls.classificationFieldLabel || '主分类状态'}** | **${isHaz}** | ${hazBasis} |\n`;
+  md += `| **${lbls.componentsCountLabel || '明细项数量'}** | ${facts.components?.length || 0} 个条目 | Section 3 表格提取 |\n`;
+  md += `| **${lbls.propertiesCountLabel || '属性参数项数'}** | ${facts.physicalProperties?.length || 0} 项原始指标 | 属性节提取 |\n\n`;
 
-  md += '## 二、Section 3 组分明细事实表 (Composition Facts)\n\n';
+  md += `## ${lbls.componentsSectionTitle || '二、明细条目事实表 (Item Facts)'}\n\n`;
   if (facts.components?.length > 0) {
-    md += '| 组分名称 | CAS 登记号 | 质量百分比 (wt%) | 结构列数 |\n';
+    md += `| 名称 | ${lbls.casColumnLabel || '标识符'} | 数值/占比 | 结构列数 |\n`;
     md += '| :--- | :--- | :--- | :---: |\n';
     for (const comp of facts.components) {
       const cName = comp.name || '—';
@@ -769,11 +842,11 @@ export function serializeFactsToMarkdown(facts) {
       md += '| ' + cName + ' | ' + cCas + ' | ' + cConc + ' | ' + cCols + ' |\n';
     }
   } else {
-    md += '*（源文档未提供组分明细表格）*\n';
+    md += '*（源文档未提供明细表格）*\n';
   }
   md += '\n';
 
-  md += '## 三、Section 9 理化特性提取清单 (Physical Properties)\n\n';
+  md += `## ${lbls.propertiesSectionTitle || '三、属性指标提取清单 (Properties)'}\n\n`;
   if (facts.physicalProperties?.length > 0) {
     md += '| 序号 | 属性指标 (Label) | 原始数值 (Value) |\n';
     md += '| :---: | :--- | :--- |\n';

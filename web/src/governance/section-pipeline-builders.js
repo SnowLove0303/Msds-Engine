@@ -39,8 +39,13 @@ export function governContext(context1, overrides = {}) {
 
   const activePack = loadDomainPack(overrides.domainPack)
   const hazRules = activePack.hazardClassificationRules || {}
-  const nonHazRe = hazRules.nonHazardousPattern ? new RegExp(hazRules.nonHazardousPattern, 'i') : null
-  const nonDangTrRe = hazRules.nonDangerousTransportPattern ? new RegExp(hazRules.nonDangerousTransportPattern, 'i') : null
+  const compileRuleRe = (pat, label) => {
+    if (!pat) return null;
+    if (pat instanceof RegExp) return pat;
+    try { return new RegExp(String(pat), 'i'); } catch (err) { throw new Error(`[L1_RULE_CONFIG_ERROR] Invalid ${label}: ${err?.message || err}`); }
+  };
+  const nonHazRe = compileRuleRe(hazRules.nonHazardousPattern, 'hazardClassificationRules.nonHazardousPattern')
+  const nonDangTrRe = compileRuleRe(hazRules.nonDangerousTransportPattern, 'hazardClassificationRules.nonDangerousTransportPattern')
 
   // 2. 非危品判定与防外生虚增契约 (消费 L1 hazardClassificationRules，零硬编码业务词)
   const sec2Raw = raw.sections?.['2'] || raw.sections?.[2] || ''
@@ -148,7 +153,7 @@ export function governContext(context1, overrides = {}) {
     // 运输信息
     transport: {
       unNumber: isTransportNonDangerous ? '无' : (raw.transport?.unNumber || '无'),
-      shippingName: isTransportNonDangerous ? (fallbacks.generalStatementCnNonDangerous || '非危险货物') : (raw.transport?.shippingNameCn || unProper?.cn || ''),
+      shippingName: isTransportNonDangerous ? (fallbacks.generalStatementCnNonDangerous || '') : (raw.transport?.shippingNameCn || unProper?.cn || ''),
       hazardClass: isTransportNonDangerous ? '无' : (raw.transport?.hazardClass || '无'),
       packingGroup: isTransportNonDangerous ? '无' : (raw.transport?.packingGroup || '无'),
       road: rawRoad,
@@ -453,9 +458,10 @@ export function refineContext2WithSpecifications(blueprint, options = {}) {
   }
 
   // 构造标准 Context 2 Markdown 事实表现层
+  const mdLabels = options?.markdownLabels || {};
   let mdOutput = `# Context 2 数据资产与编辑器写入意图清单: ${modelCode} (${variant})\n\n`
   mdOutput += `> **生成机制**: 匹配引擎拓扑映射 + Agent 全局/局部规范二次打磨 (Ps-openspec)\n`
-  mdOutput += `> **产品型号**: ${modelCode} | **语言版本**: ${variant} | **GHS属性**: ${isNonHazardous ? '非危险化学品 (未分类)' : '危险化学品'}\n`
+  mdOutput += `> **产品型号**: ${modelCode} | **语言版本**: ${variant} | **${mdLabels.attributeLabel || '分类属性'}**: ${isNonHazardous ? (mdLabels.nonHazardousValue || '常规/未分类') : (mdLabels.hazardousValue || '受控分类')}\n`
   mdOutput += `> **生成时间**: ${new Date().toISOString()}\n\n`
   mdOutput += `---\n\n`
 

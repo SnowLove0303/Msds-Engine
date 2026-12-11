@@ -174,8 +174,12 @@ export async function buildFourLayerAuditMatrix({
   docId = '',
   modelCode = '',
   deliverables = null,
-  oraclePath = DEFAULT_ORACLE_PATH
+  oraclePath = DEFAULT_ORACLE_PATH,
+  domainTerms = null
 } = {}) {
+  const idShort = domainTerms?.identifierShort || '强标识符';
+  const code1Lbl = domainTerms?.primaryCodeLabel || '主编码';
+  const code2Lbl = domainTerms?.secondaryCodeLabel || '副编码';
   const effectiveDocId = docId || modelCode || (targetDir ? path.basename(targetDir) : '');
   const resolvedDeliverables = Array.isArray(deliverables) && deliverables.length > 0
     ? deliverables
@@ -265,13 +269,13 @@ export async function buildFourLayerAuditMatrix({
   const invariants = loadLegalInvariantsOracle(oraclePath);
   const md = [];
   md.push(`## 四层对照全景基线与全量交付矩阵 1:1 实体守恒（Task 1 前置量化账本）\n`);
-  md.push(`- **第一层（原生源文件直读，绕过 Context 1）**：${layer1.available ? `\`${path.basename(sourcePath)}\` (${layer1.format.toUpperCase()} | 字符=${layer1.entities.totalCharCount} | CAS=${layer1.entities.casNumbers.join(', ') || '无'} | H码=${layer1.entities.hCodes.length} | P码=${layer1.entities.pCodes.length})` : '*(未提供或暂不可读)*'}`);
+  md.push(`- **第一层（原生源文件直读，绕过 Context 1）**：${layer1.available ? `\`${path.basename(sourcePath)}\` (${layer1.format.toUpperCase()} | 字符=${layer1.entities.totalCharCount} | ${idShort}=${layer1.entities.casNumbers.join(', ') || '无'} | ${code1Lbl}=${layer1.entities.hCodes.length} | ${code2Lbl}=${layer1.entities.pCodes.length})` : '*(未提供或暂不可读)*'}`);
   md.push(`- **第二层（Context 1 识别抽取）**：${layer2.present ? `\`${path.basename(layer2.path)}\` (已生成)` : '*(见下表 Context 1 列或运行时识别结果)*'}`);
   md.push(`- **第三层（Context 2 治理包）**：${layer3.present ? `译文条目=${layer3.translationsCount} | 分类节点=${layer3.classificationNodesCount} (已确认=${layer3.confirmedCount}) | 标红告警=${layer3.redWarningsCount}` : '*(未在目录中发现 Context 2 独立文件)*'}`);
   md.push(`- **第四层（全量最终交付物覆盖）**：共扫描 ${deliverableRows.length} 份交付物（DOCX=${deliverableRows.filter((r) => r.format === 'DOCX').length}，PDF=${deliverableRows.filter((r) => r.format === 'PDF').length}）\n`);
 
   if (deliverableRows.length > 0) {
-    md.push(`| 交付物文件名 | 格式 | 字节数 | 页数 | 媒体数 | 提取字符(比源文) | CAS 守恒差集 | 型号命中 | 非中文 CJK 残留 | 状态 |`);
+    md.push(`| 交付物文件名 | 格式 | 字节数 | 页数 | 媒体数 | 提取字符(比源文) | ${idShort} 守恒差集 | 型号命中 | 非中文 CJK 残留 | 状态 |`);
     md.push(`| :--- | :---: | :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: |`);
     for (const r of deliverableRows) {
       const ratioStr = r.charRatioVsSource !== null ? `${r.charCount} (${r.charRatioVsSource}%)` : `${r.charCount}`;
