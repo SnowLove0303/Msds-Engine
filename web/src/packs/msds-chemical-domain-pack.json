@@ -1365,6 +1365,21 @@
       },
       "op": "append_model_if_missing",
       "params": {}
+    },
+    {
+      "id": "msds_s13_structural_shape_branching",
+      "stage": "post_section_items",
+      "priority": 20,
+      "match": {
+        "allowedSections": [13]
+      },
+      "op": "branch_kv_sequence_by_shape",
+      "params": {
+        "maxLeadingExplanations": 0,
+        "minParallelKvItems": 2,
+        "targetRole": "SEQ_LABEL",
+        "preserveExistingSeq": true
+      }
     }
   ],
   "sourceExtractionRules": {
@@ -1847,7 +1862,9 @@
       "serifDigitRatio": 0.50,
       "serifDotRatio": 0.25,
       "sansDigitRatio": 0.556,
-      "sansDotRatio": 0.278
+      "sansDotRatio": 0.278,
+      "boldWidthScale": 1.12,
+      "minSeqGapDxa": 80
     },
     "preserveFontSizeRoles": ["SECTION_HEADER"],
     "roleAlignDefaults": {

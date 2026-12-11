@@ -32,6 +32,10 @@ import {
   canonicalizeLocaleCode,
   resolveDisallowedScriptRegex
 } from '../channel-symbol-primitives.js';
+import {
+  buildPresetScopedContext2,
+  auditFooterDeliverableMetadata
+} from './preset-fingerprint-audit.js';
 
 function getCellText(cell) {
   if (cell?.text) return String(cell.text).trim();
@@ -567,18 +571,30 @@ export function auditStructureAndLayoutHealth(outputTopology, effectiveTopology 
   };
 }
 
-export function auditDeliverableFingerprintsAndRoles({ outputPlainText = '', context1 = null, context2 = null, governed = null } = {}) {
+export function auditDeliverableFingerprintsAndRoles({
+  outputPlainText = '',
+  context1 = null,
+  context2 = null,
+  governed = null,
+  entityPreset = null,
+  userPolicy = null,
+  footerParagraphs = null,
+  footerText = '',
+  modelCode = '',
+  headerFooterSchema = null
+} = {}) {
   const findings = [];
   let fingerprintCheck = { ok: true, missingCas: [], missingNumbers: [] };
+  const scopedContext2 = buildPresetScopedContext2(context2, entityPreset, userPolicy);
 
-  if (context2 && (!outputPlainText || !String(outputPlainText).trim())) {
+  if (scopedContext2 && (!outputPlainText || !String(outputPlainText).trim())) {
     findings.push({
       ruleId: 'CONTENT_DELIVERABLE_EMPTY',
       severity: 'ERROR',
       message: '交付物抽取正文为空，无法核验 Context2 事实指纹守恒'
     });
-  } else if (context2 && outputPlainText) {
-    fingerprintCheck = verifyFactFingerprints(context2, outputPlainText);
+  } else if (scopedContext2 && outputPlainText) {
+    fingerprintCheck = verifyFactFingerprints(scopedContext2, outputPlainText);
     if (!fingerprintCheck.ok) {
       findings.push({
         ruleId: 'CONTENT_FINGERPRINT_LOSS',
@@ -607,6 +623,8 @@ export function auditDeliverableFingerprintsAndRoles({ outputPlainText = '', con
       });
     }
   }
+
+  findings.push(...auditFooterDeliverableMetadata({ footerParagraphs, footerText, modelCode, headerFooterSchema }));
 
   return { ok: findings.length === 0, fingerprintCheck, findings };
 }

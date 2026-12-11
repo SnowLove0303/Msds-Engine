@@ -213,9 +213,11 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
   const collectMetaTexts = (m) => {
     if (!m || typeof m !== 'object') return [];
     const out = [];
-    if (typeof m.text === 'string' && m.text.trim()) out.push(m.text);
+    for (const k of ['text', 'labelText']) {
+      if (typeof m[k] === 'string' && m[k].trim()) out.push(m[k]);
+    }
     for (const [k, v] of Object.entries(m)) {
-      if (k.startsWith('text') && k.length > 4 && /^[A-Z]/.test(k.slice(4)) && typeof v === 'string' && v.trim()) {
+      if ((k.startsWith('text') || k.startsWith('label')) && /^[A-Z]/.test(k.slice(k.startsWith('text') ? 4 : 5)) && typeof v === 'string' && v.trim()) {
         out.push(v);
       }
     }
@@ -229,15 +231,22 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
       if (!locMap || typeof locMap !== 'object') continue;
       for (const entry of Object.values(locMap)) {
         if (entry && typeof entry.text === 'string' && entry.text.trim()) out.push(entry.text);
+        if (entry && typeof entry.label === 'string' && entry.label.trim()) out.push(entry.label);
       }
     }
     return out;
   };
+  const extractColonHead = (s) => {
+    const m = String(s || '').trim().match(/^([^：:\n]+)[：:]/);
+    return m ? normLineKey(m[1]) : '';
+  };
   const findLineMeta = (trimmed, pIdx, totalLen) => {
     if (!Array.isArray(options.lineMetas)) return null;
     const normTrimmed = normLineKey(trimmed);
+    const trimmedHead = /[：:]$/.test(trimmed) ? extractColonHead(trimmed) : '';
     return options.lineMetas.find((m) => collectMetaTexts(m).some((t) => String(t).trim() === trimmed))
       || options.lineMetas.find((m) => collectMetaTexts(m).some((t) => normLineKey(t) === normTrimmed))
+      || (trimmedHead ? options.lineMetas.find((m) => collectMetaTexts(m).some((t) => extractColonHead(t) === trimmedHead)) : null)
       || (options.lineMetas.length === totalLen ? options.lineMetas[pIdx] : null);
   };
   const rawCodedPatterns = outlinePolicy?.codedStatementPatterns || options?.l1Policy?.outlinePolicyDefaults?.codedStatementPatterns || [];
@@ -324,16 +333,21 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     ? String(effectiveTopo.typography?.valueFontSize || effectiveTopo.docDefaults?.sz || langFb?.TABLE_VALUE?.sz)
     : null;
 
+  let lastLabelHierarchyLevel = 0;
+  const tierFallbackDepth = effectiveTopo?.typography?.tiers?.length || outlinePolicy?.indentTiersDxa?.length || 3;
+  const maxOutlineDepth = Number(outlinePolicy?.maxOutlineDepth) > 0 ? Number(outlinePolicy.maxOutlineDepth) : tierFallbackDepth;
   for (let pIdx = 0; pIdx < rawParagraphs.length; pIdx++) {
     const pItem = rawParagraphs[pIdx];
     if (pItem && typeof pItem === 'object' && pItem.isDrawing) {
       const pNode = doc.createElementNS(W_NS, 'w:p');
       const pPr = doc.createElementNS(W_NS, 'w:pPr');
-      const drawRole = resolveUnifiedRoleParam(roleSource, 'SUB_LABEL', {
+      const drawLevel = Math.max(1, Math.min(maxOutlineDepth, lastLabelHierarchyLevel + 1));
+      const drawRoleKey = drawLevel <= 1 ? 'SUB_LABEL' : 'VALUE_LINE';
+      const drawRole = resolveUnifiedRoleParam(roleSource, drawRoleKey, {
         gridType: 'full_width',
         isOutline: true,
         hasSequencedParent,
-        hierarchyLevel: 1,
+        hierarchyLevel: drawLevel,
         tierAOverride: options.docSeqTabStopDxa || options.parentTabDxa || null
       });
       const drawAlign = drawRole.align || ((fullWidthAlign && fullWidthAlign !== 'inherit') ? fullWidthAlign : null);
@@ -374,6 +388,13 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
       boldValue: lineMeta?.boldValue ?? Boolean(options.bold),
       tierAOverride: options.docSeqTabStopDxa || null
     });
+    const isLabelRole = roleKey === 'SEQUENCED_LABEL' || roleKey === 'PARENT_LABEL' || roleKey === 'SUB_LABEL';
+    if (isLabelRole) {
+      const rawLvl = unifiedRole?.hierarchyLevel;
+      lastLabelHierarchyLevel = (rawLvl !== null && rawLvl !== undefined && Number.isFinite(Number(rawLvl)))
+        ? Number(rawLvl)
+        : (roleKey === 'SEQUENCED_LABEL' || roleKey === 'PARENT_LABEL' ? 0 : 1);
+    }
 
     // 拆行后的首段 (pIdx === 0) 禁挂 w:keepNext，防止 LibreOffice/OOXML 提升为行级联锁整表锁死
     const isDecomposedSeamlessRow = seamlessPos === 'first' || seamlessPos === 'middle' || seamlessPos === 'last';
@@ -410,6 +431,7 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
             seqFontSize: unifiedRole.seqFontSize || unifiedRole.fontSize,
             seqFontFamily: unifiedRole.seqAsciiFontFamily || unifiedRole.seqFontFamily,
             fontMetrics: options.fontMetrics || options.l1Policy?.fontMetrics || roleSource?.fontMetrics || null,
+            seqBold: unifiedRole.seqBold !== undefined ? Boolean(unifiedRole.seqBold) : true,
             fallbackIndentDxa: unifiedRole.indentDxa
           }))
       : null;
@@ -447,7 +469,7 @@ export function renderUniversalFullWidthRow(record, rowIndex, content, options =
     const seqFontSize = options.fontSizeTwips
       ? String(options.fontSizeTwips)
       : ((unifiedRole.seqFontSize || effectiveFontSize) ? String(unifiedRole.seqFontSize || effectiveFontSize) : null);
-    const hasMetaRole = Boolean(lineMeta && lineMeta.outlineRole);
+    const hasMetaRole = Boolean(lineMeta && (lineMeta.outlineRole || lineMeta.roleParamsKey));
     const bodyText = seqMatch ? seqMatch[2] : pText;
     const kv = bodyText.match(/^([^：:\n]+[：:])(\s*)(.*)$/);
     const hasKvWithVal = Boolean(kv && kv[3] && kv[3].trim());

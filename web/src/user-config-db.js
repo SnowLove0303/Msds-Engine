@@ -1540,11 +1540,11 @@ export function resolveUserGovernanceContext({ presetId = null, templateId = nul
 
   let mergedPolicy = {
     entitySlotMatchers: [
-      { slot: 'COMPANY_NAME', field: 'companyName', patterns: ['供应商名称', 'Company\\s*name', 'Manufacturer', 'Name\\s*of\\s*supplier', '制造商'] },
-      { slot: 'COMPANY_ADDRESS', field: 'address', patterns: ['供应商地址', '地址', 'Address'] },
-      { slot: 'EMERGENCY_TEL', field: 'emergencyPhone', patterns: ['应急电话', '应急咨询电话', 'Emergency\\s*telephone', 'Emergency\\s*phone'] },
-      { slot: 'COMPANY_TEL', field: 'tel', patterns: ['电话', 'Telephone', 'Phone', '\\bTel\\b'] },
-      { slot: 'COMPANY_FAX', field: 'fax', patterns: ['传真', 'Fax'] }
+      { slot: 'COMPANY_NAME', field: 'companyName', fieldAliases: ['supplier_name', 'companyName', 'company', 'entity', 'name', 'name_zh', 'name_en'], patterns: ['供应商名称', 'Company\\s*name', 'Manufacturer', 'Name\\s*of\\s*supplier', '制造商'] },
+      { slot: 'COMPANY_ADDRESS', field: 'address', fieldAliases: ['supplier_address', 'address', 'address_zh', 'address_en'], patterns: ['供应商地址', '地址', 'Address'] },
+      { slot: 'EMERGENCY_TEL', field: 'emergencyPhone', fieldAliases: ['emergency_phone', 'emergencyPhone', 'emergency_tel', 'emergencyTel_zh', 'emergencyTel_en'], fallbackFromFields: ['tel'], patterns: ['应急电话', '应急咨询电话', 'Emergency\\s*telephone', 'Emergency\\s*phone'] },
+      { slot: 'COMPANY_TEL', field: 'tel', fieldAliases: ['phone', 'tel', 'telephone'], patterns: ['电话', 'Telephone', 'Phone', '\\bTel\\b'] },
+      { slot: 'COMPANY_FAX', field: 'fax', fieldAliases: ['fax'], patterns: ['传真', 'Fax'] }
     ],
     mediaSlotRules: [
       { slot: 'GHS_PICTOGRAM', pattern: '\\[(?:象形图|Pictogram|GHS\\s*Pictogram)\\]' }

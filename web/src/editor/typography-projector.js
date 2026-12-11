@@ -23,6 +23,7 @@ import {
   resolveSectionHasExternalTitle,
   setWAttr,
   clearParagraphIndent,
+  zeroParagraphIndent,
   setCellVerticalCenter,
   setRunStyleNodes,
   setParagraphMarkStyleNodes,
@@ -91,12 +92,14 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
     ?? domFallback?.tabStops?.tier3
     ?? domFallback?.tabStops?.tierB
     ?? null;
+  const seqBoldFlag = tokens.LABEL_SEQ?.bold !== false;
   const safeTierBFloor = computeSafeSeqTabStopDxa({
     seqText: '00.0',
     tabStops: null,
     seqFontSize: seqSzForEnvelope,
     seqFontFamily: seqFamilyForEnvelope,
     fontMetrics,
+    seqBold: seqBoldFlag,
     fallbackIndentDxa: tierA
   });
   const computedTierB = (Number.isFinite(Number(rawTierB)) && Number(rawTierB) > 0)
@@ -149,6 +152,7 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
         seqFontSize: seqSzForEnvelope,
         seqFontFamily: seqFamilyForEnvelope,
         fontMetrics,
+        seqBold: seqBoldFlag,
         fallbackIndentDxa: ruler.tierA || 0
       })
     : null;
@@ -217,6 +221,7 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
               seqFontSize: seqSzForEnvelope,
               seqFontFamily: seqFamilyForEnvelope,
               fontMetrics,
+              seqBold: seqBoldFlag,
               fallbackIndentDxa: ruler.tierA
             }) || ruler.tierA)
           : (isTierB ? ruler.tierB : ruler.tierA)));
@@ -324,6 +329,7 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
               fontFamily: tblHeaderToken.font,
               asciiFontFamily: tblHeaderToken.asciiFont,
               fontSize: tblHeaderToken.sz,
+              bold: true,
               ensureCreate: true
             });
           }
@@ -363,11 +369,13 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
               setWAttr(jcEl, 'val', targetJc);
             }
 
+            const isEmptyValCell = !(p.textContent || '').trim();
             setParagraphMarkStyleNodes(doc, pPr, {
               fontFamily: targetFont,
               asciiFontFamily: targetAscii,
               fontSize: targetSz,
-              ensureCreate: !(p.textContent || '').trim()
+              bold: (!isMultiColGroupRow && isEmptyValCell) ? false : undefined,
+              ensureCreate: isEmptyValCell
             });
 
             const runs = Array.from(p.getElementsByTagNameNS(W_NS, 'r'));
@@ -438,14 +446,20 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
             Array.from(pPr.getElementsByTagNameNS(W_NS, 'numPr')).forEach(n => pPr.removeChild(n));
 
             let jcLbl = pPr.getElementsByTagNameNS(W_NS, 'jc')[0];
+            const pText = (p.textContent || '').trim();
+            const mSeq = pText.match(/^(\d+(?:\.\d+)+)\s*(.*)$/);
+            const hasSeq = Boolean(mSeq);
+            const col0RoleKey = hasSeq ? 'SEQUENCED_LABEL' : (isMultiColGroupRow ? 'PARENT_LABEL' : 'CHILD_LABEL');
+            const resolvedLblAlign = profileRoles?.[col0RoleKey]?.align || l1Policy?.roleAlignDefaults?.[col0RoleKey] || 'left';
             if (preserveMultiColCenter) {
               const curJcLbl = jcLbl ? (jcLbl.getAttributeNS(W_NS, 'val') || jcLbl.getAttribute('w:val')) : null;
-              if (!jcLbl || curJcLbl === 'both' || curJcLbl === 'distribute') {
+              const shouldNormalizeJc = !jcLbl || curJcLbl === 'both' || curJcLbl === 'distribute' || (resolvedLblAlign === 'left' && curJcLbl === 'center');
+              if (shouldNormalizeJc) {
                 if (!jcLbl) {
                   jcLbl = doc.createElementNS(W_NS, 'w:jc');
                   pPr.appendChild(jcLbl);
                 }
-                setWAttr(jcLbl, 'val', 'left');
+                setWAttr(jcLbl, 'val', resolvedLblAlign);
               }
             }
 
@@ -456,10 +470,6 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
               ensureCreate: !(p.textContent || '').trim()
             });
 
-            const pText = (p.textContent || '').trim();
-            const mSeq = pText.match(/^(\d+(?:\.\d+)+)\s*(.*)$/);
-            const hasSeq = Boolean(mSeq);
-
             if (hasSeq) {
               const seqStr = mSeq[1];
               const rowIndentDxa = useGlobalMultiColTabStop
@@ -468,7 +478,8 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
                     tabStops: typographyProfile?.tabStops || domFallback?.tabStops || ruler,
                     seqFontSize: seqSzForEnvelope,
                     seqFontFamily: seqFamilyForEnvelope,
-                    fontMetrics
+                    fontMetrics,
+                    seqBold: seqBoldFlag
                   }) || 0)
                 : targetIndent;
               formatSequencedLabelParagraph({
@@ -561,11 +572,13 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
                 bold: isSubLabel ? undefined : false
               });
             }
+            const isEmptyValCell = !(p.textContent || '').trim();
             setParagraphMarkStyleNodes(doc, pPr, {
               fontFamily: targetFont,
               asciiFontFamily: targetAscii,
               fontSize: targetSz,
-              ensureCreate: !(p.textContent || '').trim()
+              bold: (!isMultiColGroupRow && isEmptyValCell) ? false : undefined,
+              ensureCreate: isEmptyValCell
             });
             formatRunsWithSuperSubRules(doc, p, formulaSuperSubRules, ({ originalBold }) => ({
               fontFamily: targetFont,
@@ -611,6 +624,7 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
               fontFamily: mustBoldSingleCol ? targetSingleLblFont : targetFont,
               asciiFontFamily: mustBoldSingleCol ? targetSingleLblAscii : targetAscii,
               fontSize: mustBoldSingleCol ? targetSingleLblSz : targetSz,
+              bold: mustBoldSingleCol ? true : false,
               ensureCreate: true
             });
             continue;
@@ -678,7 +692,8 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
                   tabStops: typographyProfile?.tabStops || domFallback?.tabStops || ruler,
                   seqFontSize: seqSzForEnvelope,
                   seqFontFamily: seqFamilyForEnvelope,
-                  fontMetrics
+                  fontMetrics,
+                  seqBold: seqBoldFlag
                 }) || 0)
               : targetIndent;
             formatSequencedLabelParagraph({
@@ -717,7 +732,7 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
               }
               setWAttr(jcSingle, 'val', 'left');
             }
-            if (mustBoldSingleCol && !/^\d+(?:\.\d+)+/.test(c0TextTrim) && Number(targetIndent) > 0) {
+            if (mustBoldSingleCol && !/^\d+(?:\.\d+)+(?:\s|$)/.test(pText) && Number(targetIndent) > 0) {
               let ind = pPr.getElementsByTagNameNS(W_NS, 'ind')[0] || doc.createElementNS(W_NS, 'w:ind');
               setWAttr(ind, 'left', targetIndent);
               ['hanging', 'firstLine', 'leftChars', 'hangingChars', 'firstLineChars'].forEach((a) => {
@@ -725,8 +740,13 @@ export function applyUnifiedTypographyProjection(engineOrSession, options = {}) 
                 ind.removeAttributeNS(W_NS, a);
               });
               if (!ind.parentNode) pPr.appendChild(ind);
-            } else if (!mustBoldSingleCol && !/^\d+(?:\.\d+)+/.test(c0TextTrim)) {
-              clearParagraphIndent(pPr);
+            } else if (!mustBoldSingleCol && (rowIsExplicitExplanation || !/^\d+(?:\.\d+)+(?:\s|$)/.test(pText))) {
+              const pRoleInfo = typeof options.resolveRowRole === 'function'
+                ? options.resolveRowRole({ sectionNumber, rowIndex: rIdx, cells, rawCellText: pText, isPreGridExplanationRow, isOutlineSection })
+                : rowRoleInfo;
+              if (pRoleInfo?.isExplicitExplanation || pRoleInfo?.roleKey !== 'VALUE_LINE') {
+                zeroParagraphIndent(doc, pPr);
+              }
             }
             setParagraphMarkStyleNodes(doc, pPr, {
               fontFamily: mustBoldSingleCol ? targetSingleLblFont : targetFont,

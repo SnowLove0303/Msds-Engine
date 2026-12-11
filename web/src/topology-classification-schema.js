@@ -106,7 +106,8 @@ export function computeSafeSeqTabStopDxa({
   fallbackIndentDxa = null,
   isSans = null,
   sansFontPattern = null,
-  fontMetrics = null
+  fontMetrics = null,
+  seqBold = true
 } = {}) {
   const cleanSeq = String(seqText || '').trim();
   const len = cleanSeq.length;
@@ -143,9 +144,11 @@ export function computeSafeSeqTabStopDxa({
   const dotRatio = resolvedSans
     ? Number(effectiveMetrics?.sansDotRatio ?? 0.278)
     : Number(effectiveMetrics?.serifDotRatio ?? 0.25);
-  const minEnvelopeDxa = Math.ceil(((digitCount * digitRatio + dotCount * dotRatio) * (sz / 2) * 20 + 20) / 20) * 20;
+  const boldScale = seqBold === false ? 1 : Number(effectiveMetrics?.boldWidthScale ?? 1.12);
+  const minGapDxa = Number(effectiveMetrics?.minSeqGapDxa ?? 80);
+  const minEnvelopeDxa = Math.ceil((((digitCount * digitRatio + dotCount * dotRatio) * (sz / 2) * 20 * boldScale) + minGapDxa) / 20) * 20;
   if (baseStop === null) return minEnvelopeDxa;
-  if (digitCount >= 4 && baseStop > minEnvelopeDxa + 20) {
+  if (digitCount >= 3 && baseStop > minEnvelopeDxa + 20) {
     return minEnvelopeDxa;
   }
   return Math.max(baseStop, minEnvelopeDxa);
@@ -164,7 +167,8 @@ export function resolveDocumentMultiColTabStopDxa({
   fallbackIndentDxa = 0,
   isSans = null,
   sansFontPattern = null,
-  fontMetrics = null
+  fontMetrics = null,
+  seqBold = true
 } = {}) {
   let maxSeqStr = '';
   let resolvedSeqFontFamily = seqFontFamily || null;
@@ -205,7 +209,8 @@ export function resolveDocumentMultiColTabStopDxa({
     fallbackIndentDxa,
     isSans,
     sansFontPattern,
-    fontMetrics
+    fontMetrics,
+    seqBold
   }) || Number(tabStops?.tierA || fallbackIndentDxa || 0);
 }
 

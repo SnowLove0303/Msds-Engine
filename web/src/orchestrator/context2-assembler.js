@@ -5,7 +5,12 @@ import crypto from 'node:crypto';
 import { recognizeSourceDocx } from '../msds-source-semantic-adapter.js';
 import { recognizeDocumentUniversal, serializeUniversalToMarkdown, verifyContext1Markdown } from '../recognition-engine.js';
 import { governContext, buildStructuredContext2, loadDomainPack } from '../context-governor.js';
-import { verifyAgentContext2Submission, resolveTranslationWithPriority } from '../context-universal-governor.js';
+import {
+  verifyAgentContext2Submission,
+  resolveTranslationWithPriority,
+  discoverMatchingPolicies,
+  UNIVERSAL_OPERATORS
+} from '../context-universal-governor.js';
 import { normalizeRoleKey } from '../topology-classification-schema.js';
 import {
   shouldAllowRowRestructureOverride,
@@ -326,7 +331,36 @@ export async function runStage2AndStage3Assembly({
           userPolicy: userGovernance?.policy || ctx2Structured?.userGovernance?.policy || null
         });
         if (rebuiltItems.length > 0) {
+          const activeL1Policies = [
+            ...(orchestratorPack?.l1Policies || []),
+            ...(userGovernance?.policy?.l1Policies || [])
+          ];
+          const postPolicies = discoverMatchingPolicies('post_section_items', { items: rebuiltItems, sectionNumber: Number(s) }, activeL1Policies);
+          let hasPostSectionUpdate = false;
+          for (const pol of postPolicies) {
+            const res = UNIVERSAL_OPERATORS[pol.op]?.(
+              { items: rebuiltItems, sectionNumber: Number(s) },
+              pol.params,
+              ctx2Structured.effectiveTopology || null,
+              { sourceLanguage: ctx2Structured.sourceLanguage || 'zh', sectionNumber: Number(s) }
+            );
+            if (res?.action === 'UPDATED' && Array.isArray(res.items)) {
+              rebuiltItems.length = 0;
+              rebuiltItems.push(...res.items);
+              hasPostSectionUpdate = true;
+            }
+          }
           ctx2Structured.sections[s].items = rebuiltItems;
+          if (hasPostSectionUpdate && rebuiltItems.some((it) => it.role === 'SEQ_LABEL') && Array.isArray(ctx2Structured.editorOps)) {
+            const hasLaserOp = ctx2Structured.editorOps.some((op) => op?.op === 'formatLaserTabs' && Number(op.sectionNumber) === Number(s));
+            if (!hasLaserOp) {
+              ctx2Structured.editorOps.push({
+                op: 'formatLaserTabs',
+                sectionNumber: Number(s),
+                rulerDxa: ctx2Structured.effectiveTopology?.typographyProfile?.docMultiColTabDxa || null
+              });
+            }
+          }
           restructuredSectionKeys.push(s);
         }
       } else if (nonFwCandidates.length > 0) {

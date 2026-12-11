@@ -316,6 +316,58 @@ async function _produceStandardDeliverablesCore({
                   ...(baseDocPolicy.languageFieldSuffixes || {})
                 }
               }
+            : {}),
+          ...(packOoxmlRules.fontMetrics || baseDocPolicy.fontMetrics
+            ? {
+                fontMetrics: {
+                  ...(packOoxmlRules.fontMetrics || {}),
+                  ...(baseDocPolicy.fontMetrics || {})
+                }
+              }
+            : {}),
+          ...(packOoxmlRules.headerFooterSchema || baseDocPolicy.headerFooterSchema
+            ? {
+                headerFooterSchema: {
+                  ...(packOoxmlRules.headerFooterSchema || {}),
+                  ...(baseDocPolicy.headerFooterSchema || {}),
+                  ...(packOoxmlRules.headerFooterSchema?.typography || baseDocPolicy.headerFooterSchema?.typography
+                    ? {
+                        typography: {
+                          ...(packOoxmlRules.headerFooterSchema?.typography || {}),
+                          ...(baseDocPolicy.headerFooterSchema?.typography || {})
+                        }
+                      }
+                    : {}),
+                  ...(packOoxmlRules.headerFooterSchema?.dateSlot || baseDocPolicy.headerFooterSchema?.dateSlot
+                    ? {
+                        dateSlot: {
+                          ...(packOoxmlRules.headerFooterSchema?.dateSlot || {}),
+                          ...(baseDocPolicy.headerFooterSchema?.dateSlot || {}),
+                          dateFormats: {
+                            ...(packOoxmlRules.headerFooterSchema?.dateSlot?.dateFormats || {}),
+                            ...(baseDocPolicy.headerFooterSchema?.dateSlot?.dateFormats || {})
+                          }
+                        }
+                      }
+                    : {}),
+                  ...(packOoxmlRules.headerFooterSchema?.slots || baseDocPolicy.headerFooterSchema?.slots
+                    ? {
+                        slots: {
+                          ...(packOoxmlRules.headerFooterSchema?.slots || {}),
+                          ...(baseDocPolicy.headerFooterSchema?.slots || {})
+                        }
+                      }
+                    : {}),
+                  ...(packOoxmlRules.headerFooterSchema?.defaultTitles || baseDocPolicy.headerFooterSchema?.defaultTitles
+                    ? {
+                        defaultTitles: {
+                          ...(packOoxmlRules.headerFooterSchema?.defaultTitles || {}),
+                          ...(baseDocPolicy.headerFooterSchema?.defaultTitles || {})
+                        }
+                      }
+                    : {})
+                }
+              }
             : {})
         };
         const baseName = formatDeliverableBaseName({
@@ -363,6 +415,7 @@ async function _produceStandardDeliverablesCore({
           outputPath: docxOut,
           sourceDocxPath: effectiveSourceDocxPath,
           context2: ctx2Structured,
+          userPolicy: effectiveDocPolicy,
           typographyProfile: effectiveTopology.typographyProfile,
           operations: compiled.operations
         });
@@ -372,6 +425,8 @@ async function _produceStandardDeliverablesCore({
           rawTopology: schema?.topology || null,
           userPolicy: effectiveDocPolicy,
           targetLang: lang,
+          entityPreset: isNonePreset ? null : effectiveEntityPreset,
+          modelCode: effectiveModel,
           conflictResolutions: effectiveDocPolicy?.conflictResolutions || {}
         });
         const curMeta = presetTopologyMeta.get(matchedPreset.id) || { rawTopology: null, effectiveTopology: null };

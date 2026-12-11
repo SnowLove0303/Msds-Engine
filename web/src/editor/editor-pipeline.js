@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { verifyFactFingerprints } from '../context-universal-governor.js';
 import { bindLeadingIntroKeepNext } from '../topology-pagination-primitives.js';
+import { normalizeRoleKey } from '../topology-classification-schema.js';
 import {
   loadDocx,
   clearSectionValues,
@@ -135,20 +136,33 @@ export function pruneRowsSafely(session, sectionNumber, rowIndices = []) {
     const row = record.rows[rIdx];
     if (!row) continue;
     const c0Text = String(row.cells?.[0]?.text || '').trim();
+    const normLabelCmp = (s) => String(s || '').replace(/[\s：:]+/g, '').toLowerCase();
+    const c0Norm = normLabelCmp(c0Text);
     const matchesNodeText = (n, txt) => {
       if (!n || typeof n !== 'object') return false;
-      for (const k of ['text', 'labelText']) {
-        if (typeof n[k] === 'string' && n[k].trim() === txt) return true;
+      const cands = [];
+      for (const k of ['text', 'labelText', 'label']) {
+        if (typeof n[k] === 'string' && n[k].trim()) cands.push(n[k]);
       }
       for (const [k, v] of Object.entries(n)) {
-        if (/^(?:text|label)[A-Z]/.test(k) && typeof v === 'string' && v.trim() === txt) return true;
+        if (/^(?:text|label)[A-Z]/.test(k) && typeof v === 'string' && v.trim()) cands.push(v);
       }
-      return false;
+      if (Array.isArray(n.cells) && n.cells[0]) cands.push(n.cells[0]);
+      for (const locKey of ['localized', 'translations']) {
+        if (n[locKey] && typeof n[locKey] === 'object') {
+          for (const entry of Object.values(n[locKey])) {
+            if (entry && typeof entry.text === 'string' && entry.text.trim()) cands.push(entry.text);
+            if (entry && typeof entry.label === 'string' && entry.label.trim()) cands.push(entry.label);
+          }
+        }
+      }
+      return cands.some((c) => c.trim() === txt || (c0Norm && normLabelCmp(c) === c0Norm));
     };
     const ctxNode = Array.isArray(ctx2Nodes)
       ? ctx2Nodes.find((n) => matchesNodeText(n, c0Text))
       : null;
-    const ctxRole = ctxNode ? (ctxNode.roleParam?.roleKey || ctxNode.roleParamsKey || ctxNode.roleKey || ctxNode.role || '') : '';
+    const rawCtxRole = ctxNode ? (ctxNode.roleParam?.roleKey || ctxNode.roleParamsKey || ctxNode.roleKey || ctxNode.role || '') : '';
+    const ctxRole = rawCtxRole ? normalizeRoleKey(rawCtxRole, '') : '';
     const isParentByCtx2 = ctxRole === 'PARENT_LABEL';
     const isParentByL1 = parentPats.some((pat) => {
       try {
@@ -158,7 +172,21 @@ export function pruneRowsSafely(session, sectionNumber, rowIndices = []) {
         return false;
       }
     });
-    const isParentHeader = Boolean(isParentByCtx2 || isParentByL1);
+    let prevIdx = rIdx - 1;
+    while (prevIdx > 0 && deleteSet.has(prevIdx)) prevIdx--;
+    const prevRow = prevIdx >= 0 ? record.rows[prevIdx] : null;
+    const prevC0Text = String(prevRow?.cells?.[0]?.node?.textContent ?? prevRow?.cells?.[0]?.text ?? '').trim();
+    const prevValText = (prevRow?.cells || []).slice(1).map((c) => String(c?.node?.textContent ?? c?.text ?? '').trim()).join('');
+    const precededByEmptyActiveSeqParent = Boolean(
+      prevRow
+      && !deleteSet.has(prevIdx)
+      && !prevValText
+      && /^\d+\.\d+/.test(prevC0Text)
+    );
+    const isParentHeader = Boolean(
+      isParentByCtx2
+      || (isParentByL1 && !ctxNode && !precededByEmptyActiveSeqParent)
+    );
 
     if (isParentHeader) {
       const normHdr = (s) => String(s || '').replace(/[\s：:]+/g, '').toLowerCase();

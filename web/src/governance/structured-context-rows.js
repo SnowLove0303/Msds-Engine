@@ -801,19 +801,21 @@ export function buildStructuredSectionRows(ctx) {
         }
       }
       const postSectionPolicies = discoverMatchingPolicies('post_section_items', { items, sectionNumber: Number(s) }, activeL1Policies);
+      let hasPostSectionUpdate = false;
       for (const pol of postSectionPolicies) {
         const res = UNIVERSAL_OPERATORS[pol.op]?.(
-          { items },
+          { items, sectionNumber: Number(s) },
           pol.params,
           effectiveTopology,
-          { translateFn: translateLineEn, sourceLanguage }
+          { translateFn: translateLineEn, sourceLanguage, sectionNumber: Number(s) }
         );
         if (res?.action === 'UPDATED' && Array.isArray(res.items)) {
           items.length = 0;
           items.push(...res.items);
+          hasPostSectionUpdate = true;
         }
       }
-      if (items.some((it) => it.role === 'SEQ_LABEL') && (effectiveTopology?.sections?.[s]?.hasSequencedKv ?? true)) {
+      if (items.some((it) => it.role === 'SEQ_LABEL') && ((effectiveTopology?.sections?.[s]?.hasSequencedKv ?? true) || hasPostSectionUpdate)) {
         editorOps.push({
           op: 'formatLaserTabs',
           sectionNumber: s,

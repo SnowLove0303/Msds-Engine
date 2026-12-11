@@ -415,5 +415,71 @@ export const UNIVERSAL_OPERATORS = Object.freeze({
     for (const g of groupDefs) ordered.push(...buckets[g.id]);
     ordered.push(...otherBucket);
     return { action: 'UPDATED', items: ordered };
+  },
+
+  branch_kv_sequence_by_shape(unit, params = {}, effectiveTopology = null, context = {}) {
+    const items = Array.isArray(unit.items) ? unit.items : [];
+    const secNum = unit.sectionNumber ?? context.sectionNumber;
+    if (!Number.isFinite(Number(secNum)) || items.length === 0) {
+      return { action: 'NOOP', items };
+    }
+
+    const maxLeadingExplanations = Number(params.maxLeadingExplanations ?? 0);
+    const minParallelKvItems = Number(params.minParallelKvItems ?? 2);
+    const targetRole = String(params.targetRole || 'SEQ_LABEL');
+    const preserveExistingSeq = params.preserveExistingSeq !== false;
+    const dynamicIndentDxa = Number(
+      params.tabStopDxa
+      ?? effectiveTopology?.typographyProfile?.docMultiColTabDxa
+      ?? 0
+    );
+
+    const hdrItems = [];
+    const bodyItems = [];
+    for (const it of items) {
+      if (it?.role === 'SECTION_HEADER') hdrItems.push(it);
+      else bodyItems.push(it);
+    }
+
+    const firstKvIdx = bodyItems.findIndex((it) => it?.placement?.gridType === '2_COL_KV');
+    const preambleSlice = firstKvIdx >= 0 ? bodyItems.slice(0, firstKvIdx) : bodyItems;
+    const leadingExplanationCount = preambleSlice.filter((it) => it?.role === 'EXPLANATION').length;
+
+    const kvItems = bodyItems.filter(
+      (it) => it?.placement?.gridType === '2_COL_KV' && (it?.role === 'SUB_LABEL' || it?.role === 'SEQ_LABEL')
+    );
+
+    if (leadingExplanationCount > maxLeadingExplanations || kvItems.length < minParallelKvItems) {
+      return { action: 'NOOP', items };
+    }
+
+    let seqCounter = 0;
+    const kvSet = new Set(kvItems);
+    const updatedBody = bodyItems.map((origItem) => {
+      if (!kvSet.has(origItem)) return origItem;
+      seqCounter += 1;
+      const it = { ...origItem };
+      const existingSeq = String(it.seq || '').trim();
+      const seq = (preserveExistingSeq && existingSeq) ? existingSeq : `${Number(secNum)}.${seqCounter}`;
+      const prefixRe = new RegExp(`^${seq.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\t]+`);
+      it.role = targetRole;
+      it.seq = seq;
+      if (it.labelCn && !prefixRe.test(it.labelCn)) {
+        it.labelCn = `${seq} ${it.labelCn}`.trim();
+      }
+      if (it.labelEn && !prefixRe.test(it.labelEn)) {
+        it.labelEn = `${seq} ${it.labelEn}`.trim();
+      }
+      if (dynamicIndentDxa > 0) {
+        it.indentDxa = dynamicIndentDxa;
+      }
+      return it;
+    });
+
+    return {
+      action: 'UPDATED',
+      branchedShape: 'PARALLEL_KV_AUTO_SEQ',
+      items: [...hdrItems, ...updatedBody]
+    };
   }
 });

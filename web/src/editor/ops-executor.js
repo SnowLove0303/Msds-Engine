@@ -6,6 +6,9 @@ import { executeFiveStepEditorPipeline } from './editor-pipeline.js';
 
 export async function executeEditorOpsBatch(args = {}, { fileIo = fs } = {}) {
   const session = await createWorkSession(args.templateKey);
+  if (args.userPolicy && typeof args.userPolicy === 'object') {
+    session.userPolicy = { ...(session.userPolicy || {}), ...args.userPolicy };
+  }
   const srcOpPath = args.sourceDocxPath
     || (args.operations || []).find((o) => o.options?.sourceDocxPath)?.options?.sourceDocxPath;
   if (srcOpPath && fileIo.existsSync(srcOpPath)) {

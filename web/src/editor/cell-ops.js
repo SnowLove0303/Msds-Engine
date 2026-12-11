@@ -66,6 +66,16 @@ export function clearParagraphIndent(pPr) {
   }
 }
 
+export function zeroParagraphIndent(doc, pPr) {
+  if (!doc || !pPr) return;
+  clearParagraphIndent(pPr);
+  const ind = doc.createElementNS(W_NS, 'w:ind');
+  ['left', 'firstLine', 'hanging', 'leftChars', 'firstLineChars', 'hangingChars'].forEach((a) => {
+    setWAttr(ind, a, '0');
+  });
+  pPr.appendChild(ind);
+}
+
 export function setCellVerticalCenter(cellNode, doc) {
   if (!cellNode) return;
   let tcPr = cellNode.getElementsByTagNameNS(W_NS, 'tcPr')?.[0];
@@ -134,7 +144,7 @@ export function setRunStyleNodes(doc, runNode, { fontFamily, asciiFontFamily, fo
   }
 }
 
-export function setParagraphMarkStyleNodes(doc, pOrPPr, { fontFamily, asciiFontFamily, fontSize, ensureCreate = false } = {}) {
+export function setParagraphMarkStyleNodes(doc, pOrPPr, { fontFamily, asciiFontFamily, fontSize, bold = undefined, ensureCreate = false } = {}) {
   if (!doc || !pOrPPr) return;
   const isPPr = pOrPPr.localName === 'pPr';
   const pPr = isPPr ? pOrPPr : (pOrPPr.getElementsByTagNameNS(W_NS, 'pPr')[0] || (ensureCreate ? doc.createElementNS(W_NS, 'w:pPr') : null));
@@ -181,6 +191,18 @@ export function setParagraphMarkStyleNodes(doc, pOrPPr, { fontFamily, asciiFontF
       pRPr.appendChild(szCs);
     }
     if (szCs) setWAttr(szCs, 'val', String(fontSize));
+  }
+  if (bold === false) {
+    ['b', 'bCs'].forEach((tag) => {
+      Array.from(pRPr.getElementsByTagNameNS(W_NS, tag)).forEach((el) => pRPr.removeChild(el));
+    });
+  } else if (bold === true) {
+    if (!pRPr.getElementsByTagNameNS(W_NS, 'b')[0]) {
+      pRPr.appendChild(doc.createElementNS(W_NS, 'w:b'));
+    }
+    if (!pRPr.getElementsByTagNameNS(W_NS, 'bCs')[0]) {
+      pRPr.appendChild(doc.createElementNS(W_NS, 'w:bCs'));
+    }
   }
 }
 

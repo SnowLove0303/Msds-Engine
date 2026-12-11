@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { recognizeDocumentUniversal } from '../recognition-engine.js';
 import { recognizeTemplateTopology } from '../template-topology-recognizer.js';
+import { DOMParser } from '@xmldom/xmldom';
 import { extractNumericAndCasFingerprints } from '../context-universal-governor.js';
+import { loadDocx, W_NS } from '../ooxml-io.js';
 import {
   auditWorkflowStageCompliance,
   auditTopologyParameterConformance,
@@ -107,9 +109,39 @@ export async function runUniversalDeliverableAudit({
     const plainText = uni.tables
       .flatMap((t) => (t.rows || []).flatMap((r) => (r.cells || []).map((c) => c.text || '')))
       .join('\n');
+    const engForHf = await loadDocx(buf, path.basename(docxPath));
+    const hfXmlParser = new DOMParser();
+    const footerParagraphs = [];
+    for (const [k, v] of Object.entries(engForHf?.supportingXml || {})) {
+      if (!/footer\d*\.xml$/i.test(k) || !v) continue;
+      const fDoc = hfXmlParser.parseFromString(v, 'text/xml');
+      if (fDoc.getElementsByTagName('parsererror').length > 0) {
+        throw new Error(`[INVALID_FOOTER_XML] ${path.basename(docxPath)} (${k}) XML 解析失败`);
+      }
+      for (const pEl of Array.from(fDoc.getElementsByTagNameNS(W_NS, 'p'))) {
+        const pTxt = Array.from(pEl.getElementsByTagNameNS(W_NS, 't'))
+          .map((tEl) => tEl.textContent || '')
+          .join('')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (pTxt) footerParagraphs.push(pTxt);
+      }
+    }
+    const footerText = footerParagraphs.join('\n');
     let fpAudit;
     if (includeContentAudit === true) {
-      fpAudit = auditDeliverableFingerprintsAndRoles({ outputPlainText: plainText, context1, context2: ctx2Structured || context2, governed });
+      fpAudit = auditDeliverableFingerprintsAndRoles({
+        outputPlainText: plainText,
+        context1,
+        context2: ctx2Structured || context2,
+        governed,
+        entityPreset: entryTopo?.entityPreset || null,
+        userPolicy: docUserPolicy || null,
+        footerParagraphs,
+        footerText,
+        modelCode: entryTopo?.modelCode || modelCode,
+        headerFooterSchema: docUserPolicy?.headerFooterSchema || null
+      });
     } else {
       const expectedCas = extractNumericAndCasFingerprints(ctx2Structured || context1 || '').cas || [];
       const actualCasSet = new Set(extractNumericAndCasFingerprints(plainText).cas || []);
